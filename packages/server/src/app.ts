@@ -19,6 +19,7 @@ import {
   createReplayAdapter,
   createRetryDueHandler,
   createRollbackHandler,
+  createScheduleDueHandler,
   createSessionManager,
   createThreadCleanupHandler,
   createThreadTitleHandler,
@@ -252,6 +253,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         "worktree-create": createWorktreeCreateHandler(workspaceDeps),
         "thread-cleanup": createThreadCleanupHandler(workspaceDeps),
         "run-retry-due": createRetryDueHandler(jobDeps),
+        "schedule-due": createScheduleDueHandler(jobDeps),
         "thread-title": createThreadTitleHandler({
           engine,
           ids,

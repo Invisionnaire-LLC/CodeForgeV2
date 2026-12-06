@@ -22,6 +22,7 @@ import {
   ProjectActionId,
   ProjectId,
   RunId,
+  ScheduleId,
   ThreadId,
 } from "./ids.ts";
 
@@ -95,6 +96,62 @@ export const ProjectActionView = z.object({
   openPreviewOnRun: z.boolean(),
 });
 export type ProjectActionView = z.infer<typeof ProjectActionView>;
+
+/** Wall-clock time of day, 24-hour "HH:MM". */
+export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** An IANA time zone the runtime knows, such as "Europe/Paris". */
+export const TimeZone = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((zone) => {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "unknown time zone");
+
+/** When a scheduled task runs (M8). Days are 0 (Sunday) to 6, in the schedule's time zone. */
+export const ScheduleRecurrence = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("once"), at: EpochMs }),
+  z.object({ kind: z.literal("interval"), everyMinutes: z.number().int().min(5).max(43_200) }),
+  z.object({
+    kind: z.literal("daily"),
+    time: TimeOfDay,
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  }),
+]);
+export type ScheduleRecurrence = z.infer<typeof ScheduleRecurrence>;
+
+/**
+ * A prompt sent on a schedule (M8): into one thread, or into a new thread of the project each
+ * time. Shared by every client; it runs on the server whether or not a client is open.
+ */
+export const ScheduleView = z.object({
+  id: ScheduleId,
+  projectId: ProjectId,
+  label: z.string(),
+  prompt: z.string(),
+  recurrence: ScheduleRecurrence,
+  timeZone: z.string(),
+  /** Null: a new thread each time. */
+  threadId: ThreadId.nullable(),
+  /** The account for new threads; null: the project's default, as for any new thread. */
+  instanceId: InstanceId.nullable(),
+  enabled: z.boolean(),
+  /** Null when disabled or when a one-time schedule has run. */
+  nextRunAt: EpochMs.nullable(),
+  lastRunAt: EpochMs.nullable(),
+  /** The thread the last run went to. */
+  lastThreadId: ThreadId.nullable(),
+  /** Why the last run could not start; null when it did. */
+  lastError: ErrorCode.nullable(),
+  createdAt: EpochMs,
+});
+export type ScheduleView = z.infer<typeof ScheduleView>;
 
 /** The model a thread uses; `model: null` is the provider's default ("default" is never sent). */
 export const ModelSelection = z.object({

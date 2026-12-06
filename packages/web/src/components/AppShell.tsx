@@ -92,6 +92,7 @@ function useShellActions(admin: boolean, toggleSidebar: () => void) {
   useShortcuts();
   useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
   useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
+  useAction("schedules.open", () => void navigate({ to: "/schedules" }));
   useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));
   useAction("panel.left", toggleSidebar);
   useAction("settings.open", () => void navigate({ to: "/settings/general" }));
@@ -148,6 +149,9 @@ function ShellBody(props: {
           <span className="brand">{t("app.title")}</span>
           <span className="topbar-actions">
             <NotifyButton />
+            <Link to="/schedules" className="link-button small">
+              {t("schedules.title")}
+            </Link>
             {admin && (
               <>
                 <Link to="/settings/accounts" className="link-button small">

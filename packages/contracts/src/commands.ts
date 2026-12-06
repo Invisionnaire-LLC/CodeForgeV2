@@ -6,7 +6,9 @@ import {
   AskAnswer,
   ModelSelection,
   ProjectActionIcon,
+  ScheduleRecurrence,
   ThemeView,
+  TimeZone,
 } from "./entities.ts";
 import {
   AskId,
@@ -16,6 +18,7 @@ import {
   ProjectActionId,
   ProjectId,
   RunId,
+  ScheduleId,
   ThreadId,
 } from "./ids.ts";
 
@@ -174,6 +177,39 @@ export const ProjectActionDelete = command(
   z.object({ actionId: ProjectActionId }),
 );
 
+const ScheduleFields = {
+  label: z.string().trim().min(1).max(80),
+  prompt: z.string().trim().min(1).max(100_000),
+  recurrence: ScheduleRecurrence,
+  timeZone: TimeZone,
+  threadId: ThreadId.nullable(),
+  instanceId: InstanceId.nullable(),
+};
+/** A scheduled task (M8). Starts enabled. */
+export const ScheduleCreate = command(
+  "schedule.create",
+  z.object({ projectId: ProjectId, ...ScheduleFields }),
+);
+export const ScheduleUpdate = command(
+  "schedule.update",
+  z.object({
+    scheduleId: ScheduleId,
+    label: ScheduleFields.label.optional(),
+    prompt: ScheduleFields.prompt.optional(),
+    recurrence: ScheduleFields.recurrence.optional(),
+    timeZone: ScheduleFields.timeZone.optional(),
+    threadId: ScheduleFields.threadId.optional(),
+    instanceId: ScheduleFields.instanceId.optional(),
+  }),
+);
+export const ScheduleSetEnabled = command(
+  "schedule.setEnabled",
+  z.object({ scheduleId: ScheduleId, enabled: z.boolean() }),
+);
+export const ScheduleDelete = command("schedule.delete", z.object({ scheduleId: ScheduleId }));
+/** Run it once now; the schedule itself is unchanged. */
+export const ScheduleRunNow = command("schedule.runNow", z.object({ scheduleId: ScheduleId }));
+
 /** The account new threads in this project use; null clears it (05). */
 export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
@@ -268,6 +304,11 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ProjectActionUpdate,
   ProjectActionReorder,
   ProjectActionDelete,
+  ScheduleCreate,
+  ScheduleUpdate,
+  ScheduleSetEnabled,
+  ScheduleDelete,
+  ScheduleRunNow,
   ThemeInstall,
   ThemeUninstall,
   InstanceSetEnabled,
@@ -314,6 +355,12 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "projectAction.update": "admin",
   "projectAction.reorder": "run",
   "projectAction.delete": "admin",
+  // A schedule sends prompts unattended, so making or changing one is an admin action.
+  "schedule.create": "admin",
+  "schedule.update": "admin",
+  "schedule.setEnabled": "admin",
+  "schedule.delete": "admin",
+  "schedule.runNow": "run",
   "theme.install": "admin",
   "theme.uninstall": "admin",
   "instance.update": "admin",

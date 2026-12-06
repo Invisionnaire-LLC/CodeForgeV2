@@ -17,6 +17,7 @@ import type {
   ProjectId,
   RunId,
   RunView,
+  ScheduleView,
   ThemeView,
   ThreadId,
   ThreadSnapshot,
@@ -381,6 +382,7 @@ export interface Store extends EngineDb, JobStore {
     instances: InstanceView[];
     actions: ProjectActionView[];
     themes: ThemeView[];
+    schedules: ScheduleView[];
   };
   /** Whether any account was ever recorded (first boot seeds the built-in ones). */
   hasInstanceEvents(): boolean;
@@ -657,6 +659,10 @@ export function createStore(
     },
     themes: () =>
       all(writer, "SELECT data FROM themes ORDER BY name").map((r) => json<ThemeView>(r.data)),
+    schedule: (id) => {
+      const r = one(writer, "SELECT data FROM schedules WHERE id = ?", id);
+      return r ? json<ScheduleView>(r.data) : null;
+    },
     projectAction: (id) => {
       const r = one(writer, "SELECT * FROM project_actions WHERE id = ?", id);
       return r ? toAction(r) : null;
@@ -757,6 +763,24 @@ export function createStore(
         theme.name,
         JSON.stringify(theme),
       );
+    },
+    insertSchedule: (schedule) => {
+      run(
+        "INSERT INTO schedules (id, project_id, data, created_at) VALUES (?, ?, ?, ?)",
+        schedule.id,
+        schedule.projectId,
+        JSON.stringify(schedule),
+        schedule.createdAt,
+      );
+    },
+    updateSchedule: (id, patch) => {
+      const r = one(writer, "SELECT data FROM schedules WHERE id = ?", id);
+      if (!r) return;
+      const next = { ...json<ScheduleView>(r.data), ...patch };
+      run("UPDATE schedules SET data = ? WHERE id = ?", JSON.stringify(next), id);
+    },
+    deleteSchedule: (id) => {
+      run("DELETE FROM schedules WHERE id = ?", id);
     },
     deleteTheme: (id) => {
       run("DELETE FROM themes WHERE id = ?", id);
@@ -910,6 +934,11 @@ export function createStore(
         themes: all(reader, "SELECT data FROM themes ORDER BY name").map((r) =>
           json<ThemeView>(r.data),
         ),
+        schedules: all(
+          reader,
+          `SELECT s.data FROM schedules s JOIN projects p ON p.id = s.project_id
+           WHERE p.removed_at IS NULL ORDER BY s.created_at`,
+        ).map((r) => json<ScheduleView>(r.data)),
       })),
     projectThreadsWithCheckpoints: (projectId) =>
       all(

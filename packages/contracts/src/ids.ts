@@ -3,6 +3,7 @@ import { z } from "zod";
 export const idPrefixes = {
   project: "prj",
   projectAction: "act",
+  schedule: "sch",
   thread: "thr",
   run: "run",
   message: "msg",
@@ -31,6 +32,7 @@ function prefixedId<const B extends string>(prefix: string, _brand: B) {
 
 export const ProjectId = prefixedId(idPrefixes.project, "ProjectId");
 export const ProjectActionId = prefixedId(idPrefixes.projectAction, "ProjectActionId");
+export const ScheduleId = prefixedId(idPrefixes.schedule, "ScheduleId");
 export const ThreadId = prefixedId(idPrefixes.thread, "ThreadId");
 export const RunId = prefixedId(idPrefixes.run, "RunId");
 export const MessageId = prefixedId(idPrefixes.message, "MessageId");
@@ -48,6 +50,7 @@ export const CommandId = prefixedId(idPrefixes.command, "CommandId");
 export const idSchemas = {
   project: ProjectId,
   projectAction: ProjectActionId,
+  schedule: ScheduleId,
   thread: ThreadId,
   run: RunId,
   message: MessageId,
@@ -67,6 +70,7 @@ export type IdOf<K extends IdKind> = z.infer<(typeof idSchemas)[K]>;
 
 export type ProjectId = IdOf<"project">;
 export type ProjectActionId = IdOf<"projectAction">;
+export type ScheduleId = IdOf<"schedule">;
 export type ThreadId = IdOf<"thread">;
 export type RunId = IdOf<"run">;
 export type MessageId = IdOf<"message">;

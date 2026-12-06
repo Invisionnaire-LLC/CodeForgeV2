@@ -264,6 +264,9 @@ const RunBlock = memo(function RunBlock(props: {
 }) {
   return (
     <article className={`run${props.run.rolledBackAt !== null ? " run-rolled-back" : ""}`}>
+      {props.userText !== null && props.run.author === "scheduled" && (
+        <span className="chip run-author">{t("run.scheduled")}</span>
+      )}
       {props.userText !== null && <div className="bubble bubble-user">{props.userText}</div>}
       <MessageAttachments attachments={props.userAttachments} />
       {props.entries.map((entry) =>

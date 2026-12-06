@@ -30,7 +30,8 @@ export const terminalRunStatuses = [
   "interrupted",
 ] as const satisfies readonly RunStatus[];
 
-export const RunAuthor = z.enum(["user", "agent", "system"]);
+/** `scheduled`: a scheduled task sent the message (M8). */
+export const RunAuthor = z.enum(["user", "agent", "system", "scheduled"]);
 export type RunAuthor = z.infer<typeof RunAuthor>;
 
 export const ItemKind = z.enum([

@@ -107,6 +107,8 @@ export function decideRunSend(
   payload: CommandPayload<"run.send">,
   read: ReadModel,
   ctx: DecideContext,
+  /** Who sent it: the user, or a scheduled task (M8). */
+  author: "user" | "scheduled" = "user",
 ): Decision {
   const thread = read.thread(payload.threadId);
   if (!thread) return reject("not_found", "No such thread.");
@@ -141,7 +143,7 @@ export function decideRunSend(
     id: runId,
     threadId: thread.id,
     ordinal: read.maxRunOrdinal(thread.id) + 1,
-    author: "user",
+    author,
     userMessageId: messageId,
     status: "queued",
     attempt: 0,

@@ -8,6 +8,7 @@ import { itemReducers } from "./items.ts";
 import { projectActionReducers } from "./projectActions.ts";
 import { projectReducers } from "./projects.ts";
 import { runReducers } from "./runs.ts";
+import { scheduleReducers } from "./schedules.ts";
 import { themeReducers } from "./themes.ts";
 import { threadReducers } from "./threads.ts";
 
@@ -28,6 +29,7 @@ const reducers: ReducerTable = {
   ...checkpointReducers,
   ...instanceReducers,
   ...projectActionReducers,
+  ...scheduleReducers,
   ...themeReducers,
 };
 

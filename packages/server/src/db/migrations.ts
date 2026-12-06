@@ -360,6 +360,21 @@ ALTER TABLE threads ADD COLUMN last_read_at INTEGER;
 CREATE TABLE themes (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL);
 `,
   },
+  {
+    version: 15,
+    name: "scheduled tasks",
+    sql: `
+-- Prompts sent on a schedule (M8). The row is the schedule as clients see it; its planned runs
+-- are jobs.
+CREATE TABLE schedules (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX schedules_project ON schedules(project_id);
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

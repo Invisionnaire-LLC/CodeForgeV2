@@ -17,12 +17,14 @@ import {
   ProjectView,
   RunFailure,
   RunView,
+  ScheduleView,
   SkippedFile,
   ThemeView,
   ThreadView,
   ThreadWorktree,
   UsageLimit,
 } from "./entities.ts";
+import { ErrorCode } from "./errors.ts";
 import {
   AskId,
   CheckpointId,
@@ -32,6 +34,7 @@ import {
   ProjectActionId,
   ProjectId,
   RunId,
+  ScheduleId,
   ThreadId,
 } from "./ids.ts";
 
@@ -117,6 +120,28 @@ export const DomainEvent = z.discriminatedUnion("type", [
     }),
   ),
   event("projectAction.deleted", z.object({ actionId: ProjectActionId })),
+  event("schedule.created", z.object({ schedule: ScheduleView })),
+  event(
+    "schedule.updated",
+    z.object({
+      scheduleId: ScheduleId,
+      patch: ScheduleView.omit({ id: true, projectId: true, createdAt: true }).partial(),
+    }),
+  ),
+  event("schedule.deleted", z.object({ scheduleId: ScheduleId })),
+  /** It ran: the thread and run it started, or why it could not; and when it runs next. */
+  event(
+    "schedule.fired",
+    z.object({
+      scheduleId: ScheduleId,
+      at: EpochMs,
+      threadId: ThreadId.nullable(),
+      runId: RunId.nullable(),
+      error: ErrorCode.nullable(),
+      nextRunAt: EpochMs.nullable(),
+      enabled: z.boolean(),
+    }),
+  ),
   event("theme.installed", z.object({ theme: ThemeView })),
   event("theme.uninstalled", z.object({ themeId: z.string() })),
   event(

@@ -32,6 +32,8 @@ function useNewThreadAccount(): [string, (value: string) => void] {
 
 export function AddProjectForm(props: { onDone(): void }) {
   const client = useClient();
+  // A path in the server's own style: the folder lives on the machine the server runs on.
+  const platform = useShell((s) => s.server?.platform);
   const [path, setPath] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +61,13 @@ export function AddProjectForm(props: { onDone(): void }) {
         id="add-project-path"
         className="input"
         value={path}
-        placeholder={t("addProject.placeholder")}
+        placeholder={t(
+          platform === "win32"
+            ? "addProject.placeholderWindows"
+            : platform === "darwin"
+              ? "addProject.placeholderMac"
+              : "addProject.placeholder",
+        )}
         onChange={(e) => setPath(e.target.value)}
         aria-describedby="add-project-hint"
         aria-invalid={error !== null}

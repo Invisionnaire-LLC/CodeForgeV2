@@ -22,6 +22,8 @@ import type {
   ProjectView,
   RunId,
   RunView,
+  ScheduleId,
+  ScheduleView,
   ThemeView,
   ThreadId,
   ThreadView,
@@ -105,6 +107,7 @@ export interface ReadModel {
   /** One list in its order: the global actions (null) or one project's own. */
   projectActions(projectId: ProjectId | null): ProjectActionView[];
   instances(): InstanceView[];
+  schedule(id: ScheduleId): ScheduleView | null;
   /** Threads (archived ones included, deleted ones not) bound to an instance. */
   threadsOfInstance(id: InstanceId): ThreadId[];
   /** The latest user and assistant messages still in the conversation, oldest first. */
@@ -121,6 +124,9 @@ export interface ProjectionWriter {
   insertProjectAction(action: ProjectActionView): void;
   updateProjectAction(id: ProjectActionId, patch: Partial<Omit<ProjectActionView, "id">>): void;
   deleteProjectAction(id: ProjectActionId): void;
+  insertSchedule(schedule: ScheduleView): void;
+  updateSchedule(id: ScheduleId, patch: Partial<Omit<ScheduleView, "id">>): void;
+  deleteSchedule(id: ScheduleId): void;
   insertProject(project: ProjectRecord): void;
   updateProject(id: ProjectId, patch: Partial<Omit<ProjectRecord, "id">>): void;
   insertThread(thread: ThreadView): void;
@@ -157,6 +163,7 @@ export type JobType =
   | "worktree-create"
   | "thread-cleanup"
   | "run-retry-due"
+  | "schedule-due"
   | "thread-title";
 
 export interface JobPayloads {
@@ -166,6 +173,8 @@ export interface JobPayloads {
   "thread-title": { threadId: ThreadId; text: string };
   /** A usage-limited run's scheduled retry (05 rule 17); `at` ties it to one schedule. */
   "run-retry-due": { runId: RunId; at: number };
+  /** A scheduled task's planned run (M8); `at` ties it to one plan, as for a retry. */
+  "schedule-due": { scheduleId: ScheduleId; at: number };
   "turn-interrupt": { runId: RunId; force: boolean };
   "turn-steer": { runId: RunId; messageId: MessageId };
   "ask-respond": { askId: AskId; runId: RunId };

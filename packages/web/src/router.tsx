@@ -3,6 +3,7 @@ import { AppShell } from "./components/AppShell.tsx";
 import { PairPage } from "./components/auth/PairPage.tsx";
 import { Home } from "./components/Home.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
+import { SchedulesPage } from "./components/SchedulesPage.tsx";
 import { AccountsPage } from "./components/settings/AccountsPage.tsx";
 import { AppearancePage } from "./components/settings/AppearancePage.tsx";
 import { DevicesPage } from "./components/settings/DevicesPage.tsx";
@@ -50,6 +51,12 @@ const appearanceRoute = createRoute({
   component: AppearancePage,
 });
 
+const schedulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/schedules",
+  component: SchedulesPage,
+});
+
 const onboardingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/onboarding",
@@ -71,6 +78,7 @@ export const router = createRouter({
     generalRoute,
     keybindingsRoute,
     appearanceRoute,
+    schedulesRoute,
     onboardingRoute,
     pairRoute,
   ]),

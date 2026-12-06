@@ -28,6 +28,8 @@ export const ACTIONS = {
   "settings.keybindings": { label: "action.keybindings", shortcut: null },
   "settings.appearance": { label: "action.appearance", shortcut: null },
   "onboarding.open": { label: "action.onboarding", shortcut: null },
+  "schedules.open": { label: "action.schedules", shortcut: null },
+  "schedules.new": { label: "action.newSchedule", shortcut: null },
   "project.add": { label: "action.addProject", shortcut: null },
   "thread.pin": { label: "action.pin", shortcut: null },
   "git.commit": { label: "action.commit", shortcut: null },

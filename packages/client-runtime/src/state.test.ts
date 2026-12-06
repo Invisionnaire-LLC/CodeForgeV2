@@ -227,3 +227,67 @@ describe("workspace events", () => {
     expect(deleted.threads[threadId]).toBeUndefined();
   });
 });
+
+describe("scheduled tasks in the shell (M8)", () => {
+  const scheduleId = `sch_${u(6)}`;
+  const schedule = {
+    id: scheduleId,
+    projectId: thread.projectId,
+    label: "Nightly",
+    prompt: "check",
+    recurrence: { kind: "interval", everyMinutes: 60 },
+    timeZone: "UTC",
+    threadId: null,
+    instanceId: null,
+    enabled: true,
+    nextRunAt: 100,
+    lastRunAt: null,
+    lastThreadId: null,
+    lastError: null,
+    createdAt: 0,
+  };
+
+  it("adds, fires, edits and deletes a schedule; removing its project removes it", () => {
+    let shell = applyShellEvents(emptyShell, [env(1, "schedule.created", { schedule })]);
+    shell = applyShellEvents(shell, [
+      env(2, "schedule.fired", {
+        scheduleId,
+        at: 100,
+        threadId,
+        runId,
+        error: null,
+        nextRunAt: 200,
+        enabled: true,
+      }),
+    ]);
+    expect(Object.values(shell.schedules)[0]).toMatchObject({
+      lastRunAt: 100,
+      lastThreadId: threadId,
+      nextRunAt: 200,
+    });
+    // A run that could not start keeps the last thread it went to.
+    shell = applyShellEvents(shell, [
+      env(3, "schedule.fired", {
+        scheduleId,
+        at: 200,
+        threadId: null,
+        runId: null,
+        error: "instance_disabled",
+        nextRunAt: 300,
+        enabled: true,
+      }),
+      env(4, "schedule.updated", { scheduleId, patch: { label: "Hourly" } }),
+    ]);
+    expect(Object.values(shell.schedules)[0]).toMatchObject({
+      label: "Hourly",
+      lastThreadId: threadId,
+      lastError: "instance_disabled",
+    });
+    const removed = applyShellEvents(shell, [
+      env(5, "project.removed", { projectId: thread.projectId, removedAt: 1 }),
+    ]);
+    expect(removed.schedules).toEqual({});
+    const deleted = applyShellEvents(shell, [env(5, "schedule.deleted", { scheduleId })]);
+    expect(deleted.schedules).toEqual({});
+  });
+});

@@ -599,3 +599,34 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      unsigned dmg until it is opened from Finder's context menu), auto-update, app icons (the
      default Electron icon ships), and `desktopName` on Linux so desktops link the window to its
      `.desktop` entry.
+
+## M8 — Extensions: scheduled tasks (2026-12-05)
+
+128. **Order of M8.** The spec lists seven features with no order. Scheduled tasks go first: the
+     model already names a "scheduled" author, and it needs only commands and jobs on the
+     existing core. The M7 hand walks (S31, S35, S40, S50) were set aside at the user's request.
+129. **Scheduled tasks.** A schedule is a prompt, a project, a target (one thread, or a new thread
+     each time named after the schedule) and an optional account for new threads. It runs once at
+     a time, every N minutes (at least 5), or daily at a wall-clock time on chosen weekdays, in
+     the IANA time zone of the browser that saved it. Schedules are event-sourced and shared by
+     every client (`schedule.*`, migration 15, one JSON row each like themes). Each planned run
+     is a `schedule-due` job due at that time, carrying the time it was planned for; the decider
+     drops it when the schedule changed since, as for a usage-limit retry.
+130. **A firing is one commit.** `schedule.due` creates the thread if needed and queues the message
+     through the same deciders as a user would (author `scheduled`, shown as a chip on the
+     message), then records the firing and plans the next run. If the message cannot be sent,
+     nothing is created (no empty thread): the reason is stored on the schedule
+     (`lastError`) and it keeps going, since an account may be back next time. It turns itself
+     off only when its thread or project is gone. A thread that is busy queues the message.
+131. **Missed runs.** If the server was off at the planned time, the job is overdue when it boots:
+     it runs once, and the next run is planned from now (interval schedules keep their rhythm
+     from the last planned run). Missed runs in between are skipped. Turning a schedule back on
+     plans from now and does not catch up. Editing only the label, prompt or target keeps the plan.
+132. **Daylight saving.** Daily times stay on the wall clock: offsets come from Intl in the
+     schedule's zone. A time skipped by the spring change runs just after it (02:30 runs at
+     03:30); a time that happens twice runs the first time.
+133. **Scopes.** Creating, editing, enabling and deleting need admin, because a schedule sends
+     prompts unattended with no one watching; "Run now" needs run. Schedules run only while the
+     server runs (the desktop app keeps it running while open; there is no OS-level wake).
+134. **Smaller fix:** the add-project field's example path follows the server's platform (it
+     showed a Windows path on macOS).

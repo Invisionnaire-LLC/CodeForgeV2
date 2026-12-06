@@ -17,6 +17,8 @@ import {
   type ProjectView,
   type RunId,
   type RunView,
+  type ScheduleId,
+  type ScheduleView,
   type ServerInfo,
   type ShellSnapshot,
   type ThemeView,
@@ -39,6 +41,8 @@ export interface ShellState {
   actions: Readonly<Record<ProjectActionId, ProjectActionView>>;
   /** Installed themes (10); which one is in use is this client's choice. */
   themes: readonly ThemeView[];
+  /** Scheduled tasks (M8), oldest first. */
+  schedules: Readonly<Record<ScheduleId, ScheduleView>>;
 }
 
 export const emptyShell: ShellState = {
@@ -50,6 +54,7 @@ export const emptyShell: ShellState = {
   instances: [],
   actions: {},
   themes: [],
+  schedules: {},
 };
 
 export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): ShellState {
@@ -62,6 +67,7 @@ export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): Sh
     instances: snapshot.instances,
     actions: Object.fromEntries(snapshot.actions.map((a) => [a.id, a])),
     themes: snapshot.themes,
+    schedules: Object.fromEntries(snapshot.schedules.map((s) => [s.id, s])),
   };
 }
 
@@ -97,6 +103,35 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
       case "theme.uninstalled":
         next = { ...next, themes: next.themes.filter((t) => t.id !== event.payload.themeId) };
         break;
+      case "schedule.created":
+        next = {
+          ...next,
+          schedules: { ...next.schedules, [event.payload.schedule.id]: event.payload.schedule },
+        };
+        break;
+      case "schedule.updated":
+      case "schedule.fired": {
+        const id = event.payload.scheduleId;
+        const schedule = next.schedules[id];
+        if (!schedule) break;
+        const patch =
+          event.type === "schedule.updated"
+            ? event.payload.patch
+            : {
+                lastRunAt: event.payload.at,
+                lastThreadId: event.payload.threadId ?? schedule.lastThreadId,
+                lastError: event.payload.error,
+                nextRunAt: event.payload.nextRunAt,
+                enabled: event.payload.enabled,
+              };
+        next = { ...next, schedules: { ...next.schedules, [id]: { ...schedule, ...patch } } };
+        break;
+      }
+      case "schedule.deleted": {
+        const { [event.payload.scheduleId]: _gone, ...schedules } = next.schedules;
+        next = { ...next, schedules };
+        break;
+      }
       case "projectAction.created":
         next = {
           ...next,
@@ -158,7 +193,10 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         const threads = Object.fromEntries(
           Object.entries(next.threads).filter(([, t]) => t.projectId !== event.payload.projectId),
         );
-        next = { ...next, projects, threads };
+        const schedules = Object.fromEntries(
+          Object.entries(next.schedules).filter(([, s]) => s.projectId !== event.payload.projectId),
+        );
+        next = { ...next, projects, threads, schedules };
         break;
       }
       case "thread.created":

@@ -54,6 +54,14 @@ import {
   decideRunSend,
   decideRunSteer,
 } from "./run.ts";
+import {
+  decideScheduleCreate,
+  decideScheduleDelete,
+  decideScheduleDue,
+  decideScheduleRunNow,
+  decideScheduleSetEnabled,
+  decideScheduleUpdate,
+} from "./schedule.ts";
 import { decideThemeInstall, decideThemeUninstall } from "./theme.ts";
 import {
   decideThreadCreate,
@@ -70,6 +78,18 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideThemeInstall(command.payload, read);
     case "theme.uninstall":
       return decideThemeUninstall(command.payload, read);
+    case "schedule.create":
+      return decideScheduleCreate(command.payload, read, ctx);
+    case "schedule.update":
+      return decideScheduleUpdate(command.payload, read, ctx);
+    case "schedule.setEnabled":
+      return decideScheduleSetEnabled(command.payload, read, ctx);
+    case "schedule.delete":
+      return decideScheduleDelete(command.payload, read);
+    case "schedule.runNow":
+      return decideScheduleRunNow(command.payload, read, ctx);
+    case "schedule.due":
+      return decideScheduleDue(command.payload, read, ctx);
     case "projectAction.create":
       return decideProjectActionCreate(command.payload, read, ctx);
     case "projectAction.update":

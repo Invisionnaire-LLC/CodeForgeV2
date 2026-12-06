@@ -11,6 +11,7 @@ import type {
   ModelCatalog,
   ProjectId,
   RunId,
+  ScheduleId,
   SkippedFile,
   ThreadId,
 } from "@codeforge/contracts";
@@ -72,6 +73,8 @@ export type InternalCommand =
   | { type: "run.conversationLost"; payload: { runId: RunId } }
   /** A usage-limited run's scheduled retry time came (05 rule 17). */
   | { type: "run.retryDue"; payload: { runId: RunId; at: number } }
+  /** A scheduled task's planned time came (M8). */
+  | { type: "schedule.due"; payload: { scheduleId: ScheduleId; at: number } }
   /** Settle a live run as interrupted without the provider: shutdown or a force stop. */
   | { type: "run.abandon"; payload: { runId: RunId; reason: "shutdown" | "force-stop" } }
   /** The liveness watchdog saw no progress. */

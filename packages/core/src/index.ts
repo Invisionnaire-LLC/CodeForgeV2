@@ -45,6 +45,7 @@ export {
   createReplayAdapter,
   type ReplayFiles,
 } from "./replay/replayAdapter.ts";
+export { createScheduleDueHandler, nextRunAfter } from "./schedule.ts";
 export {
   CONTINUATION_TEXT,
   createAskRespondHandler,
