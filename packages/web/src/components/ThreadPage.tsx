@@ -653,8 +653,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const returned = useStore(props.store, (s) => s.returnedText);
   const client = useClient();
   const [draft, setDraft] = useState("");
-  // The project's board replaces fixed panels (decision 182).
-  const { board, change: changeBoard, failed: boardFailed } = useBoard(thread?.projectId ?? null);
+  // One board for every thread replaces fixed panels (decisions 182, 190).
+  const { board, change: changeBoard, failed: boardFailed } = useBoard();
   const boardRef = useRef(board);
   boardRef.current = board;
   const [drawer, setDrawer] = useState<RevealKind | null>(null);

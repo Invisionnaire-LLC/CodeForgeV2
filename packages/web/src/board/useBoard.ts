@@ -1,21 +1,22 @@
-import type { Board, ProjectId } from "@codeforge/contracts";
+import type { Board } from "@codeforge/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient, useShell } from "../client.tsx";
 import { errorText } from "../i18n/t.ts";
 import { boardOf } from "./grid.ts";
 
 /**
- * The project's board, with changes shown at once and saved to the server (decision 182). The page
+ * The board every thread shows (decision 190), with changes shown at once and saved to the server
+ * (decision 182). The page
  * keeps showing a change until the server's board catches up with it; a refused save brings the
  * server's board back. Two devices editing at once: the last save wins on both.
  */
-export function useBoard(projectId: ProjectId | null): {
+export function useBoard(): {
   board: Board;
   change(next: Board | null): void;
   failed: string | null;
 } {
   const client = useClient();
-  const saved = useShell((s) => (projectId ? s.projects[projectId]?.board : null) ?? null);
+  const saved = useShell((s) => s.board);
   const [pending, setPending] = useState<Board | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const latest = useRef(0);
@@ -30,12 +31,12 @@ export function useBoard(projectId: ProjectId | null): {
 
   const change = useCallback(
     (next: Board | null) => {
-      if (!next || !projectId) return;
+      if (!next) return;
       const attempt = ++latest.current;
       accepted.current = false;
       setPending(next);
       setFailed(null);
-      void client.command("project.setBoard", { projectId, board: next }).then((result) => {
+      void client.command("board.set", { board: next }).then((result) => {
         if (attempt !== latest.current) return;
         if (result.status === "rejected") {
           setPending(null);
@@ -45,7 +46,7 @@ export function useBoard(projectId: ProjectId | null): {
         accepted.current = true;
       });
     },
-    [client, projectId],
+    [client],
   );
 
   // An accepted save that changed nothing produces no event: stop waiting for one.

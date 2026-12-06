@@ -399,6 +399,19 @@ ALTER TABLE threads ADD COLUMN preview_url TEXT;
 ALTER TABLE projects ADD COLUMN board TEXT;
 `,
   },
+  {
+    version: 19,
+    name: "global board",
+    sql: `
+-- One module board for every thread (decision 190). It starts as the project board changed last,
+-- so an arranged board carries over; no row is the default board.
+CREATE TABLE board (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
+INSERT INTO board (id, data)
+  SELECT 1, board FROM projects
+  WHERE board IS NOT NULL AND removed_at IS NULL
+  ORDER BY updated_at DESC LIMIT 1;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

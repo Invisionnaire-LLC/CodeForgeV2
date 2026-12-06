@@ -219,11 +219,8 @@ export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
   z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
 );
-/** The project's module board; checked against the board rules (decision 182). */
-export const ProjectSetBoard = command(
-  "project.setBoard",
-  z.object({ projectId: ProjectId, board: Board }),
-);
+/** The module board every thread shows; checked against the board rules (decisions 182, 190). */
+export const BoardSet = command("board.set", z.object({ board: Board }));
 export const InstanceSetEnabled = command(
   "instance.setEnabled",
   z.object({ instanceId: InstanceId, enabled: z.boolean() }),
@@ -321,7 +318,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   InstanceAdd,
   InstanceUpdate,
   ProjectSetDefaultInstance,
-  ProjectSetBoard,
+  BoardSet,
   ProjectActionCreate,
   ProjectActionUpdate,
   ProjectActionReorder,
@@ -375,7 +372,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "instance.add": "admin",
   "project.setDefaultInstance": "admin",
   // How the board looks, not what runs: like reordering project actions.
-  "project.setBoard": "run",
+  "board.set": "run",
   "projectAction.create": "admin",
   "projectAction.update": "admin",
   "projectAction.reorder": "run",

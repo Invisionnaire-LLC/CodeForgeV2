@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue, SQLOutputValue, StatementSync } from 
 import type {
   AskId,
   AskView,
+  Board,
   CheckpointId,
   CheckpointView,
   CommandId,
@@ -408,6 +409,7 @@ export interface Store extends EngineDb, JobStore {
     actions: ProjectActionView[];
     themes: ThemeView[];
     schedules: ScheduleView[];
+    board: Board | null;
   };
   /** Whether any account was ever recorded (first boot seeds the built-in ones). */
   hasInstanceEvents(): boolean;
@@ -684,6 +686,10 @@ export function createStore(
     },
     themes: () =>
       all(writer, "SELECT data FROM themes ORDER BY name").map((r) => json<ThemeView>(r.data)),
+    board: () => {
+      const r = one(writer, "SELECT data FROM board WHERE id = 1");
+      return r ? json<Board>(r.data) : null;
+    },
     schedule: (id) => {
       const r = one(writer, "SELECT data FROM schedules WHERE id = ?", id);
       return r ? json<ScheduleView>(r.data) : null;
@@ -787,6 +793,12 @@ export function createStore(
         theme.id,
         theme.name,
         JSON.stringify(theme),
+      );
+    },
+    putBoard: (board) => {
+      run(
+        "INSERT INTO board (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+        JSON.stringify(board),
       );
     },
     insertSchedule: (schedule) => {
@@ -964,6 +976,9 @@ export function createStore(
           `SELECT s.data FROM schedules s JOIN projects p ON p.id = s.project_id
            WHERE p.removed_at IS NULL ORDER BY s.created_at`,
         ).map((r) => json<ScheduleView>(r.data)),
+        board: ((r) => (r ? json<Board>(r.data) : null))(
+          one(reader, "SELECT data FROM board WHERE id = 1"),
+        ),
       })),
     projectThreadsWithCheckpoints: (projectId) =>
       all(

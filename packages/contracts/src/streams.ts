@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Board } from "./board.ts";
 import { EpochMs } from "./domain.ts";
 import {
   AskView,
@@ -41,6 +42,8 @@ export const ShellSnapshot = z.object({
   actions: z.array(ProjectActionView).default([]),
   themes: z.array(ThemeView).default([]),
   schedules: z.array(ScheduleView).default([]),
+  /** The module board every thread shows; null is the default board (decision 190). */
+  board: Board.nullable().default(null),
 });
 export type ShellSnapshot = z.infer<typeof ShellSnapshot>;
 

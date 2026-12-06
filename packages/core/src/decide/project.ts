@@ -1,4 +1,4 @@
-import { boardProblem, type CommandPayload } from "@codeforge/contracts";
+import type { CommandPayload } from "@codeforge/contracts";
 import {
   accept,
   type DecideContext,
@@ -69,27 +69,6 @@ export function decideProjectSetDefaultInstance(
       event: {
         type: "project.defaultInstanceChanged",
         payload: { projectId: project.id, instanceId: payload.instanceId },
-      },
-      projectId: project.id,
-    },
-  ]);
-}
-
-/** The project's module board, checked against the board rules (decision 182). */
-export function decideProjectSetBoard(
-  payload: CommandPayload<"project.setBoard">,
-  read: ReadModel,
-): Decision {
-  const project = read.project(payload.projectId);
-  if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
-  const problem = boardProblem(payload.board);
-  if (problem) return reject("validation_failed", problem);
-  if (JSON.stringify(project.board) === JSON.stringify(payload.board)) return accept([]);
-  return accept([
-    {
-      event: {
-        type: "project.boardChanged",
-        payload: { projectId: project.id, board: payload.board },
       },
       projectId: project.id,
     },

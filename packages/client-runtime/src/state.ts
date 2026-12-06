@@ -1,6 +1,7 @@
 import {
   type AskId,
   type AskView,
+  type Board,
   type CheckpointId,
   type CheckpointView,
   type CommandId,
@@ -43,6 +44,8 @@ export interface ShellState {
   themes: readonly ThemeView[];
   /** Scheduled tasks (M8), oldest first. */
   schedules: Readonly<Record<ScheduleId, ScheduleView>>;
+  /** The module board every thread shows; null is the default board (decision 190). */
+  board: Board | null;
 }
 
 export const emptyShell: ShellState = {
@@ -55,6 +58,7 @@ export const emptyShell: ShellState = {
   actions: {},
   themes: [],
   schedules: {},
+  board: null,
 };
 
 export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): ShellState {
@@ -68,6 +72,7 @@ export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): Sh
     actions: Object.fromEntries(snapshot.actions.map((a) => [a.id, a])),
     themes: snapshot.themes,
     schedules: Object.fromEntries(snapshot.schedules.map((s) => [s.id, s])),
+    board: snapshot.board,
   };
 }
 
@@ -90,6 +95,9 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
           ...next,
           projects: { ...next.projects, [event.payload.project.id]: event.payload.project },
         };
+        break;
+      case "board.changed":
+        next = { ...next, board: event.payload.board };
         break;
       case "theme.installed":
         next = {

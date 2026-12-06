@@ -93,29 +93,16 @@ describe("shell events", () => {
     expect(next.threads).toEqual({});
   });
 
-  it("follows a project's board (decision 182)", () => {
-    const projectId = thread.projectId;
-    const project = {
-      id: projectId,
-      name: "P",
-      rootPath: "/p",
-      sortOrder: 0,
-      defaultInstanceId: null,
-      board: null,
-      createdAt: 0,
-      updatedAt: 0,
-    };
+  it("follows the board every thread shows (decision 190)", () => {
     const board = {
       version: 1,
       tiles: [
         { id: "t", x: 0, y: 0, w: 6, h: 12, modules: [{ id: "m", kind: "chat" }], active: 0 },
       ],
     };
-    const next = applyShellEvents(emptyShell, [
-      env(1, "project.created", { project }),
-      env(2, "project.boardChanged", { projectId, board }),
-    ]);
-    expect(next.projects[projectId]?.board).toEqual(board);
+    expect(emptyShell.board).toBeNull();
+    const next = applyShellEvents(emptyShell, [env(1, "board.changed", { board })]);
+    expect(next.board).toEqual(board);
   });
 });
 

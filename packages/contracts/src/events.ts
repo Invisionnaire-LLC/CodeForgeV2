@@ -150,7 +150,9 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "project.defaultInstanceChanged",
     z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
   ),
+  // Per-project boards before decision 190; kept so stored events still read.
   event("project.boardChanged", z.object({ projectId: ProjectId, board: Board })),
+  event("board.changed", z.object({ board: Board })),
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",

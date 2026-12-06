@@ -3,6 +3,7 @@ import type {
   AskView,
   AttachmentId,
   AttachmentRef,
+  Board,
   CheckpointId,
   CheckpointView,
   CommandId,
@@ -103,6 +104,8 @@ export interface ReadModel {
   attachment(id: AttachmentId): AttachmentRecord | null;
   instance(id: InstanceId): InstanceView | null;
   themes(): ThemeView[];
+  /** The module board every thread shows; null is the default board (decision 190). */
+  board(): Board | null;
   projectAction(id: ProjectActionId): ProjectActionView | null;
   /** One list in its order: the global actions (null) or one project's own. */
   projectActions(projectId: ProjectId | null): ProjectActionView[];
@@ -120,6 +123,7 @@ export interface ReadModel {
 /** Writes to projection tables. Only reducers call these, and only inside a commit. */
 export interface ProjectionWriter {
   putTheme(theme: ThemeView): void;
+  putBoard(board: Board): void;
   deleteTheme(id: string): void;
   insertProjectAction(action: ProjectActionView): void;
   updateProjectAction(id: ProjectActionId, patch: Partial<Omit<ProjectActionView, "id">>): void;

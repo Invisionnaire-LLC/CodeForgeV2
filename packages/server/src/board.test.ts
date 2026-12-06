@@ -1,4 +1,4 @@
-import type { Board, ProjectId } from "@codeforge/contracts";
+import type { Board } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "./testing/harness.ts";
 
@@ -10,20 +10,19 @@ const board: Board = {
   ],
 };
 
-describe("project board (decision 182)", () => {
-  it("saves a board and keeps it", async () => {
+describe("module board (decisions 182, 190)", () => {
+  it("saves one board for every thread", async () => {
     const h = await createHarness();
-    const projectId = await h.project();
-    expect(h.client({ type: "project.setBoard", payload: { projectId, board } })).toMatchObject({
+    expect(h.engine.read.board()).toBeNull();
+    expect(h.client({ type: "board.set", payload: { board } })).toMatchObject({
       status: "accepted",
     });
-    expect(h.engine.read.project(projectId)?.board).toEqual(board);
+    expect(h.engine.read.board()).toEqual(board);
   });
 
   it("rejects a bad board and changes nothing", async () => {
     const h = await createHarness();
-    const projectId = await h.project();
-    h.client({ type: "project.setBoard", payload: { projectId, board } });
+    h.client({ type: "board.set", payload: { board } });
     const twoChats: Board = {
       version: 1,
       tiles: [
@@ -31,29 +30,20 @@ describe("project board (decision 182)", () => {
         { id: "t3", x: 6, y: 8, w: 6, h: 4, modules: [{ id: "m3", kind: "chat" }], active: 0 },
       ],
     };
-    expect(
-      h.client({ type: "project.setBoard", payload: { projectId, board: twoChats } }),
-    ).toMatchObject({ status: "rejected", error: { code: "validation_failed" } });
-    expect(h.engine.read.project(projectId)?.board).toEqual(board);
+    expect(h.client({ type: "board.set", payload: { board: twoChats } })).toMatchObject({
+      status: "rejected",
+      error: { code: "validation_failed" },
+    });
+    expect(h.engine.read.board()).toEqual(board);
   });
 
   it("an unchanged board emits nothing", async () => {
     const h = await createHarness();
-    const projectId = await h.project();
-    h.client({ type: "project.setBoard", payload: { projectId, board } });
+    h.client({ type: "board.set", payload: { board } });
     const before = h.events.length;
-    expect(h.client({ type: "project.setBoard", payload: { projectId, board } })).toMatchObject({
+    expect(h.client({ type: "board.set", payload: { board } })).toMatchObject({
       status: "accepted",
     });
     expect(h.events.length).toBe(before);
-  });
-
-  it("an unknown project is not found", async () => {
-    const h = await createHarness();
-    const projectId = "prj_01a24900-0000-7000-8000-00000000dead" as ProjectId;
-    expect(h.client({ type: "project.setBoard", payload: { projectId, board } })).toMatchObject({
-      status: "rejected",
-      error: { code: "not_found" },
-    });
   });
 });

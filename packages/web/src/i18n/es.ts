@@ -811,7 +811,7 @@ export const es: Record<MessageKey, string> = {
   "board.layout.panes": "Paneles",
   "board.layout.columns": "Columnas",
   "board.layout.reset": "Predeterminado",
-  "board.replaceConfirm": "¿Reemplazar el tablero de este proyecto con ese diseño?",
+  "board.replaceConfirm": "¿Reemplazar el tablero con ese diseño? Todos los hilos lo muestran.",
   "board.moved": "{name}, columna {x}, fila {y}, {w} por {h}",
   "board.joined": "Unidos como pestañas.",
   "board.noRoom": "No hay espacio para eso en el tablero.",

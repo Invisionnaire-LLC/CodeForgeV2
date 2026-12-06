@@ -77,6 +77,21 @@ describe("migrations", () => {
     await expect(migrate(db)).rejects.toBeInstanceOf(DatabaseTooNewError);
   });
 
+  it("carries the project board changed last over to the global board (decision 190)", async () => {
+    const db = new DatabaseSync(":memory:");
+    await migrate(db, { list: migrations.filter((m) => m.version <= 18) });
+    const insert = db.prepare(
+      "INSERT INTO projects (id, name, root_path, root_key, sort_order, created_at, updated_at, board) VALUES (?, ?, ?, ?, 0, 1, ?, ?)",
+    );
+    insert.run("p1", "older", "/a", "/a", 5, '{"version":1,"tiles":[],"from":"older"}');
+    insert.run("p2", "newer", "/b", "/b", 9, '{"version":1,"tiles":[],"from":"newer"}');
+    insert.run("p3", "none", "/c", "/c", 12, null);
+    await migrate(db);
+    expect(db.prepare("SELECT id, data FROM board").all()).toEqual([
+      { id: 1, data: '{"version":1,"tiles":[],"from":"newer"}' },
+    ]);
+  });
+
   it("rolls back a failing migration and keeps the previous version", async () => {
     const db = new DatabaseSync(":memory:");
     await migrate(db);

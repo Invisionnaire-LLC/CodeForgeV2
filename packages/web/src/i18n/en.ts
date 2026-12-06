@@ -789,7 +789,7 @@ export const en = {
   "board.layout.panes": "Panes",
   "board.layout.columns": "Columns",
   "board.layout.reset": "Default",
-  "board.replaceConfirm": "Replace this project's board with that layout?",
+  "board.replaceConfirm": "Replace the board with that layout? Every thread shows it.",
   "board.moved": "{name}, column {x}, row {y}, {w} by {h}",
   "board.joined": "Joined as tabs.",
   "board.noRoom": "There is no room for that on the board.",

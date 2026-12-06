@@ -7,7 +7,7 @@ import {
   httpTicketSource,
   webSocketTransport,
 } from "@codeforge/client-runtime";
-import type { Board, ProjectId } from "@codeforge/contracts";
+import type { Board } from "@codeforge/contracts";
 import { type RunningServer, startServer } from "@codeforge/server";
 import { noopLogger, systemClock, systemScheduler } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -72,7 +72,6 @@ async function connect(): Promise<CodeForgeClient> {
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), "codeforge-board-"));
   await mkdir(path.join(root, "data"));
-  await mkdir(path.join(root, "project"));
   server = await start();
 });
 
@@ -102,24 +101,20 @@ const board: Board = {
   ],
 };
 
-describe("module board (decision 182)", () => {
+describe("module board (decisions 182, 190)", () => {
   it("a board set by one client reaches another and survives a restart", async () => {
     const a = await connect();
     const b = await connect();
-    const created = await a.command("project.create", { rootPath: path.join(root, "project") });
-    const projectId = (created.status === "accepted" ? created.createdIds[0] : "") as ProjectId;
-    await waitFor(b.shell, (s) => s.projects[projectId]?.board === null, "no board yet");
+    expect(b.shell.getState().board).toBeNull();
 
-    expect(await a.command("project.setBoard", { projectId, board })).toMatchObject({
-      status: "accepted",
-    });
-    const seen = await waitFor(b.shell, (s) => s.projects[projectId]?.board !== null, "board");
-    expect(seen.projects[projectId]?.board).toEqual(board);
+    expect(await a.command("board.set", { board })).toMatchObject({ status: "accepted" });
+    const seen = await waitFor(b.shell, (s) => s.board !== null, "board");
+    expect(seen.board).toEqual(board);
 
     for (const client of clients.splice(0)) client.close();
     await server.close();
     server = await start();
     const c = await connect();
-    expect(c.shell.getState().projects[projectId]?.board).toEqual(board);
+    expect(c.shell.getState().board).toEqual(board);
   });
 });

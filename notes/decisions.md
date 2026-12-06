@@ -1082,3 +1082,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      size down to its minimum that still covers the cell (`addModuleAt` in
      `web/src/board/grid.ts`). With no room there the menu says so and stays open. It needs the
      `run` scope, like arranging; keyboard users have the palette's "Add a module to the board".
+
+190. **One board for every thread.** Decision 182 gave each project its own board. The board is
+     now global: every thread in every project shows the same layout, the way themes are shared.
+     - Command `board.set` (scope `run`) emits `board.changed`; the board is stored in a one-row
+       table `board` (migration 19) and sent in the shell snapshot. No row is the default board.
+     - Migration 19 starts the global board as the project board changed last, so a board the
+       user already arranged carries over.
+     - `project.setBoard` is gone. `project.boardChanged` and `projects.board` stay so stored
+       events and old databases still read, but nothing writes them.
+     - "Start from" layouts now confirm that every thread will show the new board.

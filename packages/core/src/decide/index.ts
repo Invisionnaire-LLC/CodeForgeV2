@@ -1,6 +1,7 @@
 import { accept, type DecidableCommand, type DecideContext, type Decision } from "../commands.ts";
 import type { ReadModel } from "../ports.ts";
 import { decideAskRespond } from "./ask.ts";
+import { decideBoardSet } from "./board.ts";
 import {
   decideCheckpointRecord,
   decideCheckpointRollback,
@@ -24,7 +25,6 @@ import {
   decideProjectCreate,
   decideProjectRelocate,
   decideProjectRemove,
-  decideProjectSetBoard,
   decideProjectSetDefaultInstance,
 } from "./project.ts";
 import {
@@ -104,8 +104,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideProjectRelocate(command.payload, read);
     case "project.setDefaultInstance":
       return decideProjectSetDefaultInstance(command.payload, read);
-    case "project.setBoard":
-      return decideProjectSetBoard(command.payload, read);
+    case "board.set":
+      return decideBoardSet(command.payload, read);
     case "project.create":
       return decideProjectCreate(command.payload, read, ctx);
     case "project.remove":
