@@ -1184,3 +1184,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - A drag moves the tile's element directly and only redraws the board when the preview
        changes, not on every pointer event. A resized board is not animated, and nothing is
        under `prefers-reduced-motion`.
+
+197. **The board is a black canvas with a dot grid.** Behind the tiles the board is black with
+     a fine grid of dots (22 px apart), always, and the tiles are cards on it; before, the dots
+     showed only while arranging and the tiles had no background of their own. Black is for dark
+     themes: in a light theme the canvas takes the page's colour (`light-dark()`, which follows
+     the theme's mode), since a black board under light cards would fight the theme. While
+     arranging, accent dots mark the snap grid's cells over the fine ones. It is not a theme
+     token: themes set the sixteen tokens they always have.

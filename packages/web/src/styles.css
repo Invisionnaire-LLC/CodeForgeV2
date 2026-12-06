@@ -1045,6 +1045,9 @@ h2 {
   display: flex;
   flex: 1;
   min-height: 0;
+  /* The board's canvas follows the card's rounded bottom corners. */
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  overflow: hidden;
 }
 .thread-main {
   display: flex;
@@ -2146,6 +2149,14 @@ h2 {
   gap: 6px;
   padding: 6px;
   position: relative;
+  /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
+     page's own colour in a light one. */
+  --board-canvas: light-dark(var(--bg), #000);
+  --board-dot: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  background-color: var(--board-canvas);
+  background-image: radial-gradient(var(--board-dot) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  background-position: 6px 6px;
 }
 .board-stacked {
   display: flex;
@@ -2162,6 +2173,7 @@ h2 {
   min-height: 0;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
+  background: var(--card);
   overflow: hidden;
   position: relative;
   transition: box-shadow 0.2s;
@@ -2241,9 +2253,14 @@ h2 {
 .actions-list-docked {
   padding: 4px;
 }
+/* While arranging, brighter dots mark the snap grid's cells over the canvas's fine ones. */
 .board-arranging {
-  background-image: radial-gradient(var(--card-border) 1.5px, transparent 1.5px);
-  background-size: calc((100% - 12px) / 12) calc((100% - 12px) / 12);
+  background-image:
+    radial-gradient(var(--accent) 1.5px, transparent 2px),
+    radial-gradient(var(--board-dot) 1px, transparent 1.5px);
+  background-size:
+    calc((100% - 12px) / 12) calc((100% - 12px) / 12),
+    22px 22px;
   background-position: 6px 6px;
   background-origin: border-box;
   user-select: none;
@@ -2251,7 +2268,6 @@ h2 {
 .board-arranging .board-tile {
   outline: 1px dashed var(--accent);
   outline-offset: -1px;
-  background: var(--card);
 }
 .board-arranging .board-tile:focus-visible {
   outline: 2px solid var(--accent);
