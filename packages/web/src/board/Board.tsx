@@ -20,14 +20,16 @@ import {
   readingOrder,
   removeModule,
   resizeTile,
+  type SnapZone,
   setActive,
   slideTarget,
   slideTile,
+  snapTile,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
-import { cellAt } from "./pointer.ts";
+import { cellAt, zoneAt } from "./pointer.ts";
 import { type Side, showBoard } from "./sides.ts";
 
 /** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
@@ -59,6 +61,10 @@ interface DragState {
   swap: string | null;
   /** Where the tile lands after crossing its neighbours, which shift back (decision 193). */
   slide: { x: number; y: number } | null;
+  /** The edge or corner the pointer is on, and whether the tile can dock there (decision 195). */
+  snap: { zone: SnapZone; fits: boolean } | null;
+  /** The zone the press began in: it does not snap until the pointer has left it once. */
+  home: SnapZone | null;
 }
 
 function useNarrow(element: React.RefObject<HTMLElement | null>, onChange: (n: boolean) => void) {
@@ -156,6 +162,10 @@ export function Board(props: {
     const rect = element.current?.getBoundingClientRect();
     return rect ? cellAt({ x: e.clientX, y: e.clientY }, rect) : { x: 0, y: 0 };
   };
+  const zone = (e: PointerEvent) => {
+    const rect = element.current?.getBoundingClientRect();
+    return rect ? zoneAt({ x: e.clientX, y: e.clientY }, rect) : null;
+  };
 
   const begin = (e: PointerEvent, next: Drag) => {
     if (e.button !== 0) return;
@@ -169,6 +179,8 @@ export function Board(props: {
       into: null,
       swap: null,
       slide: null,
+      snap: null,
+      home: next.mode === "move" ? zone(e) : null,
     });
   };
 
@@ -193,24 +205,35 @@ export function Board(props: {
     let into: string | null = null;
     let swap: string | null = null;
     let slide: DragState["slide"] = null;
+    let snap: DragState["snap"] = null;
+    let home = drag.home;
     if (d.mode === "move") {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
-      into = tile.modules.some((m) => m.kind === "chat") ? null : headUnder(e, tile.id);
       ghost = {
         x: Math.max(0, Math.min(BOARD_COLUMNS - tile.w, at.x - d.offset.x)),
         y: Math.max(0, Math.min(BOARD_ROWS - tile.h, at.y - d.offset.y)),
         w: tile.w,
         h: tile.h,
       };
-      // Dropped on one other tile, the two trade places; the ghost shows where it would land.
-      const blocked = !into && !fits(board, ghost, tile.id);
-      swap = blocked ? swapTarget(board, tile.id, ghost) : null;
-      const other = board.tiles.find((x) => x.id === swap);
-      if (other) ghost = { x: other.x, y: other.y, w: other.w, h: other.h };
-      // Covering several tiles, it crosses them instead and they shift into the space it left.
-      slide = blocked && !swap ? slideTarget(board, tile.id, ghost) : null;
-      if (slide) ghost = { ...ghost, ...slide };
+      // At the board's left or right edge the tile docks there: full height, or half in a corner.
+      const edge = zone(e);
+      if (edge !== home) home = null;
+      if (edge && edge !== home) {
+        const spot = snapTile(board, tile.id, edge)?.tiles.find((x) => x.id === tile.id);
+        snap = { zone: edge, fits: spot !== undefined };
+        if (spot) ghost = { x: spot.x, y: spot.y, w: spot.w, h: spot.h };
+      } else {
+        into = tile.modules.some((m) => m.kind === "chat") ? null : headUnder(e, tile.id);
+        // Dropped on one other tile, the two trade places; the ghost shows where it would land.
+        const blocked = !into && !fits(board, ghost, tile.id);
+        swap = blocked ? swapTarget(board, tile.id, ghost) : null;
+        const other = board.tiles.find((x) => x.id === swap);
+        if (other) ghost = { x: other.x, y: other.y, w: other.w, h: other.h };
+        // Covering several tiles, it crosses them instead and they shift into the space it left.
+        slide = blocked && !swap ? slideTarget(board, tile.id, ghost) : null;
+        if (slide) ghost = { ...ghost, ...slide };
+      }
     } else {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
@@ -221,7 +244,7 @@ export function Board(props: {
         h: Math.max(1, at.y - tile.y + 1),
       };
     }
-    setDrag({ ...drag, moved: true, ghost, into, swap, slide });
+    setDrag({ ...drag, moved: true, ghost, into, swap, slide, snap, home });
   };
 
   const placed = (b: BoardData, tileId: string) => {
@@ -235,11 +258,12 @@ export function Board(props: {
       element.current.releasePointerCapture(e.pointerId);
     }
     setDrag(null);
-    const { ghost, into, swap, slide } = drag;
+    const { ghost, into, swap, slide, snap } = drag;
     const d = drag.drag;
     if (!drag.moved || !ghost) return;
     if (d.mode === "move") {
-      if (into) apply(combine(board, d.tileId, into), () => t("board.joined"));
+      if (snap) apply(snapTile(board, d.tileId, snap.zone), (b) => placed(b, d.tileId));
+      else if (into) apply(combine(board, d.tileId, into), () => t("board.joined"));
       else if (swap) apply(swapTiles(board, d.tileId, swap), (b) => placed(b, d.tileId));
       else if (slide) apply(slideTile(board, d.tileId, slide), (b) => placed(b, d.tileId));
       else apply(moveTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
@@ -255,8 +279,16 @@ export function Board(props: {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     };
+    if (e.target !== e.currentTarget) return;
+    // Home and End dock the tile against the left or right edge, as a drag there does.
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const side = e.key === "Home" ? "left" : "right";
+      apply(snapTile(board, tile.id, side), (b) => placed(b, tile.id));
+      return;
+    }
     const step = steps[e.key];
-    if (!step || e.target !== e.currentTarget) return;
+    if (!step) return;
     e.preventDefault();
     const [dx, dy] = step;
     const to = { x: tile.x + dx, y: tile.y + dy };
@@ -274,11 +306,12 @@ export function Board(props: {
   const ghost = drag?.moved ? drag.ghost : null;
   let ghostOk = false;
   if (ghost && drag) {
-    ghostOk =
-      drag.into !== null ||
-      drag.swap !== null ||
-      drag.slide !== null ||
-      fits(board, ghost, drag.drag.tileId);
+    ghostOk = drag.snap
+      ? drag.snap.fits
+      : drag.into !== null ||
+        drag.swap !== null ||
+        drag.slide !== null ||
+        fits(board, ghost, drag.drag.tileId);
   }
   const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
   const addHere = (kind: ModuleKind) => {

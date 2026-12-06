@@ -1142,3 +1142,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        still opens it. Bottom is new: `panel.bottom`, Mod+J.
      - Going to a module on a hidden side (the terminal shortcut, a diff link, a preview an agent
        opened) shows that side again. Arrange mode shows the whole board and turns the buttons off.
+
+195. **A tile dragged to the left or right edge snaps there, like a window.** In arrange mode a
+     strip along the board's left and right edges (half a column wide, 24 to 64 px) is a snap
+     zone (`zoneAt` in `web/src/board/pointer.ts`): its middle half docks the tile against that
+     edge at full height, and its top and bottom quarters dock it in that corner at half height
+     (`snapTile` in `web/src/board/grid.ts`). The ghost shows where it will land.
+     - The tile keeps its width, up to half the board, and takes a narrower one, down to its
+       minimum, when only that fits.
+     - Room is made in this order: an empty spot is taken as it is; in a corner, tiles that sit
+       within the tile's columns keep the other half of the height, so two tiles share a side;
+       otherwise the rest of the board gives up that many columns, each time the column whose
+       tiles have the most width to spare. An empty column goes first, so a full-height column
+       moved across the board leaves every other tile its size.
+     - A corner leaves the other half of its strip empty, for a second tile to dock there;
+       nothing grows into the tile's columns. Elsewhere the tiles that stay grow into the cells
+       the tile left.
+     - The zone a drag starts in does not snap until the pointer has left it once, so a small
+       drag of a tile already at the edge does not resize it.
+     - Order of a drop: snap (at an edge), join as tabs (on a header), plain move, swap, slide
+       (decision 193), else refused. Home and End dock the focused tile left or right from the
+       keyboard; Shift and the arrow keys then make it half height. There is no top or bottom
+       zone: the request was for sides and corners.

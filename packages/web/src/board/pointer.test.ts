@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellAt } from "./pointer.ts";
+import { cellAt, zoneAt } from "./pointer.ts";
 
 const rect = { left: 100, top: 50, width: 1200, height: 600 };
 
@@ -15,5 +15,28 @@ describe("cellAt", () => {
 
   it("finds the cell under the middle of the board", () => {
     expect(cellAt({ x: 700, y: 350 }, rect)).toEqual({ x: 6, y: 6 });
+  });
+});
+
+describe("zoneAt", () => {
+  it("snaps along the left and right edges: full height in the middle, corners at the ends", () => {
+    // The board is 1200 px wide, so the strip is half a column: 50 px.
+    expect(zoneAt({ x: 120, y: 350 }, rect)).toBe("left");
+    expect(zoneAt({ x: 1280, y: 350 }, rect)).toBe("right");
+    expect(zoneAt({ x: 120, y: 60 }, rect)).toBe("top-left");
+    expect(zoneAt({ x: 120, y: 640 }, rect)).toBe("bottom-left");
+    expect(zoneAt({ x: 1280, y: 60 }, rect)).toBe("top-right");
+    expect(zoneAt({ x: 1280, y: 640 }, rect)).toBe("bottom-right");
+  });
+
+  it("does not snap away from those edges, and keeps the strip between 24 and 64 px", () => {
+    expect(zoneAt({ x: 160, y: 350 }, rect)).toBeNull();
+    expect(zoneAt({ x: 700, y: 55 }, rect)).toBeNull();
+    const narrow = { left: 0, top: 0, width: 240, height: 600 };
+    expect(zoneAt({ x: 20, y: 300 }, narrow)).toBe("left");
+    expect(zoneAt({ x: 30, y: 300 }, narrow)).toBeNull();
+    const wide = { left: 0, top: 0, width: 3600, height: 600 };
+    expect(zoneAt({ x: 60, y: 300 }, wide)).toBe("left");
+    expect(zoneAt({ x: 70, y: 300 }, wide)).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   boardOf,
   combine,
   firstFree,
+  fits,
   moveTile,
   readingOrder,
   removeModule,
@@ -13,6 +14,7 @@ import {
   setActive,
   slideTarget,
   slideTile,
+  snapTile,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
@@ -169,6 +171,92 @@ describe("board grid", () => {
     // On the Columns layout the taller chat stands in the way of the projects list.
     const list = tileOf(PRESETS.columns, "projects")?.id ?? "";
     expect(slideTarget(PRESETS.columns, list, { x: 4, y: 0 })).toBeNull();
+  });
+
+  it("snaps a tile to a side at full height and to a corner at half", () => {
+    const at = (board: Board | null, kind: string) => {
+      const tile = tileOf(board, kind);
+      return tile ? [tile.x, tile.y, tile.w, tile.h] : null;
+    };
+    const projects = tileOf(DEFAULT_BOARD, "projects")?.id ?? "";
+    const terminal = tileOf(DEFAULT_BOARD, "terminal")?.id ?? "";
+
+    // Where it already is: nothing changes.
+    expect(snapTile(DEFAULT_BOARD, projects, "left")).toEqual(DEFAULT_BOARD);
+
+    // To the other side: the rest gives up the columns the tile left, so sizes stay.
+    const right = snapTile(DEFAULT_BOARD, projects, "right");
+    expect(at(right, "projects")).toEqual([9, 0, 3, 12]);
+    expect(at(right, "chat")).toEqual([0, 0, 5, 8]);
+    expect(at(right, "changes")).toEqual([5, 0, 4, 8]);
+    expect(at(right, "terminal")).toEqual([0, 8, 9, 4]);
+
+    // A corner on its own side: half the height, and the other half is left empty for a tile.
+    const corner = snapTile(DEFAULT_BOARD, projects, "bottom-left");
+    expect(at(corner, "projects")).toEqual([0, 6, 3, 6]);
+    expect(at(corner, "chat")).toEqual([3, 0, 5, 8]);
+    if (!corner) throw new Error("expected a board");
+    expect(fits(corner, { x: 0, y: 0, w: 3, h: 6 })).toBe(true);
+    // The same for the top corner: the terminal beside it does not creep into the free half.
+    const upper = snapTile(DEFAULT_BOARD, projects, "top-left");
+    expect(at(upper, "projects")).toEqual([0, 0, 3, 6]);
+    expect(at(upper, "terminal")).toEqual([3, 8, 9, 4]);
+    expect(upper && fits(upper, { x: 0, y: 6, w: 3, h: 6 })).toBe(true);
+
+    // A second tile dropped in that empty corner takes its width, and the rest grows into the
+    // space it left.
+    const both = snapTile(corner, terminal, "top-left");
+    expect(at(both, "terminal")).toEqual([0, 0, 3, 6]);
+    expect(at(both, "chat")).toEqual([3, 0, 5, 12]);
+    expect(at(both, "changes")).toEqual([8, 0, 4, 12]);
+
+    // A corner of a column that is taken: the tile there keeps the other half.
+    const shared = snapTile(DEFAULT_BOARD, terminal, "bottom-left");
+    expect(at(shared, "terminal")).toEqual([0, 6, 3, 6]);
+    expect(at(shared, "projects")).toEqual([0, 0, 3, 6]);
+    expect(at(shared, "chat")).toEqual([3, 0, 5, 12]);
+
+    // A corner across the board: the rest shifts over and the strip's other half stays empty.
+    const across = snapTile(DEFAULT_BOARD, projects, "top-right");
+    expect(at(across, "projects")).toEqual([9, 0, 3, 6]);
+    expect(at(across, "terminal")).toEqual([0, 8, 9, 4]);
+    if (!across) throw new Error("expected a board");
+    expect(fits(across, { x: 9, y: 6, w: 3, h: 6 })).toBe(true);
+
+    // A side with no column to spare: the others narrow to their smallest and the tile takes
+    // the width that leaves.
+    const column = snapTile(DEFAULT_BOARD, terminal, "right");
+    expect(at(column, "terminal")).toEqual([9, 0, 3, 12]);
+    expect(at(column, "projects")).toEqual([0, 0, 2, 12]);
+    expect(at(column, "chat")).toEqual([2, 0, 4, 12]);
+    expect(at(column, "changes")).toEqual([6, 0, 3, 12]);
+
+    // Every result follows the board rules; with no room at all the snap is refused.
+    for (const board of [right, corner, both, shared, across, column]) {
+      expect(board && boardProblem(board)).toBeNull();
+    }
+    const one = (id: string, kind: string, x: number, y: number, w: number, h: number) => ({
+      id,
+      x,
+      y,
+      w,
+      h,
+      modules: [{ id: `m_${id}`, kind }],
+      active: 0,
+    });
+    // The chat and the changes tile are at their narrowest and the files tile can spare two
+    // columns, one short of the three a preview needs.
+    const tight: Board = {
+      version: 1,
+      tiles: [
+        one("a", "chat", 0, 0, 4, 12),
+        one("b", "changes", 4, 0, 3, 12),
+        one("c", "preview", 7, 0, 5, 6),
+        one("d", "files", 7, 6, 5, 6),
+      ],
+    };
+    expect(boardProblem(tight)).toBeNull();
+    expect(snapTile(tight, "c", "left")).toBeNull();
   });
 
   it("switches the tab a tile shows", () => {

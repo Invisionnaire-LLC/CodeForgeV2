@@ -257,6 +257,198 @@ export function slideTarget(board: Board, tileId: string, toward: Cell): Cell | 
   return best;
 }
 
+const cellsIn = (rect: Rect, visit: (cell: number) => void) => {
+  for (let y = rect.y; y < rect.y + rect.h; y++) {
+    for (let x = rect.x; x < rect.x + rect.w; x++) visit(y * BOARD_COLUMNS + x);
+  }
+};
+
+/** The board's cells row by row, true where one of `rects` covers them. */
+export function cellsOf(rects: readonly Rect[]): boolean[] {
+  const cells: boolean[] = new Array(BOARD_COLUMNS * BOARD_ROWS).fill(false);
+  for (const rect of rects) {
+    cellsIn(rect, (cell) => {
+      cells[cell] = true;
+    });
+  }
+  return cells;
+}
+
+/**
+ * Grows tiles into the `open` cells and nowhere else: a row or column at a time, in turns, so
+ * neighbours share the space, the chat first. Changes the tiles and `open` in place.
+ */
+export function growInto(tiles: BoardTile[], open: boolean[]): void {
+  const claim = (rect: Rect): boolean => {
+    if (rect.x < 0 || rect.y < 0) return false;
+    if (rect.x + rect.w > BOARD_COLUMNS || rect.y + rect.h > BOARD_ROWS) return false;
+    let free = true;
+    cellsIn(rect, (cell) => {
+      if (!open[cell]) free = false;
+    });
+    if (!free) return false;
+    cellsIn(rect, (cell) => {
+      open[cell] = false;
+    });
+    return true;
+  };
+  const turns = [...tiles].sort((a, b) => Number(holdsChat(b)) - Number(holdsChat(a)));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const tile of turns) {
+      if (claim({ x: tile.x - 1, y: tile.y, w: 1, h: tile.h })) {
+        tile.x -= 1;
+        tile.w += 1;
+        grew = true;
+      }
+      if (claim({ x: tile.x + tile.w, y: tile.y, w: 1, h: tile.h })) {
+        tile.w += 1;
+        grew = true;
+      }
+      if (claim({ x: tile.x, y: tile.y - 1, w: tile.w, h: 1 })) {
+        tile.y -= 1;
+        tile.h += 1;
+        grew = true;
+      }
+      if (claim({ x: tile.x, y: tile.y + tile.h, w: tile.w, h: 1 })) {
+        tile.h += 1;
+        grew = true;
+      }
+    }
+  }
+}
+
+/** Where a dragged tile snaps to (decision 195): a side at full height, or a corner at half. */
+export type SnapZone = "left" | "right" | "top-left" | "bottom-left" | "top-right" | "bottom-right";
+
+/**
+ * The tile docked against the left or right edge, full height, or in a corner at half height
+ * (decision 195). It keeps its width, up to half the board, and takes a narrower one when only
+ * that fits. Room is made in this order:
+ * - the spot is empty: the tile drops in;
+ * - a corner whose tiles sit within the tile's columns: they keep the other half of the height;
+ * - otherwise the rest of the board gives up that many columns (`squeezed`) and the tile takes
+ *   the strip, leaving its other half empty when it docks in a corner.
+ * The tiles that stay grow into the cells the tile left. Null when nothing makes room.
+ */
+export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | null {
+  const tile = tileById(board, tileId);
+  if (!tile) return null;
+  const corner = zone.includes("-");
+  const h = corner ? BOARD_ROWS / 2 : BOARD_ROWS;
+  const y = zone.startsWith("bottom") ? BOARD_ROWS - h : 0;
+  const atRight = zone.endsWith("right");
+  const min = tileMinimum(tile);
+  if (h < min.h) return null;
+  const widest = Math.max(min.w, Math.min(tile.w, BOARD_COLUMNS / 2));
+  const others = board.tiles.filter((other) => other.id !== tileId);
+  const spot = (w: number): Rect => ({ x: atRight ? BOARD_COLUMNS - w : 0, y, w, h });
+  /** The board with the tile at `at` and the rest grown into what it left. */
+  const settle = (rest: BoardTile[], at: Rect, vacated: boolean[]): Board | null => {
+    // Nothing grows into the tile's columns: a corner keeps its other half whole, for a tile to
+    // dock there.
+    cellsIn({ x: at.x, y: 0, w: at.w, h: BOARD_ROWS }, (cell) => {
+      vacated[cell] = false;
+    });
+    growInto(rest, vacated);
+    const placed = new Map(rest.map((other) => [other.id, other]));
+    placed.set(tile.id, { ...tile, ...at });
+    // Tiles keep their order, so the tile itself is still where it was in the list.
+    return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+  };
+
+  const dropIn = (at: Rect): Board | null => {
+    if (others.some((other) => overlaps(other, at))) return null;
+    return settle(
+      others.map((other) => ({ ...other })),
+      at,
+      cellsOf([tile]),
+    );
+  };
+  const share = (at: Rect): Board | null => {
+    if (!corner) return null;
+    const rest: BoardTile[] = [];
+    for (const other of others) {
+      if (!overlaps(other, at)) {
+        rest.push({ ...other });
+        continue;
+      }
+      if (other.x < at.x || other.x + other.w > at.x + at.w) return null;
+      // It keeps the rows on the far side of the corner.
+      const top = at.y === 0 ? at.h : other.y;
+      const bottom = at.y === 0 ? other.y + other.h : at.y;
+      if (bottom - top < tileMinimum(other).h) return null;
+      rest.push({ ...other, y: top, h: bottom - top });
+    }
+    return settle(rest, at, cellsOf([tile]));
+  };
+  const squeeze = (at: Rect): Board | null => {
+    const made = squeezed(others, cellsOf([tile]), at.w, atRight);
+    return made ? settle(made.tiles, at, made.open) : null;
+  };
+
+  for (const place of [dropIn, share, squeeze]) {
+    for (let w = widest; w >= min.w; w--) {
+      const next = place(spot(w));
+      if (next) return next;
+    }
+  }
+  return null;
+}
+
+/**
+ * The tiles with `count` columns taken out of the board and an empty strip that wide put back at
+ * the left or right edge. Each column taken is the one whose tiles have the most width to spare
+ * over their minimum, so an empty column goes first: a full-height column that moves across the
+ * board leaves the others their sizes. `open` cells move with their columns. Null when the tiles
+ * cannot spare that many.
+ */
+function squeezed(
+  from: readonly BoardTile[],
+  open: readonly boolean[],
+  count: number,
+  atRight: boolean,
+): { tiles: BoardTile[]; open: boolean[] } | null {
+  const tiles = from.map((tile) => ({ ...tile }));
+  // The open cells as columns, so a column can be taken out.
+  const columns = Array.from({ length: BOARD_COLUMNS }, (_, x) =>
+    Array.from({ length: BOARD_ROWS }, (_, y) => open[y * BOARD_COLUMNS + x] === true),
+  );
+  for (let taken = 0; taken < count; taken++) {
+    let best = -1;
+    let most = 0;
+    for (let column = 0; column < columns.length; column++) {
+      let spare = Number.POSITIVE_INFINITY;
+      for (const tile of tiles) {
+        if (tile.x <= column && column < tile.x + tile.w) {
+          spare = Math.min(spare, tile.w - tileMinimum(tile).w);
+        }
+      }
+      if (spare > most) {
+        best = column;
+        most = spare;
+      }
+    }
+    if (best < 0) return null;
+    for (const tile of tiles) {
+      if (tile.x > best) tile.x -= 1;
+      else if (best < tile.x + tile.w) tile.w -= 1;
+    }
+    columns.splice(best, 1);
+  }
+  const strip = Array.from({ length: count }, () => new Array<boolean>(BOARD_ROWS).fill(false));
+  const all = atRight ? [...columns, ...strip] : [...strip, ...columns];
+  if (!atRight) for (const tile of tiles) tile.x += count;
+  const cells: boolean[] = new Array(BOARD_COLUMNS * BOARD_ROWS).fill(false);
+  all.forEach((column, x) => {
+    column.forEach((isOpen, y) => {
+      cells[y * BOARD_COLUMNS + x] = isOpen;
+    });
+  });
+  return { tiles, open: cells };
+}
+
 export function setActive(board: Board, tileId: string, index: number): Board {
   const tile = tileById(board, tileId);
   if (!tile) return board;

@@ -798,7 +798,8 @@ export const en = {
   "board.handle": "Move {name}",
   "board.resize": "Resize {name}",
   "board.remove": "Remove {name} from the board",
-  "board.keysHint": "Arrow keys move this tile; Shift and arrow keys resize it.",
+  "board.keysHint":
+    "Arrow keys move this tile; Shift and arrow keys resize it; Home and End dock it left or right.",
   "action.arrangeBoard": "Arrange the board",
   "action.addModule": "Add a module to the board",
   "action.boardTiles": "Board layout: tiles",
