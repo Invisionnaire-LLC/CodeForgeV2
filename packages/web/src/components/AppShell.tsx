@@ -118,6 +118,11 @@ export function AppShell() {
   const themesLoaded = useShell((s) => s.loaded);
   useApplyTheme(themes, themesLoaded);
   const status = useConnection((s) => s.status);
+  // The connection's state on the page itself, for the desktop app's smoke test: a live
+  // connection shows no badge to read (decisions 184, 201).
+  useEffect(() => {
+    document.documentElement.dataset.connection = status;
+  }, [status]);
   const me = useFetchWhoAmI();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Pairing happens before this browser can connect at all.

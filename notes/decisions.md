@@ -1235,3 +1235,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        30 s limit the other tests that run real git have.
      - The packaged app's `--smoke` test on all three systems, "the window never connected",
        since commit `b158e44` (the projects list as a board module). Not looked into yet.
+       (Decision 201 finds and fixes it.)
+
+201. **The smoke test reads the connection from the page, not from its text.** The desktop
+     app's `--smoke` run opens the window and waited until the page showed the word "Connected"
+     (decision 103). Decision 184 took that badge away: a live connection shows nothing. So the
+     window connected and the test never saw it, on every system. The app itself was fine.
+     - The web client now puts the connection's state on the root element
+       (`data-connection`, set in `AppShell`), and the smoke test waits for `live`. A failure
+       names the state it last saw.
+     - It first showed in CI at `b158e44` only because pushes close together cancel each
+       other's runs; the badge went in `ae824bb`.
+     - Text on a page is copy, and copy changes: a test outside the web package should not
+       depend on it.

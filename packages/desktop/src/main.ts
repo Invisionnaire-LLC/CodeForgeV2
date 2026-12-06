@@ -154,21 +154,26 @@ function makeSupervisor() {
   });
 }
 
-/** The window side of the smoke: the renderer signs in through the preload bridge and connects. */
+/**
+ * The window side of the smoke: the renderer signs in through the preload bridge and connects.
+ * The page reports its connection on the root element (`data-connection`, set by the web client's
+ * AppShell), since a live connection shows no text to look for (decision 201).
+ */
 async function smokeWindow(ready: ServerReady): Promise<void> {
   createWindow();
   const win = window;
   if (!win) throw new Error("no window");
   await win.loadURL(ready.url);
   const deadline = Date.now() + 20_000;
+  let state = "";
   while (Date.now() < deadline) {
-    const text = String(
-      await win.webContents.executeJavaScript("document.body ? document.body.innerText : ''"),
+    state = String(
+      await win.webContents.executeJavaScript("document.documentElement.dataset.connection ?? ''"),
     );
-    if (text.includes("Connected")) return;
+    if (state === "live") return;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error("the window never connected");
+  throw new Error(`the window never connected (connection: ${state || "not reported"})`);
 }
 
 async function finishSmoke(ready: ServerReady) {
