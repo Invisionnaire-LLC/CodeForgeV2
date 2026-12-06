@@ -111,10 +111,13 @@ describe("generic ACP agents (M8)", () => {
       terminal: { id: string } | null;
     };
     // POSIX shells take the variables inline; on Windows they go in the terminal's environment.
+    // A path with a space in it (Node under "Program Files") arrives quoted for the shell.
+    const quote = process.platform === "win32" ? '"' : "'";
+    const word = (text: string) => (/\s/.test(text) ? `${quote}${text}${quote}` : text);
     expect(setup.command).toBe(
       process.platform === "win32"
-        ? `${process.execPath} ${AGENT} --login`
-        : `FAKE_LOGIN=1 ${process.execPath} ${AGENT} --login`,
+        ? `${word(process.execPath)} ${word(AGENT)} --login`
+        : `FAKE_LOGIN=1 ${word(process.execPath)} ${word(AGENT)} --login`,
     );
     expect(setup.command).not.toContain("PATH");
     if (setup.terminal) await client.call("terminal.kill", { terminalId: setup.terminal.id });
