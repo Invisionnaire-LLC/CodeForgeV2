@@ -50,6 +50,8 @@ The package layout and commands are in `README.md`.
 - Windows, macOS (arm64) and Linux (x64) packages build, pass their budgets and the `--smoke` test
   (decisions 124–127). On a fresh Mac, Electron's binary may not download during `pnpm install`:
   run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron`.
-- Open: code signing, notarization and auto-update; app icons; theme install from GitHub (needs a
-  sandboxed JS engine); `pendingBackgroundWork` and wake runs; hand walks of S31, S35, S40 and S50
-  (set aside by the user for now).
+- macOS builds can be signed and notarized: `pnpm --filter @codeforge/desktop dist:mac:signed`
+  (Invisionnaire LLC Developer ID; the App Store Connect key from `~/.appstoreconnect/asc-account.env`).
+  Plain `dist:mac` and CI stay unsigned. The app icon is in `packages/desktop/resources/`.
+- Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
+  and wake runs, hand walks of S31, S35, S40 and S50.

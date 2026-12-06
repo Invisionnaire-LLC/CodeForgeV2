@@ -968,3 +968,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        output; three commands folded into "Ran 3 commands" and opened to three rows; a failing
        command showed its red dot. The timeline's bottom edge meets the settings row.
      - The macOS package builds within budget and passes the smoke test.
+179. **App icon.**
+     - The icon is the user's own CodeForge "C", taken from the earlier CodeForge project
+       (`assets/prod`, whose files still carry the old fork's names). Its `logo.svg` is the
+       old fork's "T3" mark and is not used.
+     - `packages/desktop/resources/` holds `icon.icns` (built with `iconutil` from the 1024px
+       image), `icon.ico` and `icon.png`; electron-builder picks them up as build resources for
+       macOS, Windows and Linux. The web app gets the same icon as its favicon and Apple touch
+       icon (`packages/web/public/`).
+180. **Signed and notarized macOS builds.**
+     - `dist:mac:signed` signs with the "Developer ID Application: Invisionnaire LLC" certificate
+       in the login keychain, turns on the hardened runtime and notarizes with an App Store
+       Connect API key, so the app opens on other Macs without a warning.
+     - Credentials never enter the repo: the key comes from `APPLE_API_KEY`, `APPLE_API_KEY_ID`
+       and `APPLE_API_ISSUER`, or else from `~/.appstoreconnect/asc-account.env`. The identity
+       can be changed with `CODEFORGE_MAC_IDENTITY`.
+     - Entitlements are the two V8 needs under the hardened runtime (JIT and unsigned executable
+       memory). The terminal's native `pty.node` and `spawn-helper` are signed with the app.
+     - Plain `dist:mac`, and CI, stay unsigned (`identity: null`): CI has no certificate, and
+       signing on CI would need the certificate and key as repository secrets.
+     - Auto-update is still open (`TODO.md`).
+181. **Checked.**
+     - A signed build notarized on the first try. `codesign --verify --deep --strict` passes,
+       Gatekeeper (`spctl`) accepts it as "Notarized Developer ID" from Invisionnaire LLC, and the
+       ticket is stapled. `pty.node` and `spawn-helper` carry the hardened-runtime signature.
+     - The signed app passes the smoke test (project, run, terminal, clean quit).
+     - Signing adds code-signature files: the package holds 85 files against a budget of 90
+       (72 unsigned).

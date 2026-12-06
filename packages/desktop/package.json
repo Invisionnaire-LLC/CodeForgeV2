@@ -11,6 +11,7 @@
     "start": "node scripts/build.ts && electron .",
     "dist": "node scripts/build.ts --release && electron-builder --win --x64 && node scripts/budget.ts",
     "dist:mac": "node scripts/build.ts --release && electron-builder --mac --arm64 && node scripts/budget.ts",
+    "dist:mac:signed": "node scripts/dist-mac-signed.ts",
     "dist:linux": "node scripts/build.ts --release && electron-builder --linux --x64 && node scripts/budget.ts",
     "smoke": "node scripts/smoke.ts"
   },
@@ -81,7 +82,9 @@
       ],
       "category": "public.app-category.developer-tools",
       "identity": null,
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist"
     },
     "linux": {
       "target": [
