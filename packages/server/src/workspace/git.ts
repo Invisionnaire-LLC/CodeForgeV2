@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
 import type { ErrorCode } from "@codeforge/contracts";
 
 /** A failed git call, with a stable code and git's own message for the log. */
@@ -101,11 +102,7 @@ export function git(args: readonly string[], options: GitCallOptions): Promise<G
     });
     child.on("error", (error: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(
-        error.code === "ENOENT"
-          ? new GitError("git_unavailable", "Git is not installed or not on the PATH.")
-          : new GitError("git_failed", error.message),
-      );
+      reject(spawnFailure(error, options.cwd));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -143,6 +140,26 @@ export function git(args: readonly string[], options: GitCallOptions): Promise<G
     if (options.input !== undefined) child.stdin.end(options.input);
     else child.stdin.end();
   });
+}
+
+/**
+ * Why git did not start. A missing working folder fails the spawn with ENOENT, the same code as
+ * a missing git, so the folder is checked before git is blamed.
+ */
+function spawnFailure(error: NodeJS.ErrnoException, cwd: string): GitError {
+  if (error.code !== "ENOENT") return new GitError("git_failed", error.message);
+  if (!isFolder(cwd)) {
+    return new GitError("workspace_missing", `The project folder is missing: ${cwd}`);
+  }
+  return new GitError("git_unavailable", "Git is not installed or not on the PATH.");
+}
+
+function isFolder(dir: string): boolean {
+  try {
+    return statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 function classify(stderr: string): ErrorCode {

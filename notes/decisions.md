@@ -1103,3 +1103,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        double-clicking empty space, or pick a starting layout.
      - On a full board a new module joins a tile as a tab; that tile is never the chat or the
        projects list, so the list stays a column of its own.
+
+192. **A project folder that is gone is not reported as missing git.** Starting git in a folder
+     that no longer exists fails with `ENOENT`, the same code as a missing git, so the Changes
+     panel said "Git is not installed" for a project whose folder had been deleted. `git()` in
+     `server/src/workspace/git.ts` now checks the folder when the spawn fails with `ENOENT`: a
+     missing folder (or a file in its place) is `workspace_missing` ("The project folder is
+     missing"), the code runs already use for it; `git_unavailable` is left for a git that really
+     is not on the PATH. No new error code or text.
