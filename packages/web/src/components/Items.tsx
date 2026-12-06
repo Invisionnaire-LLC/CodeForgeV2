@@ -58,33 +58,94 @@ function Reasoning(props: { store: Store; item: ItemView }) {
   );
 }
 
+/**
+ * A command the agent ran, as one quiet line: what it was for (or the command itself), opening on
+ * click to the full command and its output. A running command starts open so it can be watched.
+ */
 function CommandItem(props: { item: ItemView }) {
-  const p = props.item.payload as Payload;
+  const { item } = props;
+  const p = item.payload as Payload;
   const output = str(p.output);
-  const [open, setOpen] = useState(false);
+  const command = str(p.command);
+  const description = str(p.description);
   const exitCode = num(p.exitCode);
+  const running = item.status === "running";
+  const failed = item.status === "failed" || (exitCode !== null && exitCode !== 0);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? running;
   return (
-    <div className={`tool-card command status-${props.item.status}`}>
-      <div className="tool-head">
-        <span className="tool-label">{t("item.command")}</span>
-        <code className="command-line">$ {str(p.command)}</code>
-        <StatusBadge item={props.item} />
-        {exitCode !== null && exitCode !== 0 && (
-          <span className="chip chip-danger">exit {exitCode}</span>
+    <div className={`work-row status-${item.status}`}>
+      <button
+        type="button"
+        className="work-head"
+        aria-expanded={open}
+        onClick={() => setChoice(!open)}
+      >
+        <span className="work-chevron" aria-hidden="true" />
+        {description ? (
+          <span className="work-label">{description}</span>
+        ) : (
+          <code className="work-label work-command">{command}</code>
         )}
-      </div>
-      {str(p.description) && <p className="tool-note muted small">{str(p.description)}</p>}
-      {output ? (
-        <>
-          <button type="button" className="link-button small" onClick={() => setOpen(!open)}>
-            {open ? t("item.hideOutput") : t("item.showOutput")}
-          </button>
-          {open && <pre className="tool-output">{output}</pre>}
-        </>
-      ) : (
-        props.item.status !== "running" && (
-          <p className="tool-note muted small">{t("item.noOutput")}</p>
-        )
+        {running && <span className="chip">{t("item.commandRunning")}</span>}
+        {item.status === "stopped" && <span className="chip">{t("run.interrupted")}</span>}
+        {failed && (
+          <span className="work-failed" title={t("item.failed")}>
+            <span className="visually-hidden">{t("item.failed")}</span>
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="work-detail">
+          <code className="command-line">$ {command}</code>
+          {output ? (
+            <pre className="tool-output">{output}</pre>
+          ) : (
+            !running && <p className="tool-note muted small">{t("item.noOutput")}</p>
+          )}
+          {exitCode !== null && exitCode !== 0 && (
+            <span className="chip chip-danger">exit {exitCode}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Commands run back to back fold into one line ("Ran 5 commands"), opening to their rows (and
+ * the reasoning between them). While one of them runs the group stays open, in view.
+ */
+export function CommandGroup(props: { store: Store; items: ItemView[] }) {
+  const commands = props.items.filter((i) => i.kind === "command");
+  const running = commands.some((i) => i.status === "running");
+  const failed = commands.some(
+    (i) => i.status === "failed" || (num((i.payload as Payload).exitCode) ?? 0) !== 0,
+  );
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? running;
+  return (
+    <div className="work-group">
+      <button
+        type="button"
+        className="work-head"
+        aria-expanded={open}
+        onClick={() => setChoice(!open)}
+      >
+        <span className="work-chevron" aria-hidden="true" />
+        <span className="work-label">{t("item.ranCommands", { count: commands.length })}</span>
+        {failed && (
+          <span className="work-failed" title={t("item.failed")}>
+            <span className="visually-hidden">{t("item.failed")}</span>
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="work-children">
+          {props.items.map((item) => (
+            <ItemBlock key={item.id} store={props.store} item={item} />
+          ))}
+        </div>
       )}
     </div>
   );

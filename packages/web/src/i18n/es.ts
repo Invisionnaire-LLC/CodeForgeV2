@@ -72,7 +72,7 @@ export const es: Record<MessageKey, string> = {
 
   "item.unknown": "{kind}",
   "item.stopped": "Se detuvo antes de terminar.",
-  "item.command": "Comando",
+  "item.ranCommands": "{count, plural, one {Ejecutó # comando} other {Ejecutó # comandos}}",
   "item.commandRunning": "Ejecutando…",
   "item.noOutput": "Sin salida",
   "item.fileChange": "Archivos editados",

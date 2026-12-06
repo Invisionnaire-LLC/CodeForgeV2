@@ -31,7 +31,7 @@ import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
-import { ItemBlock } from "./Items.tsx";
+import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ContextMeter, ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -255,6 +255,39 @@ type Entry =
   | { type: "ask"; at: number; ask: AskView }
   | { type: "steer"; at: number; message: MessageView };
 
+/** What a run shows: its entries, with commands run back to back folded into one group. */
+type Shown = Entry | { type: "commands"; at: number; items: ItemView[] };
+
+/**
+ * Commands that follow each other fold into a group; the agent's reasoning between them goes in
+ * the group too, while its text, asks and anything else end it. A lone command stays a row.
+ */
+function foldCommands(entries: Entry[]): Shown[] {
+  const shown: Shown[] = [];
+  let work: ItemView[] = [];
+  const flush = () => {
+    const commands = work.filter((item) => item.kind === "command").length;
+    const first = work[0];
+    if (commands > 1 && first) {
+      shown.push({ type: "commands", at: first.sequence, items: work });
+    } else {
+      for (const item of work) shown.push({ type: "item", at: item.sequence, item });
+    }
+    work = [];
+  };
+  for (const entry of entries) {
+    const kind = entry.type === "item" ? entry.item.kind : null;
+    if (entry.type === "item" && (kind === "command" || kind === "reasoning-summary")) {
+      work.push(entry.item);
+    } else {
+      flush();
+      shown.push(entry);
+    }
+  }
+  flush();
+  return shown;
+}
+
 const RunBlock = memo(function RunBlock(props: {
   store: Store;
   run: RunView;
@@ -270,8 +303,14 @@ const RunBlock = memo(function RunBlock(props: {
       )}
       {props.userText !== null && <div className="bubble bubble-user">{props.userText}</div>}
       <MessageAttachments attachments={props.userAttachments} />
-      {props.entries.map((entry) =>
-        entry.type === "item" ? (
+      {foldCommands(props.entries).map((entry) =>
+        entry.type === "commands" ? (
+          <CommandGroup
+            key={`group-${entry.items[0]?.id}`}
+            store={props.store}
+            items={entry.items}
+          />
+        ) : entry.type === "item" ? (
           <ItemBlock key={entry.item.id} store={props.store} item={entry.item} />
         ) : entry.type === "ask" ? (
           <AskCard key={entry.ask.id} ask={entry.ask} />

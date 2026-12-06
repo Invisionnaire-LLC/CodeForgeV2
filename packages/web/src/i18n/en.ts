@@ -67,7 +67,7 @@ export const en = {
 
   "item.unknown": "{kind}",
   "item.stopped": "Stopped before it finished.",
-  "item.command": "Command",
+  "item.ranCommands": "{count, plural, one {Ran # command} other {Ran # commands}}",
   "item.commandRunning": "Running…",
   "item.noOutput": "No output",
   "item.fileChange": "Edited files",

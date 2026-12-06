@@ -950,3 +950,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        sheet and cancelled cleanly.
      - `server/src/services/folders.test.ts` covers folders only, sorting, hidden folders,
        links to folders, the Git flag, the top of a drive and the error cases.
+177. **Commands as compact rows.**
+     - A command the agent ran is one quiet line: what it was for (the agent's description),
+       or the command itself when there is none. Clicking it shows the full command, its output
+       and a non-zero exit code. A failed command keeps a small red dot.
+     - Commands run back to back fold into one line, "Ran 5 commands", which opens to their rows.
+       The agent's reasoning between them goes in the group; its text, asks, notices and other
+       items end it. A lone command stays a single row.
+     - A running command, and a group holding one, start open so the work in progress is in
+       view; the user's own open or close choice then sticks.
+     - Approval requests are separate ask cards and keep showing in full.
+     - The answer running behind the composer in the user's screenshot was the answer still
+       streaming (it stopped mid-word next to "Running"); the timeline ends where the composer
+       begins, so nothing was hidden.
+178. **Checked.**
+     - In the browser with a live agent: one command showed as one line and opened to its
+       output; three commands folded into "Ran 3 commands" and opened to three rows; a failing
+       command showed its red dot. The timeline's bottom edge meets the settings row.
+     - The macOS package builds within budget and passes the smoke test.
