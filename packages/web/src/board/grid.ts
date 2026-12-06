@@ -109,10 +109,10 @@ export function stretched(tile: BoardTile, handle: ResizeHandle, to: Cell): Rect
 }
 
 /**
- * The tile with a new box (decision 198). Its edges are borders it shares with its neighbours:
- * a tile it grows over gives way, keeping what is left of it on its own side, and the tiles
- * beside an edge that pulls back follow it. Null when a neighbour would end up smaller than its
- * modules need.
+ * The tile with a new box (decisions 198, 199). Its edges are borders it shares with its
+ * neighbours: a tile it grows over gives way, keeping what is left of it on its own side, and
+ * the tiles across an edge that pulls back follow it. Null when a neighbour would end up smaller
+ * than its modules need.
  */
 export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | null {
   const tile = tileById(board, tileId);
@@ -120,7 +120,7 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
   if (rect.x < 0 || rect.y < 0) return null;
   if (rect.x + rect.w > BOARD_COLUMNS || rect.y + rect.h > BOARD_ROWS) return null;
   const rest: BoardTile[] = [];
-  const freed: Rect[] = [tile];
+  const gaveWay: Rect[] = [];
   for (const other of board.tiles) {
     if (other.id === tileId) continue;
     if (!overlaps(other, rect)) {
@@ -130,19 +130,85 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
     const kept = yielded(other, tile, rect);
     if (!kept) return null;
     rest.push({ ...other, ...kept });
-    freed.push(other);
+    gaveWay.push(other);
   }
-  // What the tile and its neighbours let go of, less what the tile now covers.
-  const open = cellsOf(freed);
-  for (const taken of [rect, ...rest]) {
-    cellsIn(taken, (cell) => {
-      open[cell] = false;
-    });
-  }
-  growInto(rest, open);
+  /** Those cells, less the ones a tile covers now. */
+  const stillEmpty = (rects: readonly Rect[]) => {
+    const cells = cellsOf(rects);
+    for (const taken of [rect, ...rest]) {
+      cellsIn(taken, (cell) => {
+        cells[cell] = false;
+      });
+    }
+    return cells;
+  };
+  // What neighbours gave up beyond the tile's new box goes to whoever lies along it.
+  growInto(rest, stillEmpty(gaveWay));
+  // Across each edge that pulled back, the tiles there follow it.
+  const ways: Way[] = [];
+  if (rect.x > tile.x) ways.push("east");
+  if (rect.x + rect.w < tile.x + tile.w) ways.push("west");
+  if (rect.y > tile.y) ways.push("south");
+  if (rect.y + rect.h < tile.y + tile.h) ways.push("north");
+  if (ways.length > 0) follow(rest, stillEmpty([tile]), cellsOf([rect, ...rest]), ways);
   const placed = new Map(rest.map((other) => [other.id, other]));
   placed.set(tile.id, { ...tile, ...rect });
   return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+}
+
+type Way = "east" | "west" | "south" | "north";
+
+/**
+ * Tiles step after an edge that pulled back (decision 199): only the way it went, a row or column
+ * at a time, in turns, the chat first. A step needs the whole strip along the tile's side empty
+ * and at least one cell of it `vacated` by the edge. So a neighbour comes back to the edge even
+ * past cells that were empty before, such as the notch left when the edge had pushed only part of
+ * its side; and a tile beside the edge, not across it, stays as it is. Changes its arguments.
+ */
+function follow(
+  tiles: BoardTile[],
+  vacated: boolean[],
+  taken: boolean[],
+  ways: readonly Way[],
+): void {
+  const claim = (strip: Rect): boolean => {
+    if (strip.x < 0 || strip.y < 0) return false;
+    if (strip.x + strip.w > BOARD_COLUMNS || strip.y + strip.h > BOARD_ROWS) return false;
+    let empty = true;
+    let fresh = false;
+    cellsIn(strip, (cell) => {
+      if (taken[cell]) empty = false;
+      else if (vacated[cell]) fresh = true;
+    });
+    if (!empty || !fresh) return false;
+    cellsIn(strip, (cell) => {
+      taken[cell] = true;
+    });
+    return true;
+  };
+  const turns = [...tiles].sort((a, b) => Number(holdsChat(b)) - Number(holdsChat(a)));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const tile of turns) {
+      for (const way of ways) {
+        if (way === "east" && claim({ x: tile.x + tile.w, y: tile.y, w: 1, h: tile.h })) {
+          tile.w += 1;
+        } else if (way === "west" && claim({ x: tile.x - 1, y: tile.y, w: 1, h: tile.h })) {
+          tile.x -= 1;
+          tile.w += 1;
+        } else if (way === "south" && claim({ x: tile.x, y: tile.y + tile.h, w: tile.w, h: 1 })) {
+          tile.h += 1;
+        } else if (way === "north" && claim({ x: tile.x, y: tile.y - 1, w: tile.w, h: 1 })) {
+          tile.y -= 1;
+          tile.h += 1;
+        } else {
+          continue;
+        }
+        grew = true;
+      }
+    }
+  }
 }
 
 /**

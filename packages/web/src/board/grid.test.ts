@@ -133,6 +133,53 @@ describe("board grid", () => {
     expect(reshapeTile(DEFAULT_BOARD, chat, { x: 3, y: 0, w: 10, h: 8 })).toBeNull();
   });
 
+  it("brings a neighbour back to an edge that pushed only part of its side", () => {
+    const at = (board: Board | null, kind: string) => {
+      const tile = tileOf(board, kind);
+      return tile ? [tile.x, tile.y, tile.w, tile.h] : null;
+    };
+    const one = (id: string, kind: string, x: number, y: number, w: number, h: number) => ({
+      id,
+      x,
+      y,
+      w,
+      h,
+      modules: [{ id: `m_${id}`, kind }],
+      active: 0,
+    });
+    // The terminal lies under four of the chat's five columns; the fifth has nothing under it.
+    const board: Board = {
+      version: 1,
+      tiles: [
+        one("p", "projects", 0, 0, 3, 6),
+        one("c", "chat", 3, 0, 5, 8),
+        one("w", "changes", 8, 0, 4, 8),
+        one("t", "terminal", 0, 8, 7, 4),
+      ],
+    };
+    expect(boardProblem(board)).toBeNull();
+
+    // Its top edge goes up two rows: the chat gives way along its whole side, which leaves a
+    // notch beside the terminal that no tile can take.
+    const up = reshapeTile(board, "t", { x: 0, y: 6, w: 7, h: 6 });
+    expect(at(up, "chat")).toEqual([3, 0, 5, 6]);
+    expect(up && fits(up, { x: 7, y: 6, w: 1, h: 2 })).toBe(true);
+    // Back down: the chat comes back to the edge, past the notch.
+    const down = reshapeTile(up ?? board, "t", { x: 0, y: 8, w: 7, h: 4 });
+    expect(at(down, "chat")).toEqual([3, 0, 5, 8]);
+    expect(at(down, "terminal")).toEqual([0, 8, 7, 4]);
+    // The projects list was across that edge too, so it follows as well.
+    expect(at(down, "projects")).toEqual([0, 0, 3, 8]);
+
+    // Only tiles across the edge follow. The terminal's right edge pulls back: the chat is above
+    // it, not across that edge, and does not drop into the space.
+    const narrow = reshapeTile(board, "t", { x: 0, y: 8, w: 3, h: 4 });
+    expect(at(narrow, "chat")).toEqual([3, 0, 5, 8]);
+    expect(narrow && fits(narrow, { x: 3, y: 8, w: 9, h: 4 })).toBe(true);
+    // And out again is the board it started as.
+    expect(reshapeTile(narrow ?? board, "t", { x: 0, y: 8, w: 7, h: 4 })).toEqual(board);
+  });
+
   it("adds a module in free space, or as a tab when the board is full", () => {
     const onDefault = addModule(DEFAULT_BOARD, "usage", ids);
     const host = tileOf(onDefault, "usage");

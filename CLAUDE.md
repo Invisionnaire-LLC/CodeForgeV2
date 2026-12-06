@@ -52,8 +52,11 @@ The package layout and commands are in `README.md`.
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).
-- Windows, macOS (arm64) and Linux (x64) packages build, pass their budgets and the `--smoke` test
-  (decisions 124–127). On a fresh Mac, Electron's binary may not download during `pnpm install`:
+- The CI workflow is switched off on GitHub (decision 200): `gh workflow enable ci.yml` turns it
+  back on. Before that, find out why the packaged app's `--smoke` test fails ("the window never
+  connected", since commit `b158e44`).
+- Windows, macOS (arm64) and Linux (x64) packages build and pass their budgets; the `--smoke` test
+  passed until that commit (decisions 124–127). On a fresh Mac, Electron's binary may not download during `pnpm install`:
   run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron`.
 - macOS builds can be signed and notarized: `pnpm --filter @codeforge/desktop dist:mac:signed`
   (Invisionnaire LLC Developer ID; the App Store Connect key from `~/.appstoreconnect/asc-account.env`).

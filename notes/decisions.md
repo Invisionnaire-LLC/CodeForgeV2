@@ -1207,3 +1207,31 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        empty, and an edge with nothing beside it leaves empty cells.
      - Shift and the arrow keys, which resize from the top-left corner, follow the same rule.
        The bottom-right corner is still the one button a screen reader finds.
+
+199. **Only the tiles across an edge follow it, and they come back past a notch.** Decision 198
+     let any tile grow into the cells an edge left, if its whole side lay along them. Two things
+     were wrong with that.
+     - An edge that pushed only part of a neighbour's side trims the whole side, which leaves a
+       notch beside the tile that no tile can take as a rectangle. Pulled back, the neighbour
+       stayed where it was, since the notch was not a cell the edge had left. Now a tile follows
+       when the strip along its side is empty and at least one cell of it was left by the edge,
+       so it comes back past the notch (`follow` in `web/src/board/grid.ts`).
+     - With that alone a tile beside the edge would drop into the space too (the chat falling
+       into the room a narrowed terminal left under it). So a tile follows only the way the edge
+       went: across the edge, not beside it. A side dragged out and back gives the same board.
+     - The notch itself stays: it joins whatever empty space is beside it. What a neighbour gave
+       up beyond the tile's new box still goes to any tile whose whole side lies along it.
+     - A round trip is not always the same board: a tile across the edge follows it even if the
+       edge had grown over empty cells on the way out, not over that tile.
+
+200. **The CI workflow is disabled on GitHub.** On 2026-12-06 the user asked for it off: every
+     push to `main` was failing and mailing them. It is switched off in the repository's
+     settings (`gh workflow disable ci.yml`), not in `ci.yml`; `gh workflow enable ci.yml` turns
+     it back on. What was failing:
+     - `workspace/git.test.ts` on Linux and macOS: a file in a folder's place fails the spawn
+       with `ENOTDIR` there, `ENOENT` on Windows. `git()` now treats both as a missing folder
+       (decision 192). Checked on Windows only; CI was off by then.
+     - `workspace/snapshots.test.ts` over the 5 s default on the Windows runner. It has the
+       30 s limit the other tests that run real git have.
+     - The packaged app's `--smoke` test on all three systems, "the window never connected",
+       since commit `b158e44` (the projects list as a board module). Not looked into yet.
