@@ -328,6 +328,25 @@ export const NetworkInfo = z.object({
 });
 export type NetworkInfo = z.infer<typeof NetworkInfo>;
 
+/** Ways other devices can reach this server through a tunnel (M8, `server.remoteAccess`). */
+export const RemoteAccess = z.object({
+  port: z.number().int(),
+  /** Listens on loopback only; a tunnel or Tailscale Serve reaches it from elsewhere. */
+  loopback: z.boolean(),
+  tls: z.boolean(),
+  tailscale: z.object({
+    state: z.enum(["missing", "stopped", "running"]),
+    /** This computer's MagicDNS name on the tailnet. */
+    dnsName: z.string().nullable(),
+    ips: z.array(z.string()),
+    /** The tailnet HTTPS address Tailscale Serve forwards to this server, when it does. */
+    serveUrl: z.string().nullable(),
+  }),
+  /** For an SSH tunnel from another computer: who and where to connect to. */
+  ssh: z.object({ user: z.string(), host: z.string(), listening: z.boolean() }),
+});
+export type RemoteAccess = z.infer<typeof RemoteAccess>;
+
 /** Pairing redemption over HTTP (`POST /api/pair`). */
 export const RedeemPairing = z.object({
   code: z.string().trim().min(4).max(40),
@@ -423,6 +442,7 @@ export const serviceScopes = {
   "device.setScopes": "admin",
   "device.revoke": "admin",
   "server.network": "admin",
+  "server.remoteAccess": "admin",
   "attachment.urls": "read",
   "settings.get": "read",
   "settings.set": "admin",

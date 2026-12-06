@@ -838,3 +838,34 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Real Claude Code (via the SDK) connected and listed them.
      - In the app, a Claude Agent (ACP) thread called `open_preview` and the panel opened on the
        page. It then called `rename_thread` and `set_theme`, and Apply switched the theme.
+164. **Tailscale and SSH helpers (M8).**
+     - The Devices page has a "Reach CodeForge from other devices" section, with Tailscale and
+       an SSH tunnel. It shows their state and the commands to run, with Copy buttons.
+     - CodeForge never runs `tailscale serve`, `tailscale up` or `ssh` itself: they change the
+       user's network, so the user runs them. `server.remoteAccess` (admin) only reads state.
+     - Tailscale: `tailscale status --json` gives the state (missing, stopped, running), the
+       MagicDNS name and the tailnet IPs. The CLI is looked up on PATH, then inside the macOS
+       app.
+     - When it runs, the section offers `tailscale serve --bg http://127.0.0.1:<port>`. That puts
+       the loopback server on the tailnet with a real HTTPS certificate, which meets 08's rule
+       for non-loopback access (TLS by a tunnel). A TLS server is served as `https+insecure`.
+     - SSH: the section offers `ssh -N -L <port>:127.0.0.1:<port> user@host`. It warns when
+       nothing on this computer accepts SSH, with the macOS setting to turn on.
+165. **Tailscale Serve and pairing.**
+     - `tailscale serve status --json` is read for a web handler that proxies to this port on
+       loopback. Its HTTPS address comes first in pairing links, and an offer with it is not
+       "this computer only".
+     - Pages served from that address are the app's own, so their origin is allowed, as last
+       seen (rechecked at most every 5 seconds and at startup).
+     - Requests through Serve or a tunnel arrive from loopback. That grants nothing: every
+       device still pairs with a code (08).
+     - Clipboard writes fail on plain-HTTP network addresses, so Copy then selects the command.
+166. **Checked.**
+     - An e2e test runs the real server with a stand-in `tailscale`: a Serve address in pairing
+       links, its origin allowed and another refused, the missing and stopped states, and SSH
+       found by a listening port.
+     - In the browser, this computer (no Tailscale, no SSH server) showed the install link and
+       the SSH warning and command. Copy fell back to selecting the text when the clipboard was
+       refused.
+     - Tailscale is not installed here, so the commands follow Tailscale's documentation and
+       were not run against a real tailnet.

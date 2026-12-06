@@ -53,6 +53,7 @@ import {
   type ProviderKind,
 } from "./providers.ts";
 import { recover } from "./recovery.ts";
+import { createRemoteAccess, type RemoteAccessDeps } from "./remoteAccess.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
@@ -84,6 +85,8 @@ export interface ServerOptions {
   clis?: Partial<Record<ProviderKind, DetectedCli | null>>;
   /** Folder for recorded provider fixtures (CODEFORGE_RECORD_FIXTURES). */
   recordFixturesDir?: string | undefined;
+  /** Tailscale CLIs and SSH port to check (tests use stand-ins). */
+  remote?: Pick<RemoteAccessDeps, "tailscale" | "ssh">;
   /** Liveness bounds (04); tests shorten them. */
   watchdog?: {
     silenceMs?: number;
@@ -308,10 +311,18 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const auth = createAuth({ db: db.writer, clock, ids, logger: logger.child({ part: "auth" }) });
     const localToken = auth.rotateLocalToken();
     let listenPort = options.port;
+    const loopbackHost = ["127.0.0.1", "::1", "localhost"].includes(options.host);
+    const remote = createRemoteAccess({
+      port: () => listenPort,
+      loopback: loopbackHost,
+      tls: options.tls !== undefined,
+      ...(options.remote ?? {}),
+    });
     const services = createServices({
       auth,
       attachments,
       network: () => networkInfo(options.host, listenPort, options.tls !== undefined),
+      remote,
       store,
       engine,
       ids,
@@ -392,6 +403,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       logger: logger.child({ part: "http" }),
       webDir: options.webDir,
       extraOrigins: options.extraOrigins,
+      forwardedOrigins: remote.serveOrigins,
       auth,
       attachments,
       tls: options.tls
@@ -464,6 +476,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const watchdog = createWatchdog({ engine, scheduler, clock, ids, ...options.watchdog });
     const { port } = http.address() as AddressInfo;
     listenPort = port;
+    // A page opened through Tailscale Serve must be able to connect right after a restart.
+    void remote.serveUrl().catch(() => {});
     const host = options.host.includes(":") ? `[${options.host}]` : options.host;
     const opened = db;
 

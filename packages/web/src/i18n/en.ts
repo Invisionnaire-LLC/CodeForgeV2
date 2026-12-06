@@ -670,7 +670,37 @@ export const en = {
   "devices.revokeConfirm": "Revoke {device}? It is disconnected at once and must pair again.",
   "devices.lanOn":
     "Remote access is on over plain HTTP: anyone on this network can reach the server at {addresses}. Only paired devices can use it.",
-  "devices.lanOff": "Remote access is off: only this computer can reach the server.",
+  "devices.lanOff":
+    "Network access is off: other devices reach this server only through a tunnel, below.",
+  "remote.title": "Reach CodeForge from other devices",
+  "remote.introLoopback":
+    "CodeForge listens only on this computer. A tunnel brings it to your other devices without opening it to your network.",
+  "remote.introNetwork":
+    "CodeForge also listens on your network. A tunnel adds a private, encrypted way in from anywhere.",
+  "remote.check": "Check again",
+  "remote.checking": "Checking…",
+  "remote.copy": "Copy",
+  "remote.copied": "Copied",
+  "remote.selected": "Selected: copy it",
+  "remote.tailscale": "Tailscale",
+  "remote.tailscaleMissing":
+    "Tailscale is not installed on this computer. Install it here and on your other devices, signed in to the same account, then check again.",
+  "remote.tailscaleInstall": "Get Tailscale",
+  "remote.tailscaleStopped":
+    "Tailscale is installed but not connected. Start it (or run tailscale up), then check again.",
+  "remote.tailscaleServe":
+    "Run this on this computer to serve CodeForge on your tailnet with HTTPS. Only devices on your tailnet can reach it.",
+  "remote.tailscaleWillBe": "It will be at {url}. Check again once it runs.",
+  "remote.tailscaleServing":
+    "CodeForge is on your tailnet at {url}. Pair a device and its link uses this address.",
+  "remote.tailscaleStop": "To stop serving it:",
+  "remote.ssh": "SSH tunnel",
+  "remote.sshOff":
+    "This computer is not accepting SSH connections. Turn on its SSH server first (on a Mac: Remote Login, in General → Sharing).",
+  "remote.sshBody": "From another computer that can sign in to this one over SSH, run:",
+  "remote.sshThen": "Then open {url} on that computer and pair it with a code from Pair a device.",
+  "remote.sshHost":
+    "If {host} is not found from the other computer, use this computer's address or its tailnet name instead.",
   "devices.openOffers":
     "{count, plural, one {# pairing code is waiting to be used.} other {# pairing codes are waiting to be used.}}",
   "scope.read": "Read",

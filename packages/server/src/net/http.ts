@@ -21,6 +21,8 @@ export interface HttpDeps {
   webDir: string | null;
   /** Browser origins allowed to open the WebSocket, besides the server's own. */
   extraOrigins: readonly string[];
+  /** Addresses that forward to this server (Tailscale Serve, M8), as last seen. */
+  forwardedOrigins?: () => readonly string[];
   auth: Auth;
   attachments?: Attachments;
   /** Serve HTTPS (and WSS) with this certificate and key (08, transport security). */
@@ -133,9 +135,10 @@ export function createHttpServer(deps: HttpDeps): Server {
     const address = server.address();
     return typeof address === "object" && address ? address.port : 0;
   };
+  const origins = () => [...deps.extraOrigins, ...(deps.forwardedOrigins?.() ?? [])];
 
   async function api(req: IncomingMessage, res: ServerResponse, pathname: string) {
-    if (!originAllowed(req, port(), deps.extraOrigins)) {
+    if (!originAllowed(req, port(), origins())) {
       json(res, 403, { code: "permission_denied", message: "Not allowed from this page." });
       return;
     }
@@ -188,7 +191,7 @@ export function createHttpServer(deps: HttpDeps): Server {
     threadId: string,
     query: URLSearchParams,
   ) {
-    if (!originAllowed(req, port(), deps.extraOrigins)) {
+    if (!originAllowed(req, port(), origins())) {
       json(res, 403, { code: "permission_denied", message: "Not allowed from this page." });
       return;
     }
@@ -271,7 +274,7 @@ export function createHttpServer(deps: HttpDeps): Server {
       return;
     }
     // Browsers always send Origin; a page on another site must never drive this server.
-    if (!originAllowed(req, port(), deps.extraOrigins)) {
+    if (!originAllowed(req, port(), origins())) {
       logger.warn("websocket origin rejected", { origin: req.headers.origin });
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
+import { RemoteAccessSection } from "./RemoteAccessSection.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -266,6 +267,7 @@ export function DevicesPage() {
         {list && list.pairings.length > 0 && (
           <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
         )}
+        {live && <RemoteAccessSection />}
       </div>
       {pairing && (
         <PairDialog

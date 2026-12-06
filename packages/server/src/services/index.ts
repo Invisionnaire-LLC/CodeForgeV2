@@ -48,6 +48,7 @@ import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
+import type { RemoteAccessHelpers } from "../remoteAccess.ts";
 import type { Settings } from "../settings.ts";
 import { git } from "../workspace/git.ts";
 import { PathError, resolveInside } from "../workspace/paths.ts";
@@ -74,6 +75,8 @@ export interface ServicesDeps {
   auth?: Auth;
   /** Where other devices can reach this server. */
   network?: () => NetworkInfo;
+  /** Tunnels to this server: Tailscale Serve and SSH (M8). */
+  remote?: RemoteAccessHelpers;
   attachments?: Pick<Attachments, "signedUrl">;
   settings?: Settings;
   /** Runs project actions in the thread's terminals (07). */
@@ -139,7 +142,7 @@ export function createServices(deps: ServicesDeps): Services {
       };
     },
     "device.list": (_p, d) => needAuth().list(needDevice(d).deviceId),
-    "device.createPairing": (p, d): PairingOffer => {
+    "device.createPairing": async (p, d): Promise<PairingOffer> => {
       const { label, scopes, modeCeiling, ttlSeconds } = parse(CreatePairingParams, p);
       const offer = needAuth().createPairing({
         by: needDevice(d),
@@ -149,12 +152,16 @@ export function createServices(deps: ServicesDeps): Services {
         ttlSeconds,
       });
       const net = network();
+      // A tailnet address from Tailscale Serve comes first: it has HTTPS and works anywhere.
+      const serve = (await deps.remote?.serveUrl().catch(() => null)) ?? null;
       // The code goes in the fragment: browsers never send it to a server or into logs (08).
       const fragment = `#code=${encodeURIComponent(offer.code)}`;
       return {
         ...offer,
-        urls: net.addresses.map((base) => `${base}/pair${fragment}`),
-        loopbackOnly: !net.lan,
+        urls: [...(serve ? [serve] : []), ...net.addresses].map(
+          (base) => `${base}/pair${fragment}`,
+        ),
+        loopbackOnly: !net.lan && !serve,
       };
     },
     "device.cancelPairing": (p) => {
@@ -171,6 +178,10 @@ export function createServices(deps: ServicesDeps): Services {
       return null;
     },
     "server.network": () => network(),
+    "server.remoteAccess": () => {
+      if (!deps.remote) throw new ServiceError("not_found", "Remote access is not managed here.");
+      return deps.remote.describe();
+    },
     "attachment.urls": (p) => {
       const { ids } = parse(AttachmentUrlsParams, p);
       const urls: Record<string, string> = {};

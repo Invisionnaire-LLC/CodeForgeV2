@@ -1651,6 +1651,32 @@ h2 {
   font-size: 14px;
   margin: 0 0 10px;
 }
+.remote-access {
+  margin-top: 28px;
+}
+.remote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.remote-head .section-title {
+  margin: 0;
+}
+.remote-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+}
+.remote-command .command-line {
+  flex: 1;
+  min-width: 0;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
