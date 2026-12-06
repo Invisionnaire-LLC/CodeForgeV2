@@ -42,6 +42,10 @@ The package layout and commands are in `README.md`.
   128–134), the generic ACP adapter (135–150), GitLab merge requests through `glab` (151–154), the
   built-in preview (155–157), CodeForge's MCP tools for agents (158–163), Tailscale/SSH helpers
   (164–166) and Spanish (167–169).
+- The thread page is a per-project board of modules on a 12 × 12 snap grid (decision 182). Board
+  rules live in `contracts/src/board.ts` (`boardProblem`), edits in `web/src/board/grid.ts`, and
+  the modules in `web/src/board/modules.tsx`: a new module is a new entry there plus its sizes in
+  `MODULE_SPECS`.
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
   text it injects is budgeted at 1 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small

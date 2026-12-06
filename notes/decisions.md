@@ -995,3 +995,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The signed app passes the smoke test (project, run, terminal, clean quit).
      - Signing adds code-signature files: the package holds 85 files against a budget of 90
        (72 unsigned).
+182. **Module board.**
+     - The thread page's fixed side panel (changes, files, preview) and terminal drawer
+       (`10-web-ui.md`) are replaced by a board of modules. Each project has one board; every
+       thread in it shows the same board, and the modules follow the open thread. Design:
+       `docs/superpowers/specs/2026-12-06-module-board-design.md`.
+     - A board is tiles on a fixed 12 × 12 grid. A tile holds one module, or several as tabs.
+       Tiles never overlap, and gaps are allowed, so tiles, panes and columns are all ways of
+       filling the same grid. The three are offered as starting layouts.
+     - The rules live in one function, `boardProblem` (contracts): inside the grid, exactly one
+       chat alone in its tile, each module at most once, each tile at least its modules' minimum
+       size (`MODULE_SPECS`), no overlaps. The server rejects a board that breaks one
+       (`validation_failed`), and the web grid functions check their results with the same rules.
+     - Stored as JSON on `projects.board` (migration 18) through `project.setBoard` /
+       `project.boardChanged`. Scope `run`, like reordering project actions: it changes how things
+       look, not what runs. Null means the default board, which matches the old layout. Last
+       write wins across devices.
+     - The first modules are the parts that already existed: chat, terminal, changes, files,
+       preview, usage limits, context, commands (project actions) and git. Context usage was
+       already reported (`ThreadView.context`), so the context gauge is included. A build
+       pipeline module is later work.
+     - Tiles move only in arrange mode (a toggle, Escape to leave), so selecting text or
+       scrolling never drags a tile. Arrange mode works by pointer and by keyboard: arrow keys
+       move, Shift and arrow keys resize, and each change is announced.
+     - Below 900 px the tiles stack in one column and arranging is off.
+     - "Show diff", "open preview" and project actions bring their module's tab forward. When
+       the board has no such module, it opens in a temporary drawer with "Add to board".
+     - Usage, context and git show in the thread header until they are on the board.

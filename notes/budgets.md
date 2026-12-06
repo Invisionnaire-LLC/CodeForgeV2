@@ -12,8 +12,8 @@ above the ceilings. Measured on Windows 11 x64, Node 26.14, in-memory SQLite, 20
 | Real Claude turn (write a file)                           | 61.3k in / 223 out, 14.3 s | —          | Mostly the CLI's system prompt and cache |
 | Text injected into agents (tool list, instructions, M8)   | 817 B                      | 1 KB       | Paid on every turn; bumps are reviewed   |
 
-Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 225.4 KB (ceiling 280 KB),
-all scripts 308.1 KB (400 KB), all CSS 6.5 KB (12 KB). Desktop payloads per platform are in
+Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 241.7 KB (ceiling 280 KB),
+all scripts 336.9 KB (400 KB), all CSS 7.9 KB (12 KB), measured 2026-12-06 with the module board. Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 
 | Platform             | Installer | Unpacked | Files | Ceilings (installer / unpacked / files) |
