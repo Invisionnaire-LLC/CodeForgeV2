@@ -158,17 +158,10 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       .catch(() => {});
   }, [focus, refresh]);
 
+  // A shell starts only when asked for: the board shows this module on every thread (decision 182).
   useEffect(() => {
-    let cancelled = false;
-    void refresh()
-      .then(async (list) => {
-        if (!cancelled && list.length === 0) await open();
-      })
-      .catch(() => setLoaded(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [refresh, open]);
+    void refresh().catch(() => setLoaded(true));
+  }, [refresh]);
 
   const rename = async (term: TerminalView) => {
     const title = window.prompt(t("terminal.renamePrompt"), term.title)?.trim();
@@ -231,7 +224,12 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       </div>
       <div className="terminal-body">
         {loaded && terminals.length === 0 && (
-          <p className="muted small panel-pad">{t("terminal.none")}</p>
+          <p className="muted small panel-pad">
+            {t("terminal.none")}{" "}
+            <button type="button" className="link-button small" onClick={() => void open()}>
+              {t("terminal.new")}
+            </button>
+          </p>
         )}
         {terminals.map((term) => (
           <TerminalPane

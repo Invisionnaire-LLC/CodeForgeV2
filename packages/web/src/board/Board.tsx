@@ -365,11 +365,12 @@ function Tile(props: {
           )}
         </div>
       )}
-      {tile.modules.map((module) => (
-        <div key={module.id} className="board-tile-body" hidden={module !== active}>
-          <ModuleBody module={module} ctx={props.ctx} />
+      {active && (
+        // Only the tab showing is mounted: a hidden preview or diff would load for nobody.
+        <div key={active.id} className="board-tile-body">
+          <ModuleBody module={active} ctx={props.ctx} />
         </div>
-      ))}
+      )}
       {arranging && <div className="board-tile-shield" aria-hidden="true" />}
       {arranging && (
         <button
