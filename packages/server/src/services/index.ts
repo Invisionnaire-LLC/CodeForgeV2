@@ -12,6 +12,7 @@ import {
   GitCommitParams,
   GitDiffFileParams,
   GitDiffParams,
+  type GitHostKind,
   GitPullRequestParams,
   HistoryPageParams,
   type InstanceId,
@@ -52,6 +53,7 @@ import { git } from "../workspace/git.ts";
 import { PathError, resolveInside } from "../workspace/paths.ts";
 import { ServiceError } from "./errors.ts";
 import { listDirectory, readTextFile, searchContent, searchNames } from "./files.ts";
+import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import type { TerminalManager } from "./terminals.ts";
 
@@ -64,7 +66,8 @@ export interface ServicesDeps {
   terminals: TerminalManager;
   noHooksDir: string;
   now(): number;
-  gh?: { file: string; prefix: string[] };
+  /** How to run each Git host's CLI (tests run stand-in scripts). */
+  hostClis?: Partial<Record<GitHostKind, HostCli>>;
   /** Accounts: sign-in checks, catalogs, setup environments. */
   providers?: Pick<ProviderRegistry, "checkAuth" | "refreshCatalog" | "setup">;
   /** Devices and pairing (08). */

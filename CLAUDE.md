@@ -38,8 +38,9 @@ The package layout and commands are in `README.md`.
 
 - Milestones M0–M7 are done (see `notes/decisions.md`). M8 (extensions) is in progress: scheduled
   tasks (decisions 128–134) and the generic ACP adapter (`providers-acp`, decisions 135–150,
-  checked with Claude Agent over ACP) are done. Left: other Git hosts, MCP tools exposed to agents,
-  Tailscale/SSH helpers, more languages, built-in preview.
+  checked with Claude Agent over ACP) and GitLab merge requests through `glab` (decisions 151–154)
+  are done. Left: MCP tools exposed to agents, Tailscale/SSH helpers, more languages, built-in
+  preview.
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).

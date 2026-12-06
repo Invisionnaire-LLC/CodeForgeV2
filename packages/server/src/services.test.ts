@@ -271,7 +271,7 @@ describe("git status, commit, push and pull requests", () => {
         "} else { console.log('gh ok'); }",
       ].join("\n"),
     );
-    const svc = h.services({ gh: { file: process.execPath, prefix: [fake] } });
+    const svc = h.services({ hostClis: { github: { file: process.execPath, prefix: [fake] } } });
     const pr = (await svc.call("git.createPullRequest", {
       threadId,
       title: "Add things",
@@ -284,9 +284,71 @@ describe("git status, commit, push and pull requests", () => {
       .get(threadId);
     expect(JSON.parse(String(notice?.payload))).toMatchObject({ textKey: "notice.prCreated" });
 
-    const missing = h.services({ gh: { file: path.join(base, "no-such-gh.exe"), prefix: [] } });
+    const missing = h.services({
+      hostClis: { github: { file: path.join(base, "no-such-gh.exe"), prefix: [] } },
+    });
     await expect(missing.call("git.createPullRequest", { threadId })).rejects.toMatchObject({
       code: "provider_not_installed",
+    });
+  });
+
+  it("opens a merge request through glab on a GitLab remote (M8)", async () => {
+    const { h, threadId } = await setup();
+    h.send(threadId, "hello");
+    await h.settle();
+    sh(root, "remote", "add", "origin", "git@gitlab.com:example/app.git");
+    const fake = path.join(base, "glab.mjs");
+    await writeFile(
+      fake,
+      [
+        "const args = process.argv.slice(2);",
+        "if (args[0] === 'mr' && args[1] === 'view') {",
+        "  console.log(JSON.stringify({ web_url: 'https://gitlab.com/example/app/-/merge_requests/3', iid: 3, state: 'opened', head_pipeline: { status: 'running' } }));",
+        "} else if (args[0] === 'mr' && args[1] === 'create') {",
+        "  if (!args.includes('--yes')) process.exit(1);",
+        "  console.log('https://gitlab.com/example/app/-/merge_requests/3');",
+        "} else { console.log('glab ok'); }",
+      ].join("\n"),
+    );
+    const svc = h.services({
+      hostClis: {
+        github: { file: path.join(base, "no-such-gh.exe"), prefix: [] },
+        gitlab: { file: process.execPath, prefix: [fake] },
+      },
+    });
+    expect(await svc.call("git.pullRequestStatus", { threadId })).toMatchObject({
+      host: "ok",
+      kind: "gitlab",
+      pr: { number: 3, state: "OPEN", checks: { pending: 1 } },
+    });
+    expect(
+      await svc.call("git.createPullRequest", { threadId, title: "Add things" }),
+    ).toMatchObject({ number: 3, url: "https://gitlab.com/example/app/-/merge_requests/3" });
+    const notice = h.sqlite
+      .prepare(
+        "SELECT payload FROM items WHERE thread_id = ? AND kind = 'notice' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(threadId);
+    expect(JSON.parse(String(notice?.payload))).toMatchObject({
+      textKey: "notice.mrCreated",
+      params: { number: 3 },
+    });
+
+    // A remote on a host no CLI knows has no requests to open.
+    sh(root, "remote", "set-url", "origin", "https://code.example.org/app.git");
+    const other = h.services({
+      hostClis: {
+        github: { file: path.join(base, "no-such-gh.exe"), prefix: [] },
+        gitlab: { file: path.join(base, "no-such-glab.exe"), prefix: [] },
+      },
+    });
+    expect(await other.call("git.pullRequestStatus", { threadId })).toEqual({
+      host: "unsupported",
+      kind: null,
+      pr: null,
+    });
+    await expect(other.call("git.createPullRequest", { threadId })).rejects.toMatchObject({
+      code: "git_failed",
     });
   });
 });

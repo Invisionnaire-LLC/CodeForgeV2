@@ -8,6 +8,7 @@ import type {
   GitCommitResult,
   GitDiffResult,
   GitHooks,
+  GitHostKind,
   GitPushResult,
   GitStatus,
   PullRequest,
@@ -33,8 +34,8 @@ import type { Store } from "../db/store.ts";
 import { diffFile, diffFiles } from "../workspace/diffs.ts";
 import { GitError, git, splitNul } from "../workspace/git.ts";
 import { openRepo, type Repo, snapshot } from "../workspace/snapshots.ts";
-import { runCli } from "./cli.ts";
 import { ServiceError } from "./errors.ts";
+import { createGitHosts, type HostCli, resolveHost } from "./gitHosts.ts";
 
 export interface GitServiceDeps {
   store: Store;
@@ -45,8 +46,8 @@ export interface GitServiceDeps {
   /** An empty folder used as `core.hooksPath` to run git with hooks off. */
   noHooksDir: string;
   now(): number;
-  /** How to run `gh` (tests run a stand-in script). */
-  gh?: { file: string; prefix: string[] };
+  /** How to run each Git host's CLI (tests run stand-in scripts). */
+  hostClis?: Partial<Record<GitHostKind, HostCli>>;
   /** The thread's provider, for a generated commit message (05 rule 20). */
   adapterFor?: (instanceId: ThreadView["instanceId"]) => ProviderAdapter | null;
   /** The "commit message generation" setting (14); on when absent. */
@@ -100,9 +101,7 @@ function coalesce<T>(): (key: string, fn: () => Promise<T>) => Promise<T> {
 export function createGitService(deps: GitServiceDeps) {
   const { store } = deps;
   const statusOnce = coalesce<GitStatus>();
-  const ghCommand = deps.gh ?? { file: "gh", prefix: [] };
-  const gh = (args: string[], options: Parameters<typeof runCli>[2]) =>
-    runCli(ghCommand.file, [...ghCommand.prefix, ...args], options);
+  const hosts = createGitHosts(deps.hostClis);
 
   const notice = (
     threadId: ThreadId,
@@ -497,49 +496,32 @@ export function createGitService(deps: GitServiceDeps) {
     return { remote: "origin", branch: s.branch };
   }
 
-  /** `gh` availability and sign-in, checked passively. */
-  async function host(cwd: string): Promise<PullRequestStatus["host"]> {
-    const version = await gh(["--version"], { cwd, timeoutMs: 10_000 });
-    if (version.missing) return "gh_missing";
-    const auth = await gh(["auth", "status"], { cwd, timeoutMs: 15_000 });
-    return auth.code === 0 ? "ok" : "auth_required";
-  }
-
-  const parsePr = (json: string): PullRequest | null => {
-    try {
-      const pr = JSON.parse(json) as {
-        url: string;
-        number: number;
-        state: string;
-        statusCheckRollup?: { conclusion?: string; status?: string; state?: string }[];
-      };
-      const checks = { passed: 0, failed: 0, pending: 0 };
-      for (const c of pr.statusCheckRollup ?? []) {
-        const outcome = (c.conclusion || c.state || c.status || "").toUpperCase();
-        if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(outcome)) checks.passed += 1;
-        else if (
-          ["FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"].includes(outcome)
-        )
-          checks.failed += 1;
-        else checks.pending += 1;
-      }
-      return { url: pr.url, number: pr.number, state: pr.state, checks };
-    } catch {
-      return null;
-    }
+  /** What a host calls its requests and how to sign in to it, for notices and errors. */
+  const HOST_TEXT: Record<
+    GitHostKind,
+    { cli: string; signIn: string; created: string; failed: string }
+  > = {
+    github: {
+      cli: "The GitHub CLI (gh)",
+      signIn: "notice.ghSignIn",
+      created: "notice.prCreated",
+      failed: "notice.prFailed",
+    },
+    gitlab: {
+      cli: "The GitLab CLI (glab)",
+      signIn: "notice.glabSignIn",
+      created: "notice.mrCreated",
+      failed: "notice.mrFailed",
+    },
   };
 
   async function pullRequestStatus(threadId: ThreadId): Promise<PullRequestStatus> {
     const { cwd } = placeOf(store, threadId);
     const s = await status(threadId);
-    if (!s.remote) return { host: "no_remote", pr: null };
-    const state = await host(cwd);
-    if (state !== "ok") return { host: state, pr: null };
-    const view = await gh(["pr", "view", "--json", "url,number,state,statusCheckRollup"], {
-      cwd,
-      timeoutMs: 30_000,
-    });
-    return { host: "ok", pr: view.code === 0 ? parsePr(view.stdout) : null };
+    const resolved = await resolveHost(hosts, s.remote, cwd);
+    const kind = resolved.host?.kind ?? null;
+    if (resolved.state !== "ok") return { host: resolved.state, kind, pr: null };
+    return { host: "ok", kind, pr: await resolved.host.view(cwd) };
   }
 
   async function createPullRequest(params: {
@@ -551,39 +533,47 @@ export function createGitService(deps: GitServiceDeps) {
   }): Promise<PullRequest> {
     const { threadId } = params;
     const { cwd } = placeOf(store, threadId);
-    const state = await host(cwd);
-    if (state !== "ok") {
-      notice(threadId, "error", "auth_required", "notice.ghSignIn", {}, "sign-in-gh");
+    const s = await status(threadId);
+    const resolved = await resolveHost(hosts, s.remote, cwd);
+    const { host } = resolved;
+    if (!host) {
       throw new ServiceError(
-        state === "gh_missing" ? "provider_not_installed" : "auth_required",
-        state === "gh_missing"
-          ? "The GitHub CLI (gh) is not installed."
-          : "Sign in to GitHub with `gh auth login` first.",
+        "git_failed",
+        resolved.state === "no_remote"
+          ? "This repository has no remote named origin."
+          : "Pull requests can be opened on GitHub and GitLab remotes only.",
+      );
+    }
+    const text = HOST_TEXT[host.kind];
+    if (resolved.state !== "ok") {
+      notice(threadId, "error", "auth_required", text.signIn, {}, "sign-in-gh");
+      throw new ServiceError(
+        resolved.state === "cli_missing" ? "provider_not_installed" : "auth_required",
+        resolved.state === "cli_missing"
+          ? `${text.cli} is not installed.`
+          : `Sign in with \`${host.kind === "github" ? "gh" : "glab"} auth login\` first.`,
       );
     }
     const title =
       params.title ??
       (await git(["log", "-1", "--format=%s"], { cwd, readOnly: true })).stdout.trim();
-    const body = params.body ?? "Opened from CodeForge.";
-    const args = ["pr", "create", "--title", title, "--body", body];
-    if (params.baseBranch) args.push("--base", params.baseBranch);
-    if (params.draft) args.push("--draft");
-    const created = await gh(args, { cwd, timeoutMs: 120_000 });
-    if (created.code !== 0) {
-      notice(threadId, "error", "git_failed", "notice.prFailed", { error: created.stderr });
-      throw new ServiceError("git_failed", created.stderr || "The pull request was not created.");
-    }
-    const view = await gh(["pr", "view", "--json", "url,number,state,statusCheckRollup"], {
-      cwd,
-      timeoutMs: 30_000,
+    const created = await host.create(cwd, {
+      title,
+      body: params.body ?? "Opened from CodeForge.",
+      baseBranch: params.baseBranch,
+      draft: params.draft,
     });
-    const pr = parsePr(view.stdout) ?? {
+    if (created.code !== 0) {
+      notice(threadId, "error", "git_failed", text.failed, { error: created.stderr });
+      throw new ServiceError("git_failed", created.stderr || "The request was not created.");
+    }
+    const pr = (await host.view(cwd)) ?? {
       url: created.stdout.trim().split(/\s+/).at(-1) ?? "",
       number: 0,
       state: "OPEN",
       checks: { passed: 0, failed: 0, pending: 0 },
     };
-    notice(threadId, "info", "pr_created", "notice.prCreated", { url: pr.url, number: pr.number });
+    notice(threadId, "info", "pr_created", text.created, { url: pr.url, number: pr.number });
     return pr;
   }
 

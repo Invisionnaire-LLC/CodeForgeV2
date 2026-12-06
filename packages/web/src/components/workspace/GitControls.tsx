@@ -157,9 +157,12 @@ export function GitControls(props: { ui: WorkspaceUi }) {
   useAction("git.push", () => void pushRef.current(), {
     enabled: status?.repo === true && !!status.remote && !busy,
   });
+  const canOpenPr = pr?.host !== "cli_missing" && pr?.host !== "unsupported";
   useAction("git.pr", () => setDialog("pr"), {
-    enabled: status?.repo === true && !!status.remote && !pr?.pr && pr?.host !== "gh_missing",
+    enabled: status?.repo === true && !!status.remote && !pr?.pr && canOpenPr,
   });
+  // GitLab calls them merge requests.
+  const mr = pr?.kind === "gitlab";
   const pushRef = useRef(async () => {});
 
   if (!status) return null;
@@ -202,7 +205,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
           rel="noreferrer"
           title={t("git.prChecks", pr.pr.checks)}
         >
-          {t("git.prOpen", { number: pr.pr.number })}
+          {t(mr ? "git.mrOpen" : "git.prOpen", { number: pr.pr.number })}
           {pr.pr.checks.failed > 0 ? " ✕" : pr.pr.checks.pending > 0 ? " …" : " ✓"}
         </a>
       )}
@@ -228,17 +231,19 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         <button
           type="button"
           className="button button-small"
-          disabled={busy || pr?.host === "gh_missing"}
+          disabled={busy || !canOpenPr}
           title={
-            pr?.host === "gh_missing"
-              ? t("git.ghMissing")
-              : pr?.host === "auth_required"
-                ? t("git.ghSignIn")
-                : undefined
+            pr?.host === "unsupported"
+              ? t("git.hostUnsupported")
+              : pr?.host === "cli_missing"
+                ? t(mr ? "git.glabMissing" : "git.ghMissing")
+                : pr?.host === "auth_required"
+                  ? t(mr ? "git.glabSignIn" : "git.ghSignIn")
+                  : undefined
           }
           onClick={() => setDialog("pr")}
         >
-          {t("git.pr")}
+          {t(mr ? "git.mr" : "git.pr")}
         </button>
       )}
       {message && (
@@ -273,9 +278,9 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       {dialog === "pr" && (
         <TextPrompt
-          title={t("git.pr")}
-          label={t("git.prTitle")}
-          submit={t("git.pr")}
+          title={t(mr ? "git.mr" : "git.pr")}
+          label={t(mr ? "git.mrTitle" : "git.prTitle")}
+          submit={t(mr ? "git.mr" : "git.pr")}
           onSubmit={(text) => run("git.createPullRequest", text ? { title: text } : {})}
           onClose={() => setDialog(null)}
         />

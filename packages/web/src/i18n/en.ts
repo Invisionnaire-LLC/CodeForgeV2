@@ -230,11 +230,18 @@ export const en = {
   "git.prTitle": "Pull request title (leave empty to use the last commit)",
   "git.prOpen": "PR #{number}",
   "git.prChecks": "{passed} passed · {failed} failed · {pending} pending",
+  "git.mr": "Create MR",
+  "git.mrTitle": "Merge request title (leave empty to use the last commit)",
+  "git.mrOpen": "MR !{number}",
   "git.working": "Working…",
   "git.hooks": "Review hooks",
   "git.worktree": "Worktree on {branch}",
   "git.ghMissing": "Install the GitHub CLI (gh) to open pull requests.",
   "git.ghSignIn": "Run `gh auth login` on the server machine, then try again.",
+  "git.glabMissing": "Install the GitLab CLI (glab) to open merge requests.",
+  "git.glabSignIn": "Run `glab auth login` on the server machine, then try again.",
+  "git.hostUnsupported":
+    "Pull requests can be opened on GitHub and GitLab. Sign in to a self-hosted one with its CLI (gh or glab).",
 
   "hooks.title": "Repository hooks",
   "hooks.body":
@@ -284,6 +291,9 @@ export const en = {
   "notice.ghSignIn": "Sign in to GitHub with `gh auth login` on the server machine.",
   "notice.prCreated": "Opened pull request #{number}: {url}",
   "notice.prFailed": "The pull request was not created: {error}",
+  "notice.glabSignIn": "Sign in to GitLab with `glab auth login` on the server machine.",
+  "notice.mrCreated": "Opened merge request !{number}: {url}",
+  "notice.mrFailed": "The merge request was not created: {error}",
   "notice.reviewHooks": "Review hooks",
 
   "error.checkpoint_pending": "A checkpoint is still being saved. Try again in a moment.",

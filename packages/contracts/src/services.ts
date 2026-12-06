@@ -175,9 +175,17 @@ export const PullRequest = z.object({
   checks: z.object({ passed: z.number(), failed: z.number(), pending: z.number() }),
 });
 export type PullRequest = z.infer<typeof PullRequest>;
+/** Git hosts CodeForge opens pull (merge) requests on, each through its own CLI (07). */
+export const GitHostKind = z.enum(["github", "gitlab"]);
+export type GitHostKind = z.infer<typeof GitHostKind>;
 export const PullRequestStatus = z.object({
-  /** `gh` missing, or not signed in: the UI shows the sign-in hint. */
-  host: z.enum(["ok", "gh_missing", "auth_required", "no_remote"]),
+  /**
+   * `cli_missing` or `auth_required`: the UI shows that host's install or sign-in hint.
+   * `unsupported`: the remote is on a host CodeForge has no CLI for.
+   */
+  host: z.enum(["ok", "cli_missing", "auth_required", "no_remote", "unsupported"]),
+  /** Which host the remote is on; null when there is no remote or it is not supported. */
+  kind: GitHostKind.nullable().default(null),
   pr: PullRequest.nullable(),
 });
 export type PullRequestStatus = z.infer<typeof PullRequestStatus>;

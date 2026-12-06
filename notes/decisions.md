@@ -739,3 +739,41 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
 150. **Markdown fences.** ACP text content may be Markdown. Claude Agent wraps tool output and
      errors in a single fenced block, which showed as literal backticks. Tool text that is exactly
      one fenced block is unwrapped, the same way for every agent. Anything else is kept as sent.
+
+## M8 — Extensions: other Git hosts
+
+151. **Hosts behind one interface** (07: "hosting-specific code behind a small interface"). The
+     GitHub code moved out of the git service into `server/src/services/gitHosts.ts`. A host is
+     its CLI, a sign-in check for a host name, reading the current branch's request, and opening
+     one. GitHub uses `gh`. **GitLab** is new and uses `glab`, the official GitLab CLI, through the
+     user's own sign-in, the same as `gh`. CodeForge stores no tokens.
+152. **Which host.**
+     - The host comes from the origin remote's host name: https, ssh and scp-like forms.
+     - A name with a `github` or `gitlab` label decides it. That covers github.com, gitlab.com and
+       the usual self-hosted names.
+     - For any other name, CodeForge asks each installed CLI whether it is signed in to that name
+       (`auth status --hostname`), and the first that is wins. This check is passive.
+     - Otherwise, and for local-path remotes, the remote is `unsupported`. The PR button is then
+       disabled and says why.
+     - `PullRequestStatus` now carries the host `kind`. `gh_missing` became `cli_missing`.
+     - Bitbucket and Gitea/Forgejo are not supported: Bitbucket has no official CLI, and `tea`
+       has no stable JSON output for the current branch's request.
+153. **GitLab specifics.**
+     - `glab mr view --output json` gives the request. Its single `head_pipeline` status counts as
+       one check.
+     - States read the same for every host: `opened` becomes OPEN.
+     - Requests are opened with `glab mr create --title --description --yes`, plus
+       `--target-branch` and `--draft` when asked.
+     - A description of exactly `-` would open an editor, so it is sent empty.
+     - `GLAB_NO_PROMPT`, `GLAB_CHECK_UPDATE=false` and `GLAB_NO_MINDER_PROMPT` keep it from
+       prompting.
+     - The UI says "Create MR", "MR !12", and `glab auth login`. Notices use their own keys
+       (`notice.mrCreated` and others).
+154. **Checked.**
+     - Unit and service tests drive both hosts through stand-in CLIs.
+     - In the browser, a GitLab remote without `glab` showed a disabled "Create MR" with the
+       install hint. An unknown host showed the unsupported hint.
+     - A GitHub remote with the real, signed-in `gh` enabled "Create PR", so the `--hostname`
+       sign-in check works against the real CLI.
+     - `glab` is not installed on this machine, so a real merge request was not opened. Its
+       commands follow glab's own documentation.

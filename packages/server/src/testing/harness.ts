@@ -3,6 +3,7 @@ import {
   ClientCommand,
   type CommandResult,
   type EventEnvelope,
+  type GitHostKind,
   type InstanceView,
   type ProjectId,
   type ThreadId,
@@ -371,7 +372,7 @@ export async function createHarness(options: HarnessOptions = {}) {
   /** The service-call layer over the current engine, as a connection uses it. */
   function services(
     overrides: {
-      gh?: { file: string; prefix: string[] };
+      hostClis?: Partial<Record<GitHostKind, { file: string; prefix: string[] }>>;
       noHooksDir?: string;
       openEditor?: (file: string, line: number | undefined) => Promise<void>;
     } = {},
@@ -404,7 +405,7 @@ export async function createHarness(options: HarnessOptions = {}) {
       noHooksDir: overrides.noHooksDir ?? "",
       now: () => clock.now(),
       adapterFor: (id) => (id === REPLAY_INSTANCE_ID ? current.adapter : null),
-      ...(overrides.gh ? { gh: overrides.gh } : {}),
+      ...(overrides.hostClis ? { hostClis: overrides.hostClis } : {}),
       ...(overrides.openEditor ? { openEditor: overrides.openEditor } : {}),
     });
   }
