@@ -39,6 +39,12 @@ export const ACTIONS = {
   "actions.open": { label: "action.projectActions", shortcut: null },
   "notifications.enable": { label: "action.notifications", shortcut: null },
   "theme.pick": { label: "action.theme", shortcut: null },
+  "board.arrange": { label: "action.arrangeBoard", shortcut: null },
+  "board.addModule": { label: "action.addModule", shortcut: null },
+  "board.layoutTiles": { label: "action.boardTiles", shortcut: null },
+  "board.layoutPanes": { label: "action.boardPanes", shortcut: null },
+  "board.layoutColumns": { label: "action.boardColumns", shortcut: null },
+  "board.reset": { label: "action.resetBoard", shortcut: null },
   ...Object.fromEntries(
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
       `thread.jump${n}`,

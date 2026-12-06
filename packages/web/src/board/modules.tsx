@@ -49,7 +49,7 @@ interface ModuleDef {
   render(ctx: ModuleContext): ReactNode;
 }
 
-const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
+export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
   chat: { titleKey: "module.chat", needsWorktree: false, render: (ctx) => ctx.chat },
   terminal: {
     titleKey: "module.terminal",
@@ -81,7 +81,11 @@ const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     needsWorktree: false,
     render: (ctx) => (
       <div className="module-pad">
-        <LimitMeters instance={ctx.instance} />
+        {ctx.instance?.limits.length ? (
+          <LimitMeters instance={ctx.instance} />
+        ) : (
+          <p className="small muted">{t("module.usageNone")}</p>
+        )}
       </div>
     ),
   },

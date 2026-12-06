@@ -24,6 +24,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
@@ -656,6 +657,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   boardRef.current = board;
   const [drawer, setDrawer] = useState<RevealKind | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [arranging, setArranging] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const canArrange = useCan("run") && !narrow;
+  const stopArranging = useCallback(() => setArranging(false), []);
   const reveal = useCallback(
     (kind: RevealKind) => {
       const current = boardRef.current;
@@ -747,6 +752,14 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     seenPreview.current = previewUrl;
     if (previewUrl) reveal("preview");
   }, [previewUrl, reveal]);
+  useAction("board.arrange", () => setArranging((on) => !on), { enabled: canArrange });
+  useAction("board.addModule", () => setArranging(true), { enabled: canArrange });
+  useAction("board.layoutTiles", () => applyLayout("tiles", changeBoard), { enabled: canArrange });
+  useAction("board.layoutPanes", () => applyLayout("panes", changeBoard), { enabled: canArrange });
+  useAction("board.layoutColumns", () => applyLayout("columns", changeBoard), {
+    enabled: canArrange,
+  });
+  useAction("board.reset", () => applyLayout("reset", changeBoard), { enabled: canArrange });
   useAction("panel.right", () => (drawer ? setDrawer(null) : reveal("changes")), {
     enabled: workspaceReady,
   });
@@ -827,6 +840,16 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
             {worktreeReady && !onBoard.has("git") && <GitControls ui={ui} />}
             <div className="panel-toggles">
+              {canArrange && (
+                <button
+                  type="button"
+                  className={`button button-small${arranging ? " button-active" : ""}`}
+                  aria-pressed={arranging}
+                  onClick={() => setArranging(!arranging)}
+                >
+                  {t("board.arrange")}
+                </button>
+              )}
               <ThreadMenu thread={thread} />
             </div>
           </header>
@@ -840,13 +863,23 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               {t("thread.worktreeFailed", { error: thread.worktree.error ?? "" })}
             </div>
           )}
+          {arranging && canArrange && (
+            <ArrangeBar board={board} change={changeBoard} onDone={stopArranging} />
+          )}
           {boardFailed && (
             <div className="queue-bar queue-bar-error" role="alert">
               {t("board.saveFailed", { error: boardFailed })}
             </div>
           )}
           <div className="thread-body">
-            <Board board={board} change={changeBoard} ctx={moduleContext} flash={flash} />
+            <Board
+              board={board}
+              change={changeBoard}
+              ctx={moduleContext}
+              flash={flash}
+              arranging={arranging && canArrange}
+              onNarrow={setNarrow}
+            />
             {drawer && (
               <aside className="side-panel" aria-label={moduleTitle(drawer)}>
                 <div className="side-panel-tabs">

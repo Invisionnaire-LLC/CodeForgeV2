@@ -2109,3 +2109,90 @@ h2 {
 .actions-list-docked {
   padding: 4px;
 }
+.board-arranging {
+  background-image: radial-gradient(var(--card-border) 1.5px, transparent 1.5px);
+  background-size: calc((100% - 12px) / 12) calc((100% - 12px) / 12);
+  background-position: 6px 6px;
+  background-origin: border-box;
+  user-select: none;
+}
+.board-arranging .board-tile {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+  background: var(--card);
+}
+.board-arranging .board-tile:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.board-tile-target {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.board-tile-head {
+  position: relative;
+  z-index: 2;
+}
+.board-tile-shield {
+  position: absolute;
+  inset: 30px 0 0 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--card) 35%, transparent);
+}
+.board-handle {
+  background: none;
+  border: 0;
+  cursor: grab;
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: 0 4px;
+  touch-action: none;
+}
+.board-arranging .board-tab {
+  cursor: grab;
+  touch-action: none;
+}
+.board-tab-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.board-remove {
+  margin-left: auto;
+}
+.board-tab-wrap .board-remove {
+  margin-left: 0;
+}
+.board-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  padding: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+  border-bottom-right-radius: var(--radius-small);
+}
+.board-ghost {
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+  z-index: 4;
+}
+.board-ghost-blocked {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.arrange-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--card-border);
+}
+.arrange-bar-gap {
+  width: 12px;
+}

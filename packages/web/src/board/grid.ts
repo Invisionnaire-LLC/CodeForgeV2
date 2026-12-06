@@ -40,7 +40,7 @@ const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Inside the grid and clear of every tile except `ignore`. */
-function fits(board: Board, rect: Rect, ignore?: string): boolean {
+export function fits(board: Board, rect: Rect, ignore?: string): boolean {
   if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > BOARD_COLUMNS) return false;
   if (rect.y + rect.h > BOARD_ROWS) return false;
   return board.tiles.every((tile) => tile.id === ignore || !overlaps(tile, rect));
