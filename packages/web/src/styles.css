@@ -1532,6 +1532,16 @@ h2 {
   width: 45%;
   border-radius: 2px;
 }
+.language-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.language-picker .input {
+  max-width: 320px;
+}
 .theme-row {
   display: inline-flex;
   align-items: center;

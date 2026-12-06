@@ -869,3 +869,27 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        refused.
      - Tailscale is not installed here, so the commands follow Tailscale's documentation and
        were not run against a real tailnet.
+167. **More languages (M8): Spanish.**
+     - English stays the source catalog (`en.ts`) and defines the keys. Spanish (`es.ts`) is
+       typed as `Record<MessageKey, string>`, so a missing or extra key fails the typecheck.
+     - The language is a client setting, like the theme: "Match this browser" (the default)
+       picks the first of `navigator.languages` that CodeForge has, else English. A Language
+       choice in Appearance overrides it for this browser.
+     - Changing it saves the choice and reloads the page, rather than re-rendering every label
+       live. `t()` stays a plain function, and nothing caches stale text.
+     - Non-English catalogs load on demand before the first render, as their own chunk (Spanish
+       is 12 KB gzipped), so English users download nothing more. A catalog that fails to load
+       leaves the app in English. `<html lang>` follows the language.
+     - Plurals use the language's own `Intl.PluralRules`. A case the message lacks (Spanish
+       "many") falls back to `other`.
+     - Server notices are already catalog keys, so they appear in the reader's language. The
+       agent's own text and the desktop shell's native menus are not translated.
+168. **Catalog checks for every language.**
+     - `pnpm i18n` now compares each translated catalog with English: the same keys, the same
+       placeholders in each message, plurals on the same variables, and an `other` case in each.
+     - Catalog files no longer count as code that uses keys.
+169. **Checked.**
+     - In the browser, choosing Español in Appearance reloaded the app in Spanish: sidebar,
+       thread page, panels and a server notice. Going back to "Match this browser" returned it
+       to English.
+     - Unit tests cover language resolution, Spanish plurals and the catalog comparison.

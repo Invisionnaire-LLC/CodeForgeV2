@@ -25,7 +25,15 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
-const plurals = new Intl.PluralRules("en");
+/** The catalog in use: English until another language loads at startup (see `locale.ts`). */
+let catalog: Readonly<Record<MessageKey, string>> = en;
+let plurals = new Intl.PluralRules("en");
+
+/** Switches every later `t` call to this language's catalog. */
+export function setCatalog(language: string, messages: Readonly<Record<MessageKey, string>>) {
+  catalog = messages;
+  plurals = new Intl.PluralRules(language);
+}
 
 /**
  * Fills a message: `{name}` placeholders, and ICU-style plurals such as
@@ -58,7 +66,7 @@ export function format(template: string, params?: MessageParams): string {
 
 /** Looks up `key` in the catalog and fills it (see `format`). */
 export function t(key: MessageKey, params?: MessageParams): string {
-  return format(en[key], params);
+  return format(catalog[key] ?? en[key], params);
 }
 
 /** The translated message for a wire error code, with a generic fallback for new codes. */

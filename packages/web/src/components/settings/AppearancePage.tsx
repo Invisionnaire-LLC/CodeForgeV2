@@ -2,6 +2,13 @@ import type { ThemeTokens, ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
+import {
+  chooseLanguage,
+  LANGUAGES,
+  type LanguageChoice,
+  languageChoice,
+  resolveLanguage,
+} from "../../i18n/locale.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
 import { DARK, LIGHT } from "../../theme/builtin.ts";
@@ -166,6 +173,32 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
 }
 
 /** Settings › Appearance: pick a theme for this client, import, uninstall (10, themes). */
+/** This browser's language (M8); changing it reloads so every label is read again. */
+function LanguagePicker() {
+  const choice = languageChoice();
+  const browser = resolveLanguage("system", navigator.languages);
+  return (
+    <label className="field-label language-picker">
+      {t("language.label")}
+      <select
+        className="input input-small"
+        value={choice}
+        onChange={(e) => chooseLanguage(e.target.value as LanguageChoice)}
+      >
+        <option value="system">
+          {t("language.system", { language: t(`language.${browser}`) })}
+        </option>
+        {LANGUAGES.map((language) => (
+          <option key={language} value={language}>
+            {t(`language.${language}`)}
+          </option>
+        ))}
+      </select>
+      <span className="field-hint">{t("language.hint")}</span>
+    </label>
+  );
+}
+
 export function AppearancePage() {
   const client = useClient();
   const admin = useCan("admin");
@@ -207,6 +240,7 @@ export function AppearancePage() {
         />
       </header>
       <div className="settings-body">
+        <LanguagePicker />
         <p className="small muted">{t("theme.scope")}</p>
         <ul className="account-list" aria-label={t("theme.title")}>
           {ids.map((id) => {

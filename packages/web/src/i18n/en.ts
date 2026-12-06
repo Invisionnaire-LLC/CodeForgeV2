@@ -394,6 +394,11 @@ export const en = {
     "The command palette has every button; give it a shortcut in Keyboard shortcuts.",
   "settings.more": "More settings",
   "theme.title": "Appearance",
+  "language.label": "Language",
+  "language.system": "Match this browser ({language})",
+  "language.hint": "For this browser only. The page reloads to switch.",
+  "language.en": "English",
+  "language.es": "Español",
   "theme.scope":
     "The theme applies to this browser only. Installed themes are shared by every device of this CodeForge.",
   "theme.system": "System (light or dark)",

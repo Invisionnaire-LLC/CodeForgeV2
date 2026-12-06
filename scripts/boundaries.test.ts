@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkImport, checkManifest, extractImports, findUiLiterals } from "./boundaries.ts";
-import { checkCatalog } from "./i18n.ts";
+import { checkCatalog, checkTranslation } from "./i18n.ts";
 
 const builtins = new Set(["fs", "child_process", "net", "path"]);
 
@@ -130,5 +130,31 @@ describe("checkCatalog (12, i18n completeness)", () => {
     expect(report.missing).toEqual([{ key: "notice.gone", where: "core/b.ts" }]);
     expect(report.unused).toEqual(["old.key"]);
     expect(report.badPlurals).toEqual(["count.items"]);
+  });
+});
+
+describe("checkTranslation (M8, more languages)", () => {
+  it("finds missing and extra keys, changed placeholders and plurals, and plurals without other", () => {
+    const en = {
+      "a.hello": "Hello {name}",
+      "a.count": "{count, plural, one {# file} other {# files}}",
+      "a.plain": "Plain",
+      "a.gone": "Only in English",
+      "a.two": "{x} and {y}",
+    };
+    const report = checkTranslation(en, {
+      "a.hello": "Hola {nombre}",
+      "a.count": "{count, plural, one {# archivo}}",
+      "a.plain": "Simple",
+      "a.two": "{y} y {x}",
+      "a.new": "Extra",
+    });
+    expect(report.missing).toEqual(["a.gone"]);
+    expect(report.extra).toEqual(["a.new"]);
+    expect(report.mismatched.map((m) => m.key)).toEqual(["a.hello"]);
+    expect(report.badPlurals).toEqual(["a.count"]);
+    // A plural that became plain text loses the plural, though the name is still there.
+    const flat = checkTranslation(en, { ...en, "a.count": "{count} archivos" });
+    expect(flat.mismatched.map((m) => m.key)).toEqual(["a.count"]);
   });
 });

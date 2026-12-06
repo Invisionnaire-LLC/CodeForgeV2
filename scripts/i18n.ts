@@ -54,3 +54,47 @@ export function checkCatalog(
     .map(([key]) => key);
   return { missing, unused: unused.filter((k) => KEY.test(k)).sort(), badPlurals };
 }
+
+/** Placeholder names in a message: `{name}` and the variable of `{count, plural, …}`. */
+function placeholders(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{(\w+)(?=[,}])/g)].map((m) => m[1] ?? ""))].sort();
+}
+
+/** Variables a message pluralizes on. */
+function pluralVariables(text: string): string[] {
+  return [...text.matchAll(/\{(\w+), plural,/g)].map((m) => m[1] ?? "").sort();
+}
+
+export interface TranslationReport {
+  missing: string[];
+  extra: string[];
+  /** Keys whose placeholders or plurals differ from the source catalog's. */
+  mismatched: { key: string; expected: string[]; found: string[] }[];
+  badPlurals: string[];
+}
+
+/**
+ * A translated catalog against the source one (M8, more languages): the same keys, the same
+ * placeholders in each message, plurals on the same variables, each with an `other` case.
+ */
+export function checkTranslation(
+  source: Readonly<Record<string, string>>,
+  translation: Readonly<Record<string, string>>,
+): TranslationReport {
+  const missing = Object.keys(source).filter((key) => !(key in translation));
+  const extra = Object.keys(translation).filter((key) => !(key in source));
+  const mismatched: TranslationReport["mismatched"] = [];
+  const badPlurals: string[] = [];
+  for (const [key, text] of Object.entries(translation)) {
+    const original = source[key];
+    if (original === undefined) continue;
+    const expected = [
+      ...placeholders(original),
+      ...pluralVariables(original).map((v) => `${v}:plural`),
+    ];
+    const found = [...placeholders(text), ...pluralVariables(text).map((v) => `${v}:plural`)];
+    if (expected.join() !== found.join()) mismatched.push({ key, expected, found });
+    if (text.includes(", plural,") && !/\bother\s*\{/.test(text)) badPlurals.push(key);
+  }
+  return { missing, extra, mismatched, badPlurals };
+}

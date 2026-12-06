@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { format, t } from "./t.ts";
+import { en } from "./en.ts";
+import { es } from "./es.ts";
+import { resolveLanguage } from "./locale.ts";
+import { errorText, format, setCatalog, t } from "./t.ts";
 
 describe("t", () => {
   it("returns the catalog text", () => {
@@ -36,5 +39,29 @@ describe("plurals (10, i18n)", () => {
     expect(format("{n, plural, one {# item} other {# items}}", {})).toBe(
       "{n, plural, one {# item} other {# items}}",
     );
+  });
+});
+
+describe("languages (M8)", () => {
+  it("follows the browser's languages when asked to, else the choice, else English", () => {
+    expect(resolveLanguage("system", ["es-MX", "en-US"])).toBe("es");
+    expect(resolveLanguage("system", ["fr-FR", "en-GB"])).toBe("en");
+    expect(resolveLanguage("system", ["de"])).toBe("en");
+    expect(resolveLanguage("en", ["es-ES"])).toBe("en");
+    expect(resolveLanguage("es", [])).toBe("es");
+  });
+
+  it("reads messages from the chosen catalog, with its own plural rules", () => {
+    try {
+      setCatalog("es", es);
+      expect(t("run.showRolledBack", { count: 1 })).toBe("Mostrar 1 ejecución revertida");
+      expect(t("run.showRolledBack", { count: 3 })).toBe("Mostrar 3 ejecuciones revertidas");
+      // Spanish has a "many" case for millions; a message without it uses "other".
+      expect(t("schedules.everyHours", { count: 1_000_000 })).toBe("Cada 1000000 horas");
+      expect(errorText("offline")).toBe("Sin conexión.");
+    } finally {
+      setCatalog("en", en);
+    }
+    expect(t("error.offline")).toBe("Not connected.");
   });
 });

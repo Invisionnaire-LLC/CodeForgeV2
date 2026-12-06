@@ -24,6 +24,8 @@ The package layout and commands are in `README.md`.
 - User-facing text lives only in `packages/web/src/i18n/en.ts`. Use `t("key")`, with ICU-style plurals
   (`{count, plural, one {…} other {…}}`). The boundary check refuses literal UI text, and `pnpm i18n`
   refuses unused keys and server notice keys missing from the catalog.
+- Every key also needs its Spanish text in `i18n/es.ts` (the typecheck fails without it), with the
+  same placeholders and plurals (`pnpm i18n` compares them).
 - Core is pure: deciders and reducers do no I/O. Every event type needs a reducer, and client-visible
   changes need handling in `client-runtime/src/state.ts`. Shell-stream event prefixes are listed in
   `server/src/net/connection.ts` (`isShellEvent`): add new ones there or clients never see them.
@@ -36,11 +38,12 @@ The package layout and commands are in `README.md`.
 
 ## Where things stand
 
-- Milestones M0–M7 are done (see `notes/decisions.md`). M8 (extensions) is in progress: scheduled
-  tasks (decisions 128–134) and the generic ACP adapter (`providers-acp`, decisions 135–150,
-  checked with Claude Agent over ACP) and GitLab merge requests through `glab` (decisions 151–154)
-  are done. Left: MCP tools exposed to agents, Tailscale/SSH helpers, more languages, built-in
-  preview.
+- Milestones M0–M8 are done (see `notes/decisions.md`). M8 covered scheduled tasks (decisions
+  128–134), the generic ACP adapter (135–150), GitLab merge requests through `glab` (151–154), the
+  built-in preview (155–157), CodeForge's MCP tools for agents (158–163), Tailscale/SSH helpers
+  (164–166) and Spanish (167–169).
+- Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
+  text it injects is budgeted at 1 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).

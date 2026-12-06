@@ -2,10 +2,11 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { en } from "../packages/web/src/i18n/en.ts";
-import { checkCatalog } from "./i18n.ts";
+import { checkCatalog, checkTranslation } from "./i18n.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = /\.(?:ts|tsx)$/;
+const CATALOG = /^[a-z]{2}(?:-[A-Z]{2})?\.ts$/;
 
 async function* walk(dir: string): AsyncGenerator<string> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -18,7 +19,8 @@ async function* walk(dir: string): AsyncGenerator<string> {
 const files: { path: string; source: string; sendsKeys: boolean }[] = [];
 for (const pkg of ["web", "core", "server", "client-runtime", "contracts"]) {
   for await (const file of walk(path.join(root, "packages", pkg, "src"))) {
-    if (file.endsWith(path.join("i18n", "en.ts"))) continue;
+    // Catalogs name every key; only code that uses them counts.
+    if (CATALOG.test(path.basename(file)) && path.basename(path.dirname(file)) === "i18n") continue;
     files.push({
       path: path.relative(root, file),
       source: await readFile(file, "utf8"),
@@ -30,10 +32,38 @@ const report = checkCatalog(en, files);
 for (const m of report.missing) console.error(`${m.where}: "${m.key}" is not in the catalog`);
 for (const key of report.unused) console.error(`en.ts: "${key}" is never used`);
 for (const key of report.badPlurals) console.error(`en.ts: "${key}" has a plural without "other"`);
-const problems = report.missing.length + report.unused.length + report.badPlurals.length;
+let problems = report.missing.length + report.unused.length + report.badPlurals.length;
+
+// Every other language's catalog against English (M8).
+const i18nDir = path.join(root, "packages", "web", "src", "i18n");
+const languages: string[] = [];
+for (const name of await readdir(i18nDir)) {
+  if (!CATALOG.test(name) || name === "en.ts") continue;
+  const language = name.replace(/\.ts$/, "");
+  const module = (await import(path.join(i18nDir, name))) as Record<string, unknown>;
+  const translation = module[language.replace("-", "")] as Record<string, string> | undefined;
+  if (!translation) {
+    console.error(`${name}: exports no catalog named ${language}`);
+    problems += 1;
+    continue;
+  }
+  languages.push(language);
+  const t = checkTranslation(en, translation);
+  for (const key of t.missing) console.error(`${name}: "${key}" is missing`);
+  for (const key of t.extra) console.error(`${name}: "${key}" is not in en.ts`);
+  for (const m of t.mismatched) {
+    console.error(
+      `${name}: "${m.key}" has {${m.found.join(", ")}}, en.ts has {${m.expected.join(", ")}}`,
+    );
+  }
+  for (const key of t.badPlurals) console.error(`${name}: "${key}" has a plural without "other"`);
+  problems += t.missing.length + t.extra.length + t.mismatched.length + t.badPlurals.length;
+}
 if (problems > 0) {
   console.error(`\n${problems} catalog problem(s).`);
   process.exitCode = 1;
 } else {
-  console.log(`Message catalog OK (${Object.keys(en).length} keys).`);
+  console.log(
+    `Message catalog OK (${Object.keys(en).length} keys; translations: ${languages.join(", ") || "none"}).`,
+  );
 }
