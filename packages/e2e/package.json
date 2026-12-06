@@ -1,0 +1,21 @@
+{
+  "name": "@codeforge/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@codeforge/client-runtime": "workspace:*",
+    "@codeforge/contracts": "workspace:*",
+    "@codeforge/core": "workspace:*",
+    "@codeforge/server": "workspace:*",
+    "@codeforge/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.23.1"
+  }
+}

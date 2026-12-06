@@ -1,0 +1,320 @@
+import type {
+  CommandPayload,
+  InstanceView,
+  ModelSelection,
+  RuntimeMode,
+  ThreadView,
+} from "@codeforge/contracts";
+import {
+  accept,
+  type DecideContext,
+  type Decision,
+  type InternalCommand,
+  type NewEvent,
+  reject,
+} from "../commands.ts";
+import type { ReadModel } from "../ports.ts";
+
+/** Kinds a user can add accounts for. The replay provider is built in, never added. */
+export const ADDABLE_KINDS = ["claude", "codex"] as const;
+
+/** Where a provider keeps its history: the same home means one native history store (05). */
+const homeKey = (instance: InstanceView) =>
+  `${instance.kind}:${(instance.homeDir ?? "").replace(/[\\/]+$/, "").toLowerCase()}`;
+
+/** A stored mode the account no longer offers reads as supervised (S43). */
+export function effectiveMode(thread: ThreadView, instance: InstanceView | null): RuntimeMode {
+  const modes = instance?.capabilities.runtimeModes ?? [];
+  return modes.includes(thread.runtimeMode) ? thread.runtimeMode : "supervised";
+}
+
+/** Keeps a model the account offers; otherwise falls back to the account's default. */
+function carriedSelection(selection: ModelSelection, instance: InstanceView): ModelSelection {
+  if (selection.model === null) return { model: null, effort: null };
+  const model = instance.catalog?.models.find((m) => m.id === selection.model);
+  if (!model) return { model: null, effort: null };
+  return {
+    model: model.id,
+    effort: selection.effort && model.efforts.includes(selection.effort) ? selection.effort : null,
+  };
+}
+
+const threadEvent = (thread: ThreadView, event: NewEvent["event"]): NewEvent => ({
+  event,
+  projectId: thread.projectId,
+  threadId: thread.id,
+});
+
+export function decideThreadSetModel(
+  payload: CommandPayload<"thread.setModel">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const instance = read.instance(thread.instanceId);
+  const { model, effort } = payload.modelSelection;
+  // "Default" is a label, never a model id (05 rule 6).
+  if (model !== null && model.toLowerCase() === "default") {
+    return reject("model_unknown", "Choose a model, or clear the choice for the default.");
+  }
+  const known = model === null ? null : instance?.catalog?.models.find((m) => m.id === model);
+  if (model !== null && instance?.catalog && !known) {
+    return reject("model_unknown", "This account does not offer that model.");
+  }
+  if (effort !== null && known && !known.efforts.includes(effort)) {
+    return reject("model_unknown", "That model does not offer this effort level.");
+  }
+  return accept([
+    threadEvent(thread, {
+      type: "thread.modelChanged",
+      payload: { threadId: thread.id, modelSelection: { model, effort } },
+    }),
+  ]);
+}
+
+export function decideThreadSetRuntimeMode(
+  payload: CommandPayload<"thread.setRuntimeMode">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const instance = read.instance(thread.instanceId);
+  if (!instance?.capabilities.runtimeModes.includes(payload.runtimeMode)) {
+    return reject("mode_unsupported", "This account cannot enforce that mode.");
+  }
+  return accept([
+    threadEvent(thread, {
+      type: "thread.runtimeModeChanged",
+      payload: { threadId: thread.id, runtimeMode: payload.runtimeMode },
+    }),
+  ]);
+}
+
+/**
+ * Move an idle thread to another account (S42). Accounts sharing one history store continue the
+ * native conversation; otherwise the next turn starts fresh with a summary (a context handoff).
+ */
+export function decideThreadSetInstance(
+  payload: CommandPayload<"thread.setInstance">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (thread.instanceId === payload.instanceId) return accept([]);
+  if (read.activeRun(thread.id) || read.nextQueuedRun(thread.id)) {
+    return reject("thread_busy", "Wait for the current and queued runs first.");
+  }
+  const next = read.instance(payload.instanceId);
+  if (!next) return reject("not_found", "No such account.");
+  if (!next.enabled || !next.available) {
+    return reject("instance_disabled", "That account is not available.");
+  }
+  const current = read.instance(thread.instanceId);
+  const hasHistory = read.maxRunOrdinal(thread.id) > 0;
+  const sameStore = current !== null && homeKey(current) === homeKey(next);
+  const nativeSessionId = current ? read.nativeSession(thread.id, current.id) : null;
+  return accept([
+    // One history store: the new account continues the same native conversation.
+    ...(sameStore && nativeSessionId
+      ? [
+          threadEvent(thread, {
+            type: "session.updated",
+            payload: { threadId: thread.id, instanceId: next.id, nativeSessionId },
+          }),
+        ]
+      : []),
+    threadEvent(thread, {
+      type: "thread.instanceChanged",
+      payload: {
+        threadId: thread.id,
+        instanceId: next.id,
+        handoff: hasHistory && !sameStore,
+        modelSelection: carriedSelection(thread.modelSelection, next),
+      },
+    }),
+  ]);
+}
+
+export function decideInstanceAdd(
+  payload: CommandPayload<"instance.add">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  if (!(ADDABLE_KINDS as readonly string[]).includes(payload.kind)) {
+    return reject("kind_unknown", "CodeForge cannot add accounts of that kind.");
+  }
+  const homeDir = payload.homeDir?.trim() || null;
+  if (homeDir && read.instances().some((i) => i.kind === payload.kind && i.homeDir === homeDir)) {
+    return reject("validation_failed", "Another account already uses that folder.");
+  }
+  const id = ctx.newId("instance");
+  const order = Math.max(0, ...read.instances().map((i) => i.sortOrder)) + 1;
+  return accept(
+    [
+      {
+        event: {
+          type: "instance.added",
+          payload: {
+            instance: {
+              id,
+              kind: payload.kind,
+              label: payload.label,
+              enabled: true,
+              available: false,
+              detail: "Checking…",
+              homeDir,
+              authState: "unknown",
+              identity: null,
+              cliVersion: null,
+              catalog: null,
+              capabilities: {
+                resume: false,
+                steer: false,
+                rollback: "none",
+                runtimeModes: [],
+                liveModelChange: false,
+                usage: false,
+                attachments: { images: false, files: false },
+                rollbackPastCompaction: false,
+              },
+              sortOrder: order,
+              limits: [],
+              binaryPath: payload.binaryPath?.trim() || null,
+              envAllowlist: payload.envAllowlist ?? null,
+              accentColor: payload.accentColor ?? null,
+            },
+          },
+        },
+      },
+    ],
+    [],
+    [id],
+  );
+}
+
+export function decideInstanceUpdate(
+  payload: CommandPayload<"instance.update">,
+  read: ReadModel,
+): Decision {
+  const instance = read.instance(payload.instanceId);
+  if (!instance) return reject("not_found", "No such account.");
+  if (instance.kind === "replay" && payload.homeDir !== undefined) {
+    return reject("validation_failed", "The replay provider has no home folder.");
+  }
+  return accept([
+    {
+      event: {
+        type: "instance.updated",
+        payload: {
+          instanceId: instance.id,
+          ...(payload.label === undefined ? {} : { label: payload.label }),
+          // Clearing a field removes the setting rather than storing an empty value (05).
+          ...(payload.homeDir === undefined ? {} : { homeDir: payload.homeDir.trim() || null }),
+          ...(payload.binaryPath === undefined
+            ? {}
+            : { binaryPath: payload.binaryPath.trim() || null }),
+          ...(payload.envAllowlist === undefined
+            ? {}
+            : {
+                envAllowlist:
+                  payload.envAllowlist && payload.envAllowlist.length > 0
+                    ? payload.envAllowlist
+                    : null,
+              }),
+          ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
+        },
+      },
+    },
+  ]);
+}
+
+export function decideInstanceSetEnabled(
+  payload: CommandPayload<"instance.setEnabled">,
+  read: ReadModel,
+): Decision {
+  const instance = read.instance(payload.instanceId);
+  if (!instance) return reject("not_found", "No such account.");
+  if (instance.enabled === payload.enabled) return accept([]);
+  return accept([
+    {
+      event: {
+        type: "instance.updated",
+        payload: { instanceId: instance.id, enabled: payload.enabled },
+      },
+    },
+  ]);
+}
+
+/** Removing an account never deletes the CLI's own files; bound threads must move first. */
+export function decideInstanceRemove(
+  payload: CommandPayload<"instance.remove">,
+  read: ReadModel,
+): Decision {
+  const instance = read.instance(payload.instanceId);
+  if (!instance) return reject("not_found", "No such account.");
+  if (instance.kind === "replay") {
+    return reject("validation_failed", "The replay provider is built in.");
+  }
+  const bound = read.threadsOfInstance(instance.id).length;
+  if (bound > 0) {
+    return reject("instance_in_use", `${bound} threads still use this account; move them first.`);
+  }
+  return accept([{ event: { type: "instance.removed", payload: { instanceId: instance.id } } }]);
+}
+
+/** Internal: health, sign-in and model reports from the server's checks. Unchanged → no event. */
+export function decideInstanceReport(
+  command: Extract<
+    InternalCommand,
+    { type: "instance.seed" | "instance.health" | "instance.auth" | "instance.catalog" }
+  >,
+  read: ReadModel,
+): Decision {
+  if (command.type === "instance.seed") {
+    const events: NewEvent[] = command.payload.instances
+      .filter((i) => !read.instance(i.id))
+      .map((instance) => ({ event: { type: "instance.added", payload: { instance } } }));
+    return events.length > 0 ? accept(events) : { kind: "drop", reason: "already seeded" };
+  }
+  const instance = read.instance(command.payload.instanceId);
+  if (!instance) return { kind: "drop", reason: "no such instance" };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  switch (command.type) {
+    case "instance.health": {
+      const { available, detail, cliVersion, capabilities } = command.payload;
+      if (
+        instance.available === available &&
+        (instance.detail ?? null) === detail &&
+        instance.cliVersion === cliVersion &&
+        same(instance.capabilities, capabilities)
+      ) {
+        return { kind: "drop", reason: "unchanged" };
+      }
+      return accept([{ event: { type: "instance.healthChanged", payload: command.payload } }]);
+    }
+    case "instance.auth":
+      if (
+        instance.authState === command.payload.authState &&
+        instance.identity === command.payload.identity
+      ) {
+        return { kind: "drop", reason: "unchanged" };
+      }
+      return accept([{ event: { type: "instance.authChanged", payload: command.payload } }]);
+    case "instance.catalog":
+      if (same(instance.catalog?.models, command.payload.catalog.models)) {
+        return { kind: "drop", reason: "unchanged" };
+      }
+      return accept([{ event: { type: "instance.catalogChanged", payload: command.payload } }]);
+  }
+}
+
+export function decideHandoffDone(
+  payload: Extract<InternalCommand, { type: "thread.handoffDone" }>["payload"],
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread?.handoffPending) return { kind: "drop", reason: "no handoff pending" };
+  return accept([
+    threadEvent(thread, { type: "thread.handoffDone", payload: { threadId: thread.id } }),
+  ]);
+}

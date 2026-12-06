@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file-if-exists=.claude/dev.env",
+        "packages/server/src/main.ts",
+        "serve"
+      ],
+      "port": 4319
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@codeforge/web", "dev", "--port", "5173", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+import type { CheckpointPreview, RunView } from "@codeforge/contracts";
+import { useState } from "react";
+import { useClient, useShell } from "../../client.tsx";
+import { errorText, t } from "../../i18n/t.ts";
+import { Dialog } from "../Dialog.tsx";
+import type { WorkspaceUi } from "./context.tsx";
+import { useCall } from "./useCall.ts";
+
+const list = (files: readonly string[]) =>
+  files.length > 12
+    ? `${files.slice(0, 12).join(", ")} … (+${files.length - 12})`
+    : files.join(", ");
+
+/**
+ * Rollback with a preview of exactly what changes (S31, S33). Without conversation rollback the
+ * dialog offers "restore files only" and says the agent still remembers (S32).
+ */
+export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose(): void }) {
+  const client = useClient();
+  const { ui, run } = props;
+  const instanceId = useShell((s) => s.threads[ui.threadId]?.instanceId);
+  const canRollback = useShell(
+    (s) => s.instances.find((i) => i.id === instanceId)?.capabilities.rollback === "conversation",
+  );
+  const [position, setPosition] = useState<"before" | "after">("before");
+  const [discard, setDiscard] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const preview = useCall<CheckpointPreview>(
+    "checkpoint.preview",
+    { threadId: ui.threadId, targetRunId: run.id, position },
+    `${run.id}:${position}`,
+  );
+  const p = preview.data;
+  const blocked = p?.blocked && p.blocked.code !== "capability_unsupported" ? p.blocked : null;
+  const needsDiscard = (p?.dirty.length ?? 0) > 0;
+  const ready = p !== null && !blocked && (!needsDiscard || discard) && !busy;
+
+  async function confirm(filesOnly: boolean) {
+    if (!p) return;
+    setBusy(true);
+    setFailure(null);
+    const result = filesOnly
+      ? p.checkpointId
+        ? await client.command("checkpoint.restoreFiles", {
+            threadId: ui.threadId,
+            checkpointId: p.checkpointId,
+            discardLocalChanges: discard,
+          })
+        : null
+      : await client.command("checkpoint.rollback", {
+          threadId: ui.threadId,
+          targetRunId: run.id,
+          position,
+          discardLocalChanges: discard,
+        });
+    setBusy(false);
+    if (result?.status === "rejected") {
+      setFailure(errorText(result.error.code));
+      return;
+    }
+    props.onClose();
+  }
+
+  return (
+    <Dialog title={t("rollback.title")} onClose={props.onClose}>
+      <fieldset className="radio-group">
+        {(["before", "after"] as const).map((value) => (
+          <label key={value} className="checkbox-label">
+            <input
+              type="radio"
+              name="position"
+              checked={position === value}
+              onChange={() => setPosition(value)}
+            />
+            {t(`rollback.${value}`)}
+          </label>
+        ))}
+      </fieldset>
+      {preview.loading && <p className="muted small">{t("rollback.loading")}</p>}
+      {preview.error && <p className="field-error small">{errorText(preview.error.code)}</p>}
+      {p && (
+        <div className="rollback-preview small">
+          {canRollback && (
+            <p>
+              {p.runsHidden > 0
+                ? t("rollback.runs", { count: p.runsHidden })
+                : t("rollback.noRuns")}
+            </p>
+          )}
+          {p.written.length === 0 && p.deleted.length === 0 && <p>{t("rollback.nothing")}</p>}
+          {p.written.length > 0 && <p>{t("rollback.written", { files: list(p.written) })}</p>}
+          {p.deleted.length > 0 && <p>{t("rollback.deleted", { files: list(p.deleted) })}</p>}
+          {needsDiscard && (
+            <div className="notice notice-warning rollback-dirty">
+              <span>{t("rollback.dirty")}</span>
+              <code className="small">{list(p.dirty)}</code>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={discard}
+                  onChange={(e) => setDiscard(e.target.checked)}
+                />
+                {t("rollback.dirtyConfirm")}
+              </label>
+            </div>
+          )}
+          {!canRollback && <p className="notice notice-warning">{t("rollback.noConversation")}</p>}
+          {blocked && (
+            <p className="field-error">
+              {t("rollback.blocked", { reason: errorText(blocked.code) })}
+            </p>
+          )}
+        </div>
+      )}
+      {failure && <p className="field-error small">{failure}</p>}
+      <div className="form-actions">
+        <button type="button" className="button button-quiet" onClick={props.onClose}>
+          {t("rollback.cancel")}
+        </button>
+        {canRollback ? (
+          <button
+            type="button"
+            className="button button-danger"
+            disabled={!ready}
+            onClick={() => void confirm(false)}
+          >
+            {busy ? t("rollback.started") : t("rollback.confirm")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button button-danger"
+            disabled={!ready || !p?.checkpointId}
+            onClick={() => void confirm(true)}
+          >
+            {t("rollback.restoreOnly")}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  );
+}

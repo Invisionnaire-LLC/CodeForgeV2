@@ -1,0 +1,144 @@
+import { accept, type DecidableCommand, type DecideContext, type Decision } from "../commands.ts";
+import type { ReadModel } from "../ports.ts";
+import { decideAskRespond } from "./ask.ts";
+import {
+  decideCheckpointRecord,
+  decideCheckpointRollback,
+  decideRestoreFiles,
+  decideRollbackComplete,
+  decideThreadNotice,
+  decideWorktreeResult,
+} from "./checkpoint.ts";
+import {
+  decideHandoffDone,
+  decideInstanceAdd,
+  decideInstanceRemove,
+  decideInstanceReport,
+  decideInstanceSetEnabled,
+  decideInstanceUpdate,
+  decideThreadSetInstance,
+  decideThreadSetModel,
+  decideThreadSetRuntimeMode,
+} from "./instance.ts";
+import {
+  decideProjectCreate,
+  decideProjectRelocate,
+  decideProjectRemove,
+  decideProjectSetDefaultInstance,
+} from "./project.ts";
+import {
+  decideCancelQueued,
+  decideCancelRetryAtReset,
+  decidePauseQueue,
+  decideResumeQueue,
+  decideRunRetry,
+  decideRunRetryAtReset,
+  decideRunRetryDue,
+} from "./queue.ts";
+import {
+  decideAdapterReport,
+  decideAutoTitle,
+  decideConversationLost,
+  decideJobFailed,
+  decideRunAbandon,
+  decideRunBegin,
+  decideRunInterrupt,
+  decideRunLost,
+  decideRunNoResponse,
+  decideRunSend,
+  decideRunSteer,
+} from "./run.ts";
+import { decideThreadCreate, decideThreadDelete, decideThreadRename } from "./thread.ts";
+
+/** Pure: no I/O, no clock, no id generation beyond `ctx`. */
+export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideContext): Decision {
+  switch (command.type) {
+    case "project.relocate":
+      return decideProjectRelocate(command.payload, read);
+    case "project.setDefaultInstance":
+      return decideProjectSetDefaultInstance(command.payload, read);
+    case "project.create":
+      return decideProjectCreate(command.payload, read, ctx);
+    case "project.remove":
+      return decideProjectRemove(command.payload, read, ctx);
+    case "thread.create":
+      return decideThreadCreate(command.payload, read, ctx);
+    case "thread.rename":
+      return decideThreadRename(command.payload, read);
+    case "thread.setModel":
+      return decideThreadSetModel(command.payload, read);
+    case "thread.setRuntimeMode":
+      return decideThreadSetRuntimeMode(command.payload, read);
+    case "thread.setInstance":
+      return decideThreadSetInstance(command.payload, read);
+    case "instance.add":
+      return decideInstanceAdd(command.payload, read, ctx);
+    case "instance.update":
+      return decideInstanceUpdate(command.payload, read);
+    case "instance.setEnabled":
+      return decideInstanceSetEnabled(command.payload, read);
+    case "instance.remove":
+      return decideInstanceRemove(command.payload, read);
+    case "instance.seed":
+    case "instance.health":
+    case "instance.auth":
+    case "instance.catalog":
+      return decideInstanceReport(command, read);
+    case "thread.handoffDone":
+      return decideHandoffDone(command.payload, read);
+    case "thread.delete":
+      return decideThreadDelete(command.payload, read, ctx);
+    case "checkpoint.rollback":
+      return decideCheckpointRollback(command.payload, read, ctx);
+    case "checkpoint.restoreFiles":
+      return decideRestoreFiles(command.payload, read, ctx);
+    case "checkpoint.record":
+      return decideCheckpointRecord(command.payload, read);
+    case "rollback.complete":
+      return decideRollbackComplete(command.payload, read, ctx);
+    case "worktree.result":
+      return decideWorktreeResult(command.payload, read);
+    case "thread.notice":
+      return decideThreadNotice(command.payload, read, ctx);
+    case "run.send":
+      return decideRunSend(command.payload, read, ctx);
+    case "run.interrupt":
+      return decideRunInterrupt(command.payload, read, ctx);
+    case "run.steer":
+      return decideRunSteer(command.payload, read, ctx);
+    case "run.cancelQueued":
+      return decideCancelQueued(command.payload, read);
+    case "run.resumeQueue":
+      return decideResumeQueue(command.payload, read, ctx);
+    case "run.retry":
+      return decideRunRetry(command.payload, read, ctx);
+    case "run.retryAtReset":
+      return decideRunRetryAtReset(command.payload, read, ctx);
+    case "run.cancelRetryAtReset":
+      return decideCancelRetryAtReset(command.payload, read);
+    case "run.retryDue":
+      return decideRunRetryDue(command.payload, read, ctx);
+    case "thread.autoTitle":
+      return decideAutoTitle(command.payload, read);
+    case "run.conversationLost":
+      return decideConversationLost(command.payload, read, ctx);
+    case "run.abandon":
+      return decideRunAbandon(command.payload, read, ctx);
+    case "run.noResponse":
+      return decideRunNoResponse(command.payload, read, ctx);
+    case "thread.pauseQueue":
+      return decidePauseQueue(command.payload, read);
+    case "ask.respond":
+      return decideAskRespond(command.payload, read, ctx);
+    case "run.begin":
+      return decideRunBegin(command.payload, read);
+    case "adapter.report":
+      return decideAdapterReport(command.payload, read, ctx);
+    case "job.succeeded":
+      return accept([]);
+    case "job.failed":
+      return decideJobFailed(command.payload, read, ctx);
+    case "run.lost":
+      return decideRunLost(command.payload, read, ctx);
+  }
+}

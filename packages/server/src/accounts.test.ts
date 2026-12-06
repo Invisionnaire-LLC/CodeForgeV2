@@ -1,0 +1,262 @@
+import type { InstanceId, InstanceView, ThreadId } from "@codeforge/contracts";
+import { REPLAY_INSTANCE_ID } from "@codeforge/core";
+import { describe, expect, it } from "vitest";
+import { createHarness } from "./testing/harness.ts";
+
+const OTHER = "ins_01a24900-0000-7000-8000-000000000009" as InstanceId;
+const SAME_HOME = "ins_01a24900-0000-7000-8000-00000000000a" as InstanceId;
+
+const catalog: NonNullable<InstanceView["catalog"]> = {
+  source: "bundled",
+  updatedAt: 1,
+  models: [
+    {
+      id: "model-a",
+      label: "Model A",
+      isDefault: true,
+      efforts: ["low", "high"],
+      defaultEffort: "low",
+    },
+    { id: "model-b", label: "Model B", isDefault: false, efforts: [], defaultEffort: null },
+  ],
+};
+
+const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): InstanceView => ({
+  id,
+  kind: "replay",
+  label: "Other",
+  enabled: true,
+  available: true,
+  homeDir: "/homes/other",
+  authState: "ok",
+  identity: null,
+  cliVersion: null,
+  catalog: null,
+  capabilities: {
+    resume: true,
+    steer: true,
+    rollback: "conversation",
+    runtimeModes: ["supervised"],
+    liveModelChange: true,
+    usage: true,
+    attachments: { images: true, files: true },
+    rollbackPastCompaction: false,
+  },
+  sortOrder: 5,
+  limits: [],
+  binaryPath: null,
+  envAllowlist: null,
+  accentColor: null,
+  ...overrides,
+});
+
+const threadOf = (h: Awaited<ReturnType<typeof createHarness>>, id: ThreadId) => {
+  const t = h.store.read.thread(id);
+  if (!t) throw new Error("no thread");
+  return t;
+};
+
+/** The text of the last user turn the provider actually received. */
+const lastPrompt = (h: Awaited<ReturnType<typeof createHarness>>, threadId: ThreadId) => {
+  const row = h.sqlite
+    .prepare(
+      "SELECT payload FROM items WHERE thread_id = ? AND kind = 'assistant-text' ORDER BY sequence DESC LIMIT 1",
+    )
+    .get(threadId);
+  return (JSON.parse(String(row?.payload)) as { text: string }).text;
+};
+
+describe("model selection", () => {
+  it("accepts a model the account offers, refuses unknown ones and the literal 'default'", async () => {
+    const h = await createHarness({ catalog });
+    const threadId = await h.thread(await h.project());
+    const set = (model: string | null, effort: string | null = null) =>
+      h.client({
+        type: "thread.setModel",
+        payload: { threadId, modelSelection: { model, effort } },
+      });
+    expect(set("model-a", "high").status).toBe("accepted");
+    expect(threadOf(h, threadId).modelSelection).toEqual({ model: "model-a", effort: "high" });
+    expect(set("model-z")).toMatchObject({ status: "rejected", error: { code: "model_unknown" } });
+    expect(set("Default")).toMatchObject({ status: "rejected", error: { code: "model_unknown" } });
+    expect(set("model-b", "high")).toMatchObject({
+      status: "rejected",
+      error: { code: "model_unknown" },
+    });
+    expect(set(null).status).toBe("accepted");
+  });
+});
+
+describe("S43 — hidden capability", () => {
+  it("refuses modes the account cannot enforce; a stored mode it no longer offers runs as supervised", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    expect(
+      h.client({
+        type: "thread.setRuntimeMode",
+        payload: { threadId, runtimeMode: "full-access" },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "mode_unsupported" } });
+    // A mode stored earlier (say, before the account lost it) is never used as is.
+    h.sqlite.prepare("UPDATE threads SET runtime_mode = 'full-access' WHERE id = ?").run(threadId);
+    h.send(threadId, "hello");
+    await h.settle();
+    expect(h.store.read.lastRun(threadId)?.status).toBe("completed");
+    expect(h.sessions.openMode(REPLAY_INSTANCE_ID, threadId)).toBe("supervised");
+  });
+});
+
+describe("S42 — switch a thread's account", () => {
+  it("is blocked while a run is active, and hands context over to an account with another home", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER)] });
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/slow");
+    await h.advance(300);
+    expect(
+      h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } }),
+    ).toMatchObject({ status: "rejected", error: { code: "thread_busy" } });
+    h.client({
+      type: "run.interrupt",
+      payload: { threadId, runId: h.store.read.lastRun(threadId)?.id as never },
+    });
+    await h.settle();
+    h.send(threadId, "remember the word ORANGE");
+    await h.settle();
+
+    expect(
+      h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } }).status,
+    ).toBe("accepted");
+    expect(threadOf(h, threadId)).toMatchObject({
+      instanceId: OTHER,
+      handoffPending: true,
+      context: null,
+    });
+    h.send(threadId, "what was the word?");
+    await h.settle();
+    // A fresh conversation whose first message carries the summary of the thread.
+    const reply = lastPrompt(h, threadId);
+    expect(reply).toContain("continues an earlier one held with another account");
+    expect(reply).toContain("remember the word ORANGE");
+    expect(threadOf(h, threadId).handoffPending).toBe(false);
+  });
+
+  it("continues the native conversation between accounts that share one history store", async () => {
+    const h = await createHarness({
+      extraInstances: [account(SAME_HOME, { homeDir: null })],
+    });
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "first message");
+    await h.settle();
+    const native = h.store.read.nativeSession(threadId, REPLAY_INSTANCE_ID);
+    h.client({ type: "thread.setInstance", payload: { threadId, instanceId: SAME_HOME } });
+    expect(threadOf(h, threadId).handoffPending).toBe(false);
+    expect(h.store.read.nativeSession(threadId, SAME_HOME)).toBe(native);
+    h.send(threadId, "/recall");
+    await h.settle();
+    expect(lastPrompt(h, threadId)).toContain("first message");
+  });
+
+  it("keeps a model the new account offers, otherwise falls back to its default", async () => {
+    const h = await createHarness({
+      catalog,
+      extraInstances: [
+        account(OTHER, { catalog: { ...catalog, models: [catalog.models[1] as never] } }),
+      ],
+    });
+    const threadId = await h.thread(await h.project());
+    h.client({
+      type: "thread.setModel",
+      payload: { threadId, modelSelection: { model: "model-a", effort: null } },
+    });
+    h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } });
+    expect(threadOf(h, threadId).modelSelection).toEqual({ model: null, effort: null });
+  });
+});
+
+describe("accounts", () => {
+  it("adds, renames, disables and removes an account; removal waits until no thread uses it", async () => {
+    const h = await createHarness();
+    const added = h.client({
+      type: "instance.add",
+      payload: { kind: "codex", label: "Codex Work", homeDir: "/home/sam/.codex-work" },
+    });
+    expect(added.status).toBe("accepted");
+    const id = (added.status === "accepted" ? added.createdIds[0] : "") as InstanceId;
+    expect(h.store.read.instance(id)).toMatchObject({
+      kind: "codex",
+      homeDir: "/home/sam/.codex-work",
+    });
+    expect(h.client({ type: "instance.add", payload: { kind: "acme", label: "x" } })).toMatchObject(
+      { status: "rejected", error: { code: "kind_unknown" } },
+    );
+    h.client({
+      type: "instance.update",
+      payload: { instanceId: id, label: "Codex (work)", homeDir: "" },
+    });
+    expect(h.store.read.instance(id)).toMatchObject({ label: "Codex (work)", homeDir: null });
+    h.client({ type: "instance.setEnabled", payload: { instanceId: id, enabled: false } });
+    expect(h.store.read.instance(id)?.enabled).toBe(false);
+
+    // Bound threads block removal; the replay account cannot be removed.
+    h.sqlite
+      .prepare("UPDATE provider_instances SET available = 1, enabled = 1 WHERE id = ?")
+      .run(id);
+    const threadId = await h.thread(await h.project());
+    h.client({ type: "thread.setInstance", payload: { threadId, instanceId: id } });
+    expect(h.client({ type: "instance.remove", payload: { instanceId: id } })).toMatchObject({
+      status: "rejected",
+      error: { code: "instance_in_use" },
+    });
+    h.client({ type: "thread.delete", payload: { threadId } });
+    expect(h.client({ type: "instance.remove", payload: { instanceId: id } }).status).toBe(
+      "accepted",
+    );
+    expect(h.store.read.instance(id)).toBeNull();
+    expect(
+      h.client({ type: "instance.remove", payload: { instanceId: REPLAY_INSTANCE_ID } }).status,
+    ).toBe("rejected");
+  });
+
+  it("feeds the thread's context meter from provider usage reports", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "hello");
+    await h.settle();
+    const context = threadOf(h, threadId).context;
+    expect(context?.limit).toBe(200_000);
+    expect(context?.used).toBeGreaterThan(0);
+  });
+});
+
+describe("project default account (05)", () => {
+  it("new threads without a chosen account use the project's default while it is usable", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER)] });
+    const projectId = await h.project();
+    expect(
+      h.client({
+        type: "project.setDefaultInstance",
+        payload: {
+          projectId,
+          instanceId: "ins_01a24900-0000-7000-8000-00000000dead" as InstanceId,
+        },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "not_found" } });
+    h.client({ type: "project.setDefaultInstance", payload: { projectId, instanceId: OTHER } });
+    expect(h.engine.read.project(projectId)?.defaultInstanceId).toBe(OTHER);
+    expect(threadOf(h, await h.thread(projectId)).instanceId).toBe(OTHER);
+    // A client's explicit choice still wins.
+    const chosen = h.client({
+      type: "thread.create",
+      payload: { projectId, instanceId: REPLAY_INSTANCE_ID },
+    });
+    expect(
+      threadOf(h, (chosen.status === "accepted" ? chosen.createdIds[0] : "") as ThreadId)
+        .instanceId,
+    ).toBe(REPLAY_INSTANCE_ID);
+    // Turned off, the default no longer applies.
+    h.client({ type: "instance.setEnabled", payload: { instanceId: OTHER, enabled: false } });
+    expect(threadOf(h, await h.thread(projectId)).instanceId).toBe(REPLAY_INSTANCE_ID);
+    h.client({ type: "project.setDefaultInstance", payload: { projectId, instanceId: null } });
+    expect(h.engine.read.project(projectId)?.defaultInstanceId).toBeNull();
+  });
+});

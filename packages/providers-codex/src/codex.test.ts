@@ -1,0 +1,229 @@
+import { noopLogger } from "@codeforge/shared";
+import { describe, expect, it } from "vitest";
+import { type CodexChild, createRpc, RpcClosed } from "./rpc.ts";
+import { capOutput, classifyError, createCodexTranslator } from "./translate.ts";
+
+const ref = { runId: "run_1" as never, attempt: 1 };
+
+function fakeChild() {
+  const written: string[] = [];
+  let stdout: (t: string) => void = () => {};
+  let exit: (r: string) => void = () => {};
+  const child: CodexChild = {
+    pid: 1,
+    write: (t) => {
+      written.push(t);
+      return true;
+    },
+    end: () => {},
+    onStdout: (l) => {
+      stdout = l;
+    },
+    onStderr: () => {},
+    onExit: (l) => {
+      exit = l;
+    },
+  };
+  return { child, written, push: (t: string) => stdout(t), exit: (r: string) => exit(r) };
+}
+
+describe("JSON-RPC client", () => {
+  it("frames requests without a jsonrpc field and matches replies by id, across chunk splits", async () => {
+    const f = fakeChild();
+    const rpc = createRpc(f.child, noopLogger);
+    const a = rpc.request("thread/start", { cwd: "/w" });
+    const b = rpc.request("model/list", {});
+    expect(JSON.parse(f.written[0] ?? "")).toEqual({
+      id: 1,
+      method: "thread/start",
+      params: { cwd: "/w" },
+    });
+    // Out of order, split mid-line, with a multi-byte character.
+    f.push('{"id":2,"result":{"data":["é"]}}\n{"id":1,"res');
+    f.push('ult":{"thread":{"id":"t1"}}}\n');
+    expect(await a).toEqual({ thread: { id: "t1" } });
+    expect(await b).toEqual({ data: ["é"] });
+  });
+
+  it("rejects every pending request at once when the process exits", async () => {
+    const f = fakeChild();
+    const rpc = createRpc(f.child, noopLogger);
+    const pending = [rpc.request("a", {}), rpc.request("b", {})];
+    f.exit("exit code 1");
+    for (const p of pending) await expect(p).rejects.toBeInstanceOf(RpcClosed);
+    await expect(rpc.request("c", {})).rejects.toBeInstanceOf(RpcClosed);
+  });
+
+  it("routes notifications and server requests; skips garbage", () => {
+    const f = fakeChild();
+    const rpc = createRpc(f.child, noopLogger);
+    const notes: string[] = [];
+    const requests: string[] = [];
+    rpc.onNotification((m) => notes.push(m));
+    rpc.onRequest((id, m) => requests.push(`${id}:${m}`));
+    f.push(
+      'not json\n{"method":"turn/started","params":{}}\n{"id":"r9","method":"item/fileChange/requestApproval","params":{}}\n',
+    );
+    expect(notes).toEqual(["turn/started"]);
+    expect(requests).toEqual(["r9:item/fileChange/requestApproval"]);
+    rpc.respond("r9", { decision: "accept" });
+    expect(JSON.parse(f.written.at(-1) ?? "")).toEqual({
+      id: "r9",
+      result: { decision: "accept" },
+    });
+  });
+});
+
+describe("translator", () => {
+  it("maps a turn: items, deltas, command output, usage and the end with its turn id", () => {
+    const t = createCodexTranslator();
+    t.beginTurn(ref);
+    const out = [
+      ...t.notification("turn/started", { threadId: "th", turn: { id: "tu1" } }),
+      ...t.notification("item/started", {
+        turnId: "tu1",
+        item: { type: "agentMessage", id: "i1", text: "" },
+      }),
+      ...t.notification("item/agentMessage/delta", { turnId: "tu1", itemId: "i1", delta: "Hel" }),
+      ...t.notification("item/started", {
+        turnId: "tu1",
+        item: {
+          type: "commandExecution",
+          id: "c1",
+          command: "ls",
+          status: "inProgress",
+          aggregatedOutput: null,
+        },
+      }),
+      ...t.notification("item/commandExecution/outputDelta", {
+        turnId: "tu1",
+        itemId: "c1",
+        delta: "a.txt\n",
+      }),
+      ...t.notification("item/completed", {
+        turnId: "tu1",
+        item: {
+          type: "commandExecution",
+          id: "c1",
+          command: "ls",
+          status: "completed",
+          aggregatedOutput: "a.txt\n",
+          exitCode: 0,
+        },
+      }),
+      ...t.notification("item/completed", {
+        turnId: "tu1",
+        item: { type: "agentMessage", id: "i1", text: "Hello" },
+      }),
+      ...t.notification("thread/tokenUsage/updated", {
+        turnId: "tu1",
+        tokenUsage: {
+          total: { inputTokens: 900, outputTokens: 40 },
+          last: { totalTokens: 940 },
+          modelContextWindow: 200000,
+        },
+      }),
+      // Another turn's traffic is not this run's.
+      ...t.notification("item/started", {
+        turnId: "other",
+        item: { type: "agentMessage", id: "x" },
+      }),
+      ...t.notification("turn/completed", {
+        turn: { id: "tu1", status: "completed", durationMs: 1200 },
+      }),
+    ];
+    expect(
+      out.map(
+        (e) =>
+          `${e.type}${"kind" in e && e.kind ? `:${e.kind}` : ""}${"status" in e ? `:${e.status}` : ""}`,
+      ),
+    ).toEqual([
+      "turn-updated",
+      "item-updated:assistant-text:running",
+      "output-delta",
+      "item-updated:command:running",
+      "item-updated:running",
+      "item-updated:done",
+      "item-updated:done",
+      "usage-updated",
+      "item-updated:usage:done",
+      "turn-updated",
+    ]);
+    expect(out.find((e) => e.type === "usage-updated")).toMatchObject({
+      contextUsed: 940,
+      contextWindow: 200000,
+    });
+    expect(out.at(-1)).toMatchObject({ phase: "ended", nativeTurnRef: "tu1" });
+    const done = out.find(
+      (e): e is Extract<typeof e, { type: "item-updated" }> =>
+        e.type === "item-updated" && e.payload?.exitCode === 0,
+    );
+    expect(done?.payload).toMatchObject({ output: "a.txt\n" });
+  });
+
+  it("ends an interrupted turn as cancelled and a failed one with its classification", () => {
+    const t = createCodexTranslator();
+    t.beginTurn(ref);
+    t.notification("turn/started", { turn: { id: "a" } });
+    expect(
+      t.notification("turn/completed", { turn: { id: "a", status: "interrupted" } }).at(-1),
+    ).toMatchObject({
+      phase: "failed",
+      failure: { code: "cancelled" },
+    });
+    t.beginTurn(ref);
+    // Usage windows become meters; the exhausted one sets the reset time (05 rule 17).
+    expect(
+      t.notification("account/rateLimits/updated", {
+        rateLimits: {
+          primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1_900_000_000 },
+          secondary: { usedPercent: 42.4, windowDurationMins: 10_080, resetsAt: 1_900_500_000 },
+        },
+      }),
+    ).toEqual([
+      {
+        type: "limits-updated",
+        ...ref,
+        limits: [
+          {
+            id: "primary",
+            windowMinutes: 300,
+            usedPercent: 100,
+            exceeded: true,
+            resetAt: 1_900_000_000_000,
+          },
+          {
+            id: "secondary",
+            windowMinutes: 10_080,
+            usedPercent: 42,
+            exceeded: false,
+            resetAt: 1_900_500_000_000,
+          },
+        ],
+      },
+    ]);
+    t.notification("turn/started", { turn: { id: "b" } });
+    t.notification("error", {
+      willRetry: false,
+      error: { message: "limit", codexErrorInfo: "usageLimitExceeded" },
+    });
+    expect(
+      t.notification("turn/completed", { turn: { id: "b", status: "failed" } }).at(-1),
+    ).toMatchObject({
+      failure: { code: "usage_limit", resetAt: 1_900_000_000_000 },
+    });
+  });
+
+  it("classifies sign-in errors and caps output on code-point boundaries", () => {
+    expect(classifyError({ message: "no", codexErrorInfo: "unauthorized" }, null).code).toBe(
+      "auth_required",
+    );
+    expect(
+      classifyError({ codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 502 } } }, null)
+        .code,
+    ).toBe("provider_error");
+    const capped = capOutput("😀".repeat(30_000), 1000);
+    expect(capped.includes("�")).toBe(false);
+    expect(capped).toContain("omitted");
+  });
+});

@@ -1,0 +1,30 @@
+{
+  "name": "@codeforge/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "codeforge-server": "./src/main.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@codeforge/contracts": "workspace:*",
+    "@codeforge/core": "workspace:*",
+    "@codeforge/providers-claude": "workspace:*",
+    "@codeforge/providers-codex": "workspace:*",
+    "@codeforge/shared": "workspace:*",
+    "@lydell/node-pty": "1.2.0-beta.18",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2"
+  }
+}

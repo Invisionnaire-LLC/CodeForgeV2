@@ -1,0 +1,786 @@
+import type { AskId, AttachmentRef, CommandPayload, RunView } from "@codeforge/contracts";
+import type { AdapterEvent, TurnFailure } from "../adapter.ts";
+import {
+  accept,
+  type DecideContext,
+  type Decision,
+  type InternalCommand,
+  type NewEvent,
+  reject,
+} from "../commands.ts";
+import type { NewJob, ReadModel } from "../ports.ts";
+import { decideWorkspaceJobFailed } from "./checkpoint.ts";
+import {
+  ACTIVE_RUN,
+  type BatchState,
+  checkpointCapture,
+  emptyBatch,
+  nextRunJobs,
+  noticeEvent,
+  settleRun,
+  TERMINAL_ITEM,
+  TERMINAL_RUN,
+  type TrackedItem,
+  turnStartJob,
+} from "./settle.ts";
+
+const WORKSPACE_JOBS = new Set([
+  "checkpoint-capture",
+  "rollback",
+  "worktree-create",
+  "thread-cleanup",
+]);
+
+/** How many times a lost run is continued before it fails (S20b, S21). */
+export const RECOVERY_CAP = 2;
+
+/**
+ * A title from the first message, until a better one is generated: its first meaningful line,
+ * without markdown, cut at a word near 60 characters. Null when nothing usable is left.
+ */
+function titleFromMessage(text: string): string | null {
+  const line =
+    text
+      .split("\n")
+      .map((l) =>
+        l
+          .replace(/^\s*(?:[#>*-]+|\d+\.)\s*/, "")
+          .replace(/[`*_~]/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
+      .find((l) => l.length > 0 && !l.startsWith("/")) ?? "";
+  if (!line) return null;
+  if (line.length <= 60) return line;
+  const cut = line.slice(0, 60);
+  const space = cut.lastIndexOf(" ");
+  return `${(space >= 20 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** A generated title, applied only while the title is still the automatic one (03). */
+export function decideAutoTitle(
+  payload: Extract<InternalCommand, { type: "thread.autoTitle" }>["payload"],
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (thread?.titleSource !== "auto") return { kind: "drop", reason: "title is the user's" };
+  const title = payload.title.trim();
+  if (!title || title === thread.title) return { kind: "drop", reason: "no change" };
+  return accept([
+    {
+      event: { type: "thread.renamed", payload: { threadId: thread.id, title, source: "auto" } },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}
+
+/**
+ * The provider could not find the run's stored conversation and started a new one: forget the old
+ * reference and say so in the timeline (05 rule 15). The turn itself carries a summary.
+ */
+export function decideConversationLost(
+  payload: Extract<InternalCommand, { type: "run.conversationLost" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  const thread = run ? read.thread(run.threadId) : null;
+  if (!run || !thread) return { kind: "drop", reason: "run gone" };
+  return accept([
+    {
+      event: {
+        type: "session.updated",
+        payload: { threadId: thread.id, instanceId: thread.instanceId, nativeSessionId: null },
+      },
+      threadId: thread.id,
+    },
+    noticeEvent(run, ctx, read.maxItemSequence(thread.id) + 1, {
+      level: "warning",
+      code: "conversation_lost",
+      textKey: "notice.conversationLost",
+    }),
+  ]);
+}
+
+export function decideRunSend(
+  payload: CommandPayload<"run.send">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const project = read.project(thread.projectId);
+  if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  const instance = ctx.instances.get(thread.instanceId);
+  if (!instance?.enabled || !instance.available) {
+    return reject("instance_disabled", "This thread's provider is not available.");
+  }
+  // Attachments: uploaded first, each used by one message, of a kind the account can take (S18).
+  const accepts = read.instance(thread.instanceId)?.capabilities.attachments ?? {
+    images: false,
+    files: false,
+  };
+  const attachments: AttachmentRef[] = [];
+  for (const id of new Set(payload.attachmentIds)) {
+    const a = read.attachment(id);
+    if (!a || a.messageId !== null)
+      return reject("not_found", "An attachment is missing; add it again.");
+    if (a.kind === "image" ? !accepts.images : !accepts.files) {
+      return reject(
+        "attachment_type_unsupported",
+        a.kind === "image" ? "This account cannot take images." : "This account cannot take files.",
+      );
+    }
+    attachments.push({ id: a.id, name: a.name, mime: a.mime, size: a.size, kind: a.kind });
+  }
+
+  const runId = ctx.newId("run");
+  const messageId = ctx.newId("message");
+  const run: RunView = {
+    id: runId,
+    threadId: thread.id,
+    ordinal: read.maxRunOrdinal(thread.id) + 1,
+    author: "user",
+    userMessageId: messageId,
+    status: "queued",
+    attempt: 0,
+    startedAt: null,
+    endedAt: null,
+    failure: null,
+    stopRequestedAt: null,
+    recoveries: 0,
+    checkpointState: "none",
+    rolledBackAt: null,
+    retryAt: null,
+    createdAt: ctx.now,
+  };
+  const scope = { projectId: thread.projectId, threadId: thread.id };
+  const events: NewEvent[] = [
+    {
+      event: {
+        type: "run.queued",
+        payload: {
+          run,
+          message: {
+            id: messageId,
+            threadId: thread.id,
+            runId,
+            role: "user",
+            text: payload.text,
+            steer: null,
+            attachments,
+            createdAt: ctx.now,
+          },
+        },
+      },
+      ...scope,
+      runId,
+    },
+  ];
+  const jobs: NewJob[] = [];
+  // A new message resumes a paused queue (04): the earliest queued run starts first.
+  if (thread.queuePaused) {
+    events.push({
+      event: { type: "thread.queueResumed", payload: { threadId: thread.id } },
+      ...scope,
+    });
+  }
+  // The first message names the thread at once; a generated title may follow, off the thread's
+  // lane so it never holds up a run (03, S10).
+  const title = thread.titleSource === "default" ? titleFromMessage(payload.text) : null;
+  if (title) {
+    events.push({
+      event: { type: "thread.renamed", payload: { threadId: thread.id, title, source: "auto" } },
+      ...scope,
+    });
+    jobs.push({
+      id: ctx.newId("job"),
+      type: "thread-title",
+      threadId: null,
+      payload: { threadId: thread.id, text: payload.text.slice(0, 4000) },
+    });
+  }
+  // The baseline: the workspace before any agent edit, captured ahead of the first turn (07).
+  if (read.checkpointCount(thread.id) === 0) {
+    const baseline = checkpointCapture(thread.id, null, ctx);
+    events.push(baseline.event);
+    jobs.push(baseline.job);
+  }
+  if (!read.activeRun(thread.id)) {
+    const earliest = read.nextQueuedRun(thread.id);
+    jobs.push(turnStartJob(thread.id, earliest?.id ?? runId, ctx));
+  }
+  return accept(events, jobs, [runId, messageId]);
+}
+
+/** The turn-start job is beginning an attempt: queued → starting. */
+export function decideRunBegin(
+  payload: Extract<InternalCommand, { type: "run.begin" }>["payload"],
+  read: ReadModel,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run) return reject("not_found", "No such run.");
+  if (run.status !== "queued") return { kind: "drop", reason: `run is ${run.status}` };
+  // One active run per thread: a run that lost the race waits for the next settle.
+  const active = read.activeRun(run.threadId);
+  if (active && active.id !== run.id) return { kind: "drop", reason: "another run is active" };
+  return accept([
+    {
+      event: {
+        type: "run.attemptStarted",
+        payload: { runId: run.id, threadId: run.threadId, attempt: run.attempt + 1 },
+      },
+      threadId: run.threadId,
+      runId: run.id,
+    },
+  ]);
+}
+
+/**
+ * Stop. A run that has not started ends at once. A live run records the stop (so it ends
+ * interrupted whatever the provider says next), pauses the queue behind it, and a job asks the
+ * provider to cancel. Force stop is offered only after a stop went unacknowledged.
+ */
+export function decideRunInterrupt(
+  payload: CommandPayload<"run.interrupt">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run || run.threadId !== payload.threadId) return reject("not_found", "No such run.");
+  // Already over: accepted with no events, never an error (14).
+  if (TERMINAL_RUN.has(run.status)) return accept([]);
+  const scope = { threadId: run.threadId, runId: run.id };
+  const interruptJob = (force: boolean): NewJob => ({
+    id: ctx.newId("job"),
+    type: "turn-interrupt",
+    threadId: run.threadId,
+    payload: { runId: run.id, force },
+  });
+  if (run.stopRequestedAt !== null) {
+    return payload.force ? accept([], [interruptJob(true)]) : accept([]);
+  }
+  const stopped: NewEvent = {
+    event: {
+      type: "run.stopRequested",
+      payload: { ...scope, force: payload.force, requestedAt: ctx.now },
+    },
+    ...scope,
+  };
+  if (run.status === "queued") {
+    const settled = settleRun({ ...run, stopRequestedAt: ctx.now }, "completed", null, read, ctx);
+    return accept([stopped, ...settled.events]);
+  }
+  const events = [stopped];
+  const thread = read.thread(run.threadId);
+  if (thread && !thread.queuePaused && read.nextQueuedRun(run.threadId)) {
+    events.push({
+      event: { type: "thread.queuePaused", payload: { threadId: run.threadId, reason: "stop" } },
+      threadId: run.threadId,
+    });
+  }
+  return accept(events, [interruptJob(false)]);
+}
+
+/**
+ * Steer: a message delivered into the live turn, for providers that declare it. It stays pending
+ * until the provider confirms the agent read it. A steer racing a Stop becomes a queued message.
+ */
+export function decideRunSteer(
+  payload: CommandPayload<"run.steer">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run || run.threadId !== payload.threadId) return reject("not_found", "No such run.");
+  const thread = read.thread(run.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (!ctx.instances.get(thread.instanceId)?.steer) {
+    return reject("capability_unsupported", "This provider cannot take messages mid-turn.");
+  }
+  if (!ACTIVE_RUN.has(run.status) || run.stopRequestedAt !== null) {
+    return decideRunSend(
+      { threadId: run.threadId, text: payload.text, attachmentIds: [] },
+      read,
+      ctx,
+    );
+  }
+  const messageId = ctx.newId("message");
+  return accept(
+    [
+      {
+        event: {
+          type: "message.steered",
+          payload: {
+            threadId: run.threadId,
+            runId: run.id,
+            message: {
+              id: messageId,
+              threadId: run.threadId,
+              runId: run.id,
+              role: "user",
+              text: payload.text,
+              steer: "pending",
+              attachments: [],
+              createdAt: ctx.now,
+            },
+            state: "pending",
+          },
+        },
+        threadId: run.threadId,
+        runId: run.id,
+      },
+    ],
+    [
+      {
+        id: ctx.newId("job"),
+        type: "turn-steer",
+        threadId: run.threadId,
+        payload: { runId: run.id, messageId },
+      },
+    ],
+    [messageId],
+  );
+}
+
+/**
+ * Turns a batch of normalized adapter events into domain events. Guarded: a report for an
+ * attempt that is no longer current, or for a settled run, is dropped.
+ */
+export function decideAdapterReport(
+  payload: Extract<InternalCommand, { type: "adapter.report" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run) return { kind: "drop", reason: "unknown run" };
+  if (run.attempt !== payload.attempt) return { kind: "drop", reason: "superseded attempt" };
+  if (TERMINAL_RUN.has(run.status)) return { kind: "drop", reason: `run is ${run.status}` };
+  const thread = read.thread(run.threadId);
+
+  const scope = { threadId: run.threadId, runId: run.id };
+  const events: NewEvent[] = [];
+  const items = new Map<string, TrackedItem>();
+  const asks = new Map<string, { id: AskId; open: boolean }>();
+  const delivered = new Set<string>();
+  let nextSequence = read.maxItemSequence(run.threadId) + 1;
+  let status = run.status;
+
+  const trackedItem = (nativeRef: string): TrackedItem | null => {
+    const known = items.get(nativeRef);
+    if (known) return known;
+    const stored = read.itemByNativeRef(run.id, nativeRef);
+    if (!stored) return null;
+    const item = { id: stored.id, status: stored.status, payload: stored.payload };
+    items.set(nativeRef, item);
+    return item;
+  };
+  const openAskCount = () => {
+    const local = [...asks.values()];
+    const stored = read.openAsks(run.id).filter((a) => !local.some((l) => l.id === a.id));
+    return stored.length + local.filter((a) => a.open).length;
+  };
+
+  const onItem = (e: Extract<AdapterEvent, { type: "item-updated" }>) => {
+    const existing = trackedItem(e.nativeRef);
+    if (!existing) {
+      const id = ctx.newId("item");
+      const done = TERMINAL_ITEM.has(e.status);
+      const item = {
+        id,
+        threadId: run.threadId,
+        runId: run.id,
+        sequence: nextSequence++,
+        kind: e.kind ?? "unknown",
+        status: e.status,
+        startedAt: ctx.now,
+        endedAt: done ? ctx.now : null,
+        payload: e.payload ?? {},
+        parentItemId: e.parentNativeRef ? (trackedItem(e.parentNativeRef)?.id ?? null) : null,
+      };
+      items.set(e.nativeRef, { id, status: e.status, payload: item.payload });
+      events.push({
+        event: { type: "item.opened", payload: { item } },
+        ...scope,
+        meta: { nativeRef: e.nativeRef },
+      });
+      return;
+    }
+    if (TERMINAL_ITEM.has(existing.status)) return;
+    existing.payload = { ...existing.payload, ...e.payload };
+    existing.status = e.status;
+    const closing = TERMINAL_ITEM.has(e.status);
+    events.push({
+      event: closing
+        ? {
+            type: "item.closed",
+            payload: {
+              itemId: existing.id,
+              threadId: run.threadId,
+              status: e.status,
+              endedAt: ctx.now,
+              payload: existing.payload,
+            },
+          }
+        : {
+            type: "item.updated",
+            payload: {
+              itemId: existing.id,
+              threadId: run.threadId,
+              status: e.status,
+              payload: existing.payload,
+            },
+          },
+      ...scope,
+    });
+  };
+
+  const onAskOpened = (e: Extract<AdapterEvent, { type: "ask-opened" }>) => {
+    if (asks.has(e.nativeRef) || read.askByNativeRef(run.id, e.nativeRef)) return;
+    const id = ctx.newId("ask");
+    asks.set(e.nativeRef, { id, open: true });
+    events.push({
+      event: {
+        type: "ask.opened",
+        payload: {
+          ask: {
+            id,
+            threadId: run.threadId,
+            runId: run.id,
+            kind: e.kind,
+            prompt: e.prompt,
+            detail: e.detail,
+            options: e.options,
+            questions: e.questions,
+            status: "open",
+            answer: null,
+            createdAt: ctx.now,
+            resolvedAt: null,
+          },
+        },
+      },
+      ...scope,
+      meta: { nativeRef: e.nativeRef },
+    });
+    if (status === "running") {
+      status = "waiting";
+      events.push({
+        event: { type: "run.waiting", payload: { ...scope, reason: "ask" } },
+        ...scope,
+      });
+    }
+  };
+
+  const onAskWithdrawn = (nativeRef: string) => {
+    const local = asks.get(nativeRef);
+    const stored = local ? null : read.askByNativeRef(run.id, nativeRef);
+    const askId = local?.id ?? stored?.id;
+    if (!askId || (local && !local.open) || (stored && stored.status !== "open")) return;
+    asks.set(nativeRef, { id: askId, open: false });
+    events.push({
+      event: {
+        type: "ask.withdrawn",
+        payload: { askId, threadId: run.threadId, answer: null, resolvedAt: ctx.now },
+      },
+      ...scope,
+    });
+    if (status === "waiting" && openAskCount() === 0) {
+      status = "running";
+      events.push({ event: { type: "run.resumed", payload: scope }, ...scope });
+    }
+  };
+
+  const onSteerDelivered = (messageId: string) => {
+    const message = read.pendingSteers(run.id).find((m) => m.id === messageId);
+    if (!message || delivered.has(message.id)) return;
+    delivered.add(message.id);
+    events.push({
+      event: {
+        type: "message.steered",
+        payload: {
+          threadId: run.threadId,
+          runId: run.id,
+          message: { ...message, steer: "delivered" },
+          state: "delivered",
+        },
+      },
+      ...scope,
+    });
+  };
+
+  let ended: {
+    status: "completed" | "failed";
+    failure: TurnFailure | null;
+    nativeTurnRef: string | undefined;
+  } | null = null;
+  for (const e of payload.events) {
+    if (ended) break;
+    switch (e.type) {
+      case "turn-updated":
+        if (e.phase === "started") {
+          if (status === "starting") {
+            status = "running";
+            events.push({
+              event: { type: "run.started", payload: { ...scope, startedAt: ctx.now } },
+              ...scope,
+            });
+          }
+        } else if (e.phase === "failed") {
+          ended = { status: "failed", failure: e.failure, nativeTurnRef: e.nativeTurnRef };
+        } else {
+          ended = { status: "completed", failure: null, nativeTurnRef: e.nativeTurnRef };
+        }
+        break;
+      case "item-updated":
+        onItem(e);
+        break;
+      case "ask-opened":
+        onAskOpened(e);
+        break;
+      case "ask-resolved":
+        onAskWithdrawn(e.nativeRef);
+        break;
+      case "steer-updated":
+        onSteerDelivered(e.messageId);
+        break;
+      case "session-updated":
+        if (thread && read.nativeSession(thread.id, thread.instanceId) !== e.nativeSessionId) {
+          events.push({
+            event: {
+              type: "session.updated",
+              payload: {
+                threadId: thread.id,
+                instanceId: thread.instanceId,
+                nativeSessionId: e.nativeSessionId,
+              },
+            },
+            ...scope,
+          });
+        }
+        break;
+      case "output-delta":
+        // Live text is fanned out unpersisted; the batch committer folds it into item-updated.
+        break;
+      case "usage-updated":
+        if (thread) {
+          events.push({
+            event: {
+              type: "thread.contextUpdated",
+              payload: {
+                threadId: thread.id,
+                context: {
+                  used: Math.max(0, Math.round(e.contextUsed)),
+                  limit:
+                    e.contextWindow && e.contextWindow > 0 ? Math.round(e.contextWindow) : null,
+                },
+              },
+            },
+            projectId: thread.projectId,
+            threadId: thread.id,
+          });
+        }
+        break;
+      case "limits-updated":
+        if (thread) {
+          const current = read.instance(thread.instanceId)?.limits ?? [];
+          if (JSON.stringify(current) !== JSON.stringify(e.limits)) {
+            events.push({
+              event: {
+                type: "instance.limitsUpdated",
+                payload: { instanceId: thread.instanceId, limits: e.limits },
+              },
+            });
+          }
+        }
+        break;
+      case "error":
+        if (e.fatal) ended = { status: "failed", failure: e.failure, nativeTurnRef: undefined };
+        break;
+    }
+  }
+
+  if (ended) {
+    const batch: BatchState = {
+      ...emptyBatch(),
+      openItems: [...items.values()].filter((i) => !TERMINAL_ITEM.has(i.status)),
+      knownItemIds: new Set([...items.values()].map((i) => i.id)),
+      openAskIds: [...asks.values()].filter((a) => a.open).map((a) => a.id),
+      closedAskIds: new Set([...asks.values()].filter((a) => !a.open).map((a) => a.id)),
+      deliveredSteers: delivered,
+    };
+    // The provider ran a turn, so the workspace may have changed even without a started signal.
+    const settled = settleRun(
+      { ...run, startedAt: run.startedAt ?? ctx.now },
+      ended.status,
+      ended.failure,
+      read,
+      ctx,
+      batch,
+      ended.nativeTurnRef,
+    );
+    events.push(...settled.events);
+    return accept(events, [
+      ...settled.jobs,
+      ...nextRunJobs(run.threadId, { runId: run.id, requeued: settled.requeued }, read, ctx),
+    ]);
+  }
+  return accept(events);
+}
+
+/** A job that could not do its work: settle the run it was for, if still unsettled. */
+export function decideJobFailed(
+  payload: Extract<InternalCommand, { type: "job.failed" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  if (WORKSPACE_JOBS.has(payload.jobType)) return decideWorkspaceJobFailed(payload, read, ctx);
+  if (!payload.runId) return accept([]);
+  // A failed steer delivery leaves the message pending; it is requeued when the turn ends.
+  if (payload.jobType === "turn-steer") return accept([]);
+  return failRun(payload.runId, payload.failure, read, ctx);
+}
+
+/**
+ * The run's provider process is gone (server restart, or the agent process died). The run
+ * continues by resuming the provider's conversation when the provider can, the run was not
+ * waiting on the user, no Stop was asked for, and the recovery cap allows. Nothing ever answers an
+ * ask on the user's behalf: a run waiting on one fails instead.
+ */
+export function decideRunLost(
+  payload: Extract<InternalCommand, { type: "run.lost" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run) return { kind: "drop", reason: "unknown run" };
+  if (TERMINAL_RUN.has(run.status)) return { kind: "drop", reason: `run is ${run.status}` };
+  const thread = read.thread(run.threadId);
+  const resumable =
+    thread !== null &&
+    thread.archivedAt === null &&
+    ctx.instances.get(thread.instanceId)?.resume === true &&
+    run.status !== "waiting" &&
+    run.stopRequestedAt === null &&
+    run.recoveries < RECOVERY_CAP &&
+    read.openAsks(run.id).length === 0;
+  const sequence = read.maxItemSequence(run.threadId) + 1;
+  if (!resumable) {
+    const settled = settleRun(run, "failed", payload.failure, read, ctx);
+    return accept(
+      [
+        ...settled.events,
+        noticeEvent(run, ctx, sequence, {
+          level: "error",
+          code: "process_lost",
+          textKey:
+            run.recoveries >= RECOVERY_CAP ? "notice.recoveryCapReached" : "notice.processLost",
+          params: { cap: RECOVERY_CAP },
+          action: "retry",
+        }),
+      ],
+      [
+        ...settled.jobs,
+        ...nextRunJobs(run.threadId, { runId: run.id, requeued: settled.requeued }, read, ctx),
+      ],
+    );
+  }
+
+  // Partial items from the lost attempt end failed; the continuation opens fresh ones.
+  const events: NewEvent[] = read.openItems(run.id).map((item) => ({
+    event: {
+      type: "item.closed",
+      payload: {
+        itemId: item.id,
+        threadId: run.threadId,
+        status: "failed",
+        endedAt: ctx.now,
+        payload: item.payload,
+      },
+    },
+    threadId: run.threadId,
+    runId: run.id,
+  }));
+  const recoveries = run.recoveries + 1;
+  events.push(
+    noticeEvent(run, ctx, sequence, {
+      level: "warning",
+      code: "process_lost",
+      textKey: "notice.continuing",
+      params: { attempt: recoveries, cap: RECOVERY_CAP },
+    }),
+    {
+      event: {
+        type: "run.recovering",
+        payload: { runId: run.id, threadId: run.threadId, recoveries },
+      },
+      threadId: run.threadId,
+      runId: run.id,
+    },
+  );
+  return accept(events, [turnStartJob(run.threadId, run.id, ctx, true)]);
+}
+
+/** Shutdown or force stop: the run ends interrupted without waiting for the provider. */
+export function decideRunAbandon(
+  payload: Extract<InternalCommand, { type: "run.abandon" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run) return { kind: "drop", reason: "unknown run" };
+  if (TERMINAL_RUN.has(run.status)) return { kind: "drop", reason: `run is ${run.status}` };
+  const settled = settleRun({ ...run, stopRequestedAt: ctx.now }, "completed", null, read, ctx);
+  const events = [...settled.events];
+  const thread = read.thread(run.threadId);
+  const queued = read.nextQueuedRun(run.threadId) !== null || settled.requeued.length > 0;
+  if (thread && !thread.queuePaused && queued) {
+    events.push({
+      event: { type: "thread.queuePaused", payload: { threadId: run.threadId, reason: "stop" } },
+      threadId: run.threadId,
+    });
+  }
+  return accept(events, settled.jobs);
+}
+
+/** The watchdog saw no progress: a notice offers Force stop. One notice per kind per attempt. */
+export function decideRunNoResponse(
+  payload: Extract<InternalCommand, { type: "run.noResponse" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run || !ACTIVE_RUN.has(run.status)) return { kind: "drop", reason: "run not active" };
+  const ref = `notice:${payload.kind}:${run.attempt}`;
+  if (read.itemByNativeRef(run.id, ref)) return { kind: "drop", reason: "already noticed" };
+  return accept([
+    noticeEvent(
+      run,
+      ctx,
+      read.maxItemSequence(run.threadId) + 1,
+      {
+        level: "warning",
+        code: payload.kind === "silent" ? "no_response" : "stop_unacknowledged",
+        textKey: payload.kind === "silent" ? "notice.noResponse" : "notice.stopUnacknowledged",
+        action: "force-stop",
+      },
+      ref,
+    ),
+  ]);
+}
+
+function failRun(
+  runId: RunView["id"],
+  failure: TurnFailure,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = read.run(runId);
+  if (!run) return { kind: "drop", reason: "unknown run" };
+  if (TERMINAL_RUN.has(run.status)) return { kind: "drop", reason: `run is ${run.status}` };
+  const settled = settleRun(run, "failed", failure, read, ctx);
+  return accept(settled.events, [
+    ...settled.jobs,
+    ...nextRunJobs(run.threadId, { runId: run.id, requeued: settled.requeued }, read, ctx),
+  ]);
+}

@@ -1,0 +1,417 @@
+import { ServiceCallError } from "@codeforge/client-runtime";
+import type { DiffTarget, FilePatch, GitDiffResult, RunId } from "@codeforge/contracts";
+import { useMemo, useState } from "react";
+import { useStore } from "zustand";
+import { useCan, useClient } from "../../client.tsx";
+import { errorText, formatBytes, t } from "../../i18n/t.ts";
+import type { WorkspaceUi } from "./context.tsx";
+import { useCall } from "./useCall.ts";
+
+const targetKey = (target: DiffTarget) =>
+  target.kind === "run" ? `run:${target.runId}` : target.kind;
+
+interface Row {
+  kind: "hunk" | "add" | "del" | "ctx";
+  text: string;
+  old: number | null;
+  new: number | null;
+}
+
+/** A unified patch as rows with old and new line numbers. */
+function parsePatch(text: string): Row[] {
+  const rows: Row[] = [];
+  let oldNo = 0;
+  let newNo = 0;
+  for (const line of text.replace(/\n$/, "").split("\n")) {
+    const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) {
+      oldNo = Number(hunk[1]);
+      newNo = Number(hunk[2]);
+      rows.push({ kind: "hunk", text: line, old: null, new: null });
+    } else if (line.startsWith("+")) {
+      rows.push({ kind: "add", text: line.slice(1), old: null, new: newNo++ });
+    } else if (line.startsWith("-")) {
+      rows.push({ kind: "del", text: line.slice(1), old: oldNo++, new: null });
+    } else if (line.startsWith("\\")) {
+      // "\ No newline at end of file" belongs to the line above.
+    } else {
+      rows.push({ kind: "ctx", text: line.slice(1), old: oldNo++, new: newNo++ });
+    }
+  }
+  return rows;
+}
+
+/** Split view: removed lines on the left beside the lines that replaced them on the right. */
+function splitRows(rows: Row[]): [Row | null, Row | null][] {
+  const out: [Row | null, Row | null][] = [];
+  let i = 0;
+  while (i < rows.length) {
+    const row = rows[i] as Row;
+    if (row.kind === "del") {
+      const dels: Row[] = [];
+      const adds: Row[] = [];
+      while (rows[i]?.kind === "del") dels.push(rows[i++] as Row);
+      while (rows[i]?.kind === "add") adds.push(rows[i++] as Row);
+      for (let n = 0; n < Math.max(dels.length, adds.length); n += 1) {
+        out.push([dels[n] ?? null, adds[n] ?? null]);
+      }
+      continue;
+    }
+    out.push(row.kind === "add" ? [null, row] : [row, row]);
+    i += 1;
+  }
+  return out;
+}
+
+const rowKey = (row: Row) => (row.new !== null ? `n${row.new}` : `o${row.old}`);
+const rowClass = (row: Row | null) =>
+  row === null
+    ? "diff-empty"
+    : row.kind === "hunk"
+      ? "diff-hunk"
+      : row.kind === "add"
+        ? "diff-add"
+        : row.kind === "del"
+          ? "diff-del"
+          : "";
+
+interface Comment {
+  key: string;
+  label: string;
+  text: string;
+}
+
+function CommentBox(props: { onSave(text: string): void; onCancel(): void }) {
+  const [text, setText] = useState("");
+  return (
+    <div className="diff-comment-box">
+      <textarea
+        className="input"
+        rows={2}
+        value={text}
+        placeholder={t("diff.commentPlaceholder")}
+        onChange={(e) => setText(e.target.value)}
+        // biome-ignore lint/a11y/noAutofocus: opened by an explicit click on the line
+        autoFocus
+      />
+      <div className="form-actions">
+        <button type="button" className="button button-quiet button-small" onClick={props.onCancel}>
+          {t("rollback.cancel")}
+        </button>
+        <button
+          type="button"
+          className="button button-primary button-small"
+          disabled={!text.trim()}
+          onClick={() => props.onSave(text.trim())}
+        >
+          {t("diff.commentAdd")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A file's patch, unified or split, with line numbers. Clicking a line number starts a review
+ * comment on that line; comments go to the agent through the message box (10).
+ */
+function Patch(props: {
+  text: string;
+  split: boolean;
+  comments: readonly Comment[];
+  onComment(comment: Comment): void;
+}) {
+  const rows = useMemo(() => parsePatch(props.text), [props.text]);
+  const [editing, setEditing] = useState<Row | null>(null);
+  const labelOf = (row: Row) =>
+    row.new !== null
+      ? t("diff.lineLabel", { line: row.new })
+      : t("diff.removedLineLabel", { line: row.old ?? 0 });
+  const gutter = (row: Row | null, side: "old" | "new") => {
+    const n = row ? (side === "old" ? row.old : row.new) : null;
+    if (row === null || row.kind === "hunk" || n === null) return <span className="diff-no" />;
+    return (
+      <button
+        type="button"
+        className="diff-no diff-no-button"
+        title={t("diff.commentOn", { line: labelOf(row) })}
+        onClick={() => setEditing(row)}
+      >
+        {n}
+      </button>
+    );
+  };
+  const extras = (row: Row | null) => {
+    if (!row || row.kind === "hunk") return null;
+    const key = rowKey(row);
+    const mine = props.comments.filter((c) => c.key === key);
+    return (
+      <>
+        {mine.map((c) => (
+          <div key={`${c.key}-${c.text}`} className="diff-comment">
+            {c.text}
+          </div>
+        ))}
+        {editing && rowKey(editing) === key && (
+          <CommentBox
+            onCancel={() => setEditing(null)}
+            onSave={(text) => {
+              props.onComment({ key, label: labelOf(row), text });
+              setEditing(null);
+            }}
+          />
+        )}
+      </>
+    );
+  };
+  if (props.split) {
+    return (
+      <div className="diff diff-full diff-split">
+        {splitRows(rows).map(([left, right], n) =>
+          left?.kind === "hunk" ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
+            <div key={n} className="diff-row diff-hunk">
+              {left.text}
+            </div>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
+            <div key={n}>
+              <div className="diff-row diff-row-split">
+                {gutter(left, "old")}
+                <span className={`diff-text ${rowClass(left?.kind === "add" ? null : left)}`}>
+                  {left && left.kind !== "add" ? left.text : ""}
+                </span>
+                {gutter(right?.kind === "del" ? null : right, "new")}
+                <span className={`diff-text ${rowClass(right?.kind === "del" ? null : right)}`}>
+                  {right && right.kind !== "del" ? right.text : ""}
+                </span>
+              </div>
+              {extras(right && right.kind !== "del" ? right : left)}
+            </div>
+          ),
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="diff diff-full">
+      {rows.map((row, n) =>
+        row.kind === "hunk" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
+          <div key={n} className="diff-row diff-hunk">
+            {row.text}
+          </div>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
+          <div key={n}>
+            <div className={`diff-row ${rowClass(row)}`}>
+              {gutter(row, "old")}
+              {gutter(row, "new")}
+              <span className="diff-text">
+                {row.kind === "add" ? "+" : row.kind === "del" ? "-" : " "}
+                {row.text}
+              </span>
+            </div>
+            {extras(row)}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function FileDiff(props: {
+  ui: WorkspaceUi;
+  target: DiffTarget;
+  path: string;
+  version: number;
+  onBack(): void;
+}) {
+  const client = useClient();
+  const canEdit = useCan("files-write");
+  const { data, error, loading } = useCall<FilePatch>(
+    "git.diffFile",
+    { threadId: props.ui.threadId, target: props.target, path: props.path },
+    `${targetKey(props.target)}:${props.path}:${props.version}`,
+  );
+  const [split, setSplit] = useState(() => localStorage.getItem("codeforge.diffSplit") === "1");
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const toggleSplit = () => {
+    localStorage.setItem("codeforge.diffSplit", split ? "0" : "1");
+    setSplit(!split);
+  };
+  const send = () => {
+    props.ui.appendToDraft(
+      [
+        t("diff.commentsHeader", { path: props.path }),
+        ...comments.map((c) => `- ${c.label}: ${c.text}`),
+      ].join("\n"),
+    );
+    setComments([]);
+    setNote(t("diff.commentsSent"));
+  };
+  const openInEditor = async () => {
+    setNote(null);
+    try {
+      await client.call("files.openInEditor", { threadId: props.ui.threadId, path: props.path });
+    } catch (e) {
+      setNote(e instanceof ServiceCallError ? `${errorText(e.code)} ${e.message}` : String(e));
+    }
+  };
+  return (
+    <div className="diff-file">
+      <div className="panel-subhead">
+        <button type="button" className="link-button small" onClick={props.onBack}>
+          ← {t("diff.back")}
+        </button>
+        <code className="diff-file-path">{props.path}</code>
+        <span className="thread-header-spacer" />
+        <button type="button" className="link-button small" onClick={toggleSplit}>
+          {split ? t("diff.unified") : t("diff.split")}
+        </button>
+        {canEdit && (
+          <button type="button" className="link-button small" onClick={() => void openInEditor()}>
+            {t("files.openInEditor")}
+          </button>
+        )}
+      </div>
+      {comments.length > 0 && (
+        <div className="panel-subhead diff-comments-bar">
+          <span className="small">{t("diff.commentCount", { count: comments.length })}</span>
+          <button type="button" className="button button-small" onClick={send}>
+            {t("diff.commentsSend")}
+          </button>
+        </div>
+      )}
+      {note && <p className="muted small panel-pad">{note}</p>}
+      {loading && <p className="muted small panel-pad">{t("diff.loading")}</p>}
+      {error && <p className="field-error small panel-pad">{errorText(error.code)}</p>}
+      {data?.binary && (
+        <p className="muted small panel-pad">
+          {t("diff.binary", { size: formatBytes(data.newSize ?? data.oldSize) })}
+        </p>
+      )}
+      {data?.tooLarge && (
+        <p className="muted small panel-pad">
+          {t("diff.tooLarge", {
+            size: formatBytes(Math.max(data.newSize ?? 0, data.oldSize ?? 0)),
+          })}
+        </p>
+      )}
+      {data?.patch !== null && data?.patch !== undefined && (
+        <Patch
+          text={data.patch}
+          split={split}
+          comments={comments}
+          onComment={(c) => {
+            setComments((list) => [...list, c]);
+            setNote(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Per run, per thread and uncommitted diffs from checkpoint trees (S30). */
+export function DiffView(props: { ui: WorkspaceUi }) {
+  const { ui } = props;
+  const runs = useStore(ui.store, (s) => s.runs);
+  const messages = useStore(ui.store, (s) => s.messages);
+  const version = useStore(ui.store, (s) => s.workspaceVersion) + ui.gitVersion;
+  const [file, setFile] = useState<string | null>(null);
+  const target = ui.diffTarget;
+
+  const runOptions = useMemo(
+    () =>
+      Object.values(runs)
+        .filter((r) => r.checkpointState === "captured" || r.checkpointState === "pending")
+        .sort((a, b) => b.ordinal - a.ordinal)
+        .map((r) => ({
+          id: r.id,
+          label: t("diff.scopeRun", {
+            ordinal: r.ordinal,
+            text: (r.userMessageId ? (messages[r.userMessageId]?.text ?? "") : "").slice(0, 40),
+          }),
+        })),
+    [runs, messages],
+  );
+  const key = `${targetKey(target)}:${version}`;
+  const { data, error, loading } = useCall<GitDiffResult>(
+    "git.diff",
+    { threadId: ui.threadId, target },
+    key,
+  );
+
+  const select = (value: string) => {
+    setFile(null);
+    ui.showDiff(
+      value === "thread" || value === "working"
+        ? { kind: value }
+        : { kind: "run", runId: value.slice(4) as RunId },
+    );
+  };
+  if (file) {
+    return (
+      <FileDiff
+        ui={ui}
+        target={target}
+        path={file}
+        version={version}
+        onBack={() => setFile(null)}
+      />
+    );
+  }
+  return (
+    <div className="diff-view">
+      <div className="panel-subhead">
+        <select
+          className="input input-small"
+          value={targetKey(target)}
+          onChange={(e) => select(e.target.value)}
+          aria-label={t("panel.changes")}
+        >
+          <option value="thread">{t("diff.scopeThread")}</option>
+          <option value="working">{t("diff.scopeWorking")}</option>
+          {runOptions.map((r) => (
+            <option key={r.id} value={`run:${r.id}`}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {loading && !data && <p className="muted small panel-pad">{t("diff.loading")}</p>}
+      {error && <p className="field-error small panel-pad">{errorText(error.code)}</p>}
+      {data?.state === "pending" && <p className="muted small panel-pad">{t("diff.pending")}</p>}
+      {data?.state === "unavailable" && (
+        <p className="muted small panel-pad">{t("diff.unavailable")}</p>
+      )}
+      {data?.state === "ready" && data.files.length === 0 && (
+        <p className="muted small panel-pad">{t("diff.empty")}</p>
+      )}
+      {data?.state === "ready" && data.files.length > 0 && (
+        <ul className="diff-files">
+          {data.files.map((f) => (
+            <li key={f.path}>
+              <button type="button" className="diff-file-row" onClick={() => setFile(f.path)}>
+                <span className={`diff-kind diff-kind-${f.change}`} title={t(`diff.${f.change}`)}>
+                  {f.change.charAt(0).toUpperCase()}
+                </span>
+                <span className="diff-file-name">{f.path}</span>
+                {f.binary ? (
+                  <span className="muted small">{t("diff.binShort")}</span>
+                ) : (
+                  <span className="diff-counts small">
+                    <span className="diff-plus">+{f.additions}</span>{" "}
+                    <span className="diff-minus">−{f.deletions}</span>
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

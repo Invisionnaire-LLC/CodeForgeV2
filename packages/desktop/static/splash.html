@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'" />
+    <title>CodeForge</title>
+    <style>
+      html, body { height: 100%; margin: 0; background: #0f1115; color: #e6e8ec;
+        font: 14px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+      body { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: #6b95ec; animation: pulse 1s infinite alternate; }
+      @keyframes pulse { from { opacity: .3 } to { opacity: 1 } }
+    </style>
+  </head>
+  <body>
+    <div class="dot" aria-hidden="true"></div>
+    <div>Starting CodeForge…</div>
+  </body>
+</html>

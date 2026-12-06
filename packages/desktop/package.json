@@ -1,0 +1,81 @@
+{
+  "name": "@codeforge/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CodeForge desktop app: an Electron shell that supervises the bundled server.",
+  "author": "CodeForge",
+  "main": "build/main.cjs",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node scripts/build.ts",
+    "start": "node scripts/build.ts && electron .",
+    "dist": "node scripts/build.ts --release && electron-builder --win --x64 && node scripts/budget.ts",
+    "smoke": "node scripts/smoke.ts"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "dev.codeforge.app",
+    "productName": "CodeForge",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "build/main.cjs",
+      "build/preload.cjs",
+      "static/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/server",
+        "to": "server",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/web",
+        "to": "web"
+      }
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "protocols": [
+      {
+        "name": "CodeForge",
+        "schemes": [
+          "codeforge"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "compression": "maximum",
+    "extraMetadata": {
+      "name": "codeforge"
+    }
+  },
+  "type": "module"
+}

@@ -1,0 +1,528 @@
+# Decisions
+
+Choices the spec left open, and every deviation from it, with the reason. Newest last.
+
+## M0 — Foundations (2026-12-05)
+
+1. **Linter and formatter: Biome 2.6.** One fast tool for both; its `noNodejsModules`,
+   `noExplicitAny`, `noNonNullAssertion` and `noConsole` rules cover custom rules 1 and 2 from
+   spec 12. Biome's GritQL plugins are the route for the remaining custom rules.
+2. **Package boundary check: `scripts/check-boundaries.ts`** instead of dependency-cruiser. It
+   checks each `package.json` against the dependency direction in 02 and scans every source import
+   (workspace packages, Node built-ins in pure packages, relative paths leaving a package). The
+   rules live in `scripts/boundaries.ts` and are unit-tested. Biome's `noNodejsModules` gives the
+   same built-in check in the editor.
+3. **TypeScript 7 (native compiler)**, strict, with `noUncheckedIndexedAccess`,
+   `exactOptionalPropertyTypes` and `erasableSyntaxOnly`.
+4. **Source runs without a build step.** Workspace packages export `src/index.ts`, and imports use
+   `.ts` extensions, so Node's built-in type stripping runs the server directly (hence
+   `engines.node >= 22.18`). Vite handles the web app. Release builds will bundle the server into
+   one file (spec 11).
+5. **Packages are created when a milestone needs them.** M0 has `contracts`, `shared`, `server`
+   and `web`. `core` and `client-runtime` arrive in M1, `providers-claude` in M2,
+   `providers-codex` in M5 and `desktop` with the size spike and M6. The boundary rules already
+   list all nine, so a new package is checked from its first file.
+6. **Default port 4319**, bound to `127.0.0.1`.
+7. **Data directory.** The `--data-dir` flag wins, then `CODEFORGE_HOME`, then the per-user default:
+   `%LOCALAPPDATA%\CodeForge` (Windows), `~/Library/Application Support/CodeForge` (macOS),
+   `$XDG_DATA_HOME/codeforge` or `~/.local/share/codeforge` (Linux). Dev builds append `-dev`.
+   A `codeforge-home.json` marker claims the directory for one build kind, and **both** directions
+   of mismatch are refused, not only dev opening installed data (spec 06). The database `meta`
+   check in M1 is a second layer. Build kind comes from a bundler define
+   (`__CODEFORGE_BUILD_KIND__`), never from an environment variable, so running from source is
+   always a dev build.
+8. **Settings storage.** Spec 02 says "one settings file per scope", while spec 06 has a
+   `settings` table. Reading: server-owned scopes (environment and project overrides) live in the
+   database `settings` table. Client preferences live in client storage. Before the database
+   opens, the server uses a **bootstrap config** (data dir, host, port, log level), resolved as
+   flag > environment variable > default.
+9. **Logging.** JSON lines through an async, batched, size-rotated file sink, plus pretty console
+   output in dev. Credential-looking keys (`token`, `secret`, `password`, `authorization`,
+   `cookie`, `apiKey`, `credential`) are redacted in the logger before any sink sees them. Rotation
+   size and count are set when `serve` lands in M1 (starting at 10 MB × 5).
+10. **UUIDv7 generated in `shared`**, with no dependency. A 12-bit counter in `rand_a` keeps ids
+    from one generator monotonic within a millisecond and across clock steps backwards (RFC 9562
+    method 1). The clock and random source are injected.
+11. **Protocol versioning** is one integer `PROTOCOL_VERSION` plus `MIN_PEER_PROTOCOL_VERSION`,
+    compared symmetrically by `compareProtocol` on both sides.
+12. **Additive wire evolution.** Zod objects strip unknown keys, so fields from a newer peer are
+    tolerated. Unknown enum values (for example error codes) are rejected, so a client must map
+    a failed parse to a generic error, never crash.
+13. **Vitest browser mode and Playwright** are added with the first component and end-to-end tests
+    (M1–M2), not in M0, to avoid installing browsers before there is UI to test.
+14. **CI** runs on Windows, macOS and Linux with Node 24 (the Node in Electron 45), plus Linux
+    with Node 22 (the minimum).
+15. **SQLite: `node:sqlite`.** Confirmed under Electron 45 (Node 24.23): no warning, WAL, a
+    separate read connection and online backup all work. See `spikes/sqlite.md`.
+16. **i18n.** A flat key catalog (`packages/web/src/i18n/en.ts`) and `t(key, params)` with `{name}`
+    placeholders. A lint rule against string literals in JSX is still to write (custom rule 4).
+
+## M0 — Spike results (2026-12-05)
+
+17. **PTY: `@lydell/node-pty`** (pinned exact version), with `node-pty` as the drop-in fallback.
+    It is prebuilt for every target including Linux, has no install scripts, and ships only the
+    target architecture's binaries. See `spikes/pty.md`.
+18. **The desktop server child runs on Electron's own Node** (`ELECTRON_RUN_AS_NODE=1`), bundled
+    by esbuild into a single ESM file. No separate Node runtime ships. In production the server's
+    Node version is therefore Electron's (24.23 today).
+19. **Provider CLIs are not bundled.** The Claude Agent SDK's optional dependency is a 381 MB
+    native CLI per platform. CodeForge installs the SDK without it and points
+    `pathToClaudeCodeExecutable` at the user's `claude`. Codex likewise uses the user's `codex`.
+    This keeps the installer near 114 MB and matches "bring your own subscription". Minimum
+    supported CLI versions go in the model catalog manifest (spec 05).
+20. **Installer budget (Windows x64): 130 MB installer, 360 MB unpacked, 60 files**, measured
+    against a 113.6 MB / 326.6 MB / 24-file hello-world. Enforced in CI from M6. See
+    `spikes/installer-size.md`.
+21. **Spec 05 corrections found by the provider read-throughs** (details in `spikes/`). Each is
+    to be settled when its adapter is built:
+    - Claude: always pass `settingSources` (the default loads everything) and always pass the
+      permission mode. Approvals have no native option ids; rollback is partial (resume at a
+      message, plus file rewind only with checkpointing on from the start). Catalogs need a
+      spawned CLI, so they are an explicit probe.
+    - Codex: no version in the handshake (use `codex --version`), no `thread/rollback` (declare
+      rollback unsupported), `turn/steer` is not advertised (gate on version), usage-limit errors
+      carry no reset time (read the rate-limit state), and two approval kinds have no decline.
+    - **Open for M5:** Codex runs commands it judges safe without asking, so only full-access maps
+      one-to-one. The spec's "offer only modes that map one-to-one" would hide supervised and
+      auto-edit for Codex. This needs a product decision before M5.
+
+## M1 — Walking skeleton (2026-12-05)
+
+22. **Commits are synchronous.** `node:sqlite` is synchronous, so decide → reduce → commit runs in
+    one `BEGIN IMMEDIATE` transaction on the single writer connection, and publishing follows in the
+    same tick. All commits therefore serialize, including those of different threads. Spec 04 rule 5
+    allows threads to commit concurrently; with one writer (spec 06) and sub-millisecond commits,
+    serializing is simpler and loses nothing measurable. Revisit if commit latency budgets (M2)
+    say otherwise.
+23. **Ids reach deciders through `ctx.newId`.** The engine passes the generator in the decide
+    context, so deciders stay deterministic under a seeded clock and still never call a global.
+24. **Receipts are stored for client commands only.** Internal commands (`adapter.report`,
+    `job.*`, `run.begin`, `run.lost`) are never retried over a network, and storing one receipt per
+    streamed batch would bloat the table.
+25. **`project.create` is checked by the server before deciding.** The path is resolved with
+    `realpath` once, compared case-insensitively on Windows, and passed to the decider as
+    `pathCheck`. Deciders stay free of I/O.
+26. **Live text uses offsets.** `live` messages carry the UTF-16 offset where a chunk starts. Item
+    text only ever grows, so clients extend the known prefix, ignore duplicates, and skip gaps until
+    the next persisted `item.updated` (full text, at most once per 100 ms batch window). Structural
+    adapter events (item open or close, turn end) flush the batch immediately.
+27. **Thread status counts queued runs as running** (03: "queued-and-next").
+28. **Known M1 gaps, each owned by a later milestone:**
+    - No authentication yet: loopback only, and WebSocket upgrades are refused from foreign
+      Origins (403). The bootstrap token and pairing are M6 (spec 08 requires a token even on
+      loopback).
+    - After a restart the queue advances on its own. The paused queue and "resume queue" are M3.
+    - Recovery fails begun runs as `process_lost` and returns running jobs to pending, but process
+      reaping, crash-loop caps and `runtime-continue` are M3.
+    - The timeline is not virtualized and has no history paging; the snapshot window is 50 runs
+      or 2,000 items (M2 budgets, M3 paging).
+    - Titles stay "New thread"; title generation is a later job.
+    - The web bundle is one 500+ KB chunk; code splitting comes with the budgets.
+29. **Markdown** goes through `react-markdown` with `remark-gfm` and `skipHtml`: raw HTML from
+    agents is never rendered, and links open in a new tab with `noopener noreferrer`. Code
+    highlighting lands with the M2 item renderers.
+30. **`packages/e2e`** holds integration tests that start the real server and drive it through the
+    real client runtime over a WebSocket. Its boundary rule may depend on server and
+    client-runtime, which no shipped package may do.
+31. **Stores use vanilla Zustand inside `client-runtime`** (framework-free), with React binding
+    through `zustand`'s `useStore` and narrow selectors. Stream messages for a thread are applied
+    once per frame (16 ms). TanStack Router provides `/` and `/thread/$threadId`.
+
+## M2 — Real agent: Claude (2026-12-05)
+
+32. **`providers-claude` drives the user's own `claude`** through `@anthropic-ai/claude-agent-sdk`
+    0.3.337 (pinned exactly), with `pathToClaudeCodeExecutable`. The SDK's per-platform CLI
+    packages are excluded through `ignoredOptionalDependencies` in `pnpm-workspace.yaml`, so the
+    SDK adds 5.2 MB instead of about 400 MB. Detection is passive: `where`/`which` plus
+    `--version`, and CLI 2.1.326 or later is required. Only a native executable is supported for
+    now; `.cmd` shims need a shell (M5).
+33. **The server spawns the CLI** through the SDK's `spawnClaudeCodeProcess` hook (host interface,
+    spec 02): `windowsHide`, with stderr to the debug log. Process-group and job-object containment
+    plugs in here in M3.
+34. **The adapter is a pure translator plus a thin session.** `translate.ts` maps SDK messages to
+    normalized events with no SDK runtime import. `adapter.ts` wraps `query()` in streaming-input
+    mode (one process serves many turns), with `includePartialMessages`, `settingSources: []` and
+    the permission mode always passed (mismatches 1–2 in `spikes/claude-agent-sdk.md`).
+35. **Mode mapping:** supervised → `default`, auto-edit → `acceptEdits`, full-access →
+    `bypassPermissions` (with `allowDangerouslySkipPermissions`). M2 threads are supervised; the
+    mode picker comes with M5.
+36. **Approval options are adapter-defined,** because the SDK has no native option ids: `allow`,
+    `allow-session` (offered only when the SDK suggests rules; they are re-scoped to
+    `destination: "session"` so CodeForge never writes the user's settings files) and `deny`.
+    Declining sends the user's feedback as the deny message. Questions (`AskUserQuestion`) are
+    answered by question text.
+37. **New events beyond the catalog:** `run.stopRequested` (it sets `runs.stop_requested_at`; once
+    accepted, the run settles `interrupted` whatever the provider reports, spec 04) and an
+    `InstanceView` list in the shell snapshot. `run.waiting`/`run.resumed` and the `ask.*` events are
+    from the catalog. Migration 2 adds `asks` and `runs.stop_requested_at`.
+38. **Stop of a queued run** ends it at once as `interrupted`. Returning its text to the composer and
+    pausing the queue are M3.
+39. **Partial output after Stop is `stopped`.** The CLI closes content blocks normally after an
+    interrupt, so the translator marks blocks that close after Stop as `stopped`. The live
+    recording showed the bug; the replay test locks the fix in.
+40. **Empty blocks never show.** Text and reasoning items open on their first text, because
+    thinking can arrive redacted and empty.
+41. **Subagent traffic is not shown yet.** The parent `Task`/`Agent` call appears as a `subagent`
+    item; nested child items come later.
+42. **Fixtures:** `CODEFORGE_RECORD_FIXTURES=<dir>` records every adapter-boundary entry (turn,
+    SDK message, permission, answer, interrupt, exit). Each entry passes through
+    `sanitizeFixtureEntry`, which replaces the cwd with `/workspace`, the home folder with `~` and
+    the OS user name with `user`, drops the init inventory (tools, skills, plugins, connectors,
+    sockets, memory paths) and `commands_changed` lists, and reduces rate-limit info to status,
+    reset time and limit type. `createFixtureAdapter` replays a fixture through the real translator,
+    engine and SQLite, pausing where the live session waited for a person.
+43. **Finding: claude.ai connectors load despite `settingSources: []`.** The second `init` of the
+    recorded session listed the account's connected claude.ai MCP servers. Spec 05 rule 21 expects
+    the user's tool servers to start; whether CodeForge should isolate them (`strictMcpConfig` with
+    an empty `mcpServers`) is a per-account setting for M5.
+44. **Markdown keeps single line breaks** (`remark-breaks`), because agents write one item per line.
+
+## M3 — Durability (2026-12-06)
+
+45. **Attachments (S18) moved out of M2.** They are unbuilt and tracked for before M7. `run.send`
+    still rejects attachment ids with `attachment_type_unsupported`.
+46. **Recovery continues resumable runs.** A run whose process was lost (server restart or agent
+    exit) continues as a new attempt when the provider declares `resume`, the run was not waiting on
+    an ask, no Stop was accepted, the thread is not archived, and `recoveries < RECOVERY_CAP` (2).
+    The continuation reopens the provider's conversation (`thread_sessions.native_session_id`)
+    and sends `CONTINUATION_TEXT`. Partial items of the lost attempt end `failed`. Otherwise the
+    run fails `process_lost` with a notice offering Retry. Nothing ever answers an ask; a run
+    waiting on one fails.
+47. **Notices are `item.opened` of kind `notice`** rather than a separate `notice.added` event.
+    The text is a catalog key plus params, and the client translates it. Watchdog notices carry
+    a `notice:<kind>:<attempt>` native ref, so each appears once per attempt.
+48. **New events:** `run.retried`, `run.recovering`, `run.dequeued` (carries the text back to the
+    composer), `message.steered` (pending, delivered, requeued), `thread.queuePaused`/
+    `thread.queueResumed`, and `session.updated` (stores the native conversation id). Migration 3
+    adds `threads.queue_paused`, `runs.recoveries`, `messages.steer`, `thread_sessions` and
+    `processes`.
+49. **Queue order is creation time.** A steer that the turn ended before reading goes back into
+    the queue with its original creation time, so it runs before messages sent after it. Ordinals
+    stay the display order.
+50. **The queue pauses after a Stop (when work is queued) and after a recovery.** A new message or
+    "resume queue" resumes it, and the earliest queued run starts first.
+51. **Steer:** the replay provider supports it; Claude declares `steer: false` until the SDK's
+    read confirmation (`user_message_uuids`) is verified live (05 rule 1).
+52. **Process containment.** Node cannot create Windows job objects, so: every spawn is recorded
+    durably (`processes`: pid and spawn time); tree kill uses `taskkill /T /F` on Windows and
+    process groups (`detached`) on POSIX; boot reaps recorded processes only when their OS start
+    time matches the recorded spawn time within 10 s (pid reuse); and agents exit when their stdin
+    pipe closes. An agent that ignores a closed pipe outlives a crashed server until the next boot
+    reaps it.
+53. **Liveness defaults:** 90 s of silence (10 min while a tool runs) or 8 s without a Stop being
+    acknowledged adds a notice with Force stop. A Stop waits up to 10 s for the provider's
+    turn-started signal. Waiting on an ask is not silence.
+54. **Reconnect:** more than 500 events since the client's last sequence returns a fresh `reset`
+    snapshot instead of a replay. The client probes with `ping`/`pong` on window focus, visibility
+    and `online`, and replaces the socket only when no `pong` arrives within 5 s.
+55. **Slow viewers:** above 4 MB buffered, live deltas are dropped per item and a `resync-item`
+    marker precedes the next delta. The client then shows persisted text until it catches up. Item
+    text is append-only, so nothing reorders.
+56. **History paging** is a `history.page` service call over the WebSocket (20 runs per page). The
+    HTTP endpoint from spec 08 is deferred until remote clients need it.
+57. **Graceful shutdown** settles live runs as `interrupted` (`run.abandon`, spec 11), so the next
+    boot does not continue them.
+58. **Retired jobs:** after a crash, `turn-interrupt`, `turn-steer` and `ask-respond` jobs that
+    were running are retired, because their target process is gone. `turn-start` returns to
+    pending (it is idempotent).
+59. **Crash drills:** `CODEFORGE_REPLAY_PROCESS=1` backs each replay session with a real agent
+    process (plus a grandchild), and `CODEFORGE_REPLAY_TAG` tags them on the command line. The e2e
+    crash suite kills the real server and agents and polls OS process state with a bound — the one
+    sanctioned exception to "no sleeps or polling" in tests.
+60. **Not in M3:** idle-stopping sessions and `pendingBackgroundWork` (with wake runs, M5); a
+    "fix path" action for `workspace_missing` (M4 project settings); per-stream gap detection
+    (one ordered socket, and server-side drops always send `resync-item`); conversation resume
+    failure handoff (05 rule 15, M5).
+
+## M4 — Workspace (2026-12-06)
+
+61. **A run ends in its terminal status when the provider turn ends; `checkpointState` holds the
+    rest.** Spec 03 says the run stays `waiting` until its checkpoint commits. Instead the run
+    settles (terminal states stay final) and a `checkpoint-capture` job goes into the thread's lane
+    ahead of the next `turn-start`, so the queue waits for the capture (or its 60 s deadline)
+    exactly as required. Commands that rewrite the workspace (`checkpoint.rollback`,
+    `checkpoint.restoreFiles`) reject with `checkpoint_pending` while any capture is pending.
+62. **Capture technique:** a temporary index seeded from the real index (stat data reused),
+    `ls-files --modified --others --exclude-standard` scoped to the project folder with literal
+    pathspecs, `update-index --add --remove --stdin` (no pathspec magic), `write-tree`,
+    `commit-tree --no-gpg-sign` with a fixed CodeForge author, and a hidden ref
+    `refs/codeforge/checkpoints/<thread>/<checkpoint>`. Files over 10 MB, unreadable files and
+    untracked nested repositories are skipped and recorded. Every git call passes
+    `core.longpaths=true` and `core.quotepath=false`, no prompts, a timeout and an output cap.
+    Git calls are short-lived and are not recorded in the process registry (decision 52).
+63. **Restore** diffs the folder's current snapshot against the target tree, deletes what the
+    target lacks (pruning empty folders), and writes the rest with `read-tree` + `checkout-index`
+    on a temporary index, so filters and line endings apply and the user's index is never touched.
+    A change to a gitlink blocks the restore with `submodule_changes`.
+64. **The checkpoint chain:** each checkpoint's parent is the thread's _head_ checkpoint (the state
+    the folder is known to match: the latest capture or restore). A run's diff is its checkpoint
+    against that parent; the thread's diff is baseline → head; "uncommitted" is head → a fresh
+    snapshot. Edits made between runs therefore appear in the next run's diff.
+65. **One root per thread.** Multi-root checkpoints (spec 07) wait until a thread can span more
+    than one repository. A project inside a larger repository is handled: everything is scoped to
+    the project's prefix, and files outside it are never touched.
+66. **Not a git repository:** checkpoints are recorded as `unavailable` (not an error); runs work
+    normally, and rollback and diffs say checkpoints need git.
+67. **Rollback order** (spec 07): every refusal is checked first (active or queued run, pending
+    capture, another thread running in the same folder, provider capability, files edited after
+    the head checkpoint unless confirmed, submodule changes); then the live session is ended, then
+    the provider rolls back its conversation, then files are restored. If the provider fails,
+    nothing changed. If the files fail after the provider succeeded, the runs are still hidden and
+    an error notice says the files were not restored. The `run.rolledBack` run ids are fixed when
+    the command is decided, so a message sent during the rollback is never hidden.
+68. **Conversation rollback is addressed absolutely.** Adapters report `nativeTurnRef` at each
+    turn's end. Replay: `<conversation>#<messages kept>`. Claude: `<session id>/<last main-chain
+    entry uuid>`, rolled back with the SDK's `forkSession(upToMessageId)`, which writes a new
+    transcript and leaves the original intact. A fork renumbers entries, so each ref names its own
+    transcript. Rolling back before the first run clears the stored session (a fresh
+    conversation). Verified without tokens by forking a copied transcript in a temporary
+    `CLAUDE_CONFIG_DIR`; a live S31 walk with Claude is still to do. `forkSession` runs in the
+    server process and uses its `CLAUDE_CONFIG_DIR`; per-instance homes come with M5.
+69. **The replay provider gained `/edit <files>`** (writes files, confined to the session's folder)
+    **and `/recall`** (lists the conversation's earlier messages), and declares
+    `rollback: "conversation"`. Tests can override its capabilities (S32).
+70. **Worktree threads:** `thread.create` takes a binding; a `worktree-create` job in the thread's
+    lane creates `<parent>/<project>.worktrees/<branch>` on a new branch before any turn (prune
+    first, for stale entries). A failed worktree fails the thread's runs with `worktree_failed`.
+    `thread.delete` removes the thread from views (`deleted_at`), retires its queued jobs, kills
+    its terminals, deletes its checkpoint refs, and removes the worktree only when asked and no
+    other thread (archived included) uses it. Uncommitted changes are refused in a server
+    preflight with `dirty_worktree` and the file list (deciders do no I/O); `git worktree remove`
+    without `--force` is the final guard.
+71. **Command preflight:** the server may refuse a client command after I/O checks, before it
+    reaches the engine (`project.create` path checks, `thread.delete` dirty worktrees). A refusal
+    carries `details` (for example the files) and has no receipt, so a retry is checked again.
+72. **Service calls are asynchronous** and their errors carry `code`, `message` and `details`
+    (`ServiceCallError` on the client). Methods and scopes are listed in `contracts/services.ts`;
+    scopes are enforced with pairing in M6.
+73. **Git status is fetched, not streamed:** the thread header refetches on checkpoint and restore
+    events, after git actions and on reload; identical concurrent calls are coalesced. File-watch
+    invalidation and status streaming are deferred until a client needs them live (M7 polish).
+74. **Commit messages** are generated deterministically from the staged files ("Update 3 files"
+    plus a list) when the user leaves the message empty. Provider-generated messages (a maintenance
+    job on the thread's provider) come with M5's provider catalog.
+75. **Hooks (S39):** active hooks (not `.sample`) are hashed (SHA-256 over names and contents) and
+    approvals are stored per repository (`hook_approvals`, keyed by the real common git dir). A
+    commit or push from a thread below full access runs with `core.hooksPath` pointed at an empty
+    folder unless the current digest is approved; the check runs just before the git call. A
+    notice says hooks were skipped and offers the review dialog.
+76. **GitHub** goes through the user's `gh` (no tokens stored): availability and sign-in are
+    checked passively; `gh pr create` and `gh pr view --json` give the PR and a checks summary.
+    Push errors map to `auth_required` / `push_rejected`. Other hosts plug in behind the same calls
+    later.
+77. **Terminals:** `@lydell/node-pty` loaded lazily in the server only; PowerShell on Windows, the
+    login shell elsewhere; 256 KB scrollback ring per terminal; output coalesced in 12 ms windows;
+    each shell recorded in the process registry (kind `terminal`) and killed on shutdown or thread
+    delete. A terminal stream sends the scrollback first (`reset`) and the client resubscribes after
+    every reconnect. xterm is code-split so the main bundle does not carry it.
+78. **Files:** listing hides `.git` and flags heavy folders (`node_modules`, `dist`, …) as not
+    expanded; reads detect binary by NUL bytes in the first 8 KB and cap at 1 MB; name search uses
+    `git ls-files` (ignore rules respected) or a bounded walk; content search uses ripgrep when
+    present, else a built-in scan. Every path from a client goes through `resolveInside`
+    (lexical check, then realpath of the deepest existing ancestor), so `..`, other drives,
+    absolute paths elsewhere and symlinks or junctions out of the root are all
+    `path_outside_project` (S37).
+79. **Not in M4:** project actions (S38, M7); open-in-editor; split diff view, line comments and
+    virtualized diffs; terminal split groups, rename UI and link detection; per-thread panel state
+    persistence; a checkpoint GC job on project removal (refs are removed on thread delete); the
+    compaction boundary check for rollback; live walks of S31 (Claude) and S35 (GitHub). Admin
+    reads outside project roots wait for scopes (M6).
+
+## M5 — Second provider and accounts (2026-12-06)
+
+80. **Accounts are stored, event-sourced data** (`provider_instances`, `instance.*` events). The
+    first boot seeds Claude Code, Codex and Replay with fixed ids (threads from before M5 stay
+    bound); an account the user removes is never seeded again.
+81. **Health, sign-in and models come from passive checks**, recorded through internal commands
+    (`instance.health/auth/catalog`; unchanged results add no events). CLI detection runs at boot
+    and when an account changes. Sign-in: `claude auth status --json` (it writes a stub
+    `.claude.json` into a new, empty home), and for Codex a short-lived `app-server` with only the
+    handshake, `account/read {refreshToken:false}` and `model/list` — no thread, so no tool
+    servers, hooks or logins (05 rule 4). These run after the server listens, and on "Check
+    sign-in" / "Refresh models".
+82. **Account isolation:** `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are stripped from the server's
+    environment; each account sets only its own. An account without a folder uses the CLI's
+    default home. New accounts are offered `~/.<cli default>-<name>`, never a folder that exists.
+83. **Codex adapter:** one `app-server` process per thread session (not shared, so one stuck
+    thread cannot block another); the native `codex.exe` is found behind npm's `.cmd` shim. The
+    JSON-RPC client times out every request, rejects all pending ones when the process exits, and
+    skips unknown or malformed messages. Types are a narrow hand-written subset checked against the
+    schema the installed CLI generates (`codex app-server generate-ts`, 0.174.0).
+84. **Codex modes (the open product decision from M3, decided here):** supervised =
+    `read-only` + `untrusted`, auto-edit = `workspace-write` + `untrusted`, full access =
+    `danger-full-access` + `never`. Codex enforces all three itself, so none is emulated (05
+    rule 2), but supervised and auto-edit are not exact: Codex runs commands it judges read-only
+    without asking. The mode picker's tooltip says so. The strict alternative is offering Codex
+    full access only.
+85. **Codex rollback is `thread/fork` through the kept turn** (`lastTurnId`, inclusive); turn
+    refs are `<thread id>/<turn id>`. Verified live: after two turns (ALPHA, BETA) the fork held
+    only ALPHA and the original was unchanged. Steering stays off: `turn/steer` exists, but the
+    agent reading the message is not confirmed yet (05 rule 1).
+86. **Live Codex check:** two tiny turns (the cheapest model, low effort, read-only, a scratch
+    folder) confirmed the turn, item, delta, usage and completion mapping, and the fork. Unit tests
+    use frames shaped by the generated schema; a recorded raw Codex fixture is still to do.
+87. **Model selection** is per thread (`model` or null for the provider's default — "default" is
+    never sent, `effort` or null). Catalogs: Claude from the bundled manifest (the `opus`, `sonnet`,
+    `haiku` aliases; no effort choice yet, because the SDK takes effort only when a session
+    starts); Codex from `model/list`. Model and mode apply from the next turn without a new
+    session (Claude `setModel`/`setPermissionMode`, Codex per-turn overrides); entering or leaving
+    full access reopens the session, resumed.
+88. **Context meter:** adapters report `usage-updated` → `thread.contextUpdated`. Claude: the
+    latest assistant message's tokens (input, cache and output) and `modelUsage.contextWindow`;
+    Codex: `tokenUsage.last.totalTokens` and `modelContextWindow`. The compaction tick and
+    usage-limit meters are not built yet.
+89. **Switching a thread's account (S42):** only when idle. The same kind and the same home share
+    one history store, so the native conversation continues; otherwise the next turn starts a
+    fresh conversation whose first message carries a bounded summary of the thread (the latest 40
+    messages, at most 12,000 characters), and the UI warns first. The old account's session ends.
+    A stored mode the account does not offer runs as supervised (S43).
+90. **Bug found in the browser:** a listener that committed a command while events were being
+    published (the server reacting to a new account) delivered a later event to subscribers before
+    an earlier one, and the client skipped the earlier one. The engine's emitter now queues nested
+    emits, so every subscriber sees sequence order.
+91. **Setup terminals (S41)** run in the server's home with the account's environment and the
+    login command typed but not run (`claude auth login`, `codex login`). Their scrollback is
+    discarded when the dialog closes; sign-in is checked again when the shell exits and when the
+    dialog closes. Terminals may now belong to no thread.
+92. **Not in M5:** a per-client default-account picker (the "+" menu lists every account instead,
+    and the server default is the first available Claude, then Codex); project default accounts;
+    per-account binary path, environment allowlist and accent color; usage-limit pauses until the
+    reset time (05 rule 17); Claude effort levels; the context handoff when a conversation can no
+    longer be resumed (Codex starts fresh without a summary); provider side calls for titles and
+    commit messages (rule 20); the tool-server retry (rule 21); S40 walked with two real Claude
+    sign-ins.
+
+## M6 — Desktop and remote (2026-12-06)
+
+93. **Every client authenticates** (08). Devices live in `devices` (tokens stored as SHA-256
+    hashes) and `pairings` (code hashes, expiry, single use). This state is kept out of the event
+    log, so tokens and codes never reach it, and device management is a set of admin service
+    calls (`device.list/createPairing/cancelPairing/setScopes/revoke`) rather than domain
+    commands; every change is logged without secrets.
+94. **Local sign-in:** each server start rotates the token of one local device ("This
+    computer", all scopes, full-access ceiling). The desktop shell reads it from the server's
+    stdout pipe (`--ready-json`) and hands it to the renderer through the preload bridge; it never
+    appears in arguments or files. Headless `serve` prints a one-time sign-in link instead (a
+    10-minute pairing with full access), and `pair` prints another while the server runs, by
+    writing the offer straight to the database.
+95. **Sockets need tickets:** `POST /api/ticket` with the device token returns a single-use ticket
+    valid for 30 seconds, presented as `/ws?ticket=…`. Revocation closes the device's sockets at
+    once (S51, measured under one second); a revocation made from the CLI is caught by a 5-second
+    sweep, and every call re-reads the device, so scope changes apply on the next call.
+96. **Scopes and the mode ceiling are checked on every command, service call and subscription**
+    (`commandScopes`, `serviceScopes`). The ceiling applies to `run.send`, `run.steer`,
+    `run.retry`, `run.resumeQueue` and `ask.respond` (against the thread's effective mode), and
+    to raising a thread's mode. Stop is always allowed. The UI hides controls a device lacks.
+97. **Pairing:** 10-character codes from an unambiguous alphabet, at most 10 minutes, single use
+    even under a race, 5 failures per minute per address then a one-minute lockout. The link
+    carries the code in the fragment and the page removes it from the address bar and history. A
+    QR code (`qrcode-generator`) encodes the first link. Grants can only narrow: a device can only
+    grant scopes and a ceiling it holds.
+98. **LAN access:** never by default. `serve` refuses a non-loopback bind unless `--allow-lan`
+    (or `CODEFORGE_ALLOW_LAN=1`) and then warns; the desktop's "Allow remote access" asks first,
+    binds `0.0.0.0:4319` and relaunches. TLS (user certificates) is not built yet, so remote access
+    is plain HTTP with a visible warning (08 allows a warned opt-in).
+99. **Origin checks:** API POSTs and socket upgrades accept the page's own origin (whichever
+    address of the server served it), the loopback names, and the dev server; requests without an
+    Origin (tools) pass. The served page gets a strict CSP.
+100. **Desktop shell (`packages/desktop`):** Electron 45 main process (bundled with esbuild),
+     context isolation, sandbox, no Node in renderers, a typed preload (`getToken`, `notify`,
+     `onDeepLink`, `restartServer`, `openLogs`), navigation pinned to the server's origin,
+     external links to the system browser, permissions denied except notifications. The server
+     runs as a child on Electron's Node (`ELECTRON_RUN_AS_NODE`), exits when its stdin closes,
+     and is restarted on crash with backoff (1 s doubling to 30 s); five crashes in two minutes
+     show an error screen with "Restart server" and "View logs". Quit closes the pipe (runs settle
+     as interrupted), then force-kills after 10 s. The server picks a free port unless remote
+     access is on, so the app never collides with another CodeForge.
+101. **Single instance and deep links:** a second launch focuses the first and passes
+     `codeforge://thread/<id>`; the installer registers the protocol. Notifications (needs input,
+     finished, failed) come from the renderer for threads not on screen: native through the shell,
+     or browser notifications after the user allows them.
+102. **Packaging:** the server is one minified ESM file (1.9 MB) with a `createRequire` banner;
+     the PTY platform package ships as `resources/server/pty` (electron-builder drops folders
+     named `node_modules` from extra resources, which would have silently broken terminals). The
+     server disables asar handling on Electron's Node (11, process traps). Result: **108.9 MB
+     installer, 313.9 MB unpacked, 43 files** (budget 130 MB / 360 MB / 60), enforced by
+     `scripts/budget.ts` in `pnpm dist`. Per-user NSIS one-click install into
+     `%LOCALAPPDATA%\Programs\codeforge`, unsigned.
+103. **Smoke test:** `CodeForge.exe --smoke` runs the server on a temporary data directory with
+     only the replay provider, signs in as the local device, creates a project and a replay
+     thread, runs it to completion, opens and closes a terminal (native module), opens the
+     window and waits until it shows "Connected" (preload bridge, token, CSP), then quits.
+     `pnpm --filter @codeforge/desktop smoke` installs the built installer silently, runs that,
+     checks no process is left in the install folder, and uninstalls. CI runs both on Windows.
+104. **Not in M6:** auto-update (needs a signed build and a hosted release feed); code signing
+     (needs certificates in CI secrets); TLS for remote access; secure storage (the desktop holds
+     no secrets yet: its token is per start); macOS and Linux builds (M7); the login-shell PATH
+     probe (Windows GUI apps inherit PATH; matters on macOS); tray icon; an HTTP history endpoint
+     for remote clients; S50 walked with a real phone (simulated with a second browser origin and
+     in e2e).
+
+## Deferred items closed (2026-12-07)
+
+The items earlier milestones left open, except those that need resources this machine does not
+have (signing certificates, a release feed, a phone, a second Claude sign-in, macOS and Linux).
+
+105. **Attachments (S18):** uploads stream to `POST /api/attachments` (run scope), are checked by
+     type and size from the declared length and again while the bytes arrive, and are stored once
+     per content hash under `<data>/attachments`, never in a project (05 rule 12). A file belongs
+     to one message. Images reach the page through signed URLs that last ten minutes and are
+     bound to the file's content; everything is served `nosniff` with a sandboxing CSP. Claude
+     gets images inline and other files as paths; Codex gets `localImage` items; the replay
+     provider names what it received. Unused uploads are swept after a day. Migration 7.
+106. **Usage limits (S17, 05 rule 17):** a limited run fails with its reset time, shown in local
+     time; Retry stays off until then and nothing retries on its own. "Retry when it resets"
+     schedules a job a few seconds past the reset (its own lane, so the thread is not blocked);
+     "Don't wait" cancels it, and the schedule survives a restart. Adapters report usage windows
+     (`limits-updated`: Codex `account/rateLimits/updated`, Claude `rate_limit_event`), shown as
+     meters in the thread header and on the account, amber at 20% left and red at 10%; a window
+     whose reset has passed is never shown. Replay `/limit N` hits a limit that resets in N seconds.
+     Migration 8.
+107. **Lost conversations (05 rule 15):** when the stored conversation is certainly gone (Codex
+     "not found", a missing Claude transcript, a replay provider that restarted) the session opens
+     a new one, the old reference is dropped, a notice says so, and the turn carries a bounded
+     summary of the thread. A failure to read the transcript folder rejects instead, keeping the
+     reference for a later try. Claude's transcript check and rollback forks now point the SDK at
+     the account's own config folder (they used the server's before).
+108. **Claude effort:** Opus and Sonnet offer low to max; the choice applies at the next turn
+     through `applyFlagSettings` without a new session (the CLI lowers a level a model does not
+     take). A newer bundled manifest replaces an older bundled copy at startup.
+109. **Subagents (05 rule 14):** a subagent's own messages become items with `parentItemId`,
+     collapsed under the subagent's card once it is done. They never end the turn, move the
+     rollback point, classify the run's failure, or count toward the context meter. Asks raised
+     inside a subagent are not labelled with its name yet. Replay `/agent` shows one. Migration 9.
+110. **Titles and side calls (05 rule 20):** the first message names the thread at once (first
+     line, no markdown, about 60 characters); a `thread-title` job, off the thread's lane, then
+     asks the account for a short title with a one-shot call (Claude: haiku, no tools, hooks,
+     plugins, tool servers or saved transcript). Generated titles never replace one the user set.
+     The commit dialog's Suggest asks the same way, from the file list and a 12 KB diff, and
+     falls back to listing the files. Codex has no one-shot call yet, so it keeps the fallbacks.
+     Server settings live in a `settings` table; Settings › General switches both off.
+     Migration 10.
+111. **Account options and defaults (05):** each account may name its CLI (probed once per path;
+     sign-in runs through it), an environment allowlist (only the system's essentials and the
+     listed names, `*` for a prefix, reach the CLI), and an accent color. A project may name its
+     default account; otherwise each browser's "New threads use" choice applies, "same as the
+     open thread" by default. Migration 11.
+112. **Workspace:** diffs show line numbers, unified or side by side; clicking a line number adds
+     a review comment, and "Add to message" puts them in the message box. "Open in editor" (file
+     preview, diff, and `file:line` in terminal output) uses `CODEFORGE_EDITOR` or the first of
+     VS Code, Cursor, VSCodium or Windsurf on the PATH. Terminal tabs rename on double-click; URLs
+     and `file:line` paths in output are links. Panels are remembered per thread. Removing a
+     project removes its threads' checkpoint refs. "Fix path" points a moved project at its new
+     folder (rule 16: its threads then start a new conversation with a summary). A rollback that
+     would undo a compaction is refused unless the account can rewind past one (Claude can;
+     Codex is not verified).
+113. **Infrastructure:** `--tls-cert`/`--tls-key` (or `CODEFORGE_TLS_CERT`/`_KEY`) serve HTTPS and
+     WSS, and a network bind then needs no `--allow-lan`. Older history pages come over
+     `GET /api/threads/<id>/history` (read scope). Provider sessions idle past the
+     `sessionIdleTimeoutMinutes` setting close and resume on the next turn. The boundary check
+     now refuses user-facing text outside the i18n catalog in the web client (12, rule 4). The
+     desktop shell probes the login shell's PATH on macOS and Linux (cached, never overwritten by
+     a failure) and has a tray menu.
+114. **Still open:** code signing and auto-update; macOS and Linux builds; `pendingBackgroundWork`
+     and wake runs (S17b needs a real background task to verify against); asks labelled with
+     their subagent; a Codex one-shot call; virtualized diffs and terminal split groups; walks of
+     S31 (Claude rollback), S35 (GitHub PR), S40 (two Claude sign-ins) and S50 (a real phone); a
+     live check of Claude effort changes, subagent nesting and the tray (built and bundled, not
+     launched here).

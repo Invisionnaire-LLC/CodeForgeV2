@@ -1,0 +1,64 @@
+import { z } from "zod";
+
+/** UTC epoch milliseconds. */
+export const EpochMs = z.number().int().nonnegative();
+export type EpochMs = z.infer<typeof EpochMs>;
+
+export const RuntimeMode = z.enum(["supervised", "auto-edit", "full-access"]);
+export type RuntimeMode = z.infer<typeof RuntimeMode>;
+
+export const InteractionMode = z.enum(["normal", "plan"]);
+export type InteractionMode = z.infer<typeof InteractionMode>;
+
+export const ThreadStatus = z.enum(["idle", "running", "needs-input", "error"]);
+export type ThreadStatus = z.infer<typeof ThreadStatus>;
+
+export const RunStatus = z.enum([
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+  "completed",
+  "failed",
+  "interrupted",
+]);
+export type RunStatus = z.infer<typeof RunStatus>;
+
+export const terminalRunStatuses = [
+  "completed",
+  "failed",
+  "interrupted",
+] as const satisfies readonly RunStatus[];
+
+export const RunAuthor = z.enum(["user", "agent", "system"]);
+export type RunAuthor = z.infer<typeof RunAuthor>;
+
+export const ItemKind = z.enum([
+  "assistant-text",
+  "reasoning-summary",
+  "command",
+  "file-change",
+  "tool-call",
+  "web-search",
+  "web-fetch",
+  "plan",
+  "todo-list",
+  "subagent",
+  "compaction",
+  "notice",
+  "usage",
+  "unknown",
+]);
+export type ItemKind = z.infer<typeof ItemKind>;
+
+export const ItemStatus = z.enum(["running", "done", "failed", "stopped"]);
+export type ItemStatus = z.infer<typeof ItemStatus>;
+
+export const AskKind = z.enum(["approval", "question", "auth"]);
+export type AskKind = z.infer<typeof AskKind>;
+
+export const AskStatus = z.enum(["open", "answered", "declined", "withdrawn", "dismissed"]);
+export type AskStatus = z.infer<typeof AskStatus>;
+
+export const Scope = z.enum(["read", "run", "files-write", "terminal", "admin"]);
+export type Scope = z.infer<typeof Scope>;

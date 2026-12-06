@@ -1,0 +1,42 @@
+{
+  "name": "codeforge",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck && tsc -p scripts/tsconfig.json",
+    "boundaries": "node scripts/check-boundaries.ts",
+    "knip": "knip",
+    "test": "vitest run",
+    "verify": "pnpm check && pnpm typecheck && pnpm boundaries && pnpm knip && pnpm test",
+    "verify:changed": "pnpm --filter \"...[origin/main]\" typecheck && vitest run --changed origin/main"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
+    "knip": "^6.51.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "knip": {
+    "ignoreBinaries": [
+      "rg",
+      "openssl"
+    ],
+    "workspaces": {
+      "packages/desktop": {
+        "entry": [
+          "src/main.ts",
+          "src/preload.ts",
+          "scripts/*.ts",
+          "static/*.js"
+        ]
+      }
+    }
+  }
+}

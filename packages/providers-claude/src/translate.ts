@@ -1,0 +1,679 @@
+import type {
+  AskAnswer,
+  AskDetail,
+  AskOption,
+  AskQuestion,
+  ItemKind,
+  ItemPayload,
+  UsageLimit,
+} from "@codeforge/contracts";
+import type { AdapterEvent, TurnFailure, TurnRef } from "@codeforge/core";
+
+/**
+ * The slice of the Claude Agent SDK's message shapes this adapter reads. Unknown messages and
+ * fields are ignored: the CLI moves faster than any pinned schema.
+ */
+type Json = Record<string, unknown>;
+
+export interface PermissionRequest {
+  toolName: string;
+  input: Json;
+  toolUseID?: string | undefined;
+  requestId?: string | undefined;
+  title?: string | undefined;
+  displayName?: string | undefined;
+  description?: string | undefined;
+  suggestions?: Json[] | undefined;
+}
+
+export type PermissionResult =
+  | { behavior: "allow"; updatedInput: Json; updatedPermissions?: Json[] }
+  | { behavior: "deny"; message: string };
+
+const OUTPUT_HEAD = 8_000;
+const OUTPUT_TAIL = 8_000;
+const PREVIEW_MAX = 20_000;
+
+const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null;
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** Keeps the head and tail of long output, cut at code-point boundaries. */
+export function capOutput(text: string): string {
+  if (text.length <= OUTPUT_HEAD + OUTPUT_TAIL) return text;
+  const chars = Array.from(text);
+  if (chars.length <= OUTPUT_HEAD + OUTPUT_TAIL) return text;
+  const omitted = chars.length - OUTPUT_HEAD - OUTPUT_TAIL;
+  return `${chars.slice(0, OUTPUT_HEAD).join("")}\n… ${omitted} characters omitted …\n${chars.slice(-OUTPUT_TAIL).join("")}`;
+}
+
+function bounded(text: string): string {
+  return text.length > PREVIEW_MAX ? `${text.slice(0, PREVIEW_MAX)}\n…` : text;
+}
+
+/** A small line diff for edit previews: removed lines then added lines. */
+export function editPreview(oldText: string, newText: string): string {
+  const minus = oldText === "" ? [] : oldText.split("\n").map((l) => `-${l}`);
+  const plus = newText === "" ? [] : newText.split("\n").map((l) => `+${l}`);
+  return bounded([...minus, ...plus].join("\n"));
+}
+
+function toolResultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part) => (isObject(part) && part.type === "text" ? (str(part.text) ?? "") : ""))
+    .join("");
+}
+
+export interface TranslatorOptions {
+  /** The session's working directory, to show paths relative to the project. */
+  cwd: string;
+}
+
+export interface Translator {
+  /** A user message was sent: events now belong to this turn. */
+  beginTurn(turn: TurnRef): void;
+  /** The user asked to stop; the turn's error result is then a cancellation. */
+  markInterrupted(): void;
+  message(message: unknown): AdapterEvent[];
+  permission(request: PermissionRequest): { nativeRef: string; events: AdapterEvent[] };
+  /** The process ended: fail the turn that was running, if any. */
+  exit(reason: string): AdapterEvent[];
+  readonly nativeSessionId: string | null;
+  readonly activeTurn: TurnRef | null;
+}
+
+interface OpenBlock {
+  nativeRef: string;
+  kind: ItemKind;
+  text: string;
+  /** Items open on their first text, so empty blocks (redacted thinking) never show. */
+  opened: boolean;
+}
+
+interface ToolItem {
+  kind: ItemKind;
+  payload: ItemPayload;
+}
+
+export function createTranslator(options: TranslatorOptions): Translator {
+  const cwd = options.cwd.replace(/\\/g, "/").replace(/\/$/, "");
+  let turn: TurnRef | null = null;
+  let interrupted = false;
+  let nativeSessionId: string | null = null;
+  let messageId = "";
+  let lastTotalCost = 0;
+  let lastAssistantError: string | null = null;
+  /**
+   * The last main-chain transcript entry of the turn (assistant or user message). A rollback forks
+   * the conversation at the kept turn's last entry (05, SDK `resumeSessionAt` guidance).
+   */
+  let lastEntryUuid: string | null = null;
+  /** Tokens in the context window after the latest model call of the turn (05 rule 18). */
+  let lastContext = 0;
+  // A fork renumbers entries, so the ref names its own transcript: "<session id>/<entry uuid>".
+  const turnRef = (): { nativeTurnRef?: string } =>
+    lastEntryUuid && nativeSessionId
+      ? { nativeTurnRef: `${nativeSessionId}/${lastEntryUuid}` }
+      : {};
+  let rateLimitResetAt: number | null = null;
+  /** The account's usage windows by type, as the CLI last reported each (05 rule 17). */
+  const windows = new Map<string, UsageLimit>();
+  const blocks = new Map<number, OpenBlock>();
+  const streamedMessages = new Set<string>();
+  const tools = new Map<string, ToolItem>();
+  let fallbackCounter = 0;
+  const fallbackRef = (prefix: string) => `${prefix}-${++fallbackCounter}`;
+
+  const relative = (p: string | undefined): string | undefined => {
+    if (!p) return p;
+    const normalized = p.replace(/\\/g, "/");
+    const lower = normalized.toLowerCase();
+    const base = cwd.toLowerCase();
+    return lower.startsWith(`${base}/`) ? normalized.slice(cwd.length + 1) : normalized;
+  };
+
+  function toolItem(name: string, input: Json): ToolItem {
+    switch (name) {
+      case "Bash":
+        return {
+          kind: "command",
+          payload: {
+            command: str(input.command) ?? "",
+            description: str(input.description),
+            output: "",
+          },
+        };
+      case "Edit":
+        return {
+          kind: "file-change",
+          payload: {
+            changes: [
+              {
+                path: relative(str(input.file_path)),
+                kind: "modified",
+                preview: editPreview(str(input.old_string) ?? "", str(input.new_string) ?? ""),
+              },
+            ],
+          },
+        };
+      case "MultiEdit": {
+        const edits = Array.isArray(input.edits) ? input.edits.filter(isObject) : [];
+        return {
+          kind: "file-change",
+          payload: {
+            changes: [
+              {
+                path: relative(str(input.file_path)),
+                kind: "modified",
+                preview: bounded(
+                  edits
+                    .map((e) => editPreview(str(e.old_string) ?? "", str(e.new_string) ?? ""))
+                    .join("\n…\n"),
+                ),
+              },
+            ],
+          },
+        };
+      }
+      case "Write":
+        return {
+          kind: "file-change",
+          payload: {
+            changes: [
+              {
+                path: relative(str(input.file_path)),
+                kind: "written",
+                preview: editPreview("", str(input.content) ?? ""),
+              },
+            ],
+          },
+        };
+      case "NotebookEdit":
+        return {
+          kind: "file-change",
+          payload: { changes: [{ path: relative(str(input.notebook_path)), kind: "modified" }] },
+        };
+      case "TodoWrite": {
+        const todos = Array.isArray(input.todos) ? input.todos.filter(isObject) : [];
+        return {
+          kind: "todo-list",
+          payload: {
+            entries: todos.map((t) => ({
+              text: str(t.content) ?? "",
+              state:
+                t.status === "completed"
+                  ? "done"
+                  : t.status === "in_progress"
+                    ? "in-progress"
+                    : "pending",
+            })),
+          },
+        };
+      }
+      case "WebSearch":
+        return { kind: "web-search", payload: { query: str(input.query) } };
+      case "WebFetch":
+        return { kind: "web-fetch", payload: { url: str(input.url) } };
+      case "Task":
+      case "Agent":
+        return {
+          kind: "subagent",
+          payload: { label: str(input.description) ?? name, agentType: str(input.subagent_type) },
+        };
+      default: {
+        const summary =
+          relative(str(input.file_path)) ??
+          str(input.pattern) ??
+          str(input.path) ??
+          JSON.stringify(input).slice(0, 200);
+        return { kind: "tool-call", payload: { name, summary } };
+      }
+    }
+  }
+
+  function classify(errors: string[]): TurnFailure {
+    const text = errors.join("\n");
+    if (interrupted) return { code: "cancelled", message: "Stopped." };
+    if (
+      lastAssistantError === "rate_limit" ||
+      /usage limit|limit reached|rate.?limit/i.test(text)
+    ) {
+      return {
+        code: "usage_limit",
+        message: text || "Usage limit reached.",
+        ...(rateLimitResetAt ? { resetAt: rateLimitResetAt } : {}),
+      };
+    }
+    if (lastAssistantError === "authentication_failed" || /log ?in|authenticat/i.test(text)) {
+      return { code: "auth_required", message: text || "Sign in again." };
+    }
+    return { code: "provider_error", message: text || "The agent reported an error." };
+  }
+
+  function onStreamEvent(event: Json, out: AdapterEvent[], ref: TurnRef) {
+    switch (event.type) {
+      case "message_start": {
+        const message = isObject(event.message) ? event.message : {};
+        messageId = str(message.id) ?? fallbackRef("message");
+        blocks.clear();
+        return;
+      }
+      case "content_block_start": {
+        const block = isObject(event.content_block) ? event.content_block : {};
+        const index = Number(event.index);
+        const kind: ItemKind | null =
+          block.type === "text"
+            ? "assistant-text"
+            : block.type === "thinking"
+              ? "reasoning-summary"
+              : null;
+        if (!kind) return;
+        const nativeRef = `${messageId}:${index}`;
+        blocks.set(index, { nativeRef, kind, text: "", opened: false });
+        streamedMessages.add(`${messageId}:${kind}`);
+        return;
+      }
+      case "content_block_delta": {
+        const open = blocks.get(Number(event.index));
+        const delta = isObject(event.delta) ? event.delta : {};
+        const text =
+          delta.type === "text_delta"
+            ? str(delta.text)
+            : delta.type === "thinking_delta"
+              ? str(delta.thinking)
+              : undefined;
+        if (!open || !text) return;
+        if (!open.opened) {
+          open.opened = true;
+          out.push({
+            type: "item-updated",
+            ...ref,
+            nativeRef: open.nativeRef,
+            kind: open.kind,
+            status: "running",
+            payload: { text: "" },
+          });
+        }
+        open.text += text;
+        out.push({ type: "output-delta", ...ref, nativeRef: open.nativeRef, text });
+        return;
+      }
+      case "content_block_stop": {
+        const index = Number(event.index);
+        const open = blocks.get(index);
+        if (!open) return;
+        blocks.delete(index);
+        if (!open.opened) return;
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: open.nativeRef,
+          // A block cut short by Stop still closes normally; it is partial, never done.
+          status: interrupted ? "stopped" : "done",
+          payload: { text: open.text },
+        });
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  function onAssistant(message: Json, out: AdapterEvent[], ref: TurnRef, parent?: string) {
+    const body = isObject(message.message) ? message.message : {};
+    const id = str(body.id) ?? messageId;
+    // A subagent's errors are its own; they never classify the turn.
+    if (!parent && str(message.error)) lastAssistantError = str(message.error) ?? null;
+    const nested = parent ? { parentNativeRef: parent } : {};
+    const content = Array.isArray(body.content) ? body.content.filter(isObject) : [];
+    content.forEach((block, n) => {
+      if (block.type === "text" || block.type === "thinking") {
+        const kind: ItemKind = block.type === "text" ? "assistant-text" : "reasoning-summary";
+        // With partial messages on, text already streamed; this is the fallback when it did not.
+        if (streamedMessages.has(`${id}:${kind}`)) return;
+        const text = str(block.text) ?? str(block.thinking) ?? "";
+        if (!text) return;
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: `${id}:full:${n}`,
+          kind,
+          status: "done",
+          payload: { text },
+          ...nested,
+        });
+        return;
+      }
+      if (block.type === "tool_use") {
+        const toolUseId = str(block.id);
+        if (!toolUseId || tools.has(toolUseId)) return;
+        const item = toolItem(str(block.name) ?? "tool", isObject(block.input) ? block.input : {});
+        tools.set(toolUseId, item);
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: toolUseId,
+          kind: item.kind,
+          status: "running",
+          payload: item.payload,
+          ...nested,
+        });
+      }
+    });
+  }
+
+  function onUser(message: Json, out: AdapterEvent[], ref: TurnRef) {
+    const body = isObject(message.message) ? message.message : {};
+    const content = Array.isArray(body.content) ? body.content.filter(isObject) : [];
+    for (const block of content) {
+      if (block.type !== "tool_result") continue;
+      const toolUseId = str(block.tool_use_id);
+      const tool = toolUseId ? tools.get(toolUseId) : undefined;
+      if (!toolUseId || !tool) continue;
+      const failed = block.is_error === true;
+      const text = toolResultText(block.content);
+      const patch: ItemPayload =
+        tool.kind === "command"
+          ? { output: capOutput(text) }
+          : tool.kind === "file-change" || tool.kind === "todo-list"
+            ? failed
+              ? { error: capOutput(text) }
+              : {}
+            : { result: text.slice(0, 500), ...(failed ? { error: text.slice(0, 2000) } : {}) };
+      out.push({
+        type: "item-updated",
+        ...ref,
+        nativeRef: toolUseId,
+        status: failed ? "failed" : "done",
+        payload: patch,
+      });
+    }
+  }
+
+  function onResult(message: Json, out: AdapterEvent[], ref: TurnRef) {
+    const usage = isObject(message.usage) ? message.usage : {};
+    const totalCost = typeof message.total_cost_usd === "number" ? message.total_cost_usd : null;
+    // Cost is cumulative (and restored on resume): this turn's share is the difference.
+    const turnCost = totalCost === null ? null : Math.max(0, totalCost - lastTotalCost);
+    if (totalCost !== null) lastTotalCost = totalCost;
+    out.push({
+      type: "item-updated",
+      ...ref,
+      nativeRef: `${ref.runId}:${ref.attempt}:usage`,
+      kind: "usage",
+      status: "done",
+      payload: {
+        inputTokens:
+          Number(usage.input_tokens ?? 0) +
+          Number(usage.cache_read_input_tokens ?? 0) +
+          Number(usage.cache_creation_input_tokens ?? 0),
+        outputTokens: Number(usage.output_tokens ?? 0),
+        costUsd: turnCost,
+        durationMs: typeof message.duration_ms === "number" ? message.duration_ms : null,
+      },
+    });
+    // The window size comes from the CLI's own report, never a table (05 rule 18).
+    const windows = isObject(message.modelUsage)
+      ? Object.values(message.modelUsage)
+          .filter(isObject)
+          .map((m) => Number(m.contextWindow ?? 0))
+          .filter((n) => n > 0)
+      : [];
+    if (lastContext > 0) {
+      out.push({
+        type: "usage-updated",
+        ...ref,
+        contextUsed: lastContext,
+        contextWindow: windows.length > 0 ? Math.max(...windows) : null,
+      });
+    }
+    const failed = message.subtype !== "success" || message.is_error === true;
+    if (failed) {
+      const errors = Array.isArray(message.errors) ? message.errors.map(String) : [];
+      const resultText = str(message.result);
+      out.push({
+        type: "turn-updated",
+        phase: "failed",
+        ...ref,
+        failure: classify(errors.length > 0 ? errors : resultText ? [resultText] : []),
+        ...turnRef(),
+      });
+    } else {
+      out.push({ type: "turn-updated", phase: "ended", ...ref, ...turnRef() });
+    }
+    turn = null;
+    interrupted = false;
+    lastAssistantError = null;
+    tools.clear();
+    blocks.clear();
+  }
+
+  return {
+    beginTurn(next) {
+      turn = next;
+      interrupted = false;
+      lastEntryUuid = null;
+    },
+    markInterrupted() {
+      interrupted = true;
+    },
+    message(raw) {
+      if (!isObject(raw)) return [];
+      if (raw.type === "system" && raw.subtype === "init") {
+        const id = str(raw.session_id);
+        if (!id || id === nativeSessionId) return [];
+        nativeSessionId = id;
+        // Stored by the core so a later session can resume this conversation.
+        return turn ? [{ type: "session-updated", ...turn, nativeSessionId: id }] : [];
+      }
+      if (raw.type === "system" && raw.subtype === "compact_boundary") {
+        // The CLI compacted its context: a marker in the timeline (04, compaction).
+        return turn
+          ? [
+              {
+                type: "item-updated",
+                ...turn,
+                nativeRef: str(raw.uuid) ?? fallbackRef("compaction"),
+                kind: "compaction",
+                status: "done",
+                payload: {},
+              },
+            ]
+          : [];
+      }
+      if (raw.type === "rate_limit_event") {
+        const info = isObject(raw.rate_limit_info) ? raw.rate_limit_info : {};
+        const resets = Number(info.resetsAt);
+        const resetAt =
+          Number.isFinite(resets) && resets > 0
+            ? // Seconds or milliseconds: anything before 2001 in ms must be seconds.
+              resets < 1e12
+              ? resets * 1000
+              : resets
+            : null;
+        if (resetAt !== null) rateLimitResetAt = resetAt;
+        const type = str(info.rateLimitType) ?? "default";
+        const exceeded = info.status === "rejected";
+        const utilization = typeof info.utilization === "number" ? info.utilization : null;
+        const usedPercent =
+          utilization !== null
+            ? Math.min(100, Math.max(0, utilization <= 1 ? utilization * 100 : utilization))
+            : exceeded
+              ? 100
+              : null;
+        windows.set(type, {
+          id: type,
+          windowMinutes: type === "five_hour" ? 300 : type.startsWith("seven_day") ? 10_080 : null,
+          usedPercent: usedPercent === null ? null : Math.round(usedPercent),
+          exceeded,
+          resetAt,
+        });
+        return turn ? [{ type: "limits-updated", ...turn, limits: [...windows.values()] }] : [];
+      }
+      const ref = turn;
+      if (!ref) return [];
+      const parent = str(raw.parent_tool_use_id);
+      if (parent) {
+        // A subagent's own work, nested under the call that ran it. It never ends the turn, moves
+        // the rollback point or counts toward the context meter (05 rule 14). Its partial
+        // streams are skipped: the full messages follow.
+        const nested: AdapterEvent[] = [];
+        if (raw.type === "assistant") onAssistant(raw, nested, ref, parent);
+        else if (raw.type === "user") onUser(raw, nested, ref);
+        return nested;
+      }
+      const out: AdapterEvent[] = [];
+      if ((raw.type === "assistant" || raw.type === "user") && typeof raw.uuid === "string") {
+        lastEntryUuid = raw.uuid;
+      }
+      if (raw.type === "assistant" && isObject(raw.message) && isObject(raw.message.usage)) {
+        const u = raw.message.usage;
+        lastContext =
+          Number(u.input_tokens ?? 0) +
+          Number(u.cache_read_input_tokens ?? 0) +
+          Number(u.cache_creation_input_tokens ?? 0) +
+          Number(u.output_tokens ?? 0);
+      }
+      switch (raw.type) {
+        case "stream_event":
+          if (isObject(raw.event)) onStreamEvent(raw.event, out, ref);
+          break;
+        case "assistant":
+          onAssistant(raw, out, ref);
+          break;
+        case "user":
+          onUser(raw, out, ref);
+          break;
+        case "result":
+          onResult(raw, out, ref);
+          break;
+        default:
+          break;
+      }
+      if (out.length > 0 && !out.some((e) => e.type === "turn-updated")) {
+        // Any traffic for the turn proves it started.
+        out.unshift({ type: "turn-updated", phase: "started", ...ref });
+      }
+      return out;
+    },
+    permission(request) {
+      const nativeRef = request.toolUseID ?? request.requestId ?? fallbackRef("permission");
+      const ref = turn;
+      if (!ref) return { nativeRef, events: [] };
+      if (request.toolName === "AskUserQuestion") {
+        const questions: AskQuestion[] = (
+          Array.isArray(request.input.questions) ? request.input.questions.filter(isObject) : []
+        ).map((q) => ({
+          question: str(q.question) ?? "",
+          header: str(q.header),
+          multiSelect: q.multiSelect === true,
+          options: (Array.isArray(q.options) ? q.options.filter(isObject) : []).map((o) => ({
+            label: str(o.label) ?? "",
+            description: str(o.description),
+          })),
+          allowOther: true,
+        }));
+        return {
+          nativeRef,
+          events: [
+            {
+              type: "ask-opened",
+              ...ref,
+              nativeRef,
+              kind: "question",
+              prompt: "The agent has a question.",
+              detail: { toolName: request.toolName },
+              options: [],
+              questions,
+            },
+          ],
+        };
+      }
+      const input = request.input;
+      const tool = toolItem(request.toolName, input);
+      const change = Array.isArray(tool.payload.changes) ? tool.payload.changes[0] : undefined;
+      const detail: AskDetail = {
+        toolName: request.displayName ?? request.toolName,
+        ...(str(input.command) ? { command: str(input.command) } : {}),
+        ...(isObject(change) && str(change.path) ? { path: str(change.path) } : {}),
+        ...(isObject(change) && str(change.preview) ? { preview: str(change.preview) } : {}),
+      };
+      const options: AskOption[] = [
+        { id: "allow", label: "Allow", tone: "approve" },
+        ...(request.suggestions && request.suggestions.length > 0
+          ? [
+              {
+                id: "allow-session",
+                label: "Allow for this session",
+                tone: "approve-always" as const,
+              },
+            ]
+          : []),
+        { id: "deny", label: "Deny", tone: "deny" },
+      ];
+      return {
+        nativeRef,
+        events: [
+          {
+            type: "ask-opened",
+            ...ref,
+            nativeRef,
+            kind: "approval",
+            prompt: request.title ?? `Allow ${request.displayName ?? request.toolName}?`,
+            detail,
+            options,
+            questions: [],
+          },
+        ],
+      };
+    },
+    exit(reason) {
+      const ref = turn;
+      turn = null;
+      if (!ref) return [];
+      return [
+        {
+          type: "turn-updated",
+          phase: "failed",
+          ...ref,
+          failure: interrupted
+            ? { code: "cancelled", message: "Stopped." }
+            : { code: "process_lost", message: `The agent stopped unexpectedly (${reason}).` },
+          ...turnRef(),
+        },
+      ];
+    },
+    get nativeSessionId() {
+      return nativeSessionId;
+    },
+    get activeTurn() {
+      return turn;
+    },
+  };
+}
+
+/**
+ * The SDK's permission result for a user's answer. "Allow for this session" scopes the provider's
+ * suggested rules to the session so CodeForge never writes the user's settings files.
+ */
+export function permissionResult(answer: AskAnswer, request: PermissionRequest): PermissionResult {
+  if ("decline" in answer) {
+    return { behavior: "deny", message: answer.decline.feedback?.trim() || "The user declined." };
+  }
+  if ("answers" in answer) {
+    return { behavior: "allow", updatedInput: { ...request.input, answers: answer.answers } };
+  }
+  if (answer.optionId === "deny") return { behavior: "deny", message: "The user denied this." };
+  if (answer.optionId === "allow-session") {
+    return {
+      behavior: "allow",
+      updatedInput: request.input,
+      updatedPermissions: (request.suggestions ?? []).map((s) => ({
+        ...s,
+        destination: "session",
+      })),
+    };
+  }
+  return { behavior: "allow", updatedInput: request.input };
+}

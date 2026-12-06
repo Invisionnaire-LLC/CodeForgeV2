@@ -1,0 +1,113 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  childEnvironment,
+  claudeConversationExists,
+  instanceEnvironment,
+  loginCommand,
+  proposeHome,
+} from "./providers.ts";
+
+describe("childEnvironment", () => {
+  it("drops variables that would make the agent misbehave and keeps the rest", () => {
+    const env = childEnvironment({
+      PATH: "/usr/bin",
+      HOME: "/home/sam",
+      ELECTRON_RUN_AS_NODE: "1",
+      CLAUDECODE: "1",
+      CLAUDE_CODE_ENTRYPOINT: "sdk-ts",
+      CLAUDE_CODE_SSE_PORT: "1234",
+      CODEFORGE_HOME: "/data",
+      // The server's own account settings never leak into an account (05 rule 5).
+      CLAUDE_CONFIG_DIR: "/home/sam/.claude-work",
+      CODEX_HOME: "/home/sam/.codex-work",
+    });
+    expect(env).toEqual({ PATH: "/usr/bin", HOME: "/home/sam" });
+  });
+});
+
+describe("S40 — accounts never share state", () => {
+  it("gives each account only its own home variable", () => {
+    const base = { PATH: "/usr/bin", CLAUDE_CONFIG_DIR: "/somewhere/else" };
+    const personal = instanceEnvironment("claude", null, base);
+    const work = instanceEnvironment("claude", "/home/sam/.claude-work", base);
+    const codex = instanceEnvironment("codex", "/home/sam/.codex-work", base);
+    expect(personal.CLAUDE_CONFIG_DIR).toBeUndefined();
+    expect(work.CLAUDE_CONFIG_DIR).toBe("/home/sam/.claude-work");
+    expect(work.CODEX_HOME).toBeUndefined();
+    expect(codex).toMatchObject({ CODEX_HOME: "/home/sam/.codex-work", PATH: "/usr/bin" });
+    expect(codex.CLAUDE_CONFIG_DIR).toBeUndefined();
+  });
+
+  it("proposes a home named after the CLI's default plus the account name, never reused", () => {
+    const none = () => false;
+    const first = proposeHome("claude", "Work", [], none);
+    expect(first).toBe(path.join(homedir(), ".claude-work"));
+    expect(proposeHome("claude", "Work", [first], none)).toBe(`${first}-2`);
+    // A folder already on disk (another tool's, or an old account's) is never reused either.
+    expect(proposeHome("claude", "Work", [], (p) => p === first)).toBe(`${first}-2`);
+    expect(proposeHome("codex", "Side project!", [], none)).toBe(
+      path.join(homedir(), ".codex-side-project"),
+    );
+  });
+
+  it("types each CLI's own login command", () => {
+    expect(loginCommand("claude")).toBe("claude auth login");
+    expect(loginCommand("codex")).toBe("codex login");
+  });
+});
+
+describe("claudeConversationExists (05 rule 15)", () => {
+  it("finds a stored conversation in any project folder and says so only when certain", async () => {
+    const config = await mkdtemp(path.join(tmpdir(), "codeforge-claude-home-"));
+    try {
+      const id = "0f1e2d3c-aaaa-bbbb-cccc-1234567890ab";
+      // No projects folder yet: nothing was ever stored.
+      expect(await claudeConversationExists(config, id)).toBe(false);
+      await mkdir(path.join(config, "projects", "C--work-app"), { recursive: true });
+      expect(await claudeConversationExists(config, id)).toBe(false);
+      await writeFile(path.join(config, "projects", "C--work-app", `${id}.jsonl`), "{}\n");
+      expect(await claudeConversationExists(config, id)).toBe(true);
+      expect(await claudeConversationExists(config, "../escape")).toBe(false);
+    } finally {
+      await rm(config, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("account options (05 rule 5)", () => {
+  it("passes only the system's essentials and listed variables under an allowlist", () => {
+    const base = {
+      PATH: "/usr/bin",
+      HOME: "/home/sam",
+      LC_ALL: "C",
+      HTTPS_PROXY: "http://proxy",
+      ANTHROPIC_BASE_URL: "https://gateway",
+      ANTHROPIC_MODEL: "x",
+      SECRET_TOKEN: "nope",
+      CLAUDE_CONFIG_DIR: "/elsewhere",
+    };
+    expect(
+      instanceEnvironment("claude", "/homes/work", base, ["HTTPS_PROXY", "ANTHROPIC_*"]),
+    ).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/sam",
+      LC_ALL: "C",
+      HTTPS_PROXY: "http://proxy",
+      ANTHROPIC_BASE_URL: "https://gateway",
+      ANTHROPIC_MODEL: "x",
+      CLAUDE_CONFIG_DIR: "/homes/work",
+    });
+    // No list: the server's environment, cleaned, as before.
+    expect(instanceEnvironment("claude", null, base)).toMatchObject({ SECRET_TOKEN: "nope" });
+  });
+
+  it("signs in through the account's own CLI when it names one", () => {
+    expect(loginCommand("claude", "C:ToolsClaude Codeclaude.exe")).toBe(
+      '"C:ToolsClaude Codeclaude.exe" auth login',
+    );
+    expect(loginCommand("codex", "/opt/codex")).toBe("/opt/codex login");
+  });
+});

@@ -1,0 +1,250 @@
+import { z } from "zod";
+import { EpochMs, ItemStatus, RuntimeMode, ThreadStatus } from "./domain.ts";
+import {
+  AskAnswer,
+  AskView,
+  AuthState,
+  CheckpointView,
+  ContextUsage,
+  InstanceCapabilities,
+  InstanceView,
+  ItemPayload,
+  ItemView,
+  MessageView,
+  ModelCatalog,
+  ModelSelection,
+  ProjectView,
+  RunFailure,
+  RunView,
+  SkippedFile,
+  ThreadView,
+  ThreadWorktree,
+  UsageLimit,
+} from "./entities.ts";
+import {
+  AskId,
+  CheckpointId,
+  InstanceId,
+  ItemId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "./ids.ts";
+
+function event<const T extends string, P extends z.ZodType>(type: T, payload: P) {
+  return z.object({ type: z.literal(type), payload });
+}
+
+const AskClosed = z.object({
+  askId: AskId,
+  threadId: ThreadId,
+  answer: AskAnswer.nullable(),
+  resolvedAt: EpochMs,
+});
+
+const RunEnded = z.object({
+  runId: RunId,
+  threadId: ThreadId,
+  endedAt: EpochMs,
+  failure: RunFailure.nullable(),
+});
+
+/** Domain events: past-tense facts. Each has exactly one reducer on the server. */
+export const DomainEvent = z.discriminatedUnion("type", [
+  event("project.created", z.object({ project: ProjectView })),
+  event("project.removed", z.object({ projectId: ProjectId, removedAt: EpochMs })),
+  /** `handoffThreadIds`: threads whose next turn starts a new conversation (05 rule 16). */
+  event(
+    "project.relocated",
+    z.object({ projectId: ProjectId, rootPath: z.string(), handoffThreadIds: z.array(ThreadId) }),
+  ),
+  event("thread.created", z.object({ thread: ThreadView })),
+  event(
+    "thread.renamed",
+    z.object({
+      threadId: ThreadId,
+      title: z.string(),
+      /** Generated titles never replace one the user chose; absent means the user's. */
+      source: z.enum(["auto", "user"]).optional(),
+    }),
+  ),
+  event("thread.archived", z.object({ threadId: ThreadId, archivedAt: EpochMs })),
+  event("thread.deleted", z.object({ threadId: ThreadId, deletedAt: EpochMs })),
+  event("thread.modelChanged", z.object({ threadId: ThreadId, modelSelection: ModelSelection })),
+  event("thread.runtimeModeChanged", z.object({ threadId: ThreadId, runtimeMode: RuntimeMode })),
+  /** `handoff`: the new account cannot continue the old conversation; the next turn summarizes. */
+  event(
+    "thread.instanceChanged",
+    z.object({
+      threadId: ThreadId,
+      instanceId: InstanceId,
+      handoff: z.boolean(),
+      modelSelection: ModelSelection,
+    }),
+  ),
+  event("thread.handoffDone", z.object({ threadId: ThreadId })),
+  event("thread.contextUpdated", z.object({ threadId: ThreadId, context: ContextUsage })),
+  event("instance.added", z.object({ instance: InstanceView })),
+  event(
+    "instance.updated",
+    z.object({
+      instanceId: InstanceId,
+      label: z.string().optional(),
+      homeDir: z.string().nullable().optional(),
+      enabled: z.boolean().optional(),
+      binaryPath: z.string().nullable().optional(),
+      envAllowlist: z.array(z.string()).nullable().optional(),
+      accentColor: z.string().nullable().optional(),
+    }),
+  ),
+  event(
+    "project.defaultInstanceChanged",
+    z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
+  ),
+  event("instance.removed", z.object({ instanceId: InstanceId })),
+  event(
+    "instance.authChanged",
+    z.object({ instanceId: InstanceId, authState: AuthState, identity: z.string().nullable() }),
+  ),
+  event(
+    "instance.limitsUpdated",
+    z.object({ instanceId: InstanceId, limits: z.array(UsageLimit) }),
+  ),
+  event("instance.catalogChanged", z.object({ instanceId: InstanceId, catalog: ModelCatalog })),
+  event(
+    "instance.healthChanged",
+    z.object({
+      instanceId: InstanceId,
+      available: z.boolean(),
+      detail: z.string().nullable(),
+      cliVersion: z.string().nullable(),
+      capabilities: InstanceCapabilities,
+    }),
+  ),
+  event("thread.worktreeUpdated", z.object({ threadId: ThreadId, worktree: ThreadWorktree })),
+  event(
+    "thread.statusChanged",
+    z.object({ threadId: ThreadId, status: ThreadStatus, lastActivityAt: EpochMs }),
+  ),
+  event(
+    "thread.queuePaused",
+    z.object({ threadId: ThreadId, reason: z.enum(["stop", "recovery"]) }),
+  ),
+  event("thread.queueResumed", z.object({ threadId: ThreadId })),
+  event("run.queued", z.object({ run: RunView, message: MessageView.nullable() })),
+  /** A queued run was cancelled before it started; its text goes back to the composer. */
+  event(
+    "run.dequeued",
+    z.object({
+      runId: RunId,
+      threadId: ThreadId,
+      messageId: MessageId.nullable(),
+      text: z.string(),
+    }),
+  ),
+  event("run.retried", z.object({ runId: RunId, threadId: ThreadId })),
+  /** The user chose to retry a usage-limited run once the limit resets (05 rule 17). */
+  event("run.retryScheduled", z.object({ runId: RunId, threadId: ThreadId, at: EpochMs })),
+  event("run.retryUnscheduled", z.object({ runId: RunId, threadId: ThreadId })),
+  /** The run's process was lost and the run will continue (by resuming) as a new attempt. */
+  event(
+    "run.recovering",
+    z.object({ runId: RunId, threadId: ThreadId, recoveries: z.number().int().positive() }),
+  ),
+  event(
+    "message.steered",
+    z.object({
+      threadId: ThreadId,
+      runId: RunId,
+      message: MessageView,
+      state: z.enum(["pending", "delivered", "requeued"]),
+    }),
+  ),
+  /** `nativeSessionId: null` forgets the conversation: the next turn starts a fresh one. */
+  event(
+    "session.updated",
+    z.object({
+      threadId: ThreadId,
+      instanceId: InstanceId,
+      nativeSessionId: z.string().nullable(),
+    }),
+  ),
+  event("checkpoint.pending", z.object({ checkpoint: CheckpointView })),
+  event(
+    "checkpoint.captured",
+    z.object({
+      checkpointId: CheckpointId,
+      threadId: ThreadId,
+      runId: RunId.nullable(),
+      /** The checkpoint the workspace matched before this one: the base of the run's diff. */
+      parentId: CheckpointId.nullable(),
+      commit: z.string(),
+      tree: z.string(),
+      skipped: z.array(SkippedFile),
+    }),
+  ),
+  /** The workspace was written back to a checkpoint (rollback or restore files). */
+  event(
+    "checkpoint.restored",
+    z.object({
+      checkpointId: CheckpointId,
+      threadId: ThreadId,
+      written: z.number().int().nonnegative(),
+      deleted: z.number().int().nonnegative(),
+    }),
+  ),
+  event(
+    "checkpoint.failed",
+    z.object({
+      checkpointId: CheckpointId,
+      threadId: ThreadId,
+      runId: RunId.nullable(),
+      error: z.string(),
+      /** The workspace cannot be checkpointed at all (not a git repository): not an error. */
+      unavailable: z.boolean(),
+    }),
+  ),
+  /** Runs after the rollback point leave the conversation; they stay stored, hidden (03). */
+  event(
+    "run.rolledBack",
+    z.object({ threadId: ThreadId, runIds: z.array(RunId), rolledBackAt: EpochMs }),
+  ),
+  event(
+    "run.attemptStarted",
+    z.object({ runId: RunId, threadId: ThreadId, attempt: z.number().int().positive() }),
+  ),
+  event("run.started", z.object({ runId: RunId, threadId: ThreadId, startedAt: EpochMs })),
+  event("run.waiting", z.object({ runId: RunId, threadId: ThreadId, reason: z.enum(["ask"]) })),
+  event("run.resumed", z.object({ runId: RunId, threadId: ThreadId })),
+  event(
+    "run.stopRequested",
+    z.object({ runId: RunId, threadId: ThreadId, force: z.boolean(), requestedAt: EpochMs }),
+  ),
+  event("run.completed", RunEnded),
+  event("run.failed", RunEnded),
+  event("run.interrupted", RunEnded),
+  event("ask.opened", z.object({ ask: AskView })),
+  event("ask.resolved", AskClosed),
+  event("ask.declined", AskClosed),
+  event("ask.withdrawn", AskClosed),
+  event("ask.dismissed", AskClosed),
+  event("item.opened", z.object({ item: ItemView })),
+  event(
+    "item.updated",
+    z.object({ itemId: ItemId, threadId: ThreadId, payload: ItemPayload, status: ItemStatus }),
+  ),
+  event(
+    "item.closed",
+    z.object({
+      itemId: ItemId,
+      threadId: ThreadId,
+      status: ItemStatus,
+      endedAt: EpochMs,
+      payload: ItemPayload,
+    }),
+  ),
+]);
+export type DomainEvent = z.infer<typeof DomainEvent>;
+export type DomainEventType = DomainEvent["type"];
+export type EventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

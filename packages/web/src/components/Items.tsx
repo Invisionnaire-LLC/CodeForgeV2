@@ -1,0 +1,336 @@
+import { itemText, type ThreadState } from "@codeforge/client-runtime";
+import type { ItemView } from "@codeforge/contracts";
+import { memo, useState } from "react";
+import { useStore } from "zustand";
+import { useShallow } from "zustand/shallow";
+import type { StoreApi } from "zustand/vanilla";
+import { useClient } from "../client.tsx";
+import { en, type MessageKey } from "../i18n/en.ts";
+import { t } from "../i18n/t.ts";
+import { Markdown } from "./Markdown.tsx";
+import { useWorkspaceUi } from "./workspace/context.tsx";
+
+type Store = StoreApi<ThreadState>;
+
+const usd = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 3,
+});
+type Payload = Record<string, unknown>;
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+function StatusBadge(props: { item: ItemView }) {
+  if (props.item.status === "running")
+    return <span className="chip">{t("item.commandRunning")}</span>;
+  if (props.item.status === "failed")
+    return <span className="chip chip-danger">{t("item.failed")}</span>;
+  if (props.item.status === "stopped") return <span className="chip">{t("run.interrupted")}</span>;
+  return null;
+}
+
+const AssistantText = memo(function AssistantText(props: { store: Store; item: ItemView }) {
+  const text = useStore(props.store, (s) => itemText(s, props.item.id));
+  return (
+    <div className="assistant-text">
+      <Markdown text={text} />
+      {props.item.status === "stopped" && <p className="muted small">{t("item.stopped")}</p>}
+    </div>
+  );
+});
+
+function Reasoning(props: { store: Store; item: ItemView }) {
+  const text = useStore(props.store, (s) => itemText(s, props.item.id));
+  if (!text.trim()) return null;
+  return (
+    <details className="tool-card reasoning">
+      <summary className="tool-head">
+        <span className="tool-label">{t("item.reasoning")}</span>
+        <StatusBadge item={props.item} />
+      </summary>
+      <div className="tool-body muted">
+        <Markdown text={text} />
+      </div>
+    </details>
+  );
+}
+
+function CommandItem(props: { item: ItemView }) {
+  const p = props.item.payload as Payload;
+  const output = str(p.output);
+  const [open, setOpen] = useState(false);
+  const exitCode = num(p.exitCode);
+  return (
+    <div className={`tool-card command status-${props.item.status}`}>
+      <div className="tool-head">
+        <span className="tool-label">{t("item.command")}</span>
+        <code className="command-line">$ {str(p.command)}</code>
+        <StatusBadge item={props.item} />
+        {exitCode !== null && exitCode !== 0 && (
+          <span className="chip chip-danger">exit {exitCode}</span>
+        )}
+      </div>
+      {str(p.description) && <p className="tool-note muted small">{str(p.description)}</p>}
+      {output ? (
+        <>
+          <button type="button" className="link-button small" onClick={() => setOpen(!open)}>
+            {open ? t("item.hideOutput") : t("item.showOutput")}
+          </button>
+          {open && <pre className="tool-output">{output}</pre>}
+        </>
+      ) : (
+        props.item.status !== "running" && (
+          <p className="tool-note muted small">{t("item.noOutput")}</p>
+        )
+      )}
+    </div>
+  );
+}
+
+interface Change {
+  path?: string;
+  kind?: string;
+  preview?: string;
+}
+
+function DiffPreview(props: { text: string }) {
+  const lines = props.text.split("\n").map((text, n) => ({ n, text }));
+  return (
+    <pre className="diff">
+      {lines.map((line) => (
+        <span
+          key={line.n}
+          className={
+            line.text.startsWith("+") ? "diff-add" : line.text.startsWith("-") ? "diff-del" : ""
+          }
+        >
+          {line.text}
+          {"\n"}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
+function FileChange(props: { item: ItemView }) {
+  const p = props.item.payload as Payload;
+  const changes = (Array.isArray(p.changes) ? p.changes : []) as Change[];
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`tool-card file-change status-${props.item.status}`}>
+      <div className="tool-head">
+        <span className="tool-label">{t("item.fileChange")}</span>
+        <span className="file-list">
+          {changes.map((c) => (
+            <span key={c.path} className="file-chip">
+              {c.kind === "written" ? t("item.fileWritten") : t("item.fileModified")}{" "}
+              <code className="file-chip-path">{c.path}</code>
+            </span>
+          ))}
+        </span>
+        <StatusBadge item={props.item} />
+      </div>
+      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
+      {changes.some((c) => c.preview) && (
+        <>
+          <button type="button" className="link-button small" onClick={() => setOpen(!open)}>
+            {open ? t("item.hideOutput") : t("item.showOutput")}
+          </button>
+          {open && changes.map((c) => c.preview && <DiffPreview key={c.path} text={c.preview} />)}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TodoList(props: { item: ItemView }) {
+  const p = props.item.payload as Payload;
+  const entries = (Array.isArray(p.entries) ? p.entries : []) as {
+    text?: string;
+    state?: string;
+  }[];
+  return (
+    <div className="tool-card todo">
+      <div className="tool-head">
+        <span className="tool-label">{t("item.todo")}</span>
+      </div>
+      <ul className="todo-list">
+        {entries.map((e) => (
+          <li key={e.text} className={`todo-${e.state}`}>
+            <span aria-hidden="true">
+              {e.state === "done" ? "✓" : e.state === "in-progress" ? "▸" : "○"}
+            </span>{" "}
+            {e.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ToolCall(props: { item: ItemView; label: string; summary: string }) {
+  const p = props.item.payload as Payload;
+  return (
+    <div className={`tool-card tool status-${props.item.status}`}>
+      <div className="tool-head">
+        <span className="tool-label">{props.label}</span>
+        <span className="tool-summary">{props.summary}</span>
+        <StatusBadge item={props.item} />
+      </div>
+      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
+    </div>
+  );
+}
+
+/**
+ * A subagent's call with its own work nested inside, collapsed once it is done (05 rule 14).
+ */
+function Subagent(props: { store: Store; item: ItemView }) {
+  const { item } = props;
+  const p = item.payload as Payload;
+  const children = useStore(
+    props.store,
+    useShallow((s) =>
+      Object.values(s.items)
+        .filter((i) => i.parentItemId === item.id)
+        .sort((a, b) => a.sequence - b.sequence),
+    ),
+  );
+  const running = item.status === "running";
+  const [open, setOpen] = useState<boolean | null>(null);
+  return (
+    <div className={`tool-card tool subagent status-${item.status}`}>
+      <div className="tool-head">
+        <span className="tool-label">{t("item.subagent")}</span>
+        <span className="tool-summary">{str(p.label)}</span>
+        {str(p.agentType) && <span className="chip">{str(p.agentType)}</span>}
+        <StatusBadge item={item} />
+        {children.length > 0 && (
+          <button
+            type="button"
+            className="link-button small"
+            aria-expanded={open ?? running}
+            onClick={() => setOpen(!(open ?? running))}
+          >
+            {(open ?? running)
+              ? t("item.subagentHide")
+              : t("item.subagentShow", { count: children.length })}
+          </button>
+        )}
+      </div>
+      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
+      {(open ?? running) && children.length > 0 && (
+        <div className="subagent-items">
+          {children.map((child) => (
+            <ItemBlock key={child.id} store={props.store} item={child} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Usage(props: { item: ItemView }) {
+  const p = props.item.payload as Payload;
+  const fmt = (n: number | null) =>
+    n === null ? "–" : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+  const cost = num(p.costUsd);
+  const ms = num(p.durationMs);
+  if (!num(p.inputTokens) && !num(p.outputTokens) && !cost) return null;
+  return (
+    <p className="usage muted small">
+      {t("usage.summary", { input: fmt(num(p.inputTokens)), output: fmt(num(p.outputTokens)) })}
+      {cost !== null && cost > 0 && <> · {t("usage.cost", { cost: usd.format(cost) })}</>}
+      {ms !== null && <> · {t("usage.duration", { seconds: (ms / 1000).toFixed(1) })}</>}
+    </p>
+  );
+}
+
+function Notice(props: { item: ItemView }) {
+  const client = useClient();
+  const ui = useWorkspaceUi();
+  const p = props.item.payload as Payload;
+  const params = (typeof p.params === "object" && p.params ? p.params : {}) as Record<
+    string,
+    string | number
+  >;
+  const key = str(p.textKey);
+  const text = key in en ? t(key as MessageKey, params) : str(p.code);
+  const level = str(p.level) || "info";
+  return (
+    <div className={`notice notice-${level}`} role={level === "error" ? "alert" : "status"}>
+      <span>{text}</span>
+      {p.action === "force-stop" && (
+        <button
+          type="button"
+          className="button button-small button-danger"
+          onClick={() =>
+            void client.command("run.interrupt", {
+              threadId: props.item.threadId,
+              runId: props.item.runId,
+              force: true,
+            })
+          }
+        >
+          {t("notice.forceStop")}
+        </button>
+      )}
+      {p.action === "review-hooks" && ui && (
+        <button type="button" className="button button-small" onClick={ui.openHooks}>
+          {t("notice.reviewHooks")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One renderer per item kind; every kind has a plain fallback so a newer server never breaks it. */
+export function ItemBlock(props: { store: Store; item: ItemView }) {
+  const { item } = props;
+  const p = item.payload as Payload;
+  switch (item.kind) {
+    case "assistant-text":
+      return <AssistantText store={props.store} item={item} />;
+    case "reasoning-summary":
+      return <Reasoning store={props.store} item={item} />;
+    case "command":
+      return <CommandItem item={item} />;
+    case "file-change":
+      return <FileChange item={item} />;
+    case "plan":
+      return (
+        <div className="tool-card">
+          <div className="tool-head">
+            <span className="tool-label">{t("item.plan")}</span>
+          </div>
+          <div className="assistant-text">
+            <Markdown text={str(p.text)} />
+          </div>
+        </div>
+      );
+    case "compaction":
+      return <div className="notice notice-info">{t("item.compaction")}</div>;
+    case "todo-list":
+      return <TodoList item={item} />;
+    case "tool-call":
+      return (
+        <ToolCall item={item} label={str(p.name) || t("item.tool")} summary={str(p.summary)} />
+      );
+    case "web-search":
+      return <ToolCall item={item} label={t("item.webSearch")} summary={str(p.query)} />;
+    case "web-fetch":
+      return <ToolCall item={item} label={t("item.webFetch")} summary={str(p.url)} />;
+    case "subagent":
+      return <Subagent store={props.store} item={item} />;
+    case "usage":
+      return <Usage item={item} />;
+    case "notice":
+      return <Notice item={item} />;
+    default:
+      return (
+        <div className="item-unknown muted small">{t("item.unknown", { kind: item.kind })}</div>
+      );
+  }
+}

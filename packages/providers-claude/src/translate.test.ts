@@ -1,0 +1,279 @@
+import type { RunId } from "@codeforge/contracts";
+import { describe, expect, it } from "vitest";
+import { sanitizeFixtureEntry } from "./fixtures.ts";
+import {
+  capOutput,
+  createTranslator,
+  editPreview,
+  type PermissionRequest,
+  permissionResult,
+} from "./translate.ts";
+
+const request: PermissionRequest = {
+  toolName: "Bash",
+  input: { command: "rm -rf build" },
+  suggestions: [{ type: "addRules", destination: "localSettings", rules: [] }],
+};
+
+describe("permissionResult", () => {
+  it("allows with the original input", () => {
+    expect(permissionResult({ optionId: "allow" }, request)).toEqual({
+      behavior: "allow",
+      updatedInput: request.input,
+    });
+  });
+
+  it("scopes 'allow for this session' rules to the session, never the user's files", () => {
+    const result = permissionResult({ optionId: "allow-session" }, request);
+    expect(result).toMatchObject({ behavior: "allow" });
+    if (result.behavior !== "allow") return;
+    expect(result.updatedPermissions?.map((p) => p.destination)).toEqual(["session"]);
+  });
+
+  it("denies, passing the user's feedback to the agent", () => {
+    expect(permissionResult({ decline: { feedback: "use make clean" } }, request)).toEqual({
+      behavior: "deny",
+      message: "use make clean",
+    });
+    expect(permissionResult({ optionId: "deny" }, request).behavior).toBe("deny");
+  });
+
+  it("answers questions through the tool input", () => {
+    const q: PermissionRequest = { toolName: "AskUserQuestion", input: { questions: [] } };
+    expect(permissionResult({ answers: { "Which db?": "SQLite" } }, q)).toEqual({
+      behavior: "allow",
+      updatedInput: { questions: [], answers: { "Which db?": "SQLite" } },
+    });
+  });
+});
+
+describe("capOutput", () => {
+  it("keeps head and tail and never splits a code point", () => {
+    const long = "😀".repeat(20_000);
+    const capped = capOutput(long);
+    expect(capped).toContain("characters omitted");
+    expect(capped.includes("\uFFFD")).toBe(false);
+    expect(Array.from(capped.split("\n")[0] ?? "").every((c) => c === "😀")).toBe(true);
+  });
+
+  it("leaves short output alone", () => {
+    expect(capOutput("ok\n")).toBe("ok\n");
+  });
+});
+
+describe("editPreview", () => {
+  it("marks removed and added lines", () => {
+    expect(editPreview("a\nb", "c")).toBe("-a\n-b\n+c");
+  });
+});
+
+describe("sanitizeFixtureEntry", () => {
+  const facts = { cwd: "C:\\Users\\sam\\work\\app", home: "C:\\Users\\sam", username: "sam" };
+
+  it("rewrites folders and the user name, even inside split JSON fragments", () => {
+    const entry = {
+      t: "msg" as const,
+      m: {
+        type: "stream_event",
+        event: { delta: { partial_json: '{"file_path": "C:\\\\Users\\\\Sam\\\\' } },
+        cwd: "C:\\Users\\sam\\work\\app",
+        home: "C:/Users/sam/notes",
+      },
+    };
+    const text = JSON.stringify(sanitizeFixtureEntry(entry, facts));
+    expect(text).not.toMatch(/sam/i);
+    expect(text).toContain("/workspace");
+    expect(text).toContain("~/notes");
+  });
+
+  it("drops the machine's tool, skill and connector inventory from init", () => {
+    const init = {
+      t: "msg" as const,
+      m: {
+        type: "system",
+        subtype: "init",
+        model: "m",
+        skills: ["x"],
+        mcp_servers: [{ name: "y" }],
+      },
+    };
+    expect(sanitizeFixtureEntry(init, facts)).toEqual({
+      t: "msg",
+      m: { type: "system", subtype: "init", model: "m" },
+    });
+  });
+});
+
+describe("turn refs for rollback", () => {
+  it("ends a turn with its transcript and last main-chain entry", async () => {
+    const { createTranslator } = await import("./translate.ts");
+    const t = createTranslator({ cwd: "/work" });
+    const ref = { runId: "run_x" as never, attempt: 1 };
+    t.beginTurn(ref);
+    t.message({ type: "system", subtype: "init", session_id: "sess-1" });
+    t.message({
+      type: "assistant",
+      uuid: "u-1",
+      parent_tool_use_id: null,
+      message: { content: [] },
+    });
+    t.message({ type: "user", uuid: "u-2", parent_tool_use_id: null, message: { content: [] } });
+    // Subagent traffic is a side chain: never a fork point.
+    t.message({
+      type: "assistant",
+      uuid: "side",
+      parent_tool_use_id: "tool-1",
+      message: { content: [] },
+    });
+    const out = t.message({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      usage: {},
+      total_cost_usd: 0,
+    });
+    expect(out.find((e) => e.type === "turn-updated")).toMatchObject({
+      phase: "ended",
+      nativeTurnRef: "sess-1/u-2",
+    });
+  });
+
+  it("forks the transcript the ref names, at that entry", async () => {
+    const { createClaudeAdapter } = await import("./adapter.ts");
+    const calls: unknown[] = [];
+    const adapter = createClaudeAdapter({
+      executablePath: "claude",
+      env: {},
+      spawn: () => {
+        throw new Error("no spawn");
+      },
+      killTree: async () => {},
+      readAttachment: async () => "",
+      logger: {
+        info() {},
+        warn() {},
+        error() {},
+        debug() {},
+        child() {
+          return this;
+        },
+      } as never,
+      forkSession: (async (id: string, options: unknown) => {
+        calls.push([id, options]);
+        return { sessionId: "forked" };
+      }) as never,
+    });
+    const next = await adapter.rollbackConversation?.({
+      cwd: "/work",
+      resumeRef: "current",
+      toTurnRef: "sess-1/u-2",
+    });
+    expect(next).toBe("forked");
+    expect(calls).toEqual([["sess-1", { dir: "/work", upToMessageId: "u-2" }]]);
+  });
+});
+
+describe("usage windows", () => {
+  it("reports each window the CLI announces, as a meter with its reset time", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    const ref = { runId: "run_1" as RunId, attempt: 1 };
+    t.beginTurn(ref);
+    const event = (info: Record<string, unknown>) =>
+      t.message({ type: "rate_limit_event", rate_limit_info: info });
+    expect(
+      event({
+        status: "allowed_warning",
+        rateLimitType: "seven_day",
+        utilization: 0.83,
+        resetsAt: 1_900_000_000,
+      }),
+    ).toEqual([
+      {
+        type: "limits-updated",
+        ...ref,
+        limits: [
+          {
+            id: "seven_day",
+            windowMinutes: 10_080,
+            usedPercent: 83,
+            exceeded: false,
+            resetAt: 1_900_000_000_000,
+          },
+        ],
+      },
+    ]);
+    const [rejected] = event({
+      status: "rejected",
+      rateLimitType: "five_hour",
+      resetsAt: 1_800_000_000,
+    });
+    expect(rejected).toMatchObject({
+      limits: [
+        { id: "seven_day" },
+        {
+          id: "five_hour",
+          windowMinutes: 300,
+          usedPercent: 100,
+          exceeded: true,
+          resetAt: 1_800_000_000_000,
+        },
+      ],
+    });
+  });
+});
+
+describe("subagents", () => {
+  it("nests a subagent's work under its call and keeps it out of the turn's bookkeeping", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    const ref = { runId: "run_1" as RunId, attempt: 1 };
+    t.beginTurn(ref);
+    t.message({
+      type: "assistant",
+      uuid: "u1",
+      message: {
+        id: "m1",
+        content: [
+          { type: "tool_use", id: "task_1", name: "Task", input: { description: "Find tests" } },
+        ],
+        usage: { input_tokens: 100, output_tokens: 10 },
+      },
+      parent_tool_use_id: null,
+    });
+    const nested = t.message({
+      type: "assistant",
+      uuid: "sub-1",
+      message: {
+        id: "m2",
+        content: [
+          { type: "text", text: "Looking around." },
+          { type: "tool_use", id: "grep_1", name: "Grep", input: { pattern: "describe(" } },
+        ],
+        usage: { input_tokens: 90_000, output_tokens: 10 },
+      },
+      parent_tool_use_id: "task_1",
+    });
+    expect(nested).toMatchObject([
+      { type: "item-updated", kind: "assistant-text", parentNativeRef: "task_1" },
+      { type: "item-updated", nativeRef: "grep_1", kind: "tool-call", parentNativeRef: "task_1" },
+    ]);
+    expect(
+      t.message({
+        type: "user",
+        uuid: "sub-2",
+        message: {
+          content: [{ type: "tool_result", tool_use_id: "grep_1", content: "a.test.ts" }],
+        },
+        parent_tool_use_id: "task_1",
+      }),
+    ).toMatchObject([{ nativeRef: "grep_1", status: "done" }]);
+    // The turn ends at the main chain's last entry, and the meter counts only the main agent.
+    const end = t.message({
+      type: "result",
+      subtype: "success",
+      usage: { input_tokens: 1, output_tokens: 1 },
+      modelUsage: { m: { contextWindow: 200_000 } },
+    });
+    expect(end.find((e) => e.type === "usage-updated")).toMatchObject({ contextUsed: 110 });
+    expect(end.at(-1)).toMatchObject({ phase: "ended" });
+  });
+});

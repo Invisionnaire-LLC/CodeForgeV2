@@ -1,0 +1,202 @@
+import type {
+  CheckpointId,
+  ClientCommand,
+  DomainEvent,
+  ErrorCode,
+  IdKind,
+  IdOf,
+  InstanceId,
+  InstanceView,
+  JobId,
+  ModelCatalog,
+  ProjectId,
+  RunId,
+  SkippedFile,
+  ThreadId,
+} from "@codeforge/contracts";
+import type { AdapterEvent, TurnFailure } from "./adapter.ts";
+import type { JobPayloads, JobType, NewJob } from "./ports.ts";
+
+/**
+ * `project.create` as the decider sees it: the server has resolved the path and checked it on
+ * disk first, because a decider does no I/O.
+ */
+export interface ProjectCreateChecked {
+  type: "project.create";
+  payload: {
+    rootPath: string;
+    rootKey: string;
+    name: string;
+    pathCheck: "ok" | "missing" | "not-directory";
+  };
+}
+
+/** project.relocate after the server checked the new folder, as for project.create. */
+export interface ProjectRelocateChecked {
+  type: "project.relocate";
+  payload: {
+    projectId: ProjectId;
+    rootPath: string;
+    rootKey: string;
+    pathCheck: "ok" | "missing" | "not-directory";
+  };
+}
+
+/** Commands only the server submits; clients can never send these. */
+export type InternalCommand =
+  | { type: "run.begin"; payload: { runId: RunId } }
+  | {
+      type: "adapter.report";
+      payload: { runId: RunId; attempt: number; events: AdapterEvent[] };
+    }
+  | { type: "job.succeeded"; payload: { jobId: JobId; jobType: JobType } }
+  | {
+      type: "job.failed";
+      payload: {
+        jobId: JobId;
+        jobType: JobType;
+        runId?: RunId | undefined;
+        failure: TurnFailure;
+        /** The failed job's payload, for job types whose failure is recorded somewhere. */
+        job?: { [T in JobType]: { type: T; payload: JobPayloads[T] } }[JobType];
+      };
+    }
+  /**
+   * The run's provider process is gone. It continues (resume) when the provider can resume and the
+   * recovery cap allows; otherwise it fails.
+   */
+  | { type: "run.lost"; payload: { runId: RunId; failure: TurnFailure } }
+  /** A provider-generated thread title arrived (05 rule 20). */
+  | { type: "thread.autoTitle"; payload: { threadId: ThreadId; title: string } }
+  /** The run's stored conversation no longer exists; it goes on in a new one (05 rule 15). */
+  | { type: "run.conversationLost"; payload: { runId: RunId } }
+  /** A usage-limited run's scheduled retry time came (05 rule 17). */
+  | { type: "run.retryDue"; payload: { runId: RunId; at: number } }
+  /** Settle a live run as interrupted without the provider: shutdown or a force stop. */
+  | { type: "run.abandon"; payload: { runId: RunId; reason: "shutdown" | "force-stop" } }
+  /** The liveness watchdog saw no progress. */
+  | {
+      type: "run.noResponse";
+      payload: { runId: RunId; kind: "silent" | "stop-unacknowledged" };
+    }
+  | { type: "thread.pauseQueue"; payload: { threadId: ThreadId; reason: "stop" | "recovery" } }
+  /** The capture job's outcome. */
+  | {
+      type: "checkpoint.record";
+      payload: {
+        checkpointId: CheckpointId;
+        outcome:
+          | {
+              kind: "captured";
+              commit: string;
+              tree: string;
+              parentId: CheckpointId | null;
+              skipped: SkippedFile[];
+            }
+          | { kind: "failed"; error: string; unavailable: boolean };
+      };
+    }
+  /** The rollback job finished its side effects (the provider was rolled back first). */
+  | {
+      type: "rollback.complete";
+      payload: {
+        threadId: ThreadId;
+        checkpointId: CheckpointId;
+        runIds: RunId[];
+        /** Undefined: the conversation is unchanged (restore files only). */
+        nativeSessionId?: string | null;
+        written: number;
+        deleted: number;
+        /** The conversation was rolled back but the files could not be written. */
+        filesError?: string;
+      };
+    }
+  | {
+      type: "worktree.result";
+      payload: { threadId: ThreadId; path: string } | { threadId: ThreadId; error: string };
+    }
+  /** Server health checks: built-in accounts on first boot, CLI detection, sign-in, models. */
+  | { type: "instance.seed"; payload: { instances: InstanceView[] } }
+  | {
+      type: "instance.health";
+      payload: {
+        instanceId: InstanceId;
+        available: boolean;
+        detail: string | null;
+        cliVersion: string | null;
+        capabilities: InstanceView["capabilities"];
+      };
+    }
+  | {
+      type: "instance.auth";
+      payload: {
+        instanceId: InstanceId;
+        authState: InstanceView["authState"];
+        identity: string | null;
+      };
+    }
+  | { type: "instance.catalog"; payload: { instanceId: InstanceId; catalog: ModelCatalog } }
+  /** The handoff summary went out with a turn: the fresh conversation now has the context. */
+  | { type: "thread.handoffDone"; payload: { threadId: ThreadId } }
+  /** A note in the thread's timeline from work outside a run (git commit, push, PR). */
+  | {
+      type: "thread.notice";
+      payload: {
+        threadId: ThreadId;
+        level: "info" | "warning" | "error";
+        code: string;
+        textKey: string;
+        params?: Record<string, string | number>;
+        action?: "review-hooks" | "sign-in-gh";
+      };
+    };
+
+export type DecidableCommand =
+  | Exclude<ClientCommand, { type: "project.create" | "project.relocate" }>
+  | ProjectCreateChecked
+  | ProjectRelocateChecked
+  | InternalCommand;
+
+export interface NewEvent {
+  event: DomainEvent;
+  projectId?: ProjectId | undefined;
+  threadId?: ThreadId | undefined;
+  runId?: RunId | undefined;
+  /** Server-only facts the reducer stores but clients never see (native refs, root keys). */
+  meta?: { nativeRef?: string; rootKey?: string };
+}
+
+/** Provider instances as deciders may see them (configured outside the database until M5). */
+export interface InstanceLookup {
+  get(id: InstanceId): {
+    available: boolean;
+    enabled: boolean;
+    resume: boolean;
+    steer: boolean;
+    rollback: "none" | "conversation";
+    kind?: string;
+    runtimeModes?: readonly string[];
+  } | null;
+  readonly defaultId: InstanceId;
+}
+
+export type Decision =
+  | { kind: "accept"; events: NewEvent[]; jobs: NewJob[]; createdIds: string[] }
+  | { kind: "reject"; code: ErrorCode; message: string }
+  /** A guarded command whose condition no longer holds: no effect, not an error. */
+  | { kind: "drop"; reason: string };
+
+export interface DecideContext {
+  now: number;
+  newId<K extends IdKind>(kind: K): IdOf<K>;
+  instances: InstanceLookup;
+}
+
+export const reject = (code: ErrorCode, message: string): Decision => ({
+  kind: "reject",
+  code,
+  message,
+});
+
+export const accept = (events: NewEvent[], jobs: NewJob[] = [], createdIds: string[] = []) =>
+  ({ kind: "accept", events, jobs, createdIds }) satisfies Decision;

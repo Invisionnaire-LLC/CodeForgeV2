@@ -1,0 +1,59 @@
+import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { AppShell } from "./components/AppShell.tsx";
+import { PairPage } from "./components/auth/PairPage.tsx";
+import { Home } from "./components/Home.tsx";
+import { AccountsPage } from "./components/settings/AccountsPage.tsx";
+import { DevicesPage } from "./components/settings/DevicesPage.tsx";
+import { GeneralPage } from "./components/settings/GeneralPage.tsx";
+import { ThreadPage } from "./components/ThreadPage.tsx";
+
+const rootRoute = createRootRoute({ component: AppShell });
+
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
+
+const threadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/thread/$threadId",
+  component: ThreadPage,
+});
+
+const accountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/accounts",
+  component: AccountsPage,
+});
+
+const devicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/devices",
+  component: DevicesPage,
+});
+
+const generalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/general",
+  component: GeneralPage,
+});
+
+const pairRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/pair",
+  component: PairPage,
+});
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([
+    indexRoute,
+    threadRoute,
+    accountsRoute,
+    devicesRoute,
+    generalRoute,
+    pairRoute,
+  ]),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

@@ -1,0 +1,36 @@
+import type { Reducer } from "./index.ts";
+
+export const instanceReducers: {
+  "instance.added": Reducer<"instance.added">;
+  "instance.updated": Reducer<"instance.updated">;
+  "instance.removed": Reducer<"instance.removed">;
+  "instance.authChanged": Reducer<"instance.authChanged">;
+  "instance.catalogChanged": Reducer<"instance.catalogChanged">;
+  "instance.limitsUpdated": Reducer<"instance.limitsUpdated">;
+  "instance.healthChanged": Reducer<"instance.healthChanged">;
+} = {
+  "instance.added": ({ instance }, { write }) => {
+    write.insertInstance(instance);
+  },
+  "instance.updated": ({ instanceId, ...patch }, { write }) => {
+    write.updateInstance(
+      instanceId,
+      Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+    );
+  },
+  "instance.removed": ({ instanceId }, { write }) => {
+    write.deleteInstance(instanceId);
+  },
+  "instance.authChanged": ({ instanceId, authState, identity }, { write }) => {
+    write.updateInstance(instanceId, { authState, identity });
+  },
+  "instance.catalogChanged": ({ instanceId, catalog }, { write }) => {
+    write.updateInstance(instanceId, { catalog });
+  },
+  "instance.limitsUpdated": ({ instanceId, limits }, { write }) => {
+    write.updateInstance(instanceId, { limits });
+  },
+  "instance.healthChanged": ({ instanceId, detail, ...rest }, { write }) => {
+    write.updateInstance(instanceId, { ...rest, ...(detail === null ? {} : { detail }) });
+  },
+};

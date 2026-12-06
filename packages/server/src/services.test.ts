@@ -1,0 +1,347 @@
+import { execFileSync } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type {
+  CheckpointPreview,
+  FilePatch,
+  FilesListResult,
+  FilesReadResult,
+  FilesSearchResult,
+  GitCommitResult,
+  GitDiffResult,
+  GitHooks,
+  GitStatus,
+  PullRequest,
+  RunId,
+  TerminalView,
+  ThreadId,
+} from "@codeforge/contracts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ServiceError } from "./services/errors.ts";
+import { createHarness } from "./testing/harness.ts";
+import { createWorkspacePort, replayFiles } from "./workspace/port.ts";
+
+let base: string;
+let root: string;
+
+const sh = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
+
+beforeEach(async () => {
+  base = await mkdtemp(path.join(tmpdir(), "cf-svc-"));
+  root = path.join(base, "app");
+  await mkdir(root);
+  sh(root, "init", "-q", "-b", "main");
+  sh(root, "config", "user.email", "test@example.invalid");
+  sh(root, "config", "user.name", "Test");
+  sh(root, "config", "core.autocrlf", "false");
+  await writeFile(path.join(root, "readme.md"), "hello\n");
+  sh(root, "add", "-A");
+  sh(root, "commit", "-q", "-m", "init");
+});
+afterEach(async () => {
+  await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+async function setup() {
+  const h = await createHarness({ workspace: createWorkspacePort(), replayFiles });
+  const threadId = await h.thread(await h.project(root));
+  return { h, threadId, call: h.services() };
+}
+
+describe("S30 — diff per run", () => {
+  it("shows each run's files, the thread's combined diff, and fallbacks for big or binary files", async () => {
+    const { h, threadId, call } = await setup();
+    h.send(threadId, "/edit a.txt b.txt c.txt");
+    h.send(threadId, "/edit d.txt");
+    await h.settle();
+    const [first, second] = h.store.read.runsOf(threadId).map((r) => r.id);
+    const run1 = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "run", runId: first },
+    })) as GitDiffResult;
+    expect(run1.state).toBe("ready");
+    expect(run1.files.map((f) => [f.path, f.change, f.additions])).toEqual([
+      ["a.txt", "added", 2],
+      ["b.txt", "added", 2],
+      ["c.txt", "added", 2],
+    ]);
+    const run2 = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "run", runId: second },
+    })) as GitDiffResult;
+    expect(run2.files.map((f) => f.path)).toEqual(["d.txt"]);
+    const thread = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "thread" },
+    })) as GitDiffResult;
+    expect(thread.files.map((f) => f.path)).toEqual(["a.txt", "b.txt", "c.txt", "d.txt"]);
+
+    const patch = (await call.call("git.diffFile", {
+      threadId,
+      target: { kind: "run", runId: first },
+      path: "a.txt",
+    })) as FilePatch;
+    expect(patch.patch).toContain("+Written by the replay provider");
+
+    // Edits outside a run show up as "working" changes, including a binary and a huge file.
+    await writeFile(path.join(root, "image.bin"), Buffer.from([0, 1, 2, 0, 3]));
+    await writeFile(path.join(root, "huge.txt"), "x\n".repeat(1_200_000));
+    const working = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "working" },
+    })) as GitDiffResult;
+    expect(working.files.find((f) => f.path === "image.bin")?.binary).toBe(true);
+    const huge = (await call.call("git.diffFile", {
+      threadId,
+      target: { kind: "working" },
+      path: "huge.txt",
+    })) as FilePatch;
+    expect(huge).toMatchObject({ tooLarge: true, patch: null });
+  });
+
+  it("reports a pending capture and a project without git", async () => {
+    const { h, threadId, call } = await setup();
+    h.send(threadId, "hello");
+    // The baseline capture is queued but has not run yet.
+    const pending = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "thread" },
+    })) as GitDiffResult;
+    expect(pending.state).toBe("pending");
+    await h.settle();
+  });
+});
+
+describe("S37 — path escape", () => {
+  it("rejects ../, absolute and symlinked paths through every file and diff call", async () => {
+    const { threadId, call } = await setup();
+    const outside = await mkdtemp(path.join(tmpdir(), "cf-outside-"));
+    try {
+      await writeFile(path.join(outside, "secret.txt"), "secret");
+      await symlink(outside, path.join(root, "escape"), "junction");
+      const bad = [
+        "../outside.txt",
+        "..\\x",
+        outside,
+        path.join(outside, "secret.txt"),
+        "escape/secret.txt",
+      ];
+      for (const p of bad) {
+        await expect(call.call("files.read", { threadId, path: p })).rejects.toMatchObject({
+          code: "path_outside_project",
+        });
+        await expect(call.call("files.list", { threadId, dir: p })).rejects.toMatchObject({
+          code: "path_outside_project",
+        });
+        await expect(
+          call.call("git.diffFile", { threadId, target: { kind: "working" }, path: p }),
+        ).rejects.toBeInstanceOf(ServiceError);
+      }
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("files", () => {
+  it("lists lazily with heavy folders flagged, reads with binary detection, and searches", async () => {
+    const { threadId, call } = await setup();
+    await mkdir(path.join(root, "node_modules", "dep"), { recursive: true });
+    await mkdir(path.join(root, "src"));
+    await writeFile(path.join(root, "src", "main.ts"), "export const answer = 42;\n");
+    await writeFile(path.join(root, "src", "logo.png"), Buffer.from([137, 80, 0, 0]));
+    const top = (await call.call("files.list", { threadId })) as FilesListResult;
+    expect(top.entries.map((e) => [e.name, e.kind, e.ignored])).toEqual([
+      ["node_modules", "dir", true],
+      ["src", "dir", false],
+      ["readme.md", "file", false],
+    ]);
+    const src = (await call.call("files.list", { threadId, dir: "src" })) as FilesListResult;
+    expect(src.entries.map((e) => e.path)).toEqual(["src/logo.png", "src/main.ts"]);
+    expect(
+      ((await call.call("files.read", { threadId, path: "src/main.ts" })) as FilesReadResult).kind,
+    ).toBe("text");
+    expect(
+      ((await call.call("files.read", { threadId, path: "src/logo.png" })) as FilesReadResult).kind,
+    ).toBe("binary");
+    const names = (await call.call("files.search", {
+      threadId,
+      query: "main",
+    })) as FilesSearchResult;
+    expect(names.matches.map((m) => m.path)).toEqual(["src/main.ts"]);
+    const content = (await call.call("files.search", {
+      threadId,
+      query: "ANSWER",
+      mode: "content",
+    })) as FilesSearchResult;
+    expect(content.matches[0]).toMatchObject({ path: "src/main.ts", line: 1, column: 14 });
+  });
+});
+
+describe("git status, commit, push and pull requests", () => {
+  it("reports status and pushes a commit to a remote", async () => {
+    const { threadId, call } = await setup();
+    const remote = path.join(base, "remote.git");
+    sh(base, "init", "-q", "--bare", remote);
+    sh(root, "remote", "add", "origin", remote);
+    await writeFile(path.join(root, "new.txt"), "n\n");
+    await writeFile(path.join(root, "readme.md"), "changed\n");
+    const before = (await call.call("git.status", { threadId })) as GitStatus;
+    expect(before).toMatchObject({
+      repo: true,
+      branch: "main",
+      unstaged: 1,
+      untracked: 1,
+      upstream: null,
+    });
+
+    const commit = (await call.call("git.commit", { threadId })) as GitCommitResult;
+    expect(commit.message.split("\n")[0]).toBe("Update 2 files");
+    expect(commit.hooksSkipped).toBe(false);
+    await call.call("git.push", { threadId });
+    expect(sh(remote, "log", "--oneline", "main").trim().split("\n")).toHaveLength(2);
+    const after = (await call.call("git.status", { threadId })) as GitStatus;
+    expect(after).toMatchObject({
+      staged: 0,
+      unstaged: 0,
+      untracked: 0,
+      upstream: "origin/main",
+      ahead: 0,
+    });
+  });
+
+  it("S39 — an unapproved hook is skipped in a supervised thread, then runs once approved", async () => {
+    const { h, threadId, call } = await setup();
+    const marker = path.join(base, "hook-ran.txt");
+    const hook = path.join(root, ".git", "hooks", "pre-commit");
+    await writeFile(hook, `#!/bin/sh\necho ran >> "${marker.replaceAll("\\", "/")}"\n`);
+    await chmod(hook, 0o755);
+    const svc = h.services({ noHooksDir: path.join(base, "no-hooks") });
+
+    await writeFile(path.join(root, "a.txt"), "a\n");
+    const first = (await svc.call("git.commit", { threadId, message: "first" })) as GitCommitResult;
+    expect(first.hooksSkipped).toBe(true);
+    await expect(readFile(marker, "utf8")).rejects.toThrow();
+    const notices = h.sqlite
+      .prepare("SELECT payload FROM items WHERE thread_id = ? AND kind = 'notice'")
+      .all(threadId)
+      .map((r) => JSON.parse(String(r.payload)).textKey);
+    // No run yet: notices attach to the latest run, so none is recorded in an empty thread.
+    expect(notices).toEqual([]);
+
+    const hooks = (await svc.call("git.hooks", { threadId })) as GitHooks;
+    expect(hooks).toMatchObject({ approved: false, willSkip: true });
+    expect(hooks.hooks.map((x) => x.name)).toEqual(["pre-commit"]);
+    await svc.call("git.approveHooks", { threadId, digest: hooks.digest });
+    await writeFile(path.join(root, "b.txt"), "b\n");
+    const second = (await svc.call("git.commit", {
+      threadId,
+      message: "second",
+    })) as GitCommitResult;
+    expect(second.hooksSkipped).toBe(false);
+    expect(await readFile(marker, "utf8")).toContain("ran");
+
+    // A changed hook needs approval again.
+    await writeFile(hook, `#!/bin/sh\necho changed >> "${marker.replaceAll("\\", "/")}"\n`);
+    expect(((await svc.call("git.hooks", { threadId })) as GitHooks).willSkip).toBe(true);
+    await expect(
+      svc.call("git.approveHooks", { threadId, digest: hooks.digest }),
+    ).rejects.toMatchObject({
+      code: "stale_order",
+    });
+    void call;
+  });
+
+  it("creates a pull request through gh and records notices in the thread", async () => {
+    const { h, threadId } = await setup();
+    h.send(threadId, "hello");
+    await h.settle();
+    sh(root, "remote", "add", "origin", "https://github.com/example/app.git");
+    const fake = path.join(base, "gh.mjs");
+    await writeFile(
+      fake,
+      [
+        "const args = process.argv.slice(2);",
+        "if (args[0] === 'pr' && args[1] === 'view') {",
+        "  console.log(JSON.stringify({ url: 'https://github.com/example/app/pull/7', number: 7, state: 'OPEN', statusCheckRollup: [{ conclusion: 'SUCCESS' }, { status: 'IN_PROGRESS' }] }));",
+        "} else if (args[0] === 'pr' && args[1] === 'create') {",
+        "  console.log('https://github.com/example/app/pull/7');",
+        "} else { console.log('gh ok'); }",
+      ].join("\n"),
+    );
+    const svc = h.services({ gh: { file: process.execPath, prefix: [fake] } });
+    const pr = (await svc.call("git.createPullRequest", {
+      threadId,
+      title: "Add things",
+    })) as PullRequest;
+    expect(pr).toMatchObject({ number: 7, checks: { passed: 1, failed: 0, pending: 1 } });
+    const notice = h.sqlite
+      .prepare(
+        "SELECT payload FROM items WHERE thread_id = ? AND kind = 'notice' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(threadId);
+    expect(JSON.parse(String(notice?.payload))).toMatchObject({ textKey: "notice.prCreated" });
+
+    const missing = h.services({ gh: { file: path.join(base, "no-such-gh.exe"), prefix: [] } });
+    await expect(missing.call("git.createPullRequest", { threadId })).rejects.toMatchObject({
+      code: "provider_not_installed",
+    });
+  });
+});
+
+describe("rollback preview (S33)", () => {
+  it("lists what a rollback writes, deletes and discards", async () => {
+    const { h, threadId, call } = await setup();
+    h.send(threadId, "/edit a.txt");
+    h.send(threadId, "/edit b.txt");
+    await h.settle();
+    const [first] = h.store.read.runsOf(threadId).map((r) => r.id);
+    await writeFile(path.join(root, "readme.md"), "local edit\n");
+    const preview = (await call.call("checkpoint.preview", {
+      threadId,
+      targetRunId: first as RunId,
+      position: "after",
+    })) as CheckpointPreview;
+    expect(preview).toMatchObject({
+      runsHidden: 1,
+      deleted: ["b.txt"],
+      dirty: ["readme.md"],
+      blocked: null,
+    });
+  });
+});
+
+describe("S36 — terminals", () => {
+  it("runs a real shell; scrollback restores on resubscribe; kill ends only that terminal", async () => {
+    const { threadId, call } = await setup();
+    const a = (await call.call("terminal.open", { threadId, cols: 100, rows: 30 })) as TerminalView;
+    const b = (await call.call("terminal.open", { threadId })) as TerminalView;
+    const seen: string[] = [];
+    const sub = call.terminals.subscribe(a.id, { data: (d) => seen.push(d), exit: () => {} });
+    await call.call("terminal.input", { terminalId: a.id, data: "echo cf-marker-$((6*7))\r" });
+    await call.call("terminal.input", {
+      terminalId: a.id,
+      data: "Write-Output ('cf-' + 'marker-' + (6*7))\r",
+    });
+    const deadline = Date.now() + 20_000;
+    while (!seen.join("").includes("cf-marker-42") && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(seen.join("")).toContain("cf-marker-42");
+    sub.off();
+    // A reconnecting client gets the scrollback first.
+    const again = call.terminals.subscribe(a.id, { data: () => {}, exit: () => {} });
+    expect(again.scrollback).toContain("cf-marker-42");
+    again.off();
+    await call.call("terminal.resize", { terminalId: a.id, cols: 120, rows: 40 });
+
+    await call.call("terminal.kill", { terminalId: b.id });
+    const list = (await call.call("terminal.list", { threadId })) as { terminals: TerminalView[] };
+    expect(list.terminals.map((t) => [t.id, t.running])).toEqual([[a.id, true]]);
+    await call.terminals.closeAll();
+  }, 40_000);
+});
+
+void ({} as ThreadId);

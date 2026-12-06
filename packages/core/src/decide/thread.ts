@@ -1,0 +1,139 @@
+import type { CommandPayload } from "@codeforge/contracts";
+import { accept, type DecideContext, type Decision, reject } from "../commands.ts";
+import type { NewJob, ReadModel } from "../ports.ts";
+
+export function decideThreadCreate(
+  payload: CommandPayload<"thread.create">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const project = read.project(payload.projectId);
+  if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  // The client's choice, else the project's default account when usable, else the server's (05).
+  const projectDefault = project.defaultInstanceId
+    ? ctx.instances.get(project.defaultInstanceId)
+    : null;
+  const instanceId =
+    payload.instanceId ??
+    (project.defaultInstanceId && projectDefault?.enabled && projectDefault.available
+      ? project.defaultInstanceId
+      : ctx.instances.defaultId);
+  const instance = ctx.instances.get(instanceId);
+  if (!instance) return reject("not_found", "No such provider.");
+  if (!instance.enabled || !instance.available) {
+    return reject("instance_disabled", "That provider is not available.");
+  }
+  const id = ctx.newId("thread");
+  const binding = payload.binding ?? { kind: "project-root" as const };
+  const jobs: NewJob[] =
+    binding.kind === "new-worktree"
+      ? [
+          {
+            id: ctx.newId("job"),
+            type: "worktree-create",
+            threadId: id,
+            payload: { threadId: id, branch: binding.branchName, baseRef: binding.baseRef ?? null },
+          },
+        ]
+      : [];
+  return accept(
+    [
+      {
+        event: {
+          type: "thread.created",
+          payload: {
+            thread: {
+              id,
+              projectId: project.id,
+              title: payload.title ?? "New thread",
+              instanceId,
+              runtimeMode: "supervised",
+              interactionMode: "normal",
+              status: "idle",
+              archivedAt: null,
+              pinned: false,
+              queuePaused: false,
+              worktree:
+                binding.kind === "new-worktree"
+                  ? { path: "", branch: binding.branchName, state: "creating" }
+                  : null,
+              modelSelection: { model: null, effort: null },
+              context: null,
+              handoffPending: false,
+              titleSource: payload.title ? "user" : "default",
+              lastActivityAt: ctx.now,
+              createdAt: ctx.now,
+              updatedAt: ctx.now,
+            },
+          },
+        },
+        projectId: project.id,
+        threadId: id,
+      },
+    ],
+    // The worktree is created first in the thread's lane, so turns wait for it.
+    jobs,
+    [id],
+  );
+}
+
+/**
+ * Delete a thread. Its queued runs go with it; an active run must be stopped first. The worktree
+ * is removed only when asked and when no other thread (archived ones included) still uses it; the
+ * server checked for uncommitted changes before this command (`dirty_worktree`).
+ */
+export function decideThreadDelete(
+  payload: CommandPayload<"thread.delete">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (read.activeRun(thread.id)) return reject("thread_busy", "Stop the running turn first.");
+  const project = read.project(thread.projectId);
+  const worktreePath = thread.worktree?.path || null;
+  const shared =
+    worktreePath !== null && read.threadsUsingWorktree(worktreePath).some((t) => t !== thread.id);
+  return accept(
+    [
+      {
+        event: { type: "thread.deleted", payload: { threadId: thread.id, deletedAt: ctx.now } },
+        projectId: thread.projectId,
+        threadId: thread.id,
+      },
+    ],
+    [
+      {
+        id: ctx.newId("job"),
+        type: "thread-cleanup",
+        threadId: thread.id,
+        payload: {
+          threadId: thread.id,
+          instanceId: thread.instanceId,
+          projectRoot: project?.rootPath ?? "",
+          worktreePath,
+          removeWorktree: payload.removeWorktree && worktreePath !== null && !shared,
+          force: payload.force,
+        },
+      },
+    ],
+  );
+}
+
+export function decideThreadRename(
+  payload: CommandPayload<"thread.rename">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  return accept([
+    {
+      event: {
+        type: "thread.renamed",
+        payload: { threadId: thread.id, title: payload.title, source: "user" },
+      },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}

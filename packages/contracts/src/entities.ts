@@ -1,0 +1,407 @@
+import { z } from "zod";
+import {
+  AskKind,
+  AskStatus,
+  EpochMs,
+  InteractionMode,
+  ItemKind,
+  ItemStatus,
+  RunAuthor,
+  RunStatus,
+  RuntimeMode,
+  ThreadStatus,
+} from "./domain.ts";
+import { ErrorCode } from "./errors.ts";
+import {
+  AskId,
+  AttachmentId,
+  CheckpointId,
+  InstanceId,
+  ItemId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "./ids.ts";
+
+/** Entity shapes as clients see them (the wire projection of the current-state tables). */
+
+export const ProjectView = z.object({
+  id: ProjectId,
+  name: z.string(),
+  /** Absolute path on the environment; shown as-is. */
+  rootPath: z.string(),
+  sortOrder: z.number().int(),
+  /** The account new threads here use, over each client's own default (05). */
+  defaultInstanceId: InstanceId.nullable().default(null),
+  createdAt: EpochMs,
+  updatedAt: EpochMs,
+});
+export type ProjectView = z.infer<typeof ProjectView>;
+
+/** The model a thread uses; `model: null` is the provider's default ("default" is never sent). */
+export const ModelSelection = z.object({
+  model: z.string().min(1).nullable(),
+  effort: z.string().min(1).nullable().default(null),
+});
+export type ModelSelection = z.infer<typeof ModelSelection>;
+
+/** How full the provider's context window is, as last reported. */
+export const ContextUsage = z.object({
+  used: z.number().int().nonnegative(),
+  limit: z.number().int().positive().nullable(),
+});
+export type ContextUsage = z.infer<typeof ContextUsage>;
+
+/** A thread bound to its own git worktree and branch, created next to the project (07). */
+export const ThreadWorktree = z.object({
+  /** Absolute path; empty until the worktree exists. */
+  path: z.string(),
+  branch: z.string(),
+  state: z.enum(["creating", "ready", "failed"]),
+  error: z.string().optional(),
+});
+export type ThreadWorktree = z.infer<typeof ThreadWorktree>;
+
+export const ThreadView = z.object({
+  id: ThreadId,
+  projectId: ProjectId,
+  title: z.string(),
+  instanceId: InstanceId,
+  runtimeMode: RuntimeMode,
+  interactionMode: InteractionMode,
+  status: ThreadStatus,
+  archivedAt: EpochMs.nullable(),
+  pinned: z.boolean(),
+  /** After a Stop or a recovery, queued runs wait until the user resumes the queue. */
+  queuePaused: z.boolean(),
+  worktree: ThreadWorktree.nullable(),
+  modelSelection: ModelSelection.default({ model: null, effort: null }),
+  context: ContextUsage.nullable().default(null),
+  /**
+   * The next turn starts a fresh provider conversation seeded with a summary of the thread, because
+   * the account changed or the old conversation could not be resumed (05 rule 15).
+   */
+  handoffPending: z.boolean().default(false),
+  /** Where the title came from: the placeholder, generated from the conversation, or the user. */
+  titleSource: z.enum(["default", "auto", "user"]).default("default"),
+  lastActivityAt: EpochMs,
+  createdAt: EpochMs,
+  updatedAt: EpochMs,
+});
+export type ThreadView = z.infer<typeof ThreadView>;
+
+export const RunFailure = z.object({
+  code: ErrorCode,
+  message: z.string(),
+  resetAt: EpochMs.optional(),
+});
+export type RunFailure = z.infer<typeof RunFailure>;
+
+export const RunView = z.object({
+  id: RunId,
+  threadId: ThreadId,
+  ordinal: z.number().int().positive(),
+  author: RunAuthor,
+  userMessageId: MessageId.nullable(),
+  status: RunStatus,
+  attempt: z.number().int().nonnegative(),
+  startedAt: EpochMs.nullable(),
+  endedAt: EpochMs.nullable(),
+  failure: RunFailure.nullable(),
+  /** Set once a Stop is accepted: the run then ends interrupted, whatever the provider reports. */
+  stopRequestedAt: EpochMs.nullable(),
+  /** Times this run was continued after its process was lost (capped). */
+  recoveries: z.number().int().nonnegative(),
+  /** The workspace snapshot taken after the run's provider turn ended (07). */
+  checkpointState: z.enum(["none", "pending", "captured", "failed"]),
+  /** Set when a rollback removed this run from the conversation; the run stays, hidden. */
+  rolledBackAt: EpochMs.nullable(),
+  /** A usage-limited run the user chose to retry once the limit resets (05 rule 17). */
+  retryAt: EpochMs.nullable().default(null),
+  createdAt: EpochMs,
+});
+export type RunView = z.infer<typeof RunView>;
+
+export const SkippedFile = z.object({
+  path: z.string(),
+  reason: z.enum(["too-large", "unreadable", "nested-repo"]),
+});
+export type SkippedFile = z.infer<typeof SkippedFile>;
+
+/** A snapshot of the thread's workspace: before its first run (baseline) or after a run. */
+export const CheckpointView = z.object({
+  id: CheckpointId,
+  threadId: ThreadId,
+  /** Null for the baseline. */
+  runId: RunId.nullable(),
+  status: z.enum(["pending", "captured", "failed", "unavailable"]),
+  skipped: z.array(SkippedFile),
+  error: z.string().nullable(),
+  createdAt: EpochMs,
+});
+export type CheckpointView = z.infer<typeof CheckpointView>;
+
+export const MessageRole = z.enum(["user", "assistant", "system-notice"]);
+export type MessageRole = z.infer<typeof MessageRole>;
+
+/** A file the user attached, stored in the data directory (never in the project, 05 rule 12). */
+export const AttachmentRef = z.object({
+  id: AttachmentId,
+  name: z.string(),
+  mime: z.string(),
+  size: z.number().int().nonnegative(),
+  kind: z.enum(["image", "file"]),
+});
+export type AttachmentRef = z.infer<typeof AttachmentRef>;
+
+/** What can be attached (S18): checked on the client before upload and on the server while streaming. */
+export const ATTACHMENT_LIMITS = {
+  imageBytes: 5 * 1024 * 1024,
+  fileBytes: 20 * 1024 * 1024,
+  perMessage: 10,
+  imageTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+  /** Text-like files by extension; the agent reads them from their path. */
+  fileExtensions: [
+    ".txt",
+    ".md",
+    ".json",
+    ".csv",
+    ".log",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".xml",
+    ".html",
+    ".css",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".py",
+    ".rs",
+    ".go",
+    ".java",
+    ".kt",
+    ".c",
+    ".h",
+    ".cpp",
+    ".cs",
+    ".rb",
+    ".php",
+    ".sh",
+    ".ps1",
+    ".sql",
+    ".diff",
+    ".patch",
+    ".pdf",
+  ],
+} as const;
+
+/** Whether a file may be attached, by name and type; null when it may. */
+export function attachmentProblem(
+  name: string,
+  mime: string,
+  size: number,
+): "attachment_type_unsupported" | "payload_too_large" | null {
+  const isImage = (ATTACHMENT_LIMITS.imageTypes as readonly string[]).includes(mime);
+  const ext = name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? "";
+  const isFile = (ATTACHMENT_LIMITS.fileExtensions as readonly string[]).includes(ext);
+  if (!isImage && !isFile) return "attachment_type_unsupported";
+  if (size > (isImage ? ATTACHMENT_LIMITS.imageBytes : ATTACHMENT_LIMITS.fileBytes)) {
+    return "payload_too_large";
+  }
+  return null;
+}
+
+export const MessageView = z.object({
+  id: MessageId,
+  threadId: ThreadId,
+  runId: RunId,
+  role: MessageRole,
+  text: z.string(),
+  /** Set for a message sent into a running turn. */
+  steer: z.enum(["pending", "delivered", "requeued"]).nullable(),
+  attachments: z.array(AttachmentRef).default([]),
+  createdAt: EpochMs,
+});
+export type MessageView = z.infer<typeof MessageView>;
+
+/** Payload shape depends on `kind` (14, item kinds); renderers fall back for unknown kinds. */
+export const ItemPayload = z.record(z.string(), z.unknown());
+export type ItemPayload = z.infer<typeof ItemPayload>;
+
+export const ItemView = z.object({
+  id: ItemId,
+  threadId: ThreadId,
+  runId: RunId,
+  /** Stable and monotonic per thread. */
+  sequence: z.number().int().positive(),
+  kind: ItemKind,
+  status: ItemStatus,
+  startedAt: EpochMs,
+  endedAt: EpochMs.nullable(),
+  payload: ItemPayload,
+  /** The subagent item this one belongs to; null for the main agent's own work (05 rule 14). */
+  parentItemId: ItemId.nullable().default(null),
+});
+export type ItemView = z.infer<typeof ItemView>;
+
+/** An option as the provider offers it; `id` is passed back to the provider unchanged. */
+export const AskOption = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  description: z.string().optional(),
+  /** How the UI styles it; never changes what is sent. */
+  tone: z.enum(["approve", "approve-always", "deny", "neutral"]).default("neutral"),
+});
+export type AskOption = z.infer<typeof AskOption>;
+
+export const AskQuestion = z.object({
+  question: z.string(),
+  header: z.string().optional(),
+  multiSelect: z.boolean().default(false),
+  options: z.array(z.object({ label: z.string(), description: z.string().optional() })),
+  /** Whether a free-text answer is accepted besides the options. */
+  allowOther: z.boolean().default(true),
+});
+export type AskQuestion = z.infer<typeof AskQuestion>;
+
+/** What the agent wants to do, shown exactly in the approval card. */
+export const AskDetail = z.object({
+  toolName: z.string().optional(),
+  command: z.string().optional(),
+  path: z.string().optional(),
+  /** Text diff or file content preview, already bounded in size. */
+  preview: z.string().optional(),
+});
+export type AskDetail = z.infer<typeof AskDetail>;
+
+export const AskAnswer = z.union([
+  z.object({ optionId: z.string().min(1) }),
+  /** One answer per question, keyed by the question text. */
+  z.object({ answers: z.record(z.string(), z.string()) }),
+  z.object({ decline: z.object({ feedback: z.string().max(4000).optional() }) }),
+]);
+export type AskAnswer = z.infer<typeof AskAnswer>;
+
+export const AskView = z.object({
+  id: AskId,
+  threadId: ThreadId,
+  runId: RunId,
+  kind: AskKind,
+  prompt: z.string(),
+  detail: AskDetail,
+  options: z.array(AskOption),
+  questions: z.array(AskQuestion),
+  status: AskStatus,
+  answer: AskAnswer.nullable(),
+  createdAt: EpochMs,
+  resolvedAt: EpochMs.nullable(),
+});
+export type AskView = z.infer<typeof AskView>;
+
+/** A model as a provider offers it; `id` is passed to the provider unchanged. */
+export const CatalogModel = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  isDefault: z.boolean().default(false),
+  /** Reasoning effort levels the model accepts; empty when it has none to choose. */
+  efforts: z.array(z.string()).default([]),
+  defaultEffort: z.string().nullable().default(null),
+});
+export type CatalogModel = z.infer<typeof CatalogModel>;
+
+export const ModelCatalog = z.object({
+  models: z.array(CatalogModel),
+  /** `bundled`: the shipped manifest; `provider`: read from the installed CLI. */
+  source: z.enum(["bundled", "provider"]),
+  updatedAt: EpochMs,
+});
+export type ModelCatalog = z.infer<typeof ModelCatalog>;
+
+export const InstanceCapabilities = z.object({
+  resume: z.boolean(),
+  steer: z.boolean(),
+  rollback: z.enum(["none", "conversation"]),
+  runtimeModes: z.array(RuntimeMode),
+  /** The model can change between turns without a new session. */
+  liveModelChange: z.boolean().default(false),
+  /** Token usage and context window size are reported. */
+  usage: z.boolean().default(false),
+  /** What a message may carry to this provider. */
+  attachments: z
+    .object({ images: z.boolean(), files: z.boolean() })
+    .default({ images: false, files: false }),
+  /** A conversation rollback may reach back past a compaction (04, compaction). */
+  rollbackPastCompaction: z.boolean().default(false),
+});
+export type InstanceCapabilities = z.infer<typeof InstanceCapabilities>;
+
+export const AuthState = z.enum(["unknown", "ok", "needs-login"]);
+export type AuthState = z.infer<typeof AuthState>;
+
+/** A configured provider (an "account"), as the shell lists it. */
+export const AccentColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+/**
+ * A provider's usage window for an account (five-hour, weekly…), as the provider reports it. A
+ * window whose reset time has passed is stale and never shown (05 rule 17).
+ */
+export const UsageLimit = z.object({
+  id: z.string(),
+  /** The window's length in minutes, when known; clients name it ("5-hour", "Weekly"). */
+  windowMinutes: z.number().int().positive().nullable(),
+  /** Null when the provider says only whether the limit is reached. */
+  usedPercent: z.number().min(0).max(100).nullable(),
+  exceeded: z.boolean(),
+  resetAt: EpochMs.nullable(),
+});
+export type UsageLimit = z.infer<typeof UsageLimit>;
+
+export const InstanceView = z.object({
+  id: InstanceId,
+  kind: z.string(),
+  label: z.string(),
+  enabled: z.boolean(),
+  /** False when the provider's CLI was not found or is too old. */
+  available: z.boolean(),
+  detail: z.string().optional(),
+  /** The CLI's own config home for this account; null means the provider's default. */
+  homeDir: z.string().nullable().default(null),
+  authState: AuthState.default("unknown"),
+  /** Who is signed in (an email or plan), shown masked until clicked. */
+  identity: z.string().nullable().default(null),
+  cliVersion: z.string().nullable().default(null),
+  catalog: ModelCatalog.nullable().default(null),
+  capabilities: InstanceCapabilities,
+  sortOrder: z.number().int().default(0),
+  limits: z.array(UsageLimit).default([]),
+  /** The CLI this account runs; null is the one found on the PATH. */
+  binaryPath: z.string().nullable().default(null),
+  /**
+   * Environment variables the CLI may see besides the system's essentials (a trailing `*` matches
+   * a prefix); null passes the server's environment, cleaned (05 rule 5).
+   */
+  envAllowlist: z.array(z.string()).nullable().default(null),
+  /** Marks the account's threads so mixed accounts stand out (05). */
+  accentColor: AccentColor.nullable().default(null),
+});
+export type InstanceView = z.infer<typeof InstanceView>;
+
+export const HistoryPageParams = z.object({
+  threadId: ThreadId,
+  /** Return runs with an ordinal below this one. */
+  beforeOrdinal: z.number().int().positive(),
+  limit: z.number().int().min(1).max(100).default(20),
+});
+export type HistoryPageParams = z.infer<typeof HistoryPageParams>;
+
+export const HistoryPage = z.object({
+  runs: z.array(RunView),
+  messages: z.array(MessageView),
+  items: z.array(ItemView),
+  asks: z.array(AskView),
+  hasMore: z.boolean(),
+});
+export type HistoryPage = z.infer<typeof HistoryPage>;

@@ -1,0 +1,567 @@
+import type { AskAnswer, AskOption, AskQuestion, RuntimeMode } from "@codeforge/contracts";
+import {
+  type AdapterEvent,
+  type Capabilities,
+  type ProviderAdapter,
+  type ProviderSession,
+  type TurnRef,
+  withFileList,
+} from "@codeforge/core";
+import type { Logger } from "@codeforge/shared";
+import { type CodexChild, createRpc, type Rpc, RpcClosed, RpcError, type RpcId } from "./rpc.ts";
+import { createCodexTranslator } from "./translate.ts";
+
+/** Host abilities the server lends the adapter; the adapter never reaches the OS itself. */
+export interface CodexHost {
+  /** The native `codex` executable (never a .cmd shim). */
+  executablePath: string;
+  /** The child environment: the server's own, cleaned, plus this account's CODEX_HOME. */
+  env: Record<string, string | undefined>;
+  spawn(options: {
+    args: string[];
+    cwd: string;
+    env: Record<string, string | undefined>;
+  }): CodexChild;
+  killTree(pid: number): Promise<void>;
+  logger: Logger;
+  /** CodeForge's version, sent in the handshake. */
+  clientVersion: string;
+}
+
+/**
+ * Codex enforces these itself (05 rule 2). Supervised and auto-edit are close, not exact: Codex
+ * runs commands it judges safe and read-only without asking (notes/decisions.md).
+ */
+const POLICY: Record<
+  RuntimeMode,
+  { approvalPolicy: string; sandbox: string; sandboxPolicy: Record<string, unknown> }
+> = {
+  supervised: {
+    approvalPolicy: "untrusted",
+    sandbox: "read-only",
+    sandboxPolicy: { type: "readOnly", networkAccess: false },
+  },
+  "auto-edit": {
+    approvalPolicy: "untrusted",
+    sandbox: "workspace-write",
+    sandboxPolicy: {
+      type: "workspaceWrite",
+      writableRoots: [],
+      networkAccess: false,
+      excludeTmpdirEnvVar: false,
+      excludeSlashTmp: false,
+    },
+  },
+  "full-access": {
+    approvalPolicy: "never",
+    sandbox: "danger-full-access",
+    sandboxPolicy: { type: "dangerFullAccess" },
+  },
+};
+
+const capabilities: Capabilities = {
+  resume: true,
+  // `turn/steer` exists, but the agent reading the message is not confirmed live yet (05 rule 1).
+  steer: false,
+  // `thread/fork` through a given turn: an absolute rollback of the conversation.
+  rollback: "conversation",
+  runtimeModes: ["supervised", "auto-edit", "full-access"],
+  liveModelChange: true,
+  usage: true,
+  // Images as `localImage`; other files by their path in the data directory.
+  attachments: { images: true, files: true },
+};
+
+const HANDSHAKE_TIMEOUT_MS = 30_000;
+
+const APPROVE: AskOption[] = [
+  { id: "accept", label: "Allow", tone: "approve" },
+  { id: "acceptForSession", label: "Allow for this session", tone: "approve-always" },
+  { id: "decline", label: "Deny", tone: "deny" },
+];
+
+async function start(host: CodexHost, cwd: string): Promise<{ rpc: Rpc; child: CodexChild }> {
+  const child = host.spawn({ args: ["app-server"], cwd, env: host.env });
+  const rpc = createRpc(child, host.logger);
+  try {
+    await rpc.request(
+      "initialize",
+      {
+        clientInfo: { name: "codeforge", title: "CodeForge", version: host.clientVersion },
+        capabilities: { experimentalApi: false },
+      },
+      HANDSHAKE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    // An exit before the handshake reports the reason and stderr, not a broken pipe (05).
+    const tail = rpc.stderrTail();
+    if (child.pid !== null) void host.killTree(child.pid).catch(() => {});
+    throw new Error(
+      `Codex did not start (${error instanceof Error ? error.message : String(error)})${tail ? `: ${tail}` : ""}`,
+    );
+  }
+  rpc.notify("initialized");
+  return { rpc, child };
+}
+
+async function stop(host: CodexHost, rpc: Rpc, child: CodexChild): Promise<void> {
+  child.end();
+  const exited = await Promise.race([
+    rpc.closed.then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
+  ]);
+  if (!exited && child.pid !== null) await host.killTree(child.pid).catch(() => {});
+}
+
+export interface CodexProbe {
+  version: string | null;
+  account: { type: string; identity: string | null } | null;
+  requiresAuth: boolean;
+  models: {
+    id: string;
+    label: string;
+    isDefault: boolean;
+    efforts: string[];
+    defaultEffort: string | null;
+  }[];
+}
+
+/**
+ * A passive check (05 rule 4): handshake, sign-in state and the model list. No thread starts, so
+ * no tool servers, hooks or login flows run.
+ */
+export async function probeCodex(host: CodexHost, cwd: string): Promise<CodexProbe> {
+  const child = host.spawn({ args: ["app-server"], cwd, env: host.env });
+  const rpc = createRpc(child, host.logger);
+  try {
+    const init = await rpc.request<{ userAgent?: string }>(
+      "initialize",
+      {
+        clientInfo: { name: "codeforge", title: "CodeForge", version: host.clientVersion },
+        capabilities: { experimentalApi: false },
+      },
+      HANDSHAKE_TIMEOUT_MS,
+    );
+    rpc.notify("initialized");
+    const version = init.userAgent?.match(/\/(\d+\.\d+\.\d+)/)?.[1] ?? null;
+    const account = await rpc.request<{
+      account: { type: string; email?: string | null; planType?: string } | null;
+      requiresOpenaiAuth: boolean;
+    }>("account/read", { refreshToken: false });
+    const models: CodexProbe["models"] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page += 1) {
+      const list: {
+        data: {
+          id: string;
+          displayName?: string;
+          hidden?: boolean;
+          isDefault?: boolean;
+          supportedReasoningEfforts?: { reasoningEffort: string }[];
+          defaultReasoningEffort?: string;
+        }[];
+        nextCursor: string | null;
+      } = await rpc.request("model/list", { cursor, includeHidden: false });
+      for (const m of list.data) {
+        if (m.hidden) continue;
+        models.push({
+          id: m.id,
+          label: m.displayName || m.id,
+          isDefault: m.isDefault === true,
+          efforts: (m.supportedReasoningEfforts ?? []).map((e) => e.reasoningEffort),
+          defaultEffort: m.defaultReasoningEffort ?? null,
+        });
+      }
+      cursor = list.nextCursor;
+      if (!cursor) break;
+    }
+    const a = account.account;
+    return {
+      version,
+      account: a
+        ? {
+            type: a.type,
+            identity: a.email ?? (a.planType ? `${a.type} (${a.planType})` : a.type),
+          }
+        : null,
+      requiresAuth: account.requiresOpenaiAuth,
+      models,
+    };
+  } finally {
+    await stop(host, rpc, child);
+  }
+}
+
+/** Codex turn refs name their thread: "<thread id>/<turn id>" (a fork has new ids). */
+const splitTurnRef = (ref: string) => {
+  const slash = ref.indexOf("/");
+  return slash > 0 ? { thread: ref.slice(0, slash), turn: ref.slice(slash + 1) } : null;
+};
+
+export function createCodexAdapter(host: CodexHost): ProviderAdapter {
+  return {
+    kind: "codex",
+    capabilities,
+    async rollbackConversation({ cwd, resumeRef, toTurnRef }) {
+      const target = splitTurnRef(toTurnRef) ?? { thread: resumeRef, turn: toTurnRef };
+      const { rpc, child } = await start(host, cwd);
+      try {
+        // Forks through the kept turn, inclusive; the original thread stays as it was.
+        const fork = await rpc.request<{ thread: { id: string } }>("thread/fork", {
+          threadId: target.thread,
+          lastTurnId: target.turn,
+          cwd,
+          approvalsReviewer: "user",
+          excludeTurns: true,
+        });
+        host.logger.info("codex thread forked for rollback", { to: fork.thread.id });
+        return fork.thread.id;
+      } finally {
+        await stop(host, rpc, child);
+      }
+    },
+    async openSession({ sessionId, cwd, runtimeMode, resumeRef, modelSelection }) {
+      const { rpc, child } = await start(host, cwd);
+      const translator = createCodexTranslator();
+      const listeners = new Set<(event: AdapterEvent) => void>();
+      const exitListeners = new Set<(reason: string) => void>();
+      const asks = new Map<
+        string,
+        { id: RpcId; method: string; params: Record<string, unknown> }
+      >();
+      let exited = false;
+      let reported = false;
+      let interruptWanted = false;
+      let currentMode = runtimeMode;
+
+      const emit = (events: AdapterEvent[]) => {
+        if (exited) return;
+        for (const event of events) {
+          // Turn refs name their thread so a later rollback can fork it (decision 68).
+          const out =
+            event.type === "turn-updated" && "nativeTurnRef" in event && event.nativeTurnRef
+              ? { ...event, nativeTurnRef: `${threadId}/${event.nativeTurnRef}` }
+              : event;
+          for (const listener of listeners) listener(out);
+        }
+      };
+
+      const policy = POLICY[runtimeMode];
+      const base = {
+        cwd,
+        approvalPolicy: policy.approvalPolicy,
+        sandbox: policy.sandbox,
+        approvalsReviewer: "user",
+        ...(modelSelection?.model ? { model: modelSelection.model } : {}),
+      };
+      let threadId: string;
+      let resumeLost = false;
+      try {
+        if (resumeRef) {
+          try {
+            const resumed = await rpc.request<{ thread: { id: string } }>("thread/resume", {
+              threadId: resumeRef,
+              ...base,
+              excludeTurns: true,
+            });
+            threadId = resumed.thread.id;
+          } catch (error) {
+            // A conversation that no longer exists starts fresh; a transient failure keeps the ref
+            // (05 rule 15): only "not found" style errors fall through.
+            if (
+              !(error instanceof RpcError) ||
+              !/not found|no rollout|unknown thread/i.test(error.message)
+            ) {
+              throw error;
+            }
+            host.logger.warn("codex resume failed; starting fresh", { message: error.message });
+            resumeLost = true;
+            const started = await rpc.request<{ thread: { id: string } }>("thread/start", base);
+            threadId = started.thread.id;
+          }
+        } else {
+          const started = await rpc.request<{ thread: { id: string } }>("thread/start", base);
+          threadId = started.thread.id;
+        }
+      } catch (error) {
+        await stop(host, rpc, child);
+        throw error;
+      }
+
+      const finishExit = (reason: string) => {
+        if (exited) return;
+        const tail = rpc.stderrTail();
+        emit(
+          translator.fail(
+            interruptWanted
+              ? { code: "cancelled", message: "Stopped." }
+              : {
+                  code: "process_lost",
+                  message: `Codex stopped unexpectedly (${reason})${tail ? `: ${tail}` : ""}`,
+                },
+          ),
+        );
+        exited = true;
+        for (const listener of exitListeners) listener(reason);
+        exitListeners.clear();
+      };
+      void rpc.closed.then(finishExit);
+
+      rpc.onNotification((method, params) => {
+        if (typeof params.threadId === "string" && params.threadId !== threadId) return;
+        if (method === "serverRequest/resolved") {
+          const key = String(params.requestId);
+          const ask = asks.get(key);
+          const ref = translator.activeTurn;
+          if (ask && ref) {
+            asks.delete(key);
+            emit([{ type: "ask-resolved", ...ref, nativeRef: key, resolution: "withdrawn" }]);
+          }
+          return;
+        }
+        emit(translator.notification(method, params));
+      });
+
+      rpc.onRequest((id, method, params) => {
+        const ref = translator.activeTurn;
+        if ((typeof params.threadId === "string" && params.threadId !== threadId) || !ref) {
+          // Not ours, or no turn to attach it to: refuse so the agent is never left waiting.
+          rpc.respondError(id, -32603, "No active CodeForge turn for this request.");
+          return;
+        }
+        const nativeRef = String(id);
+        const reason = typeof params.reason === "string" ? params.reason : undefined;
+        let ask: Omit<
+          Extract<AdapterEvent, { type: "ask-opened" }>,
+          keyof TurnRef | "type"
+        > | null = null;
+        switch (method) {
+          case "item/commandExecution/requestApproval": {
+            const command = typeof params.command === "string" ? params.command : "";
+            ask = {
+              nativeRef,
+              kind: "approval",
+              prompt: reason ?? "Run a command?",
+              detail: {
+                toolName: "Shell",
+                ...(command ? { command } : {}),
+                ...(typeof params.cwd === "string" ? { path: params.cwd } : {}),
+              },
+              options: APPROVE,
+              questions: [],
+            };
+            break;
+          }
+          case "item/fileChange/requestApproval": {
+            const preview = translator.fileChangePreview(String(params.itemId));
+            ask = {
+              nativeRef,
+              kind: "approval",
+              prompt: reason ?? "Apply these file changes?",
+              detail: { toolName: "Edit", ...(preview ? { preview } : {}) },
+              options: APPROVE,
+              questions: [],
+            };
+            break;
+          }
+          case "item/permissions/requestApproval":
+            ask = {
+              nativeRef,
+              kind: "approval",
+              prompt: reason ?? "Grant extra permissions for this turn?",
+              detail: {
+                toolName: "Permissions",
+                preview: JSON.stringify(params.permissions, null, 2),
+              },
+              options: [
+                { id: "grant", label: "Allow for this turn", tone: "approve" },
+                { id: "deny", label: "Deny", tone: "deny" },
+              ],
+              questions: [],
+            };
+            break;
+          case "item/tool/requestUserInput": {
+            const questions: AskQuestion[] = (
+              Array.isArray(params.questions) ? params.questions : []
+            )
+              .filter((q): q is Record<string, unknown> => typeof q === "object" && q !== null)
+              .map((q) => ({
+                question: String(q.question ?? ""),
+                header: String(q.header ?? ""),
+                multiSelect: false,
+                options: (Array.isArray(q.options) ? q.options : []).map((o) => ({
+                  label: String((o as Record<string, unknown>).label ?? ""),
+                  description: String((o as Record<string, unknown>).description ?? ""),
+                })),
+                allowOther: q.isOther === true || !Array.isArray(q.options),
+              }));
+            ask = {
+              nativeRef,
+              kind: "question",
+              prompt: "The agent has a question.",
+              detail: {},
+              options: [],
+              questions,
+            };
+            break;
+          }
+          case "mcpServer/elicitation/request":
+            ask = {
+              nativeRef,
+              kind: "approval",
+              prompt: String(params.message ?? "A tool server asks for input."),
+              detail: { toolName: String(params.serverName ?? "Tool server") },
+              options: [
+                { id: "decline", label: "Decline", tone: "deny" },
+                { id: "cancel", label: "Cancel", tone: "neutral" },
+              ],
+              questions: [],
+            };
+            break;
+          default:
+            host.logger.warn("codex: unsupported server request", { method });
+            rpc.respondError(id, -32601, `CodeForge does not handle ${method}.`);
+            return;
+        }
+        asks.set(nativeRef, { id, method, params });
+        emit([{ type: "ask-opened", ...ref, ...ask }]);
+      });
+
+      const session: ProviderSession = {
+        sessionId,
+        resumeLost,
+        async startTurn(input) {
+          const ref: TurnRef = { runId: input.runId, attempt: input.attempt };
+          translator.beginTurn(ref);
+          interruptWanted = false;
+          if (!reported) {
+            reported = true;
+            emit([{ type: "session-updated", ...ref, nativeSessionId: threadId }]);
+          }
+          const mode = input.runtimeMode ?? currentMode;
+          const modeChanged = mode !== currentMode;
+          currentMode = mode;
+          const selection = input.modelSelection;
+          try {
+            const attached = input.attachments ?? [];
+            const response = await rpc.request<{ turn: { id: string } }>("turn/start", {
+              threadId,
+              input: [
+                {
+                  type: "text",
+                  text: withFileList(
+                    input.text,
+                    attached.filter((a) => a.kind === "file"),
+                  ),
+                  text_elements: [],
+                },
+                ...attached
+                  .filter((a) => a.kind === "image")
+                  .map((a) => ({ type: "localImage", path: a.path })),
+              ],
+              ...(selection?.model ? { model: selection.model } : {}),
+              ...(selection?.effort ? { effort: selection.effort } : {}),
+              ...(modeChanged
+                ? {
+                    approvalPolicy: POLICY[mode].approvalPolicy,
+                    sandboxPolicy: POLICY[mode].sandboxPolicy,
+                  }
+                : {}),
+            });
+            if (!translator.codexTurnId) translator.setCodexTurnId(response.turn.id);
+            if (interruptWanted) {
+              await rpc.request("turn/interrupt", { threadId, turnId: response.turn.id });
+            }
+          } catch (error) {
+            if (error instanceof RpcClosed) return; // the exit path settles the turn
+            emit(
+              translator.fail({
+                code: "provider_error",
+                message: error instanceof Error ? error.message : String(error),
+              }),
+            );
+          }
+        },
+        async interrupt() {
+          interruptWanted = true;
+          const turnId = translator.codexTurnId;
+          if (turnId) await rpc.request("turn/interrupt", { threadId, turnId });
+        },
+        async respond(nativeRef, answer: AskAnswer) {
+          const ask = asks.get(nativeRef);
+          if (!ask) return;
+          asks.delete(nativeRef);
+          const declined = "decline" in answer;
+          switch (ask.method) {
+            case "item/commandExecution/requestApproval":
+            case "item/fileChange/requestApproval":
+              rpc.respond(ask.id, {
+                decision: declined ? "decline" : "optionId" in answer ? answer.optionId : "decline",
+              });
+              return;
+            case "item/permissions/requestApproval": {
+              const grant = !declined && "optionId" in answer && answer.optionId === "grant";
+              const requested = (ask.params.permissions ?? {}) as Record<string, unknown>;
+              rpc.respond(ask.id, {
+                permissions: grant
+                  ? Object.fromEntries(Object.entries(requested).filter(([, v]) => v !== null))
+                  : {},
+                scope: "turn",
+              });
+              return;
+            }
+            case "item/tool/requestUserInput": {
+              const questions = (
+                Array.isArray(ask.params.questions) ? ask.params.questions : []
+              ) as {
+                id: string;
+                question: string;
+              }[];
+              const given = "answers" in answer ? answer.answers : {};
+              rpc.respond(ask.id, {
+                answers: Object.fromEntries(
+                  questions.map((q) => [
+                    q.id,
+                    { answers: given[q.question] ? [given[q.question]] : [] },
+                  ]),
+                ),
+              });
+              return;
+            }
+            case "mcpServer/elicitation/request":
+              rpc.respond(ask.id, {
+                action: !declined && "optionId" in answer ? answer.optionId : "decline",
+                content: null,
+                _meta: null,
+              });
+              return;
+          }
+        },
+        async steer() {
+          throw new Error("Codex steering is not enabled in CodeForge yet.");
+        },
+        async kill() {
+          interruptWanted = true;
+          if (child.pid !== null) await host.killTree(child.pid);
+        },
+        async close() {
+          listeners.clear();
+          await stop(host, rpc, child);
+        },
+        onEvent(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        onExit(listener) {
+          if (exited) {
+            listener("exited");
+            return () => {};
+          }
+          exitListeners.add(listener);
+          return () => exitListeners.delete(listener);
+        },
+      };
+      return session;
+    },
+  };
+}

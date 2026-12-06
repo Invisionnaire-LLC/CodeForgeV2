@@ -1,0 +1,469 @@
+import { readFileSync } from "node:fs";
+import { stat } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import { networkInterfaces } from "node:os";
+import path from "node:path";
+import {
+  type InstanceId,
+  type NetworkInfo,
+  PROTOCOL_VERSION,
+  type ProjectId,
+  type ServerInfo,
+} from "@codeforge/contracts";
+import {
+  createAskRespondHandler,
+  createBatchCommitter,
+  createCheckpointCaptureHandler,
+  createEngine,
+  createJobRunner,
+  createReplayAdapter,
+  createRetryDueHandler,
+  createRollbackHandler,
+  createSessionManager,
+  createThreadCleanupHandler,
+  createThreadTitleHandler,
+  createTurnInterruptHandler,
+  createTurnStartHandler,
+  createTurnSteerHandler,
+  createWatchdog,
+  createWorktreeCreateHandler,
+  type ProviderAdapter,
+  type WorkspacePort,
+} from "@codeforge/core";
+import { type Clock, createIdGenerator, type Logger, type Scheduler } from "@codeforge/shared";
+import pkg from "../package.json" with { type: "json" };
+import { createAttachments } from "./attachments.ts";
+import { type Auth, createAuth } from "./auth/auth.ts";
+import type { BuildKind } from "./buildInfo.ts";
+import { acquireLock } from "./db/lock.ts";
+import { openDatabase } from "./db/open.ts";
+import { createStore, type Store } from "./db/store.ts";
+import { createEditorOpener } from "./editor.ts";
+import { type Connection, createConnection } from "./net/connection.ts";
+import { createHttpServer } from "./net/http.ts";
+import { createProcessHost } from "./processes.ts";
+import {
+  builtinInstances,
+  createProviderRegistry,
+  type DetectedCli,
+  detectCli,
+  type ProviderKind,
+} from "./providers.ts";
+import { recover } from "./recovery.ts";
+import { createServices } from "./services/index.ts";
+import { createTerminalManager } from "./services/terminals.ts";
+import { createSettings } from "./settings.ts";
+import { createWorkspacePort, replayFiles } from "./workspace/port.ts";
+
+export interface ServerOptions {
+  dataDir: string;
+  buildKind: BuildKind;
+  host: string;
+  port: number;
+  webDir: string | null;
+  extraOrigins: readonly string[];
+  clock: Clock;
+  scheduler: Scheduler;
+  logger: Logger;
+  /** Replay pacing; tests make it instant. */
+  replay?: {
+    startDelayMs?: number;
+    chunkDelayMs?: number;
+    withAgentProcess?: boolean;
+    capabilities?: Partial<ProviderAdapter["capabilities"]>;
+  };
+  /** Workspace I/O; tests may wrap it. */
+  workspace?: WorkspacePort;
+  /** Serve HTTPS/WSS with this certificate and key, read from these files (08). */
+  tls?: { certPath: string; keyPath: string } | undefined;
+  batchWindowMs?: number;
+  /** Override CLI detection per kind (tests); a missing kind is detected on the machine. */
+  clis?: Partial<Record<ProviderKind, DetectedCli | null>>;
+  /** Folder for recorded provider fixtures (CODEFORGE_RECORD_FIXTURES). */
+  recordFixturesDir?: string | undefined;
+  /** Liveness bounds (04); tests shorten them. */
+  watchdog?: {
+    silenceMs?: number;
+    toolSilenceMs?: number;
+    stopAckMs?: number;
+    checkEveryMs?: number;
+  };
+}
+
+export interface RunningServer {
+  url: string;
+  store: Store;
+  auth: Auth;
+  /** A fresh token for this computer's own device (the desktop shell, local tests). */
+  localToken: string;
+  close(): Promise<void>;
+}
+
+/** Where other devices can reach the server: every non-internal IPv4 address when bound wide. */
+function networkInfo(host: string, port: number, tls: boolean): NetworkInfo {
+  const scheme = tls ? "https" : "http";
+  const loopback = host === "127.0.0.1" || host === "::1" || host === "localhost";
+  if (loopback) return { lan: false, addresses: [`${scheme}://127.0.0.1:${port}`], tls };
+  const wildcard = host === "0.0.0.0" || host === "::";
+  const addresses = wildcard
+    ? Object.values(networkInterfaces())
+        .flat()
+        .filter((a) => a && a.family === "IPv4" && !a.internal)
+        .map((a) => `${scheme}://${a?.address}:${port}`)
+    : [`${scheme}://${host.includes(":") ? `[${host}]` : host}:${port}`];
+  return { lan: true, addresses: [...addresses, `${scheme}://127.0.0.1:${port}`], tls };
+}
+
+/** Opens the environment's data, recovers from the last run, and starts listening. */
+export async function startServer(options: ServerOptions): Promise<RunningServer> {
+  const { clock, scheduler, logger } = options;
+  const lock = await acquireLock(path.join(options.dataDir, "server.lock"));
+  let db: Awaited<ReturnType<typeof openDatabase>> | null = null;
+  try {
+    db = await openDatabase({
+      file: path.join(options.dataDir, "codeforge.db"),
+      buildKind: options.buildKind,
+      backupDir: path.join(options.dataDir, "backups"),
+      onProgress: (message) => logger.info(message),
+    });
+    const store = createStore(db.writer, db.reader);
+    const settings = createSettings(db.writer);
+    const ids = createIdGenerator(clock);
+    const processes = createProcessHost({
+      store,
+      logger: logger.child({ part: "processes" }),
+      platform: process.platform,
+      now: () => clock.now(),
+    });
+    // Step 0: nothing the last server spawned may outlive it.
+    const reaped = await processes.reapSurvivors();
+
+    const detected = async (kind: ProviderKind) =>
+      options.clis && kind in options.clis ? (options.clis[kind] ?? null) : detectCli(kind);
+    const [claudeCli, codexCli] = await Promise.all([detected("claude"), detected("codex")]);
+    const replay = createReplayAdapter({
+      scheduler,
+      clock,
+      ...(options.replay?.startDelayMs === undefined
+        ? {}
+        : { startDelayMs: options.replay.startDelayMs }),
+      ...(options.replay?.chunkDelayMs === undefined
+        ? {}
+        : { chunkDelayMs: options.replay.chunkDelayMs }),
+      ...(options.replay?.withAgentProcess
+        ? { spawnAgentProcess: processes.spawnReplayAgent }
+        : {}),
+      ...(options.replay?.capabilities ? { capabilities: options.replay.capabilities } : {}),
+      files: replayFiles,
+    });
+    const workspace = options.workspace ?? createWorkspacePort();
+    const providers = createProviderRegistry({
+      read: store.read,
+      replay,
+      clis: { claude: claudeCli, codex: codexCli },
+      logger,
+      env: process.env,
+      recordDir: options.recordFixturesDir,
+      processes,
+      ids,
+      appVersion: pkg.version,
+    });
+    logger.info("providers", {
+      claude: claudeCli ? `${claudeCli.version} at ${claudeCli.path}` : "not found",
+      codex: codexCli ? `${codexCli.version} at ${codexCli.path}` : "not found",
+    });
+    const engine = createEngine({
+      db: store,
+      clock,
+      ids,
+      logger: logger.child({ part: "engine" }),
+      instances: providers.lookup,
+    });
+    providers.attach(engine);
+    // First boot: the built-in accounts. Removed ones are never re-added (no instance events yet).
+    if (!store.hasInstanceEvents()) {
+      engine.submit(ids.next("command"), {
+        type: "instance.seed",
+        payload: { instances: builtinInstances() },
+      });
+    }
+    providers.refreshHealth();
+    const committer = createBatchCommitter({
+      engine,
+      scheduler,
+      ids,
+      logger,
+      windowMs: options.batchWindowMs ?? 100,
+    });
+    const sessions = createSessionManager({
+      adapterFor: providers.adapterFor,
+      committer,
+      ids,
+      now: () => clock.now(),
+      logger: logger.child({ part: "sessions" }),
+      onSessionExit: (threadId, reason) => {
+        const active = engine.read.activeRun(threadId);
+        if (!active) return;
+        engine.submit(ids.next("command"), {
+          type: "run.lost",
+          payload: {
+            runId: active.id,
+            failure: {
+              code: "process_lost",
+              message: `The agent stopped unexpectedly (${reason}).`,
+            },
+          },
+        });
+      },
+    });
+    const jobDeps = {
+      engine,
+      sessions,
+      ids,
+      scheduler,
+      workspaceExists: async (dir: string) =>
+        (await stat(dir).catch(() => null))?.isDirectory() === true,
+    };
+    const workspaceDeps = {
+      engine,
+      sessions,
+      ids,
+      scheduler,
+      workspace,
+      adapterFor: providers.adapterFor,
+      logger: logger.child({ part: "workspace" }),
+    };
+    const runner = createJobRunner({
+      store,
+      engine,
+      clock,
+      scheduler,
+      ids,
+      logger: logger.child({ part: "jobs" }),
+      concurrency: 4,
+      handlers: {
+        "turn-start": createTurnStartHandler(jobDeps),
+        "turn-interrupt": createTurnInterruptHandler(jobDeps),
+        "turn-steer": createTurnSteerHandler(jobDeps),
+        "ask-respond": createAskRespondHandler(jobDeps),
+        "checkpoint-capture": createCheckpointCaptureHandler(workspaceDeps),
+        rollback: createRollbackHandler(workspaceDeps),
+        "worktree-create": createWorktreeCreateHandler(workspaceDeps),
+        "thread-cleanup": createThreadCleanupHandler(workspaceDeps),
+        "run-retry-due": createRetryDueHandler(jobDeps),
+        "thread-title": createThreadTitleHandler({
+          engine,
+          ids,
+          logger: logger.child({ part: "titles" }),
+          adapterFor: providers.adapterFor,
+          enabled: () => settings.get().titleGeneration,
+        }),
+      },
+    });
+
+    const recovered = recover(store, engine, ids);
+    if (reaped + recovered.pending + recovered.retired + recovered.runs > 0) {
+      logger.info("recovered", { reaped, ...recovered });
+    }
+
+    let shuttingDown = false;
+    const terminals = createTerminalManager({
+      ids,
+      logger: logger.child({ part: "terminals" }),
+      now: () => clock.now(),
+      record: (pid, at) => store.recordProcess(pid, at, "terminal"),
+      // A shell can report its exit after shutdown closed the database: nothing left to forget.
+      forget: (pid, at) => {
+        if (!shuttingDown) store.forgetProcess(pid, at);
+      },
+    });
+    const attachments = createAttachments({
+      db: db.writer,
+      dataDir: options.dataDir,
+      clock,
+      ids,
+      logger: logger.child({ part: "attachments" }),
+    });
+    const auth = createAuth({ db: db.writer, clock, ids, logger: logger.child({ part: "auth" }) });
+    const localToken = auth.rotateLocalToken();
+    let listenPort = options.port;
+    const services = createServices({
+      auth,
+      attachments,
+      network: () => networkInfo(options.host, listenPort, options.tls !== undefined),
+      store,
+      engine,
+      ids,
+      instances: providers.lookup,
+      workspace,
+      terminals,
+      noHooksDir: path.join(options.dataDir, "no-hooks"),
+      now: () => clock.now(),
+      providers,
+      settings,
+      openEditor: createEditorOpener(process.env),
+      adapterFor: providers.adapterFor,
+      logger: logger.child({ part: "services" }),
+    });
+    const checkAccount = (id: InstanceId) => void providers.checkAuth(id);
+    const cleanups = new Set<Promise<void>>();
+    const removeProjectCheckpoints = async (root: string, projectId: ProjectId) => {
+      for (const threadId of store.projectThreadsWithCheckpoints(projectId)) {
+        await workspace.deleteCheckpointRefs(root, threadId).catch((error: unknown) => {
+          logger.warn("could not remove checkpoints of a removed project", { threadId, error });
+        });
+      }
+    };
+    engine.onEvents((events) => {
+      for (const e of events) {
+        // A deleted thread's terminals end with it.
+        if (e.type === "thread.deleted" && e.threadId) terminals.killThread(e.threadId);
+        // A removed project's checkpoints go with it; git's own gc reclaims the objects (07).
+        if (e.type === "project.removed" && e.projectId) {
+          const project = store.read.project(e.projectId);
+          if (project) {
+            const removal = removeProjectCheckpoints(project.rootPath, e.projectId);
+            cleanups.add(removal);
+            void removal.finally(() => cleanups.delete(removal));
+          }
+        }
+        // A thread that moved account leaves its old session behind.
+        if (e.type === "thread.instanceChanged" && e.threadId) {
+          const moved = e.payload as { instanceId: InstanceId };
+          for (const instance of store.read.instances()) {
+            if (instance.id !== moved.instanceId) void sessions.terminate(instance.id, e.threadId);
+          }
+        }
+        // A new or changed account: what can it run, and is it signed in?
+        if (e.type === "instance.added" || e.type === "instance.updated") {
+          const p = e.payload as { instance?: { id: InstanceId }; instanceId?: InstanceId };
+          const id = p.instance?.id ?? p.instanceId;
+          if (id) {
+            providers.refreshHealth();
+            checkAccount(id);
+          }
+        }
+      }
+    });
+
+    const serverInfo: ServerInfo = {
+      appVersion: pkg.version,
+      protocolVersion: PROTOCOL_VERSION,
+      platform: process.platform,
+      buildKind: options.buildKind,
+    };
+    const http = createHttpServer({
+      serverInfo,
+      logger: logger.child({ part: "http" }),
+      webDir: options.webDir,
+      extraOrigins: options.extraOrigins,
+      auth,
+      attachments,
+      tls: options.tls
+        ? { cert: readFileSync(options.tls.certPath), key: readFileSync(options.tls.keyPath) }
+        : undefined,
+      history: ({ threadId, beforeOrdinal, limit }) =>
+        store.read.thread(threadId) ? store.historyPage(threadId, beforeOrdinal, limit) : null,
+      onConnection: (socket, device) => {
+        const connection = createConnection(socket, {
+          device,
+          auth,
+          engine,
+          store,
+          serverInfo,
+          services,
+          clock,
+          scheduler,
+          logger: logger.child({ part: "ws" }),
+          platform: process.platform,
+        });
+        connections.add(connection);
+        return {
+          receive: connection.receive,
+          closed() {
+            connections.delete(connection);
+            connection.closed();
+          },
+        };
+      },
+    });
+    // Revoking a device ends its sockets at once (S51); a revocation made elsewhere (the CLI)
+    // is caught by a sweep within a few seconds.
+    const connections = new Set<Connection>();
+    auth.onRevoked((deviceId) => {
+      for (const c of connections) if (c.deviceId === deviceId) c.revoke();
+    });
+    // Attachments no message uses are removed after a day (08).
+    void attachments.sweep().catch(() => {});
+    let cancelAttachmentSweep = scheduler.setTimeout(function sweepAttachments() {
+      void attachments.sweep().catch(() => {});
+      cancelAttachmentSweep = scheduler.setTimeout(sweepAttachments, 60 * 60_000);
+    }, 60 * 60_000);
+    // Provider processes idle past the setting close; the conversation resumes on the next turn.
+    let cancelIdleSweep = scheduler.setTimeout(function sweepIdle() {
+      void sessions
+        .closeIdle(
+          settings.get().sessionIdleTimeoutMinutes * 60_000,
+          (threadId) =>
+            engine.read.activeRun(threadId) !== null ||
+            engine.read.nextQueuedRun(threadId) !== null,
+        )
+        .catch(() => {});
+      cancelIdleSweep = scheduler.setTimeout(sweepIdle, 60_000);
+    }, 60_000);
+    let cancelSweep = scheduler.setTimeout(function sweep() {
+      for (const c of connections) if (!auth.refresh(c.deviceId)) c.revoke();
+      cancelSweep = scheduler.setTimeout(sweep, 5000);
+    }, 5000);
+    await new Promise<void>((resolve, reject) => {
+      http.once("error", reject);
+      http.listen(options.port, options.host, () => resolve());
+    });
+    // Passive sign-in checks (and Codex's model list), off the startup path (05 rule 4).
+    for (const instance of store.read.instances()) {
+      if (instance.kind !== "replay" && instance.available) checkAccount(instance.id);
+    }
+    // Continuations start only once the server is ready (04).
+    engine.onJobsQueued(() => runner.kick());
+    runner.kick();
+    const watchdog = createWatchdog({ engine, scheduler, clock, ids, ...options.watchdog });
+    const { port } = http.address() as AddressInfo;
+    listenPort = port;
+    const host = options.host.includes(":") ? `[${options.host}]` : options.host;
+    const opened = db;
+
+    return {
+      url: `${options.tls ? "https" : "http"}://${host}:${port}`,
+      store,
+      auth,
+      localToken,
+      async close() {
+        shuttingDown = true;
+        cancelSweep();
+        cancelIdleSweep();
+        cancelAttachmentSweep();
+        await Promise.allSettled([...cleanups]);
+        watchdog.stop();
+        http.closeAllConnections();
+        await new Promise<void>((resolve) => http.close(() => resolve()));
+        // Graceful shutdown settles live runs as interrupted (11), then ends their sessions.
+        for (const run of store.unsettledStartedRuns()) {
+          engine.submit(ids.next("command"), {
+            type: "run.abandon",
+            payload: { runId: run.id, reason: "shutdown" },
+          });
+        }
+        await runner.stop();
+        await sessions.closeAll();
+        await terminals.closeAll();
+        committer.flushAll();
+        opened.close();
+        await lock.release();
+      },
+    };
+  } catch (error) {
+    db?.close();
+    await lock.release();
+    throw error;
+  }
+}

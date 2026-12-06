@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+coverage/
+*.log
+.vite/
+*.tsbuildinfo
+.claude/dev.env
+packages/desktop/build/

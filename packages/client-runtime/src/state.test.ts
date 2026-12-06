@@ -1,0 +1,227 @@
+import type {
+  CommandId,
+  EventEnvelope,
+  ItemId,
+  ItemView,
+  RunId,
+  ThreadId,
+  ThreadView,
+} from "@codeforge/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  applyLiveText,
+  applyShellEvents,
+  applyThreadEvents,
+  emptyShell,
+  emptyThread,
+  itemText,
+  type ThreadState,
+} from "./state.ts";
+
+const u = (n: number) => `0190b3a5-7c1e-7abc-8def-${String(n).padStart(12, "0")}`;
+const threadId = `thr_${u(1)}` as ThreadId;
+const runId = `run_${u(2)}` as RunId;
+const itemId = `itm_${u(3)}` as ItemId;
+
+const thread: ThreadView = {
+  id: threadId,
+  projectId: `prj_${u(4)}` as ThreadView["projectId"],
+  title: "T",
+  instanceId: `ins_${u(5)}` as ThreadView["instanceId"],
+  runtimeMode: "supervised",
+  interactionMode: "normal",
+  status: "idle",
+  archivedAt: null,
+  pinned: false,
+  queuePaused: false,
+  worktree: null,
+  modelSelection: { model: null, effort: null },
+  context: null,
+  handoffPending: false,
+  titleSource: "default",
+  lastActivityAt: 0,
+  createdAt: 0,
+  updatedAt: 0,
+};
+
+const item: ItemView = {
+  id: itemId,
+  threadId,
+  runId,
+  sequence: 1,
+  kind: "assistant-text",
+  status: "running",
+  startedAt: 0,
+  endedAt: null,
+  payload: { text: "" },
+  parentItemId: null,
+};
+
+const env = (sequence: number, type: string, payload: unknown, extra = {}): EventEnvelope => ({
+  sequence,
+  type,
+  schemaVersion: 1,
+  occurredAt: 0,
+  payload,
+  ...extra,
+});
+
+const withItem = (): ThreadState => ({
+  ...emptyThread,
+  status: "ready",
+  thread,
+  items: { [itemId]: item },
+});
+
+describe("shell events", () => {
+  it("applies in order and ignores a sequence it already applied", () => {
+    const created = env(1, "thread.created", { thread });
+    const once = applyShellEvents(emptyShell, [created]);
+    expect(Object.keys(once.threads)).toEqual([threadId]);
+    const renamed = env(2, "thread.renamed", { threadId, title: "New" });
+    const twice = applyShellEvents(applyShellEvents(once, [renamed]), [renamed, created]);
+    expect(twice.threads[threadId]?.title).toBe("New");
+    expect(twice.sequence).toBe(2);
+  });
+
+  it("skips event types from a newer server instead of failing", () => {
+    const next = applyShellEvents(emptyShell, [env(1, "thread.teleported", { anything: true })]);
+    expect(next.sequence).toBe(1);
+    expect(next.threads).toEqual({});
+  });
+});
+
+describe("live text", () => {
+  it("extends the known prefix and ignores duplicates", () => {
+    let s = applyLiveText(withItem(), itemId, 0, "Hello ");
+    s = applyLiveText(s, itemId, 6, "world");
+    s = applyLiveText(s, itemId, 0, "Hello ");
+    expect(itemText(s, itemId)).toBe("Hello world");
+  });
+
+  it("skips a chunk past a gap until a persisted update fills it", () => {
+    let s = applyLiveText(withItem(), itemId, 0, "ab");
+    s = applyLiveText(s, itemId, 5, "zz");
+    expect(itemText(s, itemId)).toBe("ab");
+    s = applyThreadEvents(s, [
+      env(1, "item.updated", { itemId, threadId, status: "running", payload: { text: "abcdef" } }),
+    ]);
+    expect(itemText(s, itemId)).toBe("abcdef");
+    expect(s.liveText[itemId]).toBeUndefined();
+  });
+
+  it("keeps live text that is ahead of a persisted update", () => {
+    let s = applyLiveText(withItem(), itemId, 0, "abcdef");
+    s = applyThreadEvents(s, [
+      env(1, "item.updated", { itemId, threadId, status: "running", payload: { text: "abc" } }),
+    ]);
+    expect(itemText(s, itemId)).toBe("abcdef");
+  });
+});
+
+describe("pending sends", () => {
+  it("disappear when the run they created is queued", () => {
+    const commandId = `cmd_${u(9)}` as CommandId;
+    const start: ThreadState = {
+      ...withItem(),
+      pendingSends: [{ commandId, text: "hi", createdAt: 0, error: null }],
+    };
+    const queued = env(
+      1,
+      "run.queued",
+      {
+        run: {
+          id: runId,
+          threadId,
+          ordinal: 1,
+          author: "user",
+          userMessageId: null,
+          status: "queued",
+          attempt: 0,
+          startedAt: null,
+          endedAt: null,
+          failure: null,
+          stopRequestedAt: null,
+          recoveries: 0,
+          checkpointState: "none",
+          rolledBackAt: null,
+          retryAt: null,
+          createdAt: 0,
+        },
+        message: null,
+      },
+      { commandId },
+    );
+    expect(applyThreadEvents(start, [queued]).pendingSends).toEqual([]);
+  });
+});
+
+describe("workspace events", () => {
+  const run = {
+    id: runId,
+    threadId,
+    ordinal: 1,
+    author: "user" as const,
+    userMessageId: null,
+    status: "completed" as const,
+    attempt: 1,
+    startedAt: 0,
+    endedAt: 1,
+    failure: null,
+    stopRequestedAt: null,
+    recoveries: 0,
+    checkpointState: "none" as const,
+    rolledBackAt: null,
+    retryAt: null,
+    createdAt: 0,
+  };
+  const checkpointId = `chk_${u(6)}`;
+
+  it("tracks a run's checkpoint, bumps the workspace version, and hides rolled-back runs", () => {
+    const start: ThreadState = { ...withItem(), runs: { [runId]: run } };
+    const pending = env(1, "checkpoint.pending", {
+      checkpoint: {
+        id: checkpointId,
+        threadId,
+        runId,
+        status: "pending",
+        skipped: [],
+        error: null,
+        createdAt: 0,
+      },
+    });
+    const captured = env(2, "checkpoint.captured", {
+      checkpointId,
+      threadId,
+      runId,
+      parentId: null,
+      commit: "c",
+      tree: "t",
+      skipped: [{ path: "big.bin", reason: "too-large" }],
+    });
+    const afterPending = applyThreadEvents(start, [pending]);
+    expect(afterPending.runs[runId]?.checkpointState).toBe("pending");
+    const afterCapture = applyThreadEvents(afterPending, [captured]);
+    expect(afterCapture.runs[runId]?.checkpointState).toBe("captured");
+    expect(afterCapture.checkpoints[checkpointId as never]?.skipped).toHaveLength(1);
+    expect(afterCapture.workspaceVersion).toBeGreaterThan(start.workspaceVersion);
+
+    const rolled = applyThreadEvents(afterCapture, [
+      env(3, "run.rolledBack", { threadId, runIds: [runId], rolledBackAt: 9 }),
+    ]);
+    expect(rolled.runs[runId]?.rolledBackAt).toBe(9);
+  });
+
+  it("follows a worktree and removes a deleted thread from the shell", () => {
+    const shell = applyShellEvents(emptyShell, [env(1, "thread.created", { thread })]);
+    const worktree = { path: "/w/app.worktrees/x", branch: "x", state: "ready" };
+    const updated = applyShellEvents(shell, [
+      env(2, "thread.worktreeUpdated", { threadId, worktree }),
+    ]);
+    expect(updated.threads[threadId]?.worktree).toEqual(worktree);
+    const deleted = applyShellEvents(updated, [
+      env(3, "thread.deleted", { threadId, deletedAt: 1 }),
+    ]);
+    expect(deleted.threads[threadId]).toBeUndefined();
+  });
+});

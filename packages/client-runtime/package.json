@@ -1,0 +1,17 @@
+{
+  "name": "@codeforge/client-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@codeforge/contracts": "workspace:*",
+    "@codeforge/shared": "workspace:*",
+    "zustand": "^5.1.0"
+  }
+}

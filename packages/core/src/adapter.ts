@@ -1,0 +1,183 @@
+import type {
+  AskAnswer,
+  AskDetail,
+  AskKind,
+  AskOption,
+  AskQuestion,
+  ErrorCode,
+  ItemKind,
+  ItemPayload,
+  ItemStatus,
+  ModelSelection,
+  RunId,
+  RuntimeMode,
+  SessionId,
+  ThreadId,
+  UsageLimit,
+} from "@codeforge/contracts";
+
+/** Ties an adapter event to the run attempt it belongs to; late events for old attempts drop. */
+export interface TurnRef {
+  runId: RunId;
+  attempt: number;
+}
+
+export interface TurnFailure {
+  code: ErrorCode;
+  message: string;
+  resetAt?: number;
+}
+
+/** The closed set of normalized events adapters emit (05, 14). */
+export type AdapterEvent =
+  | ({ type: "turn-updated"; phase: "started" } & TurnRef)
+  /**
+   * `nativeTurnRef`: the provider's identity for the end of this turn in its conversation, so a
+   * rollback can address it absolutely (07), never as "N turns back".
+   */
+  | ({ type: "turn-updated"; phase: "ended"; nativeTurnRef?: string } & TurnRef)
+  | ({
+      type: "turn-updated";
+      phase: "failed";
+      failure: TurnFailure;
+      nativeTurnRef?: string;
+    } & TurnRef)
+  | ({
+      type: "item-updated";
+      nativeRef: string;
+      /** Required when the item first appears. */
+      kind?: ItemKind;
+      status: ItemStatus;
+      /** Shallow patch over the item's payload. */
+      payload?: ItemPayload;
+      /** A subagent's own work: the native ref of the subagent item it belongs to (05 rule 14). */
+      parentNativeRef?: string;
+    } & TurnRef)
+  | ({ type: "output-delta"; nativeRef: string; text: string } & TurnRef)
+  | ({
+      type: "ask-opened";
+      nativeRef: string;
+      kind: AskKind;
+      prompt: string;
+      detail: AskDetail;
+      options: AskOption[];
+      questions: AskQuestion[];
+    } & TurnRef)
+  /** The provider withdrew an ask it had raised (for example the tool call was cancelled). */
+  | ({ type: "ask-resolved"; nativeRef: string; resolution: "withdrawn" } & TurnRef)
+  /** The provider's own conversation id, kept so a later session can resume it. */
+  | ({ type: "session-updated"; nativeSessionId: string } & TurnRef)
+  /** The agent read a message steered into the running turn. */
+  | ({ type: "steer-updated"; messageId: string; state: "delivered" } & TurnRef)
+  /** How full the context window is (input tokens of the latest model call) and its size. */
+  | ({ type: "usage-updated"; contextUsed: number; contextWindow: number | null } & TurnRef)
+  /** The account's usage windows, as the provider reports them (05 rule 17). */
+  | ({ type: "limits-updated"; limits: UsageLimit[] } & TurnRef)
+  | ({ type: "error"; failure: TurnFailure; fatal: boolean } & TurnRef);
+
+export interface Capabilities {
+  resume: boolean;
+  steer: boolean;
+  rollback: "none" | "conversation";
+  runtimeModes: readonly RuntimeMode[];
+  /** The model can change between turns without a new session. */
+  liveModelChange?: boolean;
+  /** Reports token usage and the context window size. */
+  usage?: boolean;
+  attachments?: { images: boolean; files: boolean };
+  /** A conversation rollback may reach back past a compaction (04, compaction). */
+  rollbackPastCompaction?: boolean;
+}
+
+interface OpenSessionOptions {
+  sessionId: SessionId;
+  threadId: ThreadId;
+  /** Canonical working directory, fixed for the session's life. */
+  cwd: string;
+  runtimeMode: RuntimeMode;
+  /** The provider's conversation to resume, when the adapter can resume. */
+  resumeRef?: string | undefined;
+  modelSelection?: ModelSelection | undefined;
+}
+
+export interface TurnAttachment {
+  name: string;
+  mime: string;
+  kind: "image" | "file";
+  path: string;
+}
+
+/**
+ * The text an agent gets for attached files it reads itself (images go inline where the provider
+ * takes them): their paths in the data directory, outside the project.
+ */
+export function withFileList(text: string, files: readonly TurnAttachment[]): string {
+  if (files.length === 0) return text;
+  const list = files.map((f) => `- ${f.name}: ${f.path}`).join("\n");
+  return `${text}\n\nAttached files (read them from these paths; they are outside the project):\n${list}`;
+}
+
+export interface StartTurnInput extends TurnRef {
+  text: string;
+  /** Continue a run whose process was lost, in the resumed conversation. */
+  continuation?: boolean;
+  /** Files sent with the message: paths in the data directory, never in the project (05 rule 12). */
+  attachments?: readonly TurnAttachment[] | undefined;
+  /** The thread's current choices, applied from this turn on (05 rule 7: never "default"). */
+  modelSelection?: ModelSelection | undefined;
+  runtimeMode?: RuntimeMode | undefined;
+}
+
+export interface ProviderSession {
+  readonly sessionId: SessionId;
+  /**
+   * Set when the conversation asked for (`resumeRef`) no longer exists and this session started a
+   * new one: the core then sends a summary of the thread first (05 rule 15). A transient failure
+   * to resume rejects `openSession` instead, so the reference is kept for a later try.
+   */
+  readonly resumeLost?: boolean;
+  startTurn(input: StartTurnInput): Promise<void>;
+  interrupt(turn: TurnRef): Promise<void>;
+  /** Delivers the user's answer to an ask, by the ask's native reference. */
+  respond(nativeRef: string, answer: AskAnswer): Promise<void>;
+  /** Delivers a message into the running turn (adapters declaring `steer` only). */
+  steer(turn: TurnRef, message: { messageId: string; text: string }): Promise<void>;
+  /** Force stop: end the provider's whole process tree now. */
+  kill(): Promise<void>;
+  close(): Promise<void>;
+  onEvent(listener: (event: AdapterEvent) => void): () => void;
+  /** Fires once when the session can no longer run turns (process exit, close). */
+  onExit(listener: (reason: string) => void): () => void;
+}
+
+export interface ConversationRollback {
+  cwd: string;
+  /** The conversation to roll back (the stored resume reference). */
+  resumeRef: string;
+  /** The end of the last turn to keep. */
+  toTurnRef: string;
+}
+
+export interface ProviderAdapter {
+  readonly kind: string;
+  readonly capabilities: Capabilities;
+  openSession(options: OpenSessionOptions): Promise<ProviderSession>;
+  /**
+   * Adapters declaring `rollback: "conversation"`: returns the resume reference of a conversation
+   * that ends at `toTurnRef`. Retrying with the same target gives the same conversation.
+   */
+  rollbackConversation?(input: ConversationRollback): Promise<string>;
+  /**
+   * A one-shot, non-agentic call (05 rule 20): no tools, hooks, plugins, tool servers or stored
+   * conversation; the account's own settings still apply. Resolves to the model's text.
+   */
+  sideCall?(input: SideCallInput): Promise<string>;
+}
+
+interface SideCallInput {
+  cwd: string;
+  prompt: string;
+  /** Images the prompt refers to; dropped on a retry if the model rejects them. */
+  images?: readonly TurnAttachment[];
+  timeoutMs?: number;
+}

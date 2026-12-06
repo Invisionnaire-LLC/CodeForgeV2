@@ -1,0 +1,337 @@
+import { homedir } from "node:os";
+import {
+  AttachmentUrlsParams,
+  CheckpointPreviewParams,
+  type CommandPayload,
+  CreatePairingParams,
+  DeviceIdParams,
+  FilesListParams,
+  FilesReadParams,
+  FilesSearchParams,
+  GitApproveHooksParams,
+  GitCommitParams,
+  GitDiffFileParams,
+  GitDiffParams,
+  GitPullRequestParams,
+  HistoryPageParams,
+  type InstanceId,
+  InstanceParams,
+  type InstanceSetup,
+  InstanceSetupParams,
+  type NetworkInfo,
+  OpenInEditorParams,
+  PairingIdParams,
+  type PairingOffer,
+  ProposeHomeParams,
+  type ServiceMethod,
+  SetScopesParams,
+  SettingsSetParams,
+  SuggestCommitMessageParams,
+  serviceScopes,
+  TerminalIdParams,
+  TerminalInputParams,
+  TerminalOpenParams,
+  TerminalRenameParams,
+  TerminalResizeParams,
+  ThreadParams,
+  type WhoAmI,
+} from "@codeforge/contracts";
+import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
+import type { IdGenerator, Logger } from "@codeforge/shared";
+import type { z } from "zod";
+import type { Attachments } from "../attachments.ts";
+import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
+import type { Store } from "../db/store.ts";
+import { type ProviderRegistry, proposeHome } from "../providers.ts";
+import type { Settings } from "../settings.ts";
+import { git } from "../workspace/git.ts";
+import { PathError, resolveInside } from "../workspace/paths.ts";
+import { ServiceError } from "./errors.ts";
+import { listDirectory, readTextFile, searchContent, searchNames } from "./files.ts";
+import { createGitService, placeOf } from "./gitService.ts";
+import type { TerminalManager } from "./terminals.ts";
+
+export interface ServicesDeps {
+  store: Store;
+  engine: Engine;
+  ids: IdGenerator;
+  instances: InstanceLookup;
+  workspace: WorkspacePort;
+  terminals: TerminalManager;
+  noHooksDir: string;
+  now(): number;
+  gh?: { file: string; prefix: string[] };
+  /** Accounts: sign-in checks, catalogs, setup environments. */
+  providers?: Pick<ProviderRegistry, "checkAuth" | "refreshCatalog" | "setup">;
+  /** Devices and pairing (08). */
+  auth?: Auth;
+  /** Where other devices can reach this server. */
+  network?: () => NetworkInfo;
+  attachments?: Pick<Attachments, "signedUrl">;
+  settings?: Settings;
+  /** Opens a file in the editor on this machine; rejects `editor_not_found` when there is none. */
+  openEditor?: (file: string, line: number | undefined) => Promise<void>;
+  /** The account's adapter, for one-shot calls (05 rule 20). */
+  adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
+  logger?: Logger;
+}
+
+export interface Services {
+  call(method: string, params: unknown, device?: DeviceContext): Promise<unknown>;
+  /** Server-side checks with I/O before a command reaches the engine (deciders do no I/O). */
+  preflight(command: { type: string; payload: unknown }): Promise<ServiceError | null>;
+  terminals: TerminalManager;
+}
+
+const parse = <S extends z.ZodType>(schema: S, params: unknown): z.infer<S> => {
+  const result = schema.safeParse(params);
+  if (!result.success) throw new ServiceError("validation_failed", "Bad parameters.");
+  return result.data;
+};
+
+export function createServices(deps: ServicesDeps): Services {
+  const { store } = deps;
+  const gitService = createGitService({
+    ...deps,
+    commitMessageGeneration: () => deps.settings?.get().commitMessageGeneration ?? true,
+  });
+
+  const needDevice = (device: DeviceContext | undefined): DeviceContext => {
+    if (!device) throw new ServiceError("unauthenticated", "Sign in first.");
+    return device;
+  };
+  const needAuth = (): Auth => {
+    if (!deps.auth) throw new ServiceError("not_found", "Devices are not managed here.");
+    return deps.auth;
+  };
+  const needSettings = (): Settings => {
+    if (!deps.settings) throw new ServiceError("not_found", "Settings are not stored here.");
+    return deps.settings;
+  };
+  const network = (): NetworkInfo => deps.network?.() ?? { lan: false, addresses: [], tls: false };
+
+  const handlers: Record<
+    ServiceMethod,
+    (params: unknown, device?: DeviceContext) => Promise<unknown> | unknown
+  > = {
+    "auth.whoami": (_p, d): WhoAmI => {
+      const device = needDevice(d);
+      return {
+        deviceId: device.deviceId,
+        label: device.label,
+        kind: device.kind,
+        scopes: [...device.scopes],
+        modeCeiling: device.modeCeiling,
+      };
+    },
+    "device.list": (_p, d) => needAuth().list(needDevice(d).deviceId),
+    "device.createPairing": (p, d): PairingOffer => {
+      const { label, scopes, modeCeiling, ttlSeconds } = parse(CreatePairingParams, p);
+      const offer = needAuth().createPairing({
+        by: needDevice(d),
+        label,
+        scopes,
+        modeCeiling,
+        ttlSeconds,
+      });
+      const net = network();
+      // The code goes in the fragment: browsers never send it to a server or into logs (08).
+      const fragment = `#code=${encodeURIComponent(offer.code)}`;
+      return {
+        ...offer,
+        urls: net.addresses.map((base) => `${base}/pair${fragment}`),
+        loopbackOnly: !net.lan,
+      };
+    },
+    "device.cancelPairing": (p) => {
+      needAuth().cancelPairing(parse(PairingIdParams, p).pairingId);
+      return null;
+    },
+    "device.setScopes": (p, d) => {
+      const { deviceId, scopes, modeCeiling } = parse(SetScopesParams, p);
+      needAuth().setScopes(needDevice(d), deviceId, scopes, modeCeiling);
+      return null;
+    },
+    "device.revoke": (p, d) => {
+      needAuth().revoke(needDevice(d), parse(DeviceIdParams, p).deviceId);
+      return null;
+    },
+    "server.network": () => network(),
+    "attachment.urls": (p) => {
+      const { ids } = parse(AttachmentUrlsParams, p);
+      const urls: Record<string, string> = {};
+      for (const id of ids) {
+        const url = deps.attachments?.signedUrl(id);
+        if (url) urls[id] = url;
+      }
+      return { urls };
+    },
+    "history.page": (p) => {
+      const { threadId, beforeOrdinal, limit } = parse(HistoryPageParams, p);
+      return store.historyPage(threadId, beforeOrdinal, limit);
+    },
+    "files.list": (p) => {
+      const { threadId, dir } = parse(FilesListParams, p);
+      return listDirectory(placeOf(store, threadId).cwd, dir);
+    },
+    "files.read": (p) => {
+      const { threadId, path, maxBytes } = parse(FilesReadParams, p);
+      return readTextFile(placeOf(store, threadId).cwd, path, maxBytes);
+    },
+    "files.openInEditor": async (p) => {
+      const { threadId, path, line } = parse(OpenInEditorParams, p);
+      if (!deps.openEditor) throw new ServiceError("editor_not_found", "No editor is set up here.");
+      const file = await resolveInside(placeOf(store, threadId).cwd, path);
+      await deps.openEditor(file, line);
+      return { opened: true };
+    },
+    "files.search": (p) => {
+      const { threadId, query, mode, limit } = parse(FilesSearchParams, p);
+      const { cwd } = placeOf(store, threadId);
+      return mode === "name" ? searchNames(cwd, query, limit) : searchContent(cwd, query, limit);
+    },
+    "git.status": (p) => gitService.status(parse(ThreadParams, p).threadId),
+    "git.diff": (p) => {
+      const { threadId, target } = parse(GitDiffParams, p);
+      return gitService.diff(threadId, target);
+    },
+    "git.diffFile": (p) => {
+      const { threadId, target, path } = parse(GitDiffFileParams, p);
+      return gitService.patch(threadId, target, path);
+    },
+    "checkpoint.preview": (p) => gitService.preview(parse(CheckpointPreviewParams, p)),
+    "git.suggestCommitMessage": (p) =>
+      gitService.suggestCommitMessage(parse(SuggestCommitMessageParams, p).threadId),
+    "settings.get": () => needSettings().get(),
+    "settings.set": (p) => needSettings().set(parse(SettingsSetParams, p).values),
+    "git.commit": (p) => {
+      const { threadId, message } = parse(GitCommitParams, p);
+      return gitService.commit(threadId, message);
+    },
+    "git.push": (p) => gitService.push(parse(ThreadParams, p).threadId),
+    "git.createPullRequest": (p) => gitService.createPullRequest(parse(GitPullRequestParams, p)),
+    "git.pullRequestStatus": (p) => gitService.pullRequestStatus(parse(ThreadParams, p).threadId),
+    "git.hooks": (p) => gitService.hooks(parse(ThreadParams, p).threadId),
+    "git.approveHooks": (p) => {
+      const { threadId, digest } = parse(GitApproveHooksParams, p);
+      return gitService.approveHooks(threadId, digest);
+    },
+    "terminal.open": (p) => {
+      const { threadId, cols, rows, title } = parse(TerminalOpenParams, p);
+      return deps.terminals.open({
+        threadId,
+        cwd: placeOf(store, threadId).cwd,
+        cols,
+        rows,
+        title,
+      });
+    },
+    "terminal.input": (p) => {
+      const { terminalId, data } = parse(TerminalInputParams, p);
+      deps.terminals.input(terminalId, data);
+      return null;
+    },
+    "terminal.resize": (p) => {
+      const { terminalId, cols, rows } = parse(TerminalResizeParams, p);
+      deps.terminals.resize(terminalId, cols, rows);
+      return null;
+    },
+    "terminal.rename": (p) => {
+      const { terminalId, title } = parse(TerminalRenameParams, p);
+      return deps.terminals.rename(terminalId, title);
+    },
+    "terminal.kill": (p) => {
+      deps.terminals.kill(parse(TerminalIdParams, p).terminalId);
+      return null;
+    },
+    "terminal.list": (p) => ({ terminals: deps.terminals.list(parse(ThreadParams, p).threadId) }),
+    "instance.startSetup": (p): InstanceSetup => {
+      const { instanceId, cols, rows } = parse(InstanceSetupParams, p);
+      const setup = deps.providers?.setup(instanceId);
+      if (!setup) throw new ServiceError("not_found", "That account has no sign-in command.");
+      const env = Object.fromEntries(
+        Object.entries(setup.env).filter(
+          (e): e is [string, string] =>
+            e[1] !== undefined && /^(CLAUDE_CONFIG_DIR|CODEX_HOME)$/.test(e[0]),
+        ),
+      );
+      try {
+        // In the server's home, not a project; the command is typed, never run for the user (05).
+        const terminal = deps.terminals.open({
+          threadId: null,
+          cwd: homedir(),
+          cols,
+          rows,
+          title: "Sign in",
+          env: setup.env,
+          typed: setup.command,
+          onExit: () => void deps.providers?.checkAuth(instanceId as InstanceId),
+        });
+        return { terminal, command: setup.command, env };
+      } catch {
+        return { terminal: null, command: setup.command, env };
+      }
+    },
+    "instance.checkAuth": async (p) => {
+      const { instanceId } = parse(InstanceParams, p);
+      await deps.providers?.checkAuth(instanceId);
+      return store.read.instance(instanceId);
+    },
+    "instance.refreshCatalog": async (p) => {
+      const { instanceId } = parse(InstanceParams, p);
+      await deps.providers?.refreshCatalog(instanceId);
+      return store.read.instance(instanceId)?.catalog ?? null;
+    },
+    "instance.proposeHome": (p) => {
+      const { kind, label } = parse(ProposeHomeParams, p);
+      const taken = store.read
+        .instances()
+        .map((i) => i.homeDir)
+        .filter((h): h is string => h !== null);
+      return { homeDir: proposeHome(kind, label, taken) };
+    },
+  };
+
+  return {
+    terminals: deps.terminals,
+    async call(method, params, device) {
+      if (!(method in serviceScopes)) throw new ServiceError("not_found", "Unknown method.");
+      try {
+        return await handlers[method as ServiceMethod](params, device);
+      } catch (error) {
+        if (error instanceof ServiceError) throw error;
+        if (error instanceof AuthError) throw new ServiceError(error.code, error.message);
+        if (error instanceof PathError) throw new ServiceError(error.code, error.message);
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT")
+          throw new ServiceError("path_not_found", "That path does not exist.");
+        if (code === "ENOTDIR") {
+          throw new ServiceError("path_not_directory", "That path is not a folder.");
+        }
+        throw error;
+      }
+    },
+    async preflight(command) {
+      if (command.type !== "thread.delete") return null;
+      const payload = command.payload as CommandPayload<"thread.delete">;
+      const thread = store.read.thread(payload.threadId);
+      if (!payload.removeWorktree || payload.force || !thread?.worktree?.path) return null;
+      // Removing a worktree with changes needs an explicit force; the rejection lists them (S34).
+      const status = await gitService.status(thread.id).catch(() => null);
+      if (!status?.repo || status.staged + status.unstaged + status.untracked === 0) return null;
+      const changed = await git(["status", "--porcelain", "-z"], {
+        cwd: thread.worktree.path,
+        readOnly: true,
+      }).catch(() => null);
+      const files = (changed?.stdout ?? "")
+        .split("\0")
+        .filter(Boolean)
+        .map((line) => line.slice(3));
+      return new ServiceError(
+        "dirty_worktree",
+        "The worktree has uncommitted changes. Remove it anyway?",
+        { files },
+      );
+    },
+  };
+}

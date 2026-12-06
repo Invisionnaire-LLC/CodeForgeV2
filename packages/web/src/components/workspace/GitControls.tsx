@@ -1,0 +1,272 @@
+import { ServiceCallError } from "@codeforge/client-runtime";
+import type {
+  GitHooks,
+  GitStatus,
+  PullRequestStatus,
+  SuggestedCommitMessage,
+} from "@codeforge/contracts";
+import { type FormEvent, useState } from "react";
+import { useStore } from "zustand";
+import { useClient } from "../../client.tsx";
+import { errorText, t } from "../../i18n/t.ts";
+import { Dialog } from "../Dialog.tsx";
+import type { WorkspaceUi } from "./context.tsx";
+import { useCall } from "./useCall.ts";
+
+/** Repository hooks and their approval by exact content (S39). */
+export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
+  const client = useClient();
+  const [version, setVersion] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const { data } = useCall<GitHooks>(
+    "git.hooks",
+    { threadId: props.ui.threadId },
+    `hooks:${version}`,
+  );
+  const approve = async () => {
+    if (!data) return;
+    try {
+      await client.call("git.approveHooks", { threadId: props.ui.threadId, digest: data.digest });
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setError(errorText(e instanceof ServiceCallError ? e.code : "internal"));
+    }
+  };
+  return (
+    <Dialog title={t("hooks.title")} onClose={props.onClose} wide>
+      <p className="small">{t("hooks.body")}</p>
+      {data?.hooks.length === 0 && <p className="muted small">{t("hooks.none")}</p>}
+      {data?.hooks.map((hook) => (
+        <details key={hook.name} className="hook" open>
+          <summary>
+            <code>{hook.name}</code>
+          </summary>
+          <pre className="tool-output">{hook.content}</pre>
+        </details>
+      ))}
+      {data?.approved && data.hooks.length > 0 && <p className="small">{t("hooks.approved")}</p>}
+      {error && <p className="field-error small">{error}</p>}
+      <div className="form-actions">
+        <button type="button" className="button button-quiet" onClick={props.onClose}>
+          {t("hooks.close")}
+        </button>
+        {data && !data.approved && data.hooks.length > 0 && (
+          <button type="button" className="button button-primary" onClick={() => void approve()}>
+            {t("hooks.approve")}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function TextPrompt(props: {
+  title: string;
+  label: string;
+  submit: string;
+  onSubmit(text: string): Promise<string | null>;
+  onClose(): void;
+  /** Fills the box with a suggestion (a commit message, 05 rule 20). */
+  suggest?: () => Promise<{ text: string; note: string } | { error: string }>;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const suggest = async () => {
+    if (!props.suggest) return;
+    setSuggesting(true);
+    setError(null);
+    const result = await props.suggest();
+    setSuggesting(false);
+    if ("error" in result) setError(result.error);
+    else {
+      setText(result.text);
+      setNote(result.note);
+    }
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    const problem = await props.onSubmit(text.trim());
+    setBusy(false);
+    if (problem) setError(problem);
+    else props.onClose();
+  };
+  return (
+    <Dialog title={props.title} onClose={props.onClose}>
+      <form onSubmit={(e) => void submit(e)}>
+        <label className="field-label">
+          {props.label}
+          <textarea
+            className="input"
+            rows={props.suggest ? 6 : 3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        {note && <p className="muted small">{note}</p>}
+        {error && <p className="field-error small">{error}</p>}
+        <div className="form-actions">
+          {props.suggest && (
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={suggesting || busy}
+              onClick={() => void suggest()}
+            >
+              {suggesting ? t("git.suggesting") : t("git.suggest")}
+            </button>
+          )}
+          <button type="button" className="button button-quiet" onClick={props.onClose}>
+            {t("rollback.cancel")}
+          </button>
+          <button type="submit" className="button button-primary" disabled={busy}>
+            {busy ? t("git.working") : props.submit}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Branch, change counts and git actions in the thread header (S35). */
+export function GitControls(props: { ui: WorkspaceUi }) {
+  const client = useClient();
+  const { ui } = props;
+  const workspaceVersion = useStore(ui.store, (s) => s.workspaceVersion);
+  const status = useCall<GitStatus>(
+    "git.status",
+    { threadId: ui.threadId },
+    `${workspaceVersion}:${ui.gitVersion}`,
+  ).data;
+  const pr = useCall<PullRequestStatus>(
+    "git.pullRequestStatus",
+    { threadId: ui.threadId },
+    status?.remote ? `pr:${ui.gitVersion}` : null,
+  ).data;
+  const [dialog, setDialog] = useState<"commit" | "pr" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (!status) return null;
+  if (!status.repo) return <span className="muted small">{t("git.notRepo")}</span>;
+  const changed = status.staged + status.unstaged + status.untracked;
+  const run = async (method: string, params: object) => {
+    try {
+      await client.call(method, { threadId: ui.threadId, ...params });
+      return null;
+    } catch (e) {
+      return e instanceof ServiceCallError ? `${errorText(e.code)} ${e.message}` : String(e);
+    } finally {
+      ui.bumpGit();
+    }
+  };
+  const push = async () => {
+    setBusy(true);
+    setMessage(await run("git.push", {}));
+    setBusy(false);
+  };
+
+  return (
+    <div className="git-controls">
+      <span className="chip" title={status.upstream ?? undefined}>
+        {status.branch ? t("git.branch", { branch: status.branch }) : t("git.detached")}
+      </span>
+      {changed > 0 && (
+        <span className="chip chip-warning">{t("git.changes", { count: changed })}</span>
+      )}
+      {status.ahead > 0 && <span className="chip">{t("git.ahead", { count: status.ahead })}</span>}
+      {status.behind > 0 && (
+        <span className="chip">{t("git.behind", { count: status.behind })}</span>
+      )}
+      {pr?.pr && (
+        <a
+          className="chip chip-link"
+          href={pr.pr.url}
+          target="_blank"
+          rel="noreferrer"
+          title={t("git.prChecks", pr.pr.checks)}
+        >
+          {t("git.prOpen", { number: pr.pr.number })}
+          {pr.pr.checks.failed > 0 ? " ✕" : pr.pr.checks.pending > 0 ? " …" : " ✓"}
+        </a>
+      )}
+      <button
+        type="button"
+        className="button button-small"
+        disabled={changed === 0 || busy}
+        onClick={() => setDialog("commit")}
+      >
+        {t("git.commit")}
+      </button>
+      {status.remote && (
+        <button
+          type="button"
+          className="button button-small"
+          disabled={busy}
+          onClick={() => void push()}
+        >
+          {busy ? t("git.working") : t("git.push")}
+        </button>
+      )}
+      {status.remote && !pr?.pr && (
+        <button
+          type="button"
+          className="button button-small"
+          disabled={busy || pr?.host === "gh_missing"}
+          title={
+            pr?.host === "gh_missing"
+              ? t("git.ghMissing")
+              : pr?.host === "auth_required"
+                ? t("git.ghSignIn")
+                : undefined
+          }
+          onClick={() => setDialog("pr")}
+        >
+          {t("git.pr")}
+        </button>
+      )}
+      {message && (
+        <span className="field-error small" role="alert">
+          {message}
+        </span>
+      )}
+      {dialog === "commit" && (
+        <TextPrompt
+          title={t("git.commitTitle")}
+          label={t("git.commitMessage")}
+          submit={t("git.commitSubmit")}
+          onSubmit={(text) => run("git.commit", text ? { message: text } : {})}
+          onClose={() => setDialog(null)}
+          suggest={async () => {
+            try {
+              const r = (await client.call("git.suggestCommitMessage", {
+                threadId: ui.threadId,
+              })) as SuggestedCommitMessage;
+              return {
+                text: r.message,
+                note: r.generated ? t("git.suggestedByAgent") : t("git.suggestedFromFiles"),
+              };
+            } catch (e) {
+              return {
+                error:
+                  e instanceof ServiceCallError ? `${errorText(e.code)} ${e.message}` : String(e),
+              };
+            }
+          }}
+        />
+      )}
+      {dialog === "pr" && (
+        <TextPrompt
+          title={t("git.pr")}
+          label={t("git.prTitle")}
+          submit={t("git.pr")}
+          onSubmit={(text) => run("git.createPullRequest", text ? { title: text } : {})}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}

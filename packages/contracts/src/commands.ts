@@ -1,0 +1,256 @@
+import { z } from "zod";
+import type { Scope } from "./domain.ts";
+import { RuntimeMode } from "./domain.ts";
+import { AccentColor, AskAnswer, ModelSelection } from "./entities.ts";
+import {
+  AskId,
+  AttachmentId,
+  CheckpointId,
+  InstanceId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "./ids.ts";
+
+function command<const T extends string, P extends z.ZodType>(type: T, payload: P) {
+  return z.object({ type: z.literal(type), payload });
+}
+
+const Title = z.string().trim().min(1).max(200);
+
+export const ProjectCreate = command(
+  "project.create",
+  z.object({ rootPath: z.string().min(1).max(4096), name: Title.optional() }),
+);
+export const ProjectRemove = command("project.remove", z.object({ projectId: ProjectId }));
+/** The project's folder moved: point the project at its new place (S03 "fix path"). */
+export const ProjectRelocate = command(
+  "project.relocate",
+  z.object({ projectId: ProjectId, rootPath: z.string().trim().min(1).max(4096) }),
+);
+/** Git's ref-name rules that matter as the user types; git checks the rest when it creates it. */
+function isBranchName(name: string): boolean {
+  if (name.startsWith("-") || name.endsWith(".") || name.endsWith("/") || name.endsWith(".lock")) {
+    return false;
+  }
+  if (name.includes("..") || name.includes("//") || name.includes("@{")) return false;
+  for (const ch of name) {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f || " ~^:?*[\\".includes(ch)) return false;
+  }
+  return true;
+}
+
+export const BranchName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine(isBranchName, "not a valid branch name");
+
+export const ThreadBinding = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("project-root") }),
+  z.object({
+    kind: z.literal("new-worktree"),
+    branchName: BranchName,
+    /** What the branch starts from; the project's current HEAD when absent. */
+    baseRef: z.string().trim().min(1).max(200).optional(),
+  }),
+]);
+export type ThreadBinding = z.infer<typeof ThreadBinding>;
+
+export const ThreadCreate = command(
+  "thread.create",
+  z.object({
+    projectId: ProjectId,
+    instanceId: InstanceId.optional(),
+    title: Title.optional(),
+    binding: ThreadBinding.optional(),
+  }),
+);
+export const ThreadSetModel = command(
+  "thread.setModel",
+  z.object({ threadId: ThreadId, modelSelection: ModelSelection }),
+);
+export const ThreadSetRuntimeMode = command(
+  "thread.setRuntimeMode",
+  z.object({ threadId: ThreadId, runtimeMode: RuntimeMode }),
+);
+export const ThreadSetInstance = command(
+  "thread.setInstance",
+  z.object({ threadId: ThreadId, instanceId: InstanceId }),
+);
+
+const InstanceLabel = z.string().trim().min(1).max(80);
+/** An absolute folder; empty clears the setting (the provider's default home). */
+const HomeDir = z.string().trim().max(4096);
+/** A CLI path; empty clears the setting (the CLI found on the PATH). */
+const BinaryPath = z.string().trim().max(4096);
+/** Variable names, or prefixes ending in `*`; null clears the list (05 rule 5). */
+const EnvAllowlist = z
+  .array(
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*\*?$/),
+  )
+  .max(200)
+  .nullable();
+const InstanceOptions = {
+  binaryPath: BinaryPath.optional(),
+  envAllowlist: EnvAllowlist.optional(),
+  accentColor: AccentColor.nullable().optional(),
+};
+export const InstanceAdd = command(
+  "instance.add",
+  z.object({
+    kind: z.string().min(1).max(40),
+    label: InstanceLabel,
+    homeDir: HomeDir.optional(),
+    ...InstanceOptions,
+  }),
+);
+export const InstanceUpdate = command(
+  "instance.update",
+  z.object({
+    instanceId: InstanceId,
+    label: InstanceLabel.optional(),
+    homeDir: HomeDir.optional(),
+    ...InstanceOptions,
+  }),
+);
+/** The account new threads in this project use; null clears it (05). */
+export const ProjectSetDefaultInstance = command(
+  "project.setDefaultInstance",
+  z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
+);
+export const InstanceSetEnabled = command(
+  "instance.setEnabled",
+  z.object({ instanceId: InstanceId, enabled: z.boolean() }),
+);
+export const InstanceRemove = command("instance.remove", z.object({ instanceId: InstanceId }));
+
+export const ThreadDelete = command(
+  "thread.delete",
+  z.object({
+    threadId: ThreadId,
+    removeWorktree: z.boolean().default(false),
+    /** Remove the worktree even with uncommitted changes (the confirmation lists them). */
+    force: z.boolean().default(false),
+  }),
+);
+export const ThreadRename = command(
+  "thread.rename",
+  z.object({ threadId: ThreadId, title: Title }),
+);
+export const RunSend = command(
+  "run.send",
+  z.object({
+    threadId: ThreadId,
+    text: z.string().trim().min(1).max(100_000),
+    attachmentIds: z.array(AttachmentId).default([]),
+  }),
+);
+
+export const RunInterrupt = command(
+  "run.interrupt",
+  z.object({ threadId: ThreadId, runId: RunId, force: z.boolean().default(false) }),
+);
+export const RunCancelQueued = command("run.cancelQueued", z.object({ runId: RunId }));
+export const RunResumeQueue = command("run.resumeQueue", z.object({ threadId: ThreadId }));
+export const RunSteer = command(
+  "run.steer",
+  z.object({ threadId: ThreadId, runId: RunId, text: z.string().trim().min(1).max(100_000) }),
+);
+export const RunRetry = command("run.retry", z.object({ runId: RunId }));
+/** Retry a usage-limited run by itself once the limit resets, or stop waiting (05 rule 17). */
+export const RunRetryAtReset = command("run.retryAtReset", z.object({ runId: RunId }));
+export const RunCancelRetryAtReset = command("run.cancelRetryAtReset", z.object({ runId: RunId }));
+export const AskRespond = command("ask.respond", z.object({ askId: AskId, answer: AskAnswer }));
+export const CheckpointRollback = command(
+  "checkpoint.rollback",
+  z.object({
+    threadId: ThreadId,
+    targetRunId: RunId,
+    /** Back to the state before that run, or the state at its end. */
+    position: z.enum(["before", "after"]),
+    /** The user confirmed discarding edits made after the latest checkpoint. */
+    discardLocalChanges: z.boolean().default(false),
+  }),
+);
+export const CheckpointRestoreFiles = command(
+  "checkpoint.restoreFiles",
+  z.object({
+    threadId: ThreadId,
+    checkpointId: CheckpointId,
+    discardLocalChanges: z.boolean().default(false),
+  }),
+);
+
+/** Domain commands a client may send (the subset implemented so far of the catalog in 14). */
+export const ClientCommand = z.discriminatedUnion("type", [
+  ProjectCreate,
+  ProjectRemove,
+  ProjectRelocate,
+  ThreadCreate,
+  ThreadRename,
+  ThreadDelete,
+  ThreadSetModel,
+  ThreadSetRuntimeMode,
+  ThreadSetInstance,
+  InstanceAdd,
+  InstanceUpdate,
+  ProjectSetDefaultInstance,
+  InstanceSetEnabled,
+  InstanceRemove,
+  RunSend,
+  RunInterrupt,
+  RunCancelQueued,
+  RunResumeQueue,
+  RunSteer,
+  RunRetry,
+  RunRetryAtReset,
+  RunCancelRetryAtReset,
+  AskRespond,
+  CheckpointRollback,
+  CheckpointRestoreFiles,
+]);
+export type ClientCommand = z.infer<typeof ClientCommand>;
+export type ClientCommandType = ClientCommand["type"];
+export type CommandPayload<T extends ClientCommandType> = Extract<
+  ClientCommand,
+  { type: T }
+>["payload"];
+/** Payload as the caller writes it, before defaults are applied. */
+export type CommandInput<T extends ClientCommandType> = Extract<
+  z.input<typeof ClientCommand>,
+  { type: T }
+>["payload"];
+
+export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
+  "project.create": "admin",
+  "project.remove": "admin",
+  "project.relocate": "admin",
+  "thread.create": "run",
+  "thread.rename": "run",
+  "thread.delete": "admin",
+  "thread.setModel": "run",
+  "thread.setRuntimeMode": "run",
+  "thread.setInstance": "run",
+  "instance.add": "admin",
+  "project.setDefaultInstance": "admin",
+  "instance.update": "admin",
+  "instance.setEnabled": "admin",
+  "instance.remove": "admin",
+  "run.send": "run",
+  "run.interrupt": "run",
+  "run.cancelQueued": "run",
+  "run.resumeQueue": "run",
+  "run.steer": "run",
+  "run.retry": "run",
+  "run.retryAtReset": "run",
+  "run.cancelRetryAtReset": "run",
+  "ask.respond": "run",
+  "checkpoint.rollback": "files-write",
+  "checkpoint.restoreFiles": "files-write",
+};

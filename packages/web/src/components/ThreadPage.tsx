@@ -1,0 +1,848 @@
+import type { ThreadState } from "@codeforge/client-runtime";
+import type {
+  AskView,
+  AttachmentRef,
+  DiffTarget,
+  ItemView,
+  MessageView,
+  RunView,
+  ThreadView as Thread,
+  ThreadId,
+} from "@codeforge/contracts";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import {
+  createContext,
+  type FormEvent,
+  type KeyboardEvent,
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useStore } from "zustand";
+import type { StoreApi } from "zustand/vanilla";
+import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
+import { errorText, t } from "../i18n/t.ts";
+import { AskCard } from "./AskCard.tsx";
+import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
+import { ItemBlock } from "./Items.tsx";
+import { StatusDot } from "./StatusDot.tsx";
+import { ContextMeter, ThreadSettingsBar } from "./ThreadSettings.tsx";
+import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
+import {
+  type PanelTab,
+  useWorkspaceUi,
+  WorkspaceContext,
+  type WorkspaceUi,
+} from "./workspace/context.tsx";
+import { DiffView } from "./workspace/DiffView.tsx";
+import { FileBrowser } from "./workspace/FileBrowser.tsx";
+import { GitControls, HooksDialog } from "./workspace/GitControls.tsx";
+import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
+
+/** xterm is large: loaded the first time a terminal opens. */
+const TerminalDrawer = lazy(() =>
+  import("./workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalDrawer })),
+);
+
+type Store = StoreApi<ThreadState>;
+
+/** Lets timeline controls put text back into the composer (cancelled or unstarted messages). */
+const DraftContext = createContext<(text: string) => void>(() => {});
+
+const ACTIVE = new Set(["starting", "running", "waiting"]);
+
+/** Changes and rollback for a finished run, from its checkpoint (S30, S31). */
+function RunWorkspace(props: { run: RunView }) {
+  const ui = useWorkspaceUi();
+  const canRestore = useCan("files-write");
+  const { run } = props;
+  if (!ui || run.rolledBackAt !== null) return null;
+  if (run.checkpointState === "pending") {
+    return <span className="muted small">{t("run.checkpointPending")}</span>;
+  }
+  if (run.checkpointState === "failed") {
+    return <span className="chip chip-warning">{t("run.checkpointFailed")}</span>;
+  }
+  if (run.checkpointState !== "captured") return null;
+  return (
+    <span className="run-workspace">
+      <button
+        type="button"
+        className="link-button small"
+        onClick={() => ui.showDiff({ kind: "run", runId: run.id })}
+      >
+        {t("run.changes")}
+      </button>
+      {canRestore && (
+        <button type="button" className="link-button small" onClick={() => ui.openRollback(run)}>
+          {t("run.rollback")}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function RunFooter(props: { run: RunView; latest: boolean; userText: string | null }) {
+  const { run } = props;
+  const client = useClient();
+  const setDraft = useContext(DraftContext);
+  if (run.rolledBackAt !== null) {
+    return (
+      <div className="run-footer" role="status">
+        <span className="chip">{t("run.rolledBack")}</span>
+      </div>
+    );
+  }
+  if (run.status === "completed") {
+    return run.checkpointState === "none" ? null : (
+      <div className="run-footer run-footer-quiet">
+        <RunWorkspace run={run} />
+      </div>
+    );
+  }
+  if (run.status === "failed" || run.status === "interrupted") {
+    const notStarted = run.status === "interrupted" && run.startedAt === null;
+    const resetAt = run.failure?.code === "usage_limit" ? (run.failure.resetAt ?? null) : null;
+    return (
+      <div className={`run-footer run-${run.status}`} role="status">
+        <span className="chip chip-danger">{t(`run.${run.status}`)}</span>
+        {run.failure?.code === "workspace_missing" && <FixPathButton threadId={run.threadId} />}
+        {notStarted ? (
+          <span>{t("run.notStarted")}</span>
+        ) : resetAt !== null ? (
+          <span>{t("run.limitResets", { time: formatReset(resetAt) })}</span>
+        ) : (
+          run.failure && <span>{errorText(run.failure.code)}</span>
+        )}
+        {notStarted && props.userText !== null && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => setDraft(props.userText ?? "")}
+          >
+            {t("run.editResend")}
+          </button>
+        )}
+        {props.latest && !notStarted && <RetryControls run={run} resetAt={resetAt} />}
+        <RunWorkspace run={run} />
+      </div>
+    );
+  }
+  if (run.status === "queued") {
+    return (
+      <div className="run-footer" role="status">
+        <span className="chip">{run.recoveries > 0 ? t("run.recovering") : t("run.queued")}</span>
+        {run.attempt === 0 && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => void client.command("run.cancelQueued", { runId: run.id })}
+          >
+            {t("run.cancel")}
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="run-footer" role="status" aria-live="polite">
+      <span className="chip">
+        {run.stopRequestedAt !== null ? t("run.stopRequested") : t(`run.${run.status}`)}
+      </span>
+    </div>
+  );
+}
+
+/** The project folder moved: point the project at its new place, then retry (S03). */
+function FixPathButton(props: { threadId: Thread["id"] }) {
+  const client = useClient();
+  const admin = useCan("admin");
+  const project = useShell((s) => {
+    const thread = s.threads[props.threadId];
+    return thread ? s.projects[thread.projectId] : undefined;
+  });
+  const [error, setError] = useState<string | null>(null);
+  if (!admin || !project) return null;
+  const fix = async () => {
+    const next = window.prompt(
+      t("project.fixPathPrompt", { path: project.rootPath }),
+      project.rootPath,
+    );
+    if (!next?.trim()) return;
+    const result = await client.command("project.relocate", {
+      projectId: project.id,
+      rootPath: next.trim(),
+    });
+    setError(result.status === "rejected" ? errorText(result.error.code) : null);
+  };
+  return (
+    <>
+      <button type="button" className="link-button" onClick={() => void fix()}>
+        {t("project.fixPath")}
+      </button>
+      {error && <span className="field-error small">{error}</span>}
+    </>
+  );
+}
+
+/**
+ * Retry, held back until a usage limit resets (S17); or wait for the reset and retry by itself,
+ * which the user can call off (05 rule 17).
+ */
+function RetryControls(props: { run: RunView; resetAt: number | null }) {
+  const client = useClient();
+  const { run, resetAt } = props;
+  const reset = usePassed(resetAt);
+  if (run.retryAt !== null && !reset) {
+    return (
+      <>
+        <span className="chip">{t("run.retryScheduled", { time: formatReset(run.retryAt) })}</span>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => void client.command("run.cancelRetryAtReset", { runId: run.id })}
+        >
+          {t("run.stopWaiting")}
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="link-button"
+        disabled={!reset}
+        title={reset ? undefined : t("run.retryAfterReset")}
+        onClick={() => void client.command("run.retry", { runId: run.id })}
+      >
+        {t("run.retry")}
+      </button>
+      {!reset && (
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => void client.command("run.retryAtReset", { runId: run.id })}
+        >
+          {t("run.retryAtReset")}
+        </button>
+      )}
+    </>
+  );
+}
+
+function SteerBubble(props: { message: MessageView }) {
+  const state = props.message.steer;
+  return (
+    <div className="steer">
+      <div className="bubble bubble-user bubble-steer">{props.message.text}</div>
+      {state && <p className={`steer-state muted small steer-${state}`}>{t(`steer.${state}`)}</p>}
+    </div>
+  );
+}
+
+type Entry =
+  | { type: "item"; at: number; item: ItemView }
+  | { type: "ask"; at: number; ask: AskView }
+  | { type: "steer"; at: number; message: MessageView };
+
+const RunBlock = memo(function RunBlock(props: {
+  store: Store;
+  run: RunView;
+  userText: string | null;
+  userAttachments: readonly AttachmentRef[];
+  entries: Entry[];
+  latest: boolean;
+}) {
+  return (
+    <article className={`run${props.run.rolledBackAt !== null ? " run-rolled-back" : ""}`}>
+      {props.userText !== null && <div className="bubble bubble-user">{props.userText}</div>}
+      <MessageAttachments attachments={props.userAttachments} />
+      {props.entries.map((entry) =>
+        entry.type === "item" ? (
+          <ItemBlock key={entry.item.id} store={props.store} item={entry.item} />
+        ) : entry.type === "ask" ? (
+          <AskCard key={entry.ask.id} ask={entry.ask} />
+        ) : (
+          <SteerBubble key={entry.message.id} message={entry.message} />
+        ),
+      )}
+      <RunFooter run={props.run} latest={props.latest} userText={props.userText} />
+    </article>
+  );
+});
+
+/** Asks and steers sit after the last item that started before them. */
+function placeAfter(items: ItemView[], at: number): number {
+  const before = items.filter((i) => i.startedAt <= at);
+  return before.reduce((max, i) => Math.max(max, i.sequence), 0) + 0.5;
+}
+
+function Timeline(props: { store: Store; threadId: ThreadId }) {
+  const { store } = props;
+  const client = useClient();
+  const runs = useStore(store, (s) => s.runs);
+  const messages = useStore(store, (s) => s.messages);
+  const items = useStore(store, (s) => s.items);
+  const asks = useStore(store, (s) => s.asks);
+  const pendingSends = useStore(store, (s) => s.pendingSends);
+  const hasOlder = useStore(store, (s) => s.hasOlder);
+  const loadingOlder = useStore(store, (s) => s.loadingOlder);
+  const [showRolledBack, setShowRolledBack] = useState(false);
+
+  const blocks = useMemo(() => {
+    const itemsByRun = new Map<string, ItemView[]>();
+    for (const item of Object.values(items)) {
+      const list = itemsByRun.get(item.runId) ?? [];
+      list.push(item);
+      itemsByRun.set(item.runId, list);
+    }
+    const entriesFor = (run: RunView): Entry[] => {
+      const runItems = itemsByRun.get(run.id) ?? [];
+      // A subagent's own items show inside its card, not in the run's flow.
+      const entries: Entry[] = runItems
+        .filter((item) => item.parentItemId === null || item.parentItemId === undefined)
+        .map((item) => ({ type: "item", at: item.sequence, item }));
+      for (const ask of Object.values(asks)) {
+        if (ask.runId === run.id) {
+          entries.push({ type: "ask", at: placeAfter(runItems, ask.createdAt), ask });
+        }
+      }
+      for (const message of Object.values(messages)) {
+        if (message.runId === run.id && message.steer && message.steer !== "requeued") {
+          entries.push({ type: "steer", at: placeAfter(runItems, message.createdAt), message });
+        }
+      }
+      return entries.sort((a, b) => a.at - b.at);
+    };
+    const textByMessage = new Map(Object.values(messages).map((m) => [m.id, m.text]));
+    const filesByMessage = new Map(Object.values(messages).map((m) => [m.id, m.attachments]));
+    const ordered = Object.values(runs)
+      .filter((r) => showRolledBack || r.rolledBackAt === null)
+      .sort((a, b) => a.ordinal - b.ordinal);
+    const latestDone = [...ordered]
+      .reverse()
+      .find((r) => r.status !== "queued" && r.rolledBackAt === null);
+    return ordered.map((run) => ({
+      run,
+      userText: run.userMessageId ? (textByMessage.get(run.userMessageId) ?? null) : null,
+      userAttachments: run.userMessageId ? (filesByMessage.get(run.userMessageId) ?? []) : [],
+      entries: entriesFor(run),
+      latest: run.id === latestDone?.id,
+    }));
+  }, [runs, messages, items, asks, showRolledBack]);
+  const rolledBack = useMemo(
+    () => Object.values(runs).filter((r) => r.rolledBackAt !== null).length,
+    [runs],
+  );
+
+  // Keep the view pinned to the newest output while the user is at the bottom; scrolling up
+  // releases it so streaming never yanks the view.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) scroller.scrollTop = scroller.scrollHeight;
+      else setShowJump(true);
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    if (pinned.current) setShowJump(false);
+  };
+  const jump = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    pinned.current = true;
+    el.scrollTop = el.scrollHeight;
+    setShowJump(false);
+  };
+
+  return (
+    <div className="timeline" ref={scrollRef} onScroll={onScroll}>
+      <div className="timeline-content" ref={contentRef}>
+        {hasOlder && (
+          <p className="center">
+            <button
+              type="button"
+              className="button button-small"
+              disabled={loadingOlder}
+              onClick={() => {
+                pinned.current = false;
+                void client.loadOlder(props.threadId);
+              }}
+            >
+              {loadingOlder ? t("thread.loadingOlder") : t("thread.loadOlder")}
+            </button>
+          </p>
+        )}
+        {rolledBack > 0 && (
+          <p className="center">
+            <button
+              type="button"
+              className="link-button small"
+              onClick={() => setShowRolledBack(!showRolledBack)}
+            >
+              {showRolledBack
+                ? t("run.hideRolledBack")
+                : t("run.showRolledBack", { count: rolledBack })}
+            </button>
+          </p>
+        )}
+        {blocks.length === 0 && pendingSends.length === 0 && (
+          <p className="muted center timeline-empty">{t("thread.empty")}</p>
+        )}
+        {blocks.map((block) => (
+          <RunBlock key={block.run.id} store={store} {...block} />
+        ))}
+        {pendingSends.map((p) => (
+          <article className="run" key={p.commandId}>
+            <div className="bubble bubble-user bubble-pending">{p.text}</div>
+            <div className="run-footer" role="status">
+              {p.error ? (
+                <span className="field-error">
+                  {t("run.sendFailed", { reason: errorText(p.error.code) })}
+                </span>
+              ) : (
+                <span className="chip">{t("run.sending")}</span>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      {showJump && (
+        <button type="button" className="jump-pill" onClick={jump}>
+          ↓
+        </button>
+      )}
+    </div>
+  );
+}
+
+function QueueBar(props: { thread: Thread; waiting: number }) {
+  const client = useClient();
+  if (!props.thread.queuePaused || props.waiting === 0) return null;
+  return (
+    <div className="queue-bar" role="status">
+      <span>{t("queue.paused", { count: props.waiting })}</span>
+      <button
+        type="button"
+        className="button button-small"
+        onClick={() => void client.command("run.resumeQueue", { threadId: props.thread.id })}
+      >
+        {t("queue.resume")}
+      </button>
+    </div>
+  );
+}
+
+function Composer(props: {
+  threadId: ThreadId;
+  busy: boolean;
+  activeRun: RunView | null;
+  canSteer: boolean;
+  accepts: { images: boolean; files: boolean };
+  draft: string;
+  setDraft(text: string): void;
+}) {
+  const client = useClient();
+  const { activeRun, draft: text, setDraft: setText } = props;
+  const steerable = props.canSteer && activeRun !== null && activeRun.stopRequestedAt === null;
+  const files = useAttachmentDraft(props.accepts);
+  const picker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const canSend = (text.trim().length > 0 || files.readyIds.length > 0) && !files.uploading;
+
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (!canSend) return;
+    const message = text.trim() || t("attach.defaultText");
+    setText("");
+    const ids = files.readyIds;
+    files.clear();
+    void client.sendMessage(props.threadId, message, ids);
+  };
+
+  const steer = () => {
+    const message = text.trim();
+    if (!message || !activeRun) return;
+    setText("");
+    void client.command("run.steer", {
+      threadId: props.threadId,
+      runId: activeRun.id,
+      text: message,
+    });
+  };
+
+  const stop = () => {
+    if (!activeRun) return;
+    void client.command("run.interrupt", { threadId: props.threadId, runId: activeRun.id });
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if ((event.ctrlKey || event.metaKey) && steerable) steer();
+      else submit();
+    }
+    if (event.key === "Escape" && activeRun && !text) stop();
+  };
+
+  return (
+    <form
+      className={`composer${dragging ? " composer-drop" : ""}`}
+      onSubmit={submit}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        setDragging(false);
+        void files.add([...e.dataTransfer.files]);
+      }}
+    >
+      <AttachmentChips items={files.items} onRemove={files.remove} />
+      <textarea
+        onPaste={(e) => {
+          if (e.clipboardData.files.length > 0) {
+            e.preventDefault();
+            void files.add([...e.clipboardData.files]);
+          }
+        }}
+        className="composer-input"
+        aria-label={t("composer.label")}
+        placeholder={t("composer.placeholder")}
+        value={text}
+        rows={Math.min(8, Math.max(2, text.split("\n").length))}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <div className="composer-actions">
+        {(props.accepts.images || props.accepts.files) && (
+          <>
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files) void files.add([...e.target.files]);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="button button-quiet composer-attach"
+              aria-label={t("attach.add")}
+              title={t("attach.add")}
+              onClick={() => picker.current?.click()}
+            >
+              +
+            </button>
+          </>
+        )}
+        {activeRun && (
+          <button
+            type="button"
+            className="button button-danger"
+            onClick={stop}
+            disabled={activeRun.stopRequestedAt !== null}
+          >
+            {activeRun.stopRequestedAt !== null ? t("composer.stopping") : t("composer.stop")}
+          </button>
+        )}
+        {steerable && (
+          <button
+            type="button"
+            className="button"
+            disabled={!text.trim()}
+            onClick={steer}
+            title={t("composer.steerHint")}
+          >
+            {t("composer.steer")}
+          </button>
+        )}
+        <button type="submit" className="button button-primary" disabled={!canSend}>
+          {props.busy ? t("composer.queue") : t("composer.send")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ThreadView(props: { store: Store; threadId: ThreadId }) {
+  const status = useStore(props.store, (s) => s.status);
+  const thread = useStore(props.store, (s) => s.thread);
+  const projectName = useShell((s) => (thread ? s.projects[thread.projectId]?.name : undefined));
+  const instance = useShell((s) => s.instances.find((i) => i.id === thread?.instanceId));
+  const activeRun = useStore(
+    props.store,
+    (s) => Object.values(s.runs).find((r) => ACTIVE.has(r.status)) ?? null,
+  );
+  const waiting = useStore(
+    props.store,
+    (s) => Object.values(s.runs).filter((r) => r.status === "queued").length,
+  );
+  const returned = useStore(props.store, (s) => s.returnedText);
+  const [draft, setDraft] = useState("");
+  // Panels are remembered per thread, in this browser (10).
+  const panelKey = `codeforge.panels.${props.threadId}`;
+  const saved = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem(panelKey) ?? "{}") as {
+        panel?: PanelTab | null;
+        terminal?: boolean;
+      };
+    } catch {
+      return {};
+    }
+  }, [panelKey]);
+  const [panel, setPanel] = useState<PanelTab | null>(saved.panel ?? null);
+  const [diffTarget, setDiffTarget] = useState<DiffTarget>({ kind: "thread" });
+  const [terminalOpen, setTerminalOpen] = useState(saved.terminal ?? false);
+  useEffect(() => {
+    localStorage.setItem(panelKey, JSON.stringify({ panel, terminal: terminalOpen }));
+  }, [panelKey, panel, terminalOpen]);
+  const [rollbackRun, setRollbackRun] = useState<RunView | null>(null);
+  const [hooksOpen, setHooksOpen] = useState(false);
+  const [gitVersion, setGitVersion] = useState(0);
+  const canTerminal = useCan("terminal");
+  const toggleTerminal = useCallback(() => setTerminalOpen((open) => !open), []);
+  const ui: WorkspaceUi = useMemo(
+    () => ({
+      threadId: props.threadId,
+      store: props.store,
+      panel,
+      setPanel,
+      diffTarget,
+      showDiff(target) {
+        setDiffTarget(target);
+        setPanel("changes");
+      },
+      terminalOpen,
+      toggleTerminal,
+      openRollback: setRollbackRun,
+      openHooks: () => setHooksOpen(true),
+      gitVersion,
+      bumpGit: () => setGitVersion((v) => v + 1),
+      appendToDraft: (text) =>
+        setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text)),
+    }),
+    [props.threadId, props.store, panel, diffTarget, terminalOpen, toggleTerminal, gitVersion],
+  );
+
+  // Ctrl+` toggles the terminal drawer (14, default shortcuts).
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "`") {
+        event.preventDefault();
+        toggleTerminal();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleTerminal]);
+
+  // A cancelled queued message comes back to the composer (S11).
+  const seen = useRef(returned.length);
+  useEffect(() => {
+    if (returned.length > seen.current) {
+      const last = returned.at(-1);
+      if (last) setDraft((current) => (current ? `${current}\n${last.text}` : last.text));
+    }
+    seen.current = returned.length;
+  }, [returned]);
+
+  if (status === "missing") return <div className="empty-state muted">{t("thread.missing")}</div>;
+  if (!thread) return <div className="empty-state muted">{t("thread.loading")}</div>;
+  const worktreeReady = !thread.worktree || thread.worktree.state === "ready";
+  return (
+    <WorkspaceContext.Provider value={ui}>
+      <DraftContext.Provider value={setDraft}>
+        <div className="thread">
+          <header className="thread-header">
+            <StatusDot status={thread.status} />
+            <h1 className="thread-heading">{thread.title}</h1>
+            {projectName && <span className="muted small">{projectName}</span>}
+            {instance && <span className="chip provider-chip">{instance.label}</span>}
+            {thread.worktree?.state === "ready" && (
+              <span className="chip" title={thread.worktree.path}>
+                {t("git.worktree", { branch: thread.worktree.branch })}
+              </span>
+            )}
+            <span className="thread-header-spacer" />
+            <LimitMeters instance={instance} compact />
+            <ContextMeter thread={thread} />
+            {worktreeReady && <GitControls ui={ui} />}
+            <div className="panel-toggles">
+              {(["changes", "files"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`button button-small${panel === tab ? " button-active" : ""}`}
+                  aria-pressed={panel === tab}
+                  onClick={() => setPanel(panel === tab ? null : tab)}
+                >
+                  {t(`panel.${tab}`)}
+                </button>
+              ))}
+              {canTerminal && (
+                <button
+                  type="button"
+                  className={`button button-small${terminalOpen ? " button-active" : ""}`}
+                  aria-pressed={terminalOpen}
+                  title={t("panel.toggleTerminal")}
+                  onClick={toggleTerminal}
+                >
+                  {t("panel.terminal")}
+                </button>
+              )}
+              <ThreadMenu thread={thread} />
+            </div>
+          </header>
+          {thread.worktree?.state === "creating" && (
+            <div className="queue-bar" role="status">
+              {t("thread.worktreeCreating")}
+            </div>
+          )}
+          {thread.worktree?.state === "failed" && (
+            <div className="queue-bar queue-bar-error" role="alert">
+              {t("thread.worktreeFailed", { error: thread.worktree.error ?? "" })}
+            </div>
+          )}
+          <div className="thread-body">
+            <div className="thread-main">
+              <Timeline store={props.store} threadId={props.threadId} />
+              <QueueBar thread={thread} waiting={waiting} />
+              <ThreadSettingsBar thread={thread} busy={activeRun !== null || waiting > 0} />
+              <Composer
+                threadId={props.threadId}
+                busy={activeRun !== null || waiting > 0}
+                activeRun={activeRun}
+                canSteer={instance?.capabilities.steer === true}
+                accepts={instance?.capabilities.attachments ?? { images: false, files: false }}
+                draft={draft}
+                setDraft={setDraft}
+              />
+            </div>
+            {panel && worktreeReady && (
+              <aside className="side-panel" aria-label={t(`panel.${panel}`)}>
+                <div className="side-panel-tabs" role="tablist">
+                  {(["changes", "files"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={panel === tab}
+                      className={`side-panel-tab${panel === tab ? " side-panel-tab-active" : ""}`}
+                      onClick={() => setPanel(tab)}
+                    >
+                      {t(`panel.${tab}`)}
+                    </button>
+                  ))}
+                  <span className="terminal-tabs-spacer" />
+                  <button
+                    type="button"
+                    className="icon-button icon-button-small"
+                    aria-label={t("panel.close")}
+                    onClick={() => setPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="side-panel-body">
+                  {panel === "changes" ? <DiffView ui={ui} /> : <FileBrowser ui={ui} />}
+                </div>
+              </aside>
+            )}
+          </div>
+          {terminalOpen && worktreeReady && canTerminal && (
+            <Suspense fallback={<div className="terminal-drawer" />}>
+              <TerminalDrawer ui={ui} />
+            </Suspense>
+          )}
+        </div>
+        {rollbackRun && (
+          <RollbackDialog ui={ui} run={rollbackRun} onClose={() => setRollbackRun(null)} />
+        )}
+        {hooksOpen && <HooksDialog ui={ui} onClose={() => setHooksOpen(false)} />}
+      </DraftContext.Provider>
+    </WorkspaceContext.Provider>
+  );
+}
+
+/** Thread actions: delete, with worktree cleanup that refuses uncommitted changes unless forced. */
+function ThreadMenu(props: { thread: Thread }) {
+  const client = useClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const { thread } = props;
+  async function remove() {
+    setOpen(false);
+    if (!window.confirm(t("thread.deleteConfirm", { title: thread.title }))) return;
+    const path = thread.worktree?.path;
+    const removeWorktree = path ? window.confirm(t("thread.deleteWorktree", { path })) : false;
+    let result = await client.command("thread.delete", { threadId: thread.id, removeWorktree });
+    if (result.status === "rejected" && result.error.code === "dirty_worktree") {
+      const files = (result.error.details?.files as string[] | undefined) ?? [];
+      if (!window.confirm(t("thread.deleteDirty", { files: files.join("\n") }))) return;
+      result = await client.command("thread.delete", {
+        threadId: thread.id,
+        removeWorktree,
+        force: true,
+      });
+    }
+    if (result.status === "accepted") await navigate({ to: "/" });
+    else window.alert(errorText(result.error.code));
+  }
+  return (
+    <span className="thread-menu">
+      <button
+        type="button"
+        className="icon-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t("thread.menu")}
+        title={t("thread.menu")}
+        onClick={() => setOpen(!open)}
+      >
+        ⋯
+      </button>
+      {open && (
+        <div className="menu menu-right" role="menu">
+          <button type="button" role="menuitem" className="menu-item" onClick={() => void remove()}>
+            {t("thread.delete")}
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
+export function ThreadPage() {
+  const { threadId } = useParams({ from: "/thread/$threadId" });
+  const store = useThreadStore(threadId as ThreadId);
+  if (!store) return <div className="empty-state muted">{t("thread.loading")}</div>;
+  return <ThreadView key={threadId} store={store} threadId={threadId as ThreadId} />;
+}

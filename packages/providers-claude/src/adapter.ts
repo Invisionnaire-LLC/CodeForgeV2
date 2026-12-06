@@ -1,0 +1,410 @@
+import {
+  forkSession,
+  type Options,
+  query,
+  type SDKUserMessage,
+  type SpawnedProcess,
+  type SpawnOptions,
+} from "@anthropic-ai/claude-agent-sdk";
+import type { AskAnswer, RuntimeMode } from "@codeforge/contracts";
+import {
+  type AdapterEvent,
+  type Capabilities,
+  type ProviderAdapter,
+  type ProviderSession,
+  type TurnRef,
+  withFileList,
+} from "@codeforge/core";
+import type { Logger } from "@codeforge/shared";
+import {
+  createTranslator,
+  type PermissionRequest,
+  type PermissionResult,
+  permissionResult,
+} from "./translate.ts";
+
+/** One line of a recorded fixture: everything that crossed the adapter boundary, in order. */
+export type FixtureEntry =
+  | { t: "turn"; text: string }
+  | { t: "msg"; m: unknown }
+  | { t: "perm"; r: PermissionRequest }
+  | { t: "answer"; ref: string; a: AskAnswer }
+  | { t: "interrupt" }
+  | { t: "exit"; reason: string };
+
+/** Host abilities the server lends the adapter; the adapter never reaches the OS itself. */
+export interface ClaudeHost {
+  /** The user's installed `claude` executable. */
+  executablePath: string;
+  /** The child environment, already cleaned of other accounts' and CodeForge's own variables. */
+  env: Record<string, string | undefined>;
+  spawn(options: SpawnOptions): SpawnedProcess;
+  /** Kills a spawned process and every process it started. */
+  killTree(pid: number): Promise<void>;
+  logger: Logger;
+  /** An attached image's bytes as base64 (the adapter never reads files itself). */
+  readAttachment(path: string): Promise<string>;
+  /** Tests replace the SDK's transcript fork. */
+  forkSession?: typeof forkSession;
+  /**
+   * Whether the account still has a stored conversation. False only when it is certainly gone;
+   * a read error rejects, so the reference is kept for a later try (05 rule 15).
+   */
+  conversationExists?(nativeSessionId: string): Promise<boolean>;
+  /** Receives fixture entries when recording is on. */
+  record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
+}
+
+const capabilities: Capabilities = {
+  // Resume continues the CLI's own conversation by its session id.
+  resume: true,
+  // Mid-turn input works in the SDK, but read-confirmation is not verified live yet (05 rule 1).
+  steer: false,
+  // A rollback forks the CLI's transcript at the kept turn's last entry (forkSession).
+  rollback: "conversation",
+  runtimeModes: ["supervised", "auto-edit", "full-access"],
+  liveModelChange: true,
+  usage: true,
+  // Images go inline; other files by their path in the data directory.
+  attachments: { images: true, files: true },
+  // A fork keeps the whole transcript, compacted parts included, so it can start before one.
+  rollbackPastCompaction: true,
+};
+
+/** CodeForge modes map one-to-one onto modes the CLI enforces itself (05 rule 2). */
+const permissionModes: Record<RuntimeMode, NonNullable<Options["permissionMode"]>> = {
+  supervised: "default",
+  "auto-edit": "acceptEdits",
+  "full-access": "bypassPermissions",
+};
+
+function createChannel<T>() {
+  const items: T[] = [];
+  let wake: (() => void) | null = null;
+  let done = false;
+  return {
+    push(value: T) {
+      items.push(value);
+      wake?.();
+    },
+    end() {
+      done = true;
+      wake?.();
+    },
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        const next = items.shift();
+        if (next !== undefined) {
+          yield next;
+          continue;
+        }
+        if (done) return;
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        wake = null;
+      }
+    },
+  };
+}
+
+const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+const isEffort = (value: string): value is (typeof EFFORT_LEVELS)[number] =>
+  (EFFORT_LEVELS as readonly string[]).includes(value);
+
+let configLock: Promise<unknown> = Promise.resolve();
+
+/**
+ * The SDK's transcript helpers read the config folder from this process's environment, not from
+ * a session's: point it at the account's folder while one runs, one at a time (05 rule 5).
+ */
+function withConfigDir<T>(dir: string | undefined, fn: () => Promise<T>): Promise<T> {
+  const run = configLock.then(async () => {
+    const before = process.env.CLAUDE_CONFIG_DIR;
+    if (dir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = dir;
+    try {
+      return await fn();
+    } finally {
+      if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = before;
+    }
+  });
+  configLock = run.catch(() => {});
+  return run;
+}
+
+export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
+  return {
+    kind: "claude",
+    capabilities,
+    async rollbackConversation({ cwd, resumeRef, toTurnRef }) {
+      // A fork keeps the original transcript intact and is addressed by an absolute entry id, so
+      // a retried rollback never rewinds further (07).
+      // The ref names the transcript the entry lives in (forks renumber entries).
+      const slash = toTurnRef.indexOf("/");
+      const source = slash > 0 ? toTurnRef.slice(0, slash) : resumeRef;
+      const entry = slash > 0 ? toTurnRef.slice(slash + 1) : toTurnRef;
+      const options = { dir: cwd, upToMessageId: entry };
+      const fork = host.forkSession
+        ? await host.forkSession(source, options)
+        : await withConfigDir(host.env.CLAUDE_CONFIG_DIR, () => forkSession(source, options));
+      host.logger.info("conversation forked for rollback", { from: resumeRef, to: fork.sessionId });
+      return fork.sessionId;
+    },
+    /**
+     * A one-shot call (05 rule 20): no tools, hooks, plugins, tool servers or saved transcript,
+     * one turn, the account's own config folder. The small model keeps it quick and cheap.
+     */
+    async sideCall({ cwd, prompt, timeoutMs = 60_000 }) {
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), timeoutMs);
+      try {
+        const call = query({
+          prompt,
+          options: {
+            cwd,
+            pathToClaudeCodeExecutable: host.executablePath,
+            env: host.env,
+            spawnClaudeCodeProcess: (options) => host.spawn(options),
+            model: "haiku",
+            tools: [],
+            maxTurns: 1,
+            persistSession: false,
+            settingSources: [],
+            mcpServers: {},
+            strictMcpConfig: true,
+            plugins: [],
+            hooks: {},
+            permissionMode: "default",
+            abortController: abort,
+          },
+        });
+        for await (const message of call) {
+          if (message.type !== "result") continue;
+          if (message.subtype === "success" && !message.is_error) return message.result;
+          throw new Error(`The one-shot call failed (${message.subtype}).`);
+        }
+        throw new Error("The one-shot call ended without a result.");
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    async openSession({
+      sessionId,
+      cwd,
+      runtimeMode,
+      resumeRef,
+      modelSelection,
+    }): Promise<ProviderSession> {
+      // A conversation the account no longer has starts fresh; the core sends a summary (05 rule 15).
+      const resumeLost =
+        resumeRef !== undefined && host.conversationExists !== undefined
+          ? !(await host.conversationExists(resumeRef))
+          : false;
+      const resume = resumeLost ? undefined : resumeRef;
+      let currentModel = modelSelection?.model ?? null;
+      let currentEffort = modelSelection?.effort ?? null;
+      let currentMode = runtimeMode;
+      const translator = createTranslator({ cwd });
+      const listeners = new Set<(event: AdapterEvent) => void>();
+      const exitListeners = new Set<(reason: string) => void>();
+      const pending = new Map<
+        string,
+        { request: PermissionRequest; resolve(result: PermissionResult): void; ref: TurnRef | null }
+      >();
+      const input = createChannel<SDKUserMessage>();
+      const abort = new AbortController();
+      const stderrTail: string[] = [];
+      let childPid: number | null = null;
+      const record = (entry: FixtureEntry) => host.record?.({ sessionId, cwd }, entry);
+      const emit = (events: AdapterEvent[]) => {
+        for (const event of events) for (const listener of listeners) listener(event);
+      };
+
+      const withdrawPending = () => {
+        for (const [nativeRef, p] of pending) {
+          if (p.ref) emit([{ type: "ask-resolved", ...p.ref, nativeRef, resolution: "withdrawn" }]);
+          p.resolve({ behavior: "deny", message: "Cancelled." });
+        }
+        pending.clear();
+      };
+
+      const session = query({
+        prompt: input,
+        options: {
+          cwd,
+          pathToClaudeCodeExecutable: host.executablePath,
+          env: host.env,
+          spawnClaudeCodeProcess: (options) => {
+            const child = host.spawn(options);
+            childPid = (child as { pid?: number }).pid ?? null;
+            return child;
+          },
+          ...(resume ? { resume } : {}),
+          ...(currentModel ? { model: currentModel } : {}),
+          ...(currentEffort && isEffort(currentEffort) ? { effort: currentEffort } : {}),
+          abortController: abort,
+          includePartialMessages: true,
+          // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
+          settingSources: [],
+          permissionMode: permissionModes[runtimeMode],
+          allowDangerouslySkipPermissions: runtimeMode === "full-access",
+          stderr: (line) => {
+            stderrTail.push(line);
+            if (stderrTail.length > 20) stderrTail.shift();
+          },
+          canUseTool: (toolName, toolInput, opts) =>
+            new Promise((resolve) => {
+              const request: PermissionRequest = {
+                toolName,
+                input: toolInput,
+                toolUseID: opts.toolUseID,
+                requestId: opts.requestId,
+                title: opts.title,
+                displayName: opts.displayName,
+                description: opts.description,
+                suggestions: opts.suggestions as Record<string, unknown>[] | undefined,
+              };
+              record({ t: "perm", r: request });
+              const { nativeRef, events } = translator.permission(request);
+              pending.set(nativeRef, {
+                request,
+                resolve: resolve as (result: PermissionResult) => void,
+                ref: translator.activeTurn,
+              });
+              opts.signal.addEventListener("abort", () => {
+                const p = pending.get(nativeRef);
+                if (!p) return;
+                pending.delete(nativeRef);
+                if (p.ref) {
+                  emit([{ type: "ask-resolved", ...p.ref, nativeRef, resolution: "withdrawn" }]);
+                }
+                resolve({ behavior: "deny", message: "Cancelled." });
+              });
+              emit(events);
+            }),
+        },
+      });
+
+      // Pump the SDK's message stream into normalized events until the process ends.
+      void (async () => {
+        let reason = "ended";
+        try {
+          for await (const message of session) {
+            record({ t: "msg", m: message });
+            emit(translator.message(message));
+          }
+        } catch (error) {
+          reason = error instanceof Error ? error.message : String(error);
+          if (stderrTail.length > 0) reason += ` — ${stderrTail.slice(-3).join(" | ")}`;
+          host.logger.warn("claude session ended with an error", { sessionId, error: reason });
+        }
+        record({ t: "exit", reason });
+        withdrawPending();
+        emit(translator.exit(reason));
+        for (const listener of exitListeners) listener(reason);
+        exitListeners.clear();
+      })();
+
+      return {
+        sessionId,
+        resumeLost,
+        async startTurn({
+          runId,
+          attempt,
+          text,
+          attachments = [],
+          modelSelection: selection,
+          runtimeMode: mode,
+        }) {
+          // Model and mode changes apply from this turn on, without a new session (04).
+          const model = selection?.model ?? null;
+          if (selection && model !== currentModel) {
+            await session.setModel(model ?? undefined);
+            currentModel = model;
+          }
+          // Effort changes live too; null returns to the model's default (05 rule 7).
+          const effort = selection ? (selection.effort ?? null) : currentEffort;
+          if (effort !== currentEffort) {
+            try {
+              await session.applyFlagSettings({
+                effortLevel: effort && isEffort(effort) ? effort : null,
+              });
+              currentEffort = effort;
+            } catch (error) {
+              host.logger.warn("effort change refused", { effort, error });
+            }
+          }
+          if (mode && mode !== currentMode) {
+            await session.setPermissionMode(permissionModes[mode]);
+            currentMode = mode;
+          }
+          translator.beginTurn({ runId, attempt });
+          record({ t: "turn", text });
+          const images = attachments.filter((a) => a.kind === "image");
+          const body = withFileList(
+            text,
+            attachments.filter((a) => a.kind === "file"),
+          );
+          const content =
+            images.length === 0
+              ? body
+              : [
+                  { type: "text", text: body },
+                  ...(await Promise.all(
+                    images.map(async (img) => ({
+                      type: "image",
+                      source: {
+                        type: "base64",
+                        media_type: img.mime,
+                        data: await host.readAttachment(img.path),
+                      },
+                    })),
+                  )),
+                ];
+          input.push({
+            type: "user",
+            message: { role: "user", content },
+            parent_tool_use_id: null,
+          } as SDKUserMessage);
+        },
+        async interrupt() {
+          translator.markInterrupted();
+          record({ t: "interrupt" });
+          withdrawPending();
+          await session.interrupt();
+        },
+        async respond(nativeRef, answer) {
+          const p = pending.get(nativeRef);
+          if (!p) return;
+          pending.delete(nativeRef);
+          record({ t: "answer", ref: nativeRef, a: answer });
+          p.resolve(permissionResult(answer, p.request));
+        },
+        async steer() {
+          throw new Error("steering is not supported by this adapter");
+        },
+        async kill() {
+          withdrawPending();
+          input.end();
+          if (childPid !== null) await host.killTree(childPid);
+          abort.abort();
+        },
+        async close() {
+          withdrawPending();
+          input.end();
+          abort.abort();
+        },
+        onEvent(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        onExit(listener) {
+          exitListeners.add(listener);
+          return () => exitListeners.delete(listener);
+        },
+      };
+    },
+  };
+}

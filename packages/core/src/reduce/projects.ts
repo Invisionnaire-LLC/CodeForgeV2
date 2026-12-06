@@ -1,0 +1,22 @@
+import type { Reducer } from "./index.ts";
+
+export const projectReducers: {
+  "project.created": Reducer<"project.created">;
+  "project.removed": Reducer<"project.removed">;
+  "project.defaultInstanceChanged": Reducer<"project.defaultInstanceChanged">;
+  "project.relocated": Reducer<"project.relocated">;
+} = {
+  "project.relocated": ({ projectId, rootPath, handoffThreadIds }, { at, meta, write }) => {
+    write.updateProject(projectId, { rootPath, rootKey: meta.rootKey ?? rootPath, updatedAt: at });
+    for (const threadId of handoffThreadIds) write.updateThread(threadId, { handoffPending: true });
+  },
+  "project.defaultInstanceChanged": ({ projectId, instanceId }, { at, write }) => {
+    write.updateProject(projectId, { defaultInstanceId: instanceId, updatedAt: at });
+  },
+  "project.created": ({ project }, { meta, write }) => {
+    write.insertProject({ ...project, rootKey: meta.rootKey ?? project.rootPath, removedAt: null });
+  },
+  "project.removed": ({ projectId, removedAt }, { write }) => {
+    write.updateProject(projectId, { removedAt, updatedAt: removedAt });
+  },
+};
