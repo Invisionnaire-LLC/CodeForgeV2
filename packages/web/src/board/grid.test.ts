@@ -10,7 +10,8 @@ import {
   removeModule,
   resizeTile,
   setActive,
-  splitOut,
+  swapTarget,
+  swapTiles,
 } from "./grid.ts";
 import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
 
@@ -104,12 +105,16 @@ describe("board grid", () => {
     expect(both?.tiles).toHaveLength(DEFAULT_BOARD.tiles.length - 1);
   });
 
-  it("splits a tab out into a tile of its own", () => {
-    const freed = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
-    if (!freed) throw new Error("expected a board");
-    const split = splitOut(freed, moduleId(freed, "files"), { x: 0, y: 8 }, ids);
-    expect(tileOf(split, "files")?.modules.map((m) => m.kind)).toEqual(["files"]);
-    expect(tileOf(split, "changes")?.modules.map((m) => m.kind)).toEqual(["changes", "preview"]);
+  it("swaps two tiles when one is dropped on the other", () => {
+    const chat = tileOf(DEFAULT_BOARD, "chat");
+    const terminal = tileOf(DEFAULT_BOARD, "terminal");
+    const target = swapTarget(DEFAULT_BOARD, terminal?.id ?? "", { x: 1, y: 1, w: 12, h: 4 });
+    expect(target).toBeNull(); // covers the chat and the changes tile
+    const onChat = swapTarget(DEFAULT_BOARD, terminal?.id ?? "", { x: 0, y: 0, w: 4, h: 4 });
+    expect(onChat).toBe(chat?.id);
+    const swapped = swapTiles(DEFAULT_BOARD, terminal?.id ?? "", chat?.id ?? "");
+    expect(tileOf(swapped, "terminal")).toMatchObject({ x: 0, y: 0, w: 7, h: 8 });
+    expect(tileOf(swapped, "chat")).toMatchObject({ x: 0, y: 8, w: 12, h: 4 });
   });
 
   it("switches the tab a tile shows", () => {

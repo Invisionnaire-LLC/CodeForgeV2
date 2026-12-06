@@ -2245,6 +2245,10 @@ h2 {
   z-index: 1;
   background: color-mix(in srgb, var(--card) 35%, transparent);
 }
+/* The board holds the pointer while dragging, so its cursor is the one shown. */
+.board-dragging {
+  cursor: grabbing;
+}
 .board-handle {
   display: inline-flex;
   align-items: center;
@@ -2256,9 +2260,14 @@ h2 {
   padding: 0 4px;
   touch-action: none;
 }
-.board-arranging .board-tab {
+.board-arranging .board-tile {
   cursor: grab;
   touch-action: none;
+}
+/* While arranging, a press on a tab or title lands on the tile, which moves. */
+.board-arranging .board-tab,
+.board-arranging .board-tile-title {
+  pointer-events: none;
 }
 .board-tab-wrap {
   display: inline-flex;

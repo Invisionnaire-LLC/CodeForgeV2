@@ -1,5 +1,5 @@
 import type { Board as BoardData, BoardTile } from "@codeforge/contracts";
-import { BOARD_COLUMNS, BOARD_ROWS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
+import { BOARD_COLUMNS, BOARD_ROWS } from "@codeforge/contracts";
 import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
@@ -14,18 +14,18 @@ import {
   combine,
   fits,
   moveTile,
-  newId,
   readingOrder,
   removeModule,
   resizeTile,
   setActive,
-  splitOut,
+  swapTarget,
+  swapTiles,
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { cellAt } from "./pointer.ts";
 
-/** Below this width the tiles stack in one column and the board scrolls (decision 182). */
-const STACK_BELOW = 900;
+/** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
+const STACK_BELOW = 640;
 /** A stacked tile's height per grid row. */
 const STACKED_ROW_PX = 64;
 /** How far a pointer moves before a press on a tab or handle becomes a drag. */
@@ -40,8 +40,7 @@ interface Rect {
 
 type Drag =
   | { mode: "move"; tileId: string; offset: { x: number; y: number } }
-  | { mode: "resize"; tileId: string }
-  | { mode: "split"; moduleId: string; kind: string };
+  | { mode: "resize"; tileId: string };
 
 interface DragState {
   drag: Drag;
@@ -50,6 +49,8 @@ interface DragState {
   ghost: Rect | null;
   /** The tile whose header the pointer is over: dropping there makes tabs. */
   into: string | null;
+  /** The tile the drop lands on, which trades places with the dragged one (decision 188). */
+  swap: string | null;
 }
 
 function useNarrow(element: React.RefObject<HTMLElement | null>, onChange: (n: boolean) => void) {
@@ -86,8 +87,10 @@ function placeText(tile: BoardTile): string {
 
 /**
  * The project's module board (decision 182): tiles placed on a 12 × 12 grid that fills the thread
- * page, each showing one module or several as tabs. In arrange mode tiles move, resize, join as
- * tabs and split apart, by pointer or keyboard; outside it nothing on the board can be dragged.
+ * page, each showing one module or several as tabs. In arrange mode a press anywhere on a tile
+ * drags it (decision 187): it moves, or joins another tile as tabs; the corner resizes and ×
+ * removes a module. Nothing inside a module responds while arranging. Outside arrange mode
+ * nothing on the board can be dragged.
  */
 export function Board(props: {
   board: BoardData;
@@ -131,6 +134,7 @@ export function Board(props: {
       moved: false,
       ghost: null,
       into: null,
+      swap: null,
     });
   };
 
@@ -153,6 +157,7 @@ export function Board(props: {
     const d = drag.drag;
     let ghost: Rect | null = null;
     let into: string | null = null;
+    let swap: string | null = null;
     if (d.mode === "move") {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
@@ -163,7 +168,11 @@ export function Board(props: {
         w: tile.w,
         h: tile.h,
       };
-    } else if (d.mode === "resize") {
+      // Dropped on one other tile, the two trade places; the ghost shows where it would land.
+      swap = into || fits(board, ghost, tile.id) ? null : swapTarget(board, tile.id, ghost);
+      const other = board.tiles.find((x) => x.id === swap);
+      if (other) ghost = { x: other.x, y: other.y, w: other.w, h: other.h };
+    } else {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
       ghost = {
@@ -172,16 +181,8 @@ export function Board(props: {
         w: Math.max(1, at.x - tile.x + 1),
         h: Math.max(1, at.y - tile.y + 1),
       };
-    } else {
-      const spec = MODULE_SPECS[d.kind as ModuleKind];
-      if (!spec) return;
-      ghost = {
-        ...at,
-        w: Math.min(spec.size.w, BOARD_COLUMNS - at.x),
-        h: Math.min(spec.size.h, BOARD_ROWS - at.y),
-      };
     }
-    setDrag({ ...drag, moved: true, ghost, into });
+    setDrag({ ...drag, moved: true, ghost, into, swap });
   };
 
   const placed = (b: BoardData, tileId: string) => {
@@ -195,24 +196,15 @@ export function Board(props: {
       element.current.releasePointerCapture(e.pointerId);
     }
     setDrag(null);
-    const { ghost, into } = drag;
+    const { ghost, into, swap } = drag;
     const d = drag.drag;
-    // A press on a tab that never became a drag is a click: show that tab.
-    if (!drag.moved && d.mode === "split") {
-      const tile = board.tiles.find((x) => x.modules.some((m) => m.id === d.moduleId));
-      const index = tile?.modules.findIndex((m) => m.id === d.moduleId) ?? -1;
-      if (tile && index >= 0) change(setActive(board, tile.id, index));
-      return;
-    }
     if (!drag.moved || !ghost) return;
     if (d.mode === "move") {
       if (into) apply(combine(board, d.tileId, into), () => t("board.joined"));
+      else if (swap) apply(swapTiles(board, d.tileId, swap), (b) => placed(b, d.tileId));
       else apply(moveTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
-    } else if (d.mode === "resize") {
-      apply(resizeTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
     } else {
-      const tile = newId("t");
-      apply(splitOut(board, d.moduleId, ghost, { tile }), (b) => placed(b, tile));
+      apply(resizeTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
     }
   };
 
@@ -236,16 +228,13 @@ export function Board(props: {
   const ghost = drag?.moved ? drag.ghost : null;
   let ghostOk = false;
   if (ghost && drag) {
-    const d = drag.drag;
-    ghostOk =
-      drag.into !== null ||
-      (d.mode === "split" ? fits(board, ghost) : fits(board, ghost, d.tileId));
+    ghostOk = drag.into !== null || drag.swap !== null || fits(board, ghost, drag.drag.tileId);
   }
   const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
   return (
     <div
       ref={element}
-      className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}`}
+      className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}${drag?.moved ? " board-dragging" : ""}`}
       style={style}
       {...(arranging ? { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp } : {})}
     >
@@ -269,7 +258,6 @@ export function Board(props: {
             });
           }}
           onResizeStart={(e) => begin(e, { mode: "resize", tileId: tile.id })}
-          onSplitStart={(e, moduleId, kind) => begin(e, { mode: "split", moduleId, kind })}
           onKey={(e) => onKey(e, tile)}
         />
       ))}
@@ -301,7 +289,6 @@ function Tile(props: {
   onRemove(moduleId: string): void;
   onMoveStart(e: PointerEvent): void;
   onResizeStart(e: PointerEvent): void;
-  onSplitStart(e: PointerEvent, moduleId: string, kind: string): void;
   onKey(e: KeyboardEvent): void;
 }) {
   const { tile, arranging } = props;
@@ -321,7 +308,20 @@ function Tile(props: {
       className={classes.join(" ")}
       style={place}
       aria-label={name}
-      {...(arranging ? { tabIndex: 0, onKeyDown: props.onKey, title: t("board.keysHint") } : {})}
+      {...(arranging
+        ? {
+            tabIndex: 0,
+            onKeyDown: props.onKey,
+            title: t("board.keysHint"),
+            // A press anywhere on the tile moves it; only × and the resize corner keep their jobs.
+            onPointerDown: (e: PointerEvent) => {
+              if (e.target instanceof Element && e.target.closest(".board-remove, .board-resize")) {
+                return;
+              }
+              props.onMoveStart(e);
+            },
+          }
+        : {})}
     >
       {(!chat || arranging) && (
         <div className="board-tile-head" data-tile-head={tile.id}>
@@ -350,10 +350,8 @@ function Tile(props: {
                     role="tab"
                     aria-selected={module === active}
                     className={`board-tab${module === active ? " board-tab-active" : ""}`}
-                    onClick={() => props.onTab(index)}
-                    {...(arranging
-                      ? { onPointerDown: (e) => props.onSplitStart(e, module.id, module.kind) }
-                      : {})}
+                    // While arranging a tab is part of the tile being moved, not a button.
+                    {...(arranging ? { tabIndex: -1 } : { onClick: () => props.onTab(index) })}
                   >
                     <ModuleIcon kind={module.kind} size={13} />
                     {moduleTitle(module.kind)}

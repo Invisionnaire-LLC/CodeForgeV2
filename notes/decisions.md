@@ -1053,3 +1053,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      threads it holds and still shows the open thread, so the thread on screen never disappears
      from the list. Searching shows every match, folded or not. Previous/next thread keeps the
      full order, folded projects included.
+
+186. **The board stacks below 640 px, not 900.** Decision 182 stacked the tiles, and turned
+     arranging off, when the board itself was under 900 px wide. Beside the 280 px project
+     sidebar that hid the Arrange button in an ordinary 1100 px window. The cutoff is now 640 px
+     of board width: twelve columns are still over 50 px each there, enough for every module's
+     minimum size.
+
+187. **In arrange mode a tile is one thing to drag.** A press anywhere on a tile (its body, title
+     or tabs) and a drag moves it; dropped on another tile's header it joins it as tabs, as
+     before. Nothing inside a module responds while arranging: tabs do not switch, and the
+     module's own controls are covered. Only the arrange controls keep their jobs: × removes a
+     module and the corner resizes. Dragging a tab out into a tile of its own (decision 182) is
+     gone with this: remove the module and add it again instead. Outside arrange mode nothing
+     changes.
+
+188. **A tile dropped on another swaps places with it.** The default board fills every cell, so
+     a plain move had nowhere to go and every drag was refused. Now a tile dropped onto one other
+     tile trades places with it: each takes the other's spot and size, as long as both still meet
+     their modules' minimum sizes (`swapTiles`, `swapTarget` in `web/src/board/grid.ts`). The
+     ghost shows the spot it will take. Dropping on a tile's header still joins the two as tabs,
+     and a drop on empty cells still moves the tile there.

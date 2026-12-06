@@ -141,34 +141,26 @@ export function combine(board: Board, tileId: string, intoTileId: string): Board
 }
 
 /**
- * One tab becomes a tile of its own at `to`: its default size, shrunk toward its minimum until it
- * fits there.
+ * The one tile a drop at `rect` lands on, when the dragged tile can trade places with it; null
+ * when the drop covers no tile, several, or one the swap would leave too small (decision 188).
  */
-export function splitOut(
-  board: Board,
-  moduleId: string,
-  to: Cell,
-  ids: { tile: string },
-): Board | null {
-  const tile = tileWithModule(board, moduleId);
-  const module = tile?.modules.find((m) => m.id === moduleId);
-  if (!tile || !module || tile.modules.length < 2) return null;
-  const modules = tile.modules.filter((m) => m.id !== moduleId);
-  const rest = replaceTile(board, tile.id, {
-    ...tile,
-    modules,
-    active: Math.min(tile.active, modules.length - 1),
+export function swapTarget(board: Board, tileId: string, rect: Rect): string | null {
+  const others = board.tiles.filter((tile) => tile.id !== tileId && overlaps(tile, rect));
+  const other = others.length === 1 ? others[0] : undefined;
+  return other && swapTiles(board, tileId, other.id) ? other.id : null;
+}
+
+/** Two tiles trade places: each takes the other's spot and size. */
+export function swapTiles(board: Board, tileId: string, otherId: string): Board | null {
+  const tile = tileById(board, tileId);
+  const other = tileById(board, otherId);
+  if (!tile || !other || tile === other) return null;
+  const spot = (t: BoardTile) => ({ x: t.x, y: t.y, w: t.w, h: t.h });
+  const swapped = replaceTile(replaceTile(board, tile.id, { ...tile, ...spot(other) }), other.id, {
+    ...other,
+    ...spot(tile),
   });
-  const spec = MODULE_SPECS[module.kind as ModuleKind];
-  if (!spec) return null;
-  let best: BoardTile | null = null;
-  for (let w = spec.size.w; w >= spec.min.w; w--) {
-    for (let h = spec.size.h; h >= spec.min.h; h--) {
-      const candidate = { id: ids.tile, ...to, w, h, modules: [module], active: 0 };
-      if (fits(rest, candidate) && (!best || w * h > best.w * best.h)) best = candidate;
-    }
-  }
-  return best ? checked({ ...rest, tiles: [...rest.tiles, best] }) : null;
+  return checked(swapped);
 }
 
 export function setActive(board: Board, tileId: string, index: number): Board {
