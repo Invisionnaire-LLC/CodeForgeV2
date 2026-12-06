@@ -526,3 +526,57 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      S31 (Claude rollback), S35 (GitHub PR), S40 (two Claude sign-ins) and S50 (a real phone); a
      live check of Claude effort changes, subagent nesting and the tray (built and bundled, not
      launched here).
+
+## M7 — Polish and parity (2026-12-07)
+
+115. **Project actions (S38):** global and per-project actions are event-sourced and shared by
+     every client (`projectAction.*`, migration 12), global ones listed first. Running one types
+     its command into a terminal of the thread, in its worktree or project root, with
+     `CODEFORGE_PROJECT_ROOT` (and `CODEFORGE_WORKTREE_PATH`) set; it reuses the terminal it last
+     ran in while that shell lives. The server remembers that terminal, so any client can stop it
+     (Ctrl+C). Setup actions run when a worktree is ready and on-settle actions when a run ends,
+     the project's own over global ones; stop-on-settle actions are interrupted first. Reorder by
+     dragging or Alt+Up/Down, applied at once and reverted if refused. `codeforge.json` at the
+     root (`{"commands": [...]}` or `{"commands": {name: command}}`) shows read-only rows; Import
+     is a service call that creates the action, not a command, because it reads the file.
+     Deviation: a project action cannot override a global one by sharing its id (ids are
+     generated); remove or reorder instead.
+116. **Bug found in the browser:** the shell stream forwarded only project, thread and account
+     events, so new actions reached no client until a reload. Action and theme events are now
+     shell events; `e2e/projectActions.test.ts` checks a second client sees them in order.
+117. **Unread, pin, search:** a thread needs attention when a run settles or an ask opens (the
+     engine marks the status change), and is read once a client shows it in a focused window
+     (`thread.markRead`, idempotent, never backwards; migration 13). Pinned threads have their own
+     sidebar section; the sidebar search matches titles and project names. There is no archive
+     filter yet: archived threads are not in the shell snapshot.
+118. **Command palette and shortcuts (S71):** one registry of actions (`web/src/commands`)
+     drives the palette (Mod+K), the shortcuts and Settings › Keyboard shortcuts. A component
+     registers an action while its button would be enabled, so the palette offers exactly the same
+     actions. Defaults follow 14; overrides are per browser, with conflicts flagged. Plain-key
+     shortcuts never fire while typing. Some browser shortcuts (Ctrl+N, Ctrl+L) cannot be taken
+     over in a browser tab; they work in the desktop app.
+119. **Themes (S70):** built in: System, Light, Dark. Installed themes are event-sourced and
+     shared (migration 14); each browser picks its own. Import reads VS Code theme files (JSON
+     with comments) and CodeForge's own `{name, light, dark, customCss}` files: the mode comes
+     from the declared type or the background's luminance; the accent is the first focus, button,
+     link, badge or progress color with 3:1 contrast; text under 4.5:1 becomes black or white;
+     translucent colors are blended; missing tokens come from the built-in theme; light and dark
+     files of one theme pair up. Each import is previewed before installing; the palette's
+     theme picker previews as the selection moves. The terminal follows the theme.
+     Deviations: no install from GitHub and no Claude Code theme plugins (they need a sandboxed
+     JavaScript engine to run untrusted code, a new dependency); "Claude Code theme file" in S70
+     is read as CodeForge's own format; no background images, thumbnails or shader backgrounds.
+120. **Onboarding (S01):** `/onboarding`, shown on the home page while there are no projects: add
+     a project, set up a provider (status from passive checks only), start a thread.
+121. **i18n and accessibility:** messages support ICU-style plurals; `pnpm i18n` fails on keys the
+     server sends that the catalog lacks, on unused keys and on plurals without `other`. The
+     built-in palettes meet 4.5:1 for text and 3:1 for controls (four colors adjusted);
+     action rows reorder from the keyboard; split diffs mark added and removed lines with signs,
+     not color alone. A full screen-reader walk has not been done.
+122. **CI:** `pnpm budgets:web` (entry 225 KB gz, all JS 308 KB gz, CSS 6.5 KB gz against 280,
+     400 and 12 KB); `pnpm i18n`; a dependency audit; macOS (arm64 dmg) and Linux (AppImage,
+     tar.gz, plus a smoke run under xvfb) packaging jobs with provisional payload budgets. None of
+     the macOS or Linux jobs has run yet: this machine is Windows.
+123. **Security checklist:** `docs/security-checklist.md`; open items are update signature
+     verification and code signing (no update feed or certificates yet), and the dependency audit
+     has only CI evidence.

@@ -13,9 +13,11 @@ import type {
   ItemView,
   JobId,
   MessageView,
+  ProjectActionView,
   ProjectId,
   RunId,
   RunView,
+  ThemeView,
   ThreadId,
   ThreadSnapshot,
   ThreadView,
@@ -74,6 +76,8 @@ const toThread = (r: Row): ThreadView => ({
   context: r.context ? json(r.context) : null,
   handoffPending: num(r.handoff_pending ?? 0) === 1,
   titleSource: (r.title_source ?? "default") as ThreadView["titleSource"],
+  attentionAt: numOrNull(r.attention_at),
+  lastReadAt: numOrNull(r.last_read_at),
   lastActivityAt: num(r.last_activity_at),
   createdAt: num(r.created_at),
   updatedAt: num(r.updated_at),
@@ -96,6 +100,21 @@ const toRun = (r: Row): RunView => ({
   rolledBackAt: numOrNull(r.rolled_back_at),
   retryAt: numOrNull(r.retry_at),
   createdAt: num(r.created_at),
+});
+
+const toAction = (r: Row): ProjectActionView => ({
+  id: str(r.id) as ProjectActionView["id"],
+  projectId: (r.project_id ?? null) as ProjectActionView["projectId"],
+  label: str(r.label),
+  command: str(r.command),
+  icon: str(r.icon) as ProjectActionView["icon"],
+  sortOrder: num(r.sort_order),
+  runOnWorktreeCreate: num(r.run_on_worktree_create) === 1,
+  runOnSettle: num(r.run_on_settle) === 1,
+  stopOnSettle: num(r.stop_on_settle) === 1,
+  background: num(r.background) === 1,
+  previewUrl: (r.preview_url ?? null) as string | null,
+  openPreviewOnRun: num(r.open_preview_on_run) === 1,
 });
 
 const toInstance = (r: Row): InstanceView => ({
@@ -240,6 +259,8 @@ const threadColumns: ColumnMap = {
   context: ["context", asJson],
   handoffPending: ["handoff_pending", asBool],
   titleSource: ["title_source", plain],
+  attentionAt: ["attention_at", plain],
+  lastReadAt: ["last_read_at", plain],
   lastActivityAt: ["last_activity_at", plain],
   createdAt: ["created_at", plain],
   updatedAt: ["updated_at", plain],
@@ -260,6 +281,19 @@ const runColumns: ColumnMap = {
   rolledBackAt: ["rolled_back_at", plain],
   retryAt: ["retry_at", plain],
   createdAt: ["created_at", plain],
+};
+const actionColumns: ColumnMap = {
+  projectId: ["project_id", plain],
+  label: ["label", plain],
+  command: ["command", plain],
+  icon: ["icon", plain],
+  sortOrder: ["sort_order", plain],
+  runOnWorktreeCreate: ["run_on_worktree_create", asBool],
+  runOnSettle: ["run_on_settle", asBool],
+  stopOnSettle: ["stop_on_settle", asBool],
+  background: ["background", asBool],
+  previewUrl: ["preview_url", plain],
+  openPreviewOnRun: ["open_preview_on_run", asBool],
 };
 const instanceColumns: ColumnMap = {
   kind: ["kind", plain],
@@ -345,6 +379,8 @@ export interface Store extends EngineDb, JobStore {
     projects: ReturnType<typeof toProjectView>[];
     threads: ThreadView[];
     instances: InstanceView[];
+    actions: ProjectActionView[];
+    themes: ThemeView[];
   };
   /** Whether any account was ever recorded (first boot seeds the built-in ones). */
   hasInstanceEvents(): boolean;
@@ -619,6 +655,21 @@ export function createStore(
           }
         : null;
     },
+    themes: () =>
+      all(writer, "SELECT data FROM themes ORDER BY name").map((r) => json<ThemeView>(r.data)),
+    projectAction: (id) => {
+      const r = one(writer, "SELECT * FROM project_actions WHERE id = ?", id);
+      return r ? toAction(r) : null;
+    },
+    projectActions: (projectId) =>
+      (projectId === null
+        ? all(writer, "SELECT * FROM project_actions WHERE project_id IS NULL ORDER BY sort_order")
+        : all(
+            writer,
+            "SELECT * FROM project_actions WHERE project_id = ? ORDER BY sort_order",
+            projectId,
+          )
+      ).map(toAction),
     instance: (id) => {
       const r = one(writer, "SELECT * FROM provider_instances WHERE id = ?", id);
       return r ? toInstance(r) : null;
@@ -699,6 +750,22 @@ export function createStore(
       run("UPDATE attachments SET message_id = ? WHERE id = ?", messageId, id);
     },
     insertInstance: (i) => insert("provider_instances", instanceColumns, i),
+    putTheme: (theme) => {
+      run(
+        "INSERT INTO themes (id, name, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data",
+        theme.id,
+        theme.name,
+        JSON.stringify(theme),
+      );
+    },
+    deleteTheme: (id) => {
+      run("DELETE FROM themes WHERE id = ?", id);
+    },
+    insertProjectAction: (a) => insert("project_actions", actionColumns, a),
+    updateProjectAction: (id, patch) => update("project_actions", actionColumns, id, patch),
+    deleteProjectAction: (id) => {
+      run("DELETE FROM project_actions WHERE id = ?", id);
+    },
     updateInstance: (id, patch) => update("provider_instances", instanceColumns, id, patch),
     deleteInstance: (id) => {
       run("DELETE FROM provider_instances WHERE id = ?", id);
@@ -834,6 +901,14 @@ export function createStore(
         ).map(toThread),
         instances: all(reader, "SELECT * FROM provider_instances ORDER BY sort_order, rowid").map(
           toInstance,
+        ),
+        actions: all(
+          reader,
+          `SELECT a.* FROM project_actions a LEFT JOIN projects p ON p.id = a.project_id
+           WHERE a.project_id IS NULL OR p.removed_at IS NULL ORDER BY a.sort_order`,
+        ).map(toAction),
+        themes: all(reader, "SELECT data FROM themes ORDER BY name").map((r) =>
+          json<ThemeView>(r.data),
         ),
       })),
     projectThreadsWithCheckpoints: (projectId) =>

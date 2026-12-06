@@ -32,6 +32,7 @@ import {
 } from "@codeforge/core";
 import { type Clock, createIdGenerator, type Logger, type Scheduler } from "@codeforge/shared";
 import pkg from "../package.json" with { type: "json" };
+import { createActionRunner } from "./actions.ts";
 import { createAttachments } from "./attachments.ts";
 import { type Auth, createAuth } from "./auth/auth.ts";
 import type { BuildKind } from "./buildInfo.ts";
@@ -277,6 +278,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         if (!shuttingDown) store.forgetProcess(pid, at);
       },
     });
+    const actions = createActionRunner({
+      store,
+      terminals,
+      logger: logger.child({ part: "actions" }),
+    });
     const attachments = createAttachments({
       db: db.writer,
       dataDir: options.dataDir,
@@ -301,6 +307,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       now: () => clock.now(),
       providers,
       settings,
+      actions,
       openEditor: createEditorOpener(process.env),
       adapterFor: providers.adapterFor,
       logger: logger.child({ part: "services" }),
@@ -318,6 +325,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       for (const e of events) {
         // A deleted thread's terminals end with it.
         if (e.type === "thread.deleted" && e.threadId) terminals.killThread(e.threadId);
+        // Project actions that run on their own (07): setup once a worktree is ready, and the
+        // on-settle ones when a run ends. They never block the agent.
+        if (e.type === "thread.worktreeUpdated" && e.threadId) {
+          const { worktree } = e.payload as { worktree: { state: string } };
+          if (worktree.state === "ready") actions.worktreeReady(e.threadId);
+        }
+        if (
+          (e.type === "run.completed" || e.type === "run.failed" || e.type === "run.interrupted") &&
+          e.threadId &&
+          !shuttingDown
+        ) {
+          actions.runSettled(e.threadId);
+        }
         // A removed project's checkpoints go with it; git's own gc reclaims the objects (07).
         if (e.type === "project.removed" && e.projectId) {
           const project = store.read.project(e.projectId);

@@ -1,5 +1,5 @@
 import type { ThreadState } from "@codeforge/client-runtime";
-import type { DiffTarget, RunView, ThreadId } from "@codeforge/contracts";
+import type { DiffTarget, RunView, TerminalId, ThreadId } from "@codeforge/contracts";
 import { createContext, useContext } from "react";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -15,6 +15,10 @@ export interface WorkspaceUi {
   showDiff(target: DiffTarget): void;
   terminalOpen: boolean;
   toggleTerminal(): void;
+  /** Opens the drawer on this terminal (a project action's output, 07). */
+  showTerminal(terminalId: TerminalId): void;
+  /** The terminal the drawer should bring forward, and a counter that changes each time. */
+  terminalFocus: { id: TerminalId; version: number } | null;
   openRollback(run: RunView): void;
   openHooks(): void;
   /** Adds text to the message box, below what is already there (review comments, 10). */

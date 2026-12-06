@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkImport, checkManifest, extractImports, findUiLiterals } from "./boundaries.ts";
+import { checkCatalog } from "./i18n.ts";
 
 const builtins = new Set(["fs", "child_process", "net", "path"]);
 
@@ -101,5 +102,33 @@ describe("findUiLiterals (12, rule 4)", () => {
       [2, "Saved"],
       [4, "Something went wrong here"],
     ]);
+  });
+});
+
+describe("checkCatalog (12, i18n completeness)", () => {
+  it("finds keys the server sends that the catalog lacks, unused keys, and plurals without other", () => {
+    const catalog = {
+      "run.completed": "Completed",
+      "run.failed": "Failed",
+      "notice.ok": "Fine",
+      "old.key": "Nobody uses this",
+      "count.items": "{n, plural, one {# item}}",
+    };
+    const report = checkCatalog(catalog, [
+      {
+        path: "web/a.tsx",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
+        source: 'const s = t(`run.${status}`); t("count.items");',
+        sendsKeys: false,
+      },
+      {
+        path: "core/b.ts",
+        source: 'notice({ textKey: "notice.ok" }); notice({ textKey: "notice.gone" });',
+        sendsKeys: true,
+      },
+    ]);
+    expect(report.missing).toEqual([{ key: "notice.gone", where: "core/b.ts" }]);
+    expect(report.unused).toEqual(["old.key"]);
+    expect(report.badPlurals).toEqual(["count.items"]);
   });
 });

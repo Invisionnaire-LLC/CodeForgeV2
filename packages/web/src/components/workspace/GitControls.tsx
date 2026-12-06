@@ -5,9 +5,10 @@ import type {
   PullRequestStatus,
   SuggestedCommitMessage,
 } from "@codeforge/contracts";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useClient } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
 import type { WorkspaceUi } from "./context.tsx";
@@ -149,6 +150,17 @@ export function GitControls(props: { ui: WorkspaceUi }) {
   const [dialog, setDialog] = useState<"commit" | "pr" | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const pending = status ? status.staged + status.unstaged + status.untracked : 0;
+  useAction("git.commit", () => setDialog("commit"), {
+    enabled: status?.repo === true && pending > 0 && !busy,
+  });
+  useAction("git.push", () => void pushRef.current(), {
+    enabled: status?.repo === true && !!status.remote && !busy,
+  });
+  useAction("git.pr", () => setDialog("pr"), {
+    enabled: status?.repo === true && !!status.remote && !pr?.pr && pr?.host !== "gh_missing",
+  });
+  const pushRef = useRef(async () => {});
 
   if (!status) return null;
   if (!status.repo) return <span className="muted small">{t("git.notRepo")}</span>;
@@ -168,6 +180,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
     setMessage(await run("git.push", {}));
     setBusy(false);
   };
+  pushRef.current = push;
 
   return (
     <div className="git-controls">

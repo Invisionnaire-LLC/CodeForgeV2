@@ -27,6 +27,12 @@ import {
   decideProjectSetDefaultInstance,
 } from "./project.ts";
 import {
+  decideProjectActionCreate,
+  decideProjectActionDelete,
+  decideProjectActionReorder,
+  decideProjectActionUpdate,
+} from "./projectAction.ts";
+import {
   decideCancelQueued,
   decideCancelRetryAtReset,
   decidePauseQueue,
@@ -48,11 +54,30 @@ import {
   decideRunSend,
   decideRunSteer,
 } from "./run.ts";
-import { decideThreadCreate, decideThreadDelete, decideThreadRename } from "./thread.ts";
+import { decideThemeInstall, decideThemeUninstall } from "./theme.ts";
+import {
+  decideThreadCreate,
+  decideThreadDelete,
+  decideThreadMarkRead,
+  decideThreadRename,
+  decideThreadSetPinned,
+} from "./thread.ts";
 
 /** Pure: no I/O, no clock, no id generation beyond `ctx`. */
 export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideContext): Decision {
   switch (command.type) {
+    case "theme.install":
+      return decideThemeInstall(command.payload, read);
+    case "theme.uninstall":
+      return decideThemeUninstall(command.payload, read);
+    case "projectAction.create":
+      return decideProjectActionCreate(command.payload, read, ctx);
+    case "projectAction.update":
+      return decideProjectActionUpdate(command.payload, read);
+    case "projectAction.reorder":
+      return decideProjectActionReorder(command.payload, read);
+    case "projectAction.delete":
+      return decideProjectActionDelete(command.payload, read);
     case "project.relocate":
       return decideProjectRelocate(command.payload, read);
     case "project.setDefaultInstance":
@@ -65,6 +90,10 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideThreadCreate(command.payload, read, ctx);
     case "thread.rename":
       return decideThreadRename(command.payload, read);
+    case "thread.markRead":
+      return decideThreadMarkRead(command.payload, read, ctx);
+    case "thread.setPinned":
+      return decideThreadSetPinned(command.payload, read);
     case "thread.setModel":
       return decideThreadSetModel(command.payload, read);
     case "thread.setRuntimeMode":

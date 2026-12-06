@@ -75,7 +75,11 @@ const CEILING_COMMANDS = new Set([
 const REPLAY_LIMIT = 500;
 
 const isShellEvent = (e: EventEnvelope) =>
-  e.type.startsWith("project.") || e.type.startsWith("thread.") || e.type.startsWith("instance.");
+  e.type.startsWith("project.") ||
+  e.type.startsWith("projectAction.") ||
+  e.type.startsWith("theme.") ||
+  e.type.startsWith("thread.") ||
+  e.type.startsWith("instance.");
 
 export function createConnection(socket: Socket, deps: ConnectionDeps): Connection {
   const { engine, store, logger } = deps;
@@ -320,6 +324,8 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
           projects: snap.projects,
           threads: snap.threads,
           instances: snap.instances,
+          actions: snap.actions,
+          themes: snap.themes,
         },
       });
     } else {

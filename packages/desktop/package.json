@@ -10,6 +10,8 @@
     "build": "node scripts/build.ts",
     "start": "node scripts/build.ts && electron .",
     "dist": "node scripts/build.ts --release && electron-builder --win --x64 && node scripts/budget.ts",
+    "dist:mac": "node scripts/build.ts --release && electron-builder --mac --arm64 && node scripts/budget.ts",
+    "dist:linux": "node scripts/build.ts --release && electron-builder --linux --x64 && node scripts/budget.ts",
     "smoke": "node scripts/smoke.ts"
   },
   "devDependencies": {
@@ -67,6 +69,37 @@
         }
       ],
       "signAndEditExecutable": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "executableName": "codeforge"
     },
     "nsis": {
       "oneClick": true,

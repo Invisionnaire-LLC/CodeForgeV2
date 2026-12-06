@@ -60,6 +60,8 @@ export function decideThreadCreate(
               modelSelection: { model: null, effort: null },
               context: null,
               handoffPending: false,
+              attentionAt: null,
+              lastReadAt: null,
               titleSource: payload.title ? "user" : "default",
               lastActivityAt: ctx.now,
               createdAt: ctx.now,
@@ -118,6 +120,45 @@ export function decideThreadDelete(
       },
     ],
   );
+}
+
+/** Read once shown; idempotent, and a read never moves backwards (03, unread). */
+export function decideThreadMarkRead(
+  payload: CommandPayload<"thread.markRead">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (thread.attentionAt === null || (thread.lastReadAt ?? 0) >= thread.attentionAt) {
+    return accept([]);
+  }
+  return accept([
+    {
+      event: {
+        type: "thread.read",
+        payload: { threadId: thread.id, at: Math.max(ctx.now, thread.attentionAt) },
+      },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}
+
+export function decideThreadSetPinned(
+  payload: CommandPayload<"thread.setPinned">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (thread.pinned === payload.pinned) return accept([]);
+  return accept([
+    {
+      event: { type: "thread.pinned", payload: { threadId: thread.id, pinned: payload.pinned } },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
 }
 
 export function decideThreadRename(

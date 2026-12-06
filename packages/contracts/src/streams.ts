@@ -6,8 +6,10 @@ import {
   InstanceView,
   ItemView,
   MessageView,
+  ProjectActionView,
   ProjectView,
   RunView,
+  ThemeView,
   ThreadView,
 } from "./entities.ts";
 import {
@@ -35,6 +37,8 @@ export const ShellSnapshot = z.object({
   projects: z.array(ProjectView),
   threads: z.array(ThreadView),
   instances: z.array(InstanceView),
+  actions: z.array(ProjectActionView).default([]),
+  themes: z.array(ThemeView).default([]),
 });
 export type ShellSnapshot = z.infer<typeof ShellSnapshot>;
 

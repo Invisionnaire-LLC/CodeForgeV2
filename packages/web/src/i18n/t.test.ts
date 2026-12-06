@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { t } from "./t.ts";
+import { format, t } from "./t.ts";
 
 describe("t", () => {
   it("returns the catalog text", () => {
@@ -7,8 +7,8 @@ describe("t", () => {
   });
 
   it("fills placeholders and leaves missing ones visible", () => {
-    expect(t("app.protocol", { version: 3 })).toBe("Protocol version 3");
-    expect(t("app.protocol", {})).toBe("Protocol version {version}");
+    expect(t("git.branch", { branch: "main" })).toBe("Branch main");
+    expect(t("git.branch", {})).toBe("Branch {branch}");
   });
 });
 
@@ -23,5 +23,18 @@ describe("compactCount", () => {
       "999k",
       "1.2m",
     ]);
+  });
+});
+
+describe("plurals (10, i18n)", () => {
+  it("picks the plural form and puts the number in", () => {
+    expect(t("diff.commentCount", { count: 1 })).toBe("1 review comment on this file");
+    expect(t("diff.commentCount", { count: 3 })).toBe("3 review comments on this file");
+    expect(format("{n, plural, =0 {none} one {# item} other {# items}} left", { n: 0 })).toBe(
+      "none left",
+    );
+    expect(format("{n, plural, one {# item} other {# items}}", {})).toBe(
+      "{n, plural, one {# item} other {# items}}",
+    );
   });
 });

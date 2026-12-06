@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { RuntimeMode, Scope } from "./domain.ts";
-import { CheckpointId, DeviceId, InstanceId, RunId, TerminalId, ThreadId } from "./ids.ts";
+import {
+  CheckpointId,
+  DeviceId,
+  InstanceId,
+  ProjectActionId,
+  ProjectId,
+  RunId,
+  TerminalId,
+  ThreadId,
+} from "./ids.ts";
 
 /**
  * Service calls (14): plain request/response over the WebSocket, no receipts. Each method has a
@@ -330,6 +339,34 @@ export const SettingsSetParams = z.object({
   values: z.record(z.string(), z.unknown()),
 });
 
+/** Runs a project action in a terminal of the thread, in its worktree or project root (07). */
+export const ProjectActionRunParams = z.object({ threadId: ThreadId, actionId: ProjectActionId });
+export const ProjectActionRunResult = z.object({ terminalId: TerminalId });
+export type ProjectActionRunResult = z.infer<typeof ProjectActionRunResult>;
+/** Which actions have a live terminal in the thread, by action id. */
+export const ProjectActionStatus = z.object({
+  running: z.record(z.string(), TerminalId),
+});
+export type ProjectActionStatus = z.infer<typeof ProjectActionStatus>;
+/** Commands from the repository's `codeforge.json`: read-only rows until imported (03). */
+export const FileCommand = z.object({
+  name: z.string(),
+  command: z.string(),
+  icon: z.string().nullable(),
+});
+export type FileCommand = z.infer<typeof FileCommand>;
+export const FileCommands = z.object({
+  commands: z.array(FileCommand),
+  /** Why the file could not be read, when it exists but is not valid. */
+  problem: z.string().nullable(),
+});
+export type FileCommands = z.infer<typeof FileCommands>;
+export const ProjectParams = z.object({ projectId: ProjectId });
+export const ProjectActionImportParams = z.object({
+  projectId: ProjectId,
+  name: z.string().min(1),
+});
+
 /** Opens a file of the thread's folder in the editor on the server's machine (10). */
 export const OpenInEditorParams = z.object({
   threadId: ThreadId,
@@ -383,5 +420,10 @@ export const serviceScopes = {
   "settings.set": "admin",
   "git.suggestCommitMessage": "run",
   "files.openInEditor": "files-write",
+  "projectAction.run": "terminal",
+  "projectAction.stop": "terminal",
+  "projectAction.status": "read",
+  "projectAction.fileCommands": "read",
+  "projectAction.import": "admin",
 } as const;
 export type ServiceMethod = keyof typeof serviceScopes;

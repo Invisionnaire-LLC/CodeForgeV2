@@ -487,3 +487,41 @@ describe("idle sessions (04, session manager)", () => {
     expect(itemTexts(h, threadId).at(-1)?.text).toContain("remember the blue door");
   });
 });
+
+describe("unread and pinned threads (03)", () => {
+  it("is unread after a run settles or an ask opens, until a client shows it", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    const unread = () => {
+      const t = h.engine.read.thread(threadId);
+      return t?.attentionAt != null && (t.lastReadAt ?? 0) < t.attentionAt;
+    };
+    expect(unread()).toBe(false);
+    h.send(threadId, "/slow");
+    await h.advance(300);
+    // Streaming output alone does not make a thread unread.
+    expect(h.engine.read.thread(threadId)?.status).toBe("running");
+    expect(unread()).toBe(false);
+    await h.settle();
+    expect(unread()).toBe(true);
+    const before = h.count("events");
+    expect(h.client({ type: "thread.markRead", payload: { threadId } }).status).toBe("accepted");
+    expect(unread()).toBe(false);
+    // Idempotent: a second read adds nothing.
+    h.client({ type: "thread.markRead", payload: { threadId } });
+    expect(h.count("events")).toBe(before + 1);
+    h.send(threadId, "/ask");
+    await h.settle();
+    expect(h.engine.read.thread(threadId)?.status).toBe("needs-input");
+    expect(unread()).toBe(true);
+  });
+
+  it("pins and unpins", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.client({ type: "thread.setPinned", payload: { threadId, pinned: true } });
+    expect(h.engine.read.thread(threadId)?.pinned).toBe(true);
+    h.client({ type: "thread.setPinned", payload: { threadId, pinned: false } });
+    expect(h.engine.read.thread(threadId)?.pinned).toBe(false);
+  });
+});

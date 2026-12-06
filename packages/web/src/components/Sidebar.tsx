@@ -2,6 +2,7 @@ import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
+import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -29,7 +30,7 @@ function useNewThreadAccount(): [string, (value: string) => void] {
   ];
 }
 
-function AddProjectForm(props: { onDone(): void }) {
+export function AddProjectForm(props: { onDone(): void }) {
   const client = useClient();
   const [path, setPath] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -110,17 +111,24 @@ function AccountBadge(props: { instanceId: string }) {
   );
 }
 
+/** Something needed the user's eyes since a client last showed the thread (03, unread). */
+const isUnread = (thread: ThreadView) =>
+  thread.attentionAt !== null && (thread.lastReadAt ?? 0) < thread.attentionAt;
+
 function ThreadRow(props: { thread: ThreadView; active: boolean }) {
+  const client = useClient();
+  const unread = isUnread(props.thread) && !props.active;
   return (
-    <li>
+    <li className="thread-item">
       <Link
         to="/thread/$threadId"
         params={{ threadId: props.thread.id }}
-        className={`thread-row${props.active ? " thread-row-active" : ""}`}
+        className={`thread-row${props.active ? " thread-row-active" : ""}${unread ? " thread-row-unread" : ""}`}
         aria-current={props.active ? "page" : undefined}
       >
         <StatusDot status={props.thread.status} />
         <span className="thread-title">{props.thread.title}</span>
+        {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
         <AccountBadge instanceId={props.thread.instanceId} />
         {props.thread.worktree && (
           <span className="thread-branch small muted" title={props.thread.worktree.path}>
@@ -128,6 +136,21 @@ function ThreadRow(props: { thread: ThreadView; active: boolean }) {
           </span>
         )}
       </Link>
+      <button
+        type="button"
+        className="icon-button icon-button-small thread-pin"
+        aria-pressed={props.thread.pinned}
+        aria-label={props.thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
+        title={props.thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
+        onClick={() =>
+          void client.command("thread.setPinned", {
+            threadId: props.thread.id,
+            pinned: !props.thread.pinned,
+          })
+        }
+      >
+        {props.thread.pinned ? "★" : "☆"}
+      </button>
     </li>
   );
 }
@@ -138,6 +161,8 @@ function ProjectGroup(props: {
   activeThreadId?: string;
   /** The account a plain "New thread" uses here, when one applies. */
   preferred: InstanceId | null;
+  /** The project of the open thread (or the first one): Mod+N makes a thread here. */
+  current: boolean;
 }) {
   const admin = useCan("admin");
   const client = useClient();
@@ -167,6 +192,8 @@ function ProjectGroup(props: {
     const threadId = result.status === "accepted" ? result.createdIds[0] : undefined;
     if (threadId) await navigate({ to: "/thread/$threadId", params: { threadId } });
   }
+
+  useAction("thread.new", () => void newThread(chosen?.id ?? null), { enabled: props.current });
 
   async function remove() {
     if (!window.confirm(t("sidebar.removeConfirm", { project: project.name }))) return;
@@ -306,9 +333,24 @@ export function Sidebar() {
       : (openInstance ?? null)
   ) as InstanceId | null;
 
+  const [query, setQuery] = useState("");
+  const pinned = useMemo(
+    () =>
+      Object.values(threads)
+        .filter((t) => t.pinned)
+        .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
+    [threads],
+  );
   const groups = useMemo(() => {
     const byProject = new Map<string, ThreadView[]>();
+    const needle = query.trim().toLowerCase();
+    // Search matches a thread's title or its project's name (10, search threads).
+    const matches = (thread: ThreadView) =>
+      !needle ||
+      thread.title.toLowerCase().includes(needle) ||
+      (projects[thread.projectId]?.name.toLowerCase().includes(needle) ?? false);
     for (const thread of Object.values(threads)) {
+      if (!matches(thread)) continue;
       const list = byProject.get(thread.projectId) ?? [];
       list.push(thread);
       byProject.set(thread.projectId, list);
@@ -320,8 +362,36 @@ export function Sidebar() {
         threads: (byProject.get(project.id) ?? []).sort(
           (a, b) => b.lastActivityAt - a.lastActivityAt,
         ),
-      }));
-  }, [projects, threads]);
+      }))
+      .filter((g) => !needle || g.threads.length > 0);
+  }, [projects, threads, query]);
+
+  // Thread order as the sidebar shows it, for previous/next and Mod+1…9 (14).
+  const navigate = useNavigate();
+  const ordered = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(query ? [] : pinned), ...groups.flatMap((g) => g.threads)].filter((thread) => {
+      if (seen.has(thread.id)) return false;
+      seen.add(thread.id);
+      return true;
+    });
+  }, [pinned, groups, query]);
+  const open = (thread: ThreadView | undefined) =>
+    thread && void navigate({ to: "/thread/$threadId", params: { threadId: thread.id } });
+  const here = ordered.findIndex((thread) => thread.id === params.threadId);
+  useAction("thread.previous", () => open(ordered[here - 1]), { enabled: here > 0 });
+  useAction("thread.next", () => open(ordered[here + 1]), {
+    enabled: ordered.length > 0 && here < ordered.length - 1,
+  });
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    // biome-ignore lint/correctness/useHookAtTopLevel: a fixed count of calls, always in this order
+    useAction(`thread.jump${n}`, () => open(ordered[n - 1]), { enabled: ordered.length >= n });
+  }
+  useAction("threads.search", () => document.getElementById("thread-search")?.focus());
+  useAction("project.add", () => setAdding(true), { enabled: admin });
+  const currentProject =
+    (params.threadId ? threads[params.threadId as ThreadView["id"]]?.projectId : undefined) ??
+    groups[0]?.project.id;
 
   return (
     <nav className="card sidebar" aria-label={t("sidebar.projects")}>
@@ -334,7 +404,34 @@ export function Sidebar() {
         )}
       </div>
       {adding && <AddProjectForm onDone={() => setAdding(false)} />}
+      <div className="sidebar-search">
+        <input
+          id="thread-search"
+          type="search"
+          className="input input-small"
+          value={query}
+          placeholder={t("sidebar.searchPlaceholder")}
+          aria-label={t("sidebar.search")}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setQuery("");
+          }}
+        />
+      </div>
       <div className="sidebar-scroll">
+        {pinned.length > 0 && !query && (
+          <section className="project-group" aria-label={t("sidebar.pinned")}>
+            <div className="project-header">
+              <span className="project-name">{t("sidebar.pinned")}</span>
+            </div>
+            <ul className="thread-list">
+              {pinned.map((thread) => (
+                <ThreadRow key={thread.id} thread={thread} active={thread.id === params.threadId} />
+              ))}
+            </ul>
+          </section>
+        )}
+        {query && groups.length === 0 && <p className="muted small">{t("sidebar.noMatches")}</p>}
         {loaded && groups.length === 0 && !adding && (
           <p className="muted small">{t("sidebar.empty")}</p>
         )}
@@ -344,6 +441,7 @@ export function Sidebar() {
             project={project}
             threads={list}
             preferred={preferred}
+            current={project.id === currentProject}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />
         ))}

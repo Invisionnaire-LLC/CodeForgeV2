@@ -1,12 +1,19 @@
 import { z } from "zod";
 import type { Scope } from "./domain.ts";
 import { RuntimeMode } from "./domain.ts";
-import { AccentColor, AskAnswer, ModelSelection } from "./entities.ts";
+import {
+  AccentColor,
+  AskAnswer,
+  ModelSelection,
+  ProjectActionIcon,
+  ThemeView,
+} from "./entities.ts";
 import {
   AskId,
   AttachmentId,
   CheckpointId,
   InstanceId,
+  ProjectActionId,
   ProjectId,
   RunId,
   ThreadId,
@@ -119,6 +126,54 @@ export const InstanceUpdate = command(
     ...InstanceOptions,
   }),
 );
+/** Installing a theme with an id already used replaces it (10, themes). */
+export const ThemeInstall = command("theme.install", z.object({ theme: ThemeView }));
+export const ThemeUninstall = command("theme.uninstall", z.object({ themeId: z.string() }));
+
+const ActionFields = {
+  label: z.string().trim().min(1).max(80),
+  command: z.string().trim().min(1).max(4000),
+  icon: ProjectActionIcon.default("play"),
+  runOnWorktreeCreate: z.boolean().default(false),
+  runOnSettle: z.boolean().default(false),
+  stopOnSettle: z.boolean().default(false),
+  background: z.boolean().default(false),
+  previewUrl: z.url().max(2000).nullable().default(null),
+  openPreviewOnRun: z.boolean().default(false),
+};
+/** A global action (no projectId) or one for a project (03, project action). */
+export const ProjectActionCreate = command(
+  "projectAction.create",
+  z.object({ projectId: ProjectId.nullable().default(null), ...ActionFields }),
+);
+export const ProjectActionUpdate = command(
+  "projectAction.update",
+  z.object({
+    actionId: ProjectActionId,
+    label: ActionFields.label.optional(),
+    command: ActionFields.command.optional(),
+    icon: ProjectActionIcon.optional(),
+    runOnWorktreeCreate: z.boolean().optional(),
+    runOnSettle: z.boolean().optional(),
+    stopOnSettle: z.boolean().optional(),
+    background: z.boolean().optional(),
+    previewUrl: z.url().max(2000).nullable().optional(),
+    openPreviewOnRun: z.boolean().optional(),
+  }),
+);
+/** The new order of one list: the global actions, or one project's (07, reorder). */
+export const ProjectActionReorder = command(
+  "projectAction.reorder",
+  z.object({
+    projectId: ProjectId.nullable(),
+    orderedActionIds: z.array(ProjectActionId).max(500),
+  }),
+);
+export const ProjectActionDelete = command(
+  "projectAction.delete",
+  z.object({ actionId: ProjectActionId }),
+);
+
 /** The account new threads in this project use; null clears it (05). */
 export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
@@ -142,6 +197,12 @@ export const ThreadDelete = command(
 export const ThreadRename = command(
   "thread.rename",
   z.object({ threadId: ThreadId, title: Title }),
+);
+/** The thread was on screen in a focused window (03, unread); never moves backwards. */
+export const ThreadMarkRead = command("thread.markRead", z.object({ threadId: ThreadId }));
+export const ThreadSetPinned = command(
+  "thread.setPinned",
+  z.object({ threadId: ThreadId, pinned: z.boolean() }),
 );
 export const RunSend = command(
   "run.send",
@@ -194,6 +255,8 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ProjectRelocate,
   ThreadCreate,
   ThreadRename,
+  ThreadMarkRead,
+  ThreadSetPinned,
   ThreadDelete,
   ThreadSetModel,
   ThreadSetRuntimeMode,
@@ -201,6 +264,12 @@ export const ClientCommand = z.discriminatedUnion("type", [
   InstanceAdd,
   InstanceUpdate,
   ProjectSetDefaultInstance,
+  ProjectActionCreate,
+  ProjectActionUpdate,
+  ProjectActionReorder,
+  ProjectActionDelete,
+  ThemeInstall,
+  ThemeUninstall,
   InstanceSetEnabled,
   InstanceRemove,
   RunSend,
@@ -233,12 +302,20 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "project.relocate": "admin",
   "thread.create": "run",
   "thread.rename": "run",
+  "thread.markRead": "read",
+  "thread.setPinned": "run",
   "thread.delete": "admin",
   "thread.setModel": "run",
   "thread.setRuntimeMode": "run",
   "thread.setInstance": "run",
   "instance.add": "admin",
   "project.setDefaultInstance": "admin",
+  "projectAction.create": "admin",
+  "projectAction.update": "admin",
+  "projectAction.reorder": "run",
+  "projectAction.delete": "admin",
+  "theme.install": "admin",
+  "theme.uninstall": "admin",
   "instance.update": "admin",
   "instance.setEnabled": "admin",
   "instance.remove": "admin",

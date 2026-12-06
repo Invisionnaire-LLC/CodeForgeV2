@@ -5,6 +5,8 @@ export const threadReducers: {
   "thread.renamed": Reducer<"thread.renamed">;
   "thread.archived": Reducer<"thread.archived">;
   "thread.statusChanged": Reducer<"thread.statusChanged">;
+  "thread.read": Reducer<"thread.read">;
+  "thread.pinned": Reducer<"thread.pinned">;
   "thread.queuePaused": Reducer<"thread.queuePaused">;
   "thread.queueResumed": Reducer<"thread.queueResumed">;
   "session.updated": Reducer<"session.updated">;
@@ -63,7 +65,18 @@ export const threadReducers: {
   "thread.archived": ({ threadId, archivedAt }, { write }) => {
     write.updateThread(threadId, { archivedAt, updatedAt: archivedAt });
   },
-  "thread.statusChanged": ({ threadId, status, lastActivityAt }, { at, write }) => {
-    write.updateThread(threadId, { status, lastActivityAt, updatedAt: at });
+  "thread.statusChanged": ({ threadId, status, lastActivityAt, attention }, { at, write }) => {
+    write.updateThread(threadId, {
+      status,
+      lastActivityAt,
+      updatedAt: at,
+      ...(attention ? { attentionAt: at } : {}),
+    });
+  },
+  "thread.read": ({ threadId, at }, { write }) => {
+    write.updateThread(threadId, { lastReadAt: at });
+  },
+  "thread.pinned": ({ threadId, pinned }, { write }) => {
+    write.updateThread(threadId, { pinned });
   },
 };

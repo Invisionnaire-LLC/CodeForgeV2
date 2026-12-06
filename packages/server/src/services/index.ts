@@ -22,6 +22,9 @@ import {
   OpenInEditorParams,
   PairingIdParams,
   type PairingOffer,
+  ProjectActionImportParams,
+  ProjectActionRunParams,
+  ProjectParams,
   ProposeHomeParams,
   type ServiceMethod,
   SetScopesParams,
@@ -39,6 +42,7 @@ import {
 import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
 import type { z } from "zod";
+import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
@@ -69,6 +73,8 @@ export interface ServicesDeps {
   network?: () => NetworkInfo;
   attachments?: Pick<Attachments, "signedUrl">;
   settings?: Settings;
+  /** Runs project actions in the thread's terminals (07). */
+  actions?: ActionRunner;
   /** Opens a file in the editor on this machine; rejects `editor_not_found` when there is none. */
   openEditor?: (file: string, line: number | undefined) => Promise<void>;
   /** The account's adapter, for one-shot calls (05 rule 20). */
@@ -103,6 +109,11 @@ export function createServices(deps: ServicesDeps): Services {
   const needAuth = (): Auth => {
     if (!deps.auth) throw new ServiceError("not_found", "Devices are not managed here.");
     return deps.auth;
+  };
+  const needActions = (): ActionRunner => {
+    if (!deps.actions)
+      throw new ServiceError("not_found", "Project actions are not available here.");
+    return deps.actions;
   };
   const needSettings = (): Settings => {
     if (!deps.settings) throw new ServiceError("not_found", "Settings are not stored here.");
@@ -177,6 +188,50 @@ export function createServices(deps: ServicesDeps): Services {
     "files.read": (p) => {
       const { threadId, path, maxBytes } = parse(FilesReadParams, p);
       return readTextFile(placeOf(store, threadId).cwd, path, maxBytes);
+    },
+    "projectAction.run": (p) => {
+      const { threadId, actionId } = parse(ProjectActionRunParams, p);
+      return needActions().run(threadId, actionId);
+    },
+    "projectAction.stop": (p) => {
+      const { threadId, actionId } = parse(ProjectActionRunParams, p);
+      needActions().stop(threadId, actionId);
+      return { stopped: true };
+    },
+    "projectAction.status": (p) => needActions().status(parse(ThreadParams, p).threadId),
+    "projectAction.fileCommands": (p) => {
+      const project = store.read.project(parse(ProjectParams, p).projectId);
+      if (!project) throw new ServiceError("not_found", "No such project.");
+      return readFileCommands(project.rootPath);
+    },
+    "projectAction.import": async (p) => {
+      // Copies a `codeforge.json` command into a project action (14, projectAction.import).
+      const { projectId, name } = parse(ProjectActionImportParams, p);
+      const project = store.read.project(projectId);
+      if (!project) throw new ServiceError("not_found", "No such project.");
+      const found = (await readFileCommands(project.rootPath)).commands.find(
+        (c) => c.name === name,
+      );
+      if (!found) throw new ServiceError("not_found", "codeforge.json has no such command.");
+      const result = deps.engine.submit(deps.ids.next("command"), {
+        type: "projectAction.create",
+        payload: {
+          projectId,
+          label: found.name,
+          command: found.command,
+          icon: (found.icon ?? "play") as "play",
+          runOnWorktreeCreate: false,
+          runOnSettle: false,
+          stopOnSettle: false,
+          background: false,
+          previewUrl: null,
+          openPreviewOnRun: false,
+        },
+      });
+      if (result.status !== "accepted") {
+        throw new ServiceError(result.error.code, result.error.message);
+      }
+      return { actionId: result.createdIds[0] };
     },
     "files.openInEditor": async (p) => {
       const { threadId, path, line } = parse(OpenInEditorParams, p);

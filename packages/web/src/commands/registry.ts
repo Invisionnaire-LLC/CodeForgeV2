@@ -1,0 +1,150 @@
+import { useEffect, useRef } from "react";
+import { create } from "zustand";
+import type { MessageKey } from "../i18n/en.ts";
+import { normalizeShortcut } from "./keys.ts";
+
+/**
+ * Every bindable action, with its default shortcut (14, default keybindings). One registry drives
+ * the palette, the shortcuts and the keybindings screen (10): components register a handler while
+ * the action is available, so the palette offers exactly what the screen does.
+ */
+export const ACTIONS = {
+  "palette.open": { label: "action.palette", shortcut: "Mod+K" },
+  "thread.new": { label: "action.newThread", shortcut: "Mod+N" },
+  "run.stop": { label: "action.stop", shortcut: "Mod+." },
+  "run.retry": { label: "action.retry", shortcut: null },
+  "panel.left": { label: "action.toggleSidebar", shortcut: "Mod+B" },
+  "panel.right": { label: "action.togglePanel", shortcut: "Mod+Alt+B" },
+  "terminal.toggle": { label: "action.toggleTerminal", shortcut: "Mod+`" },
+  "panel.diff": { label: "action.openDiff", shortcut: "Mod+Shift+D" },
+  "panel.files": { label: "action.openFiles", shortcut: "Mod+Shift+E" },
+  "threads.search": { label: "action.searchThreads", shortcut: "Mod+Shift+F" },
+  "thread.previous": { label: "action.previousThread", shortcut: "Mod+[" },
+  "thread.next": { label: "action.nextThread", shortcut: "Mod+]" },
+  "composer.focus": { label: "action.focusComposer", shortcut: "Mod+L" },
+  "settings.open": { label: "action.settings", shortcut: "Mod+," },
+  "settings.accounts": { label: "action.accounts", shortcut: null },
+  "settings.devices": { label: "action.devices", shortcut: null },
+  "settings.keybindings": { label: "action.keybindings", shortcut: null },
+  "settings.appearance": { label: "action.appearance", shortcut: null },
+  "onboarding.open": { label: "action.onboarding", shortcut: null },
+  "project.add": { label: "action.addProject", shortcut: null },
+  "thread.pin": { label: "action.pin", shortcut: null },
+  "git.commit": { label: "action.commit", shortcut: null },
+  "git.push": { label: "action.push", shortcut: null },
+  "git.pr": { label: "action.pullRequest", shortcut: null },
+  "actions.open": { label: "action.projectActions", shortcut: null },
+  "notifications.enable": { label: "action.notifications", shortcut: null },
+  "theme.pick": { label: "action.theme", shortcut: null },
+  ...Object.fromEntries(
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+      `thread.jump${n}`,
+      { label: "action.jumpThread", shortcut: `Mod+${n}`, params: { n } },
+    ]),
+  ),
+} as unknown as Record<
+  string,
+  { label: MessageKey; shortcut: string | null; params?: Record<string, string | number> }
+>;
+
+export type ActionId = string;
+
+export interface RegisteredAction {
+  id: ActionId;
+  run(): void;
+  /** Shown in the palette; a catalog action's own label when absent. */
+  label?: string;
+  /** Extra text the palette search matches (a project action's command). */
+  keywords?: string;
+}
+
+const OVERRIDES_KEY = "codeforge.keybindings";
+
+function loadOverrides(): Record<string, string | null> {
+  try {
+    return JSON.parse(localStorage.getItem(OVERRIDES_KEY) ?? "{}") as Record<string, string | null>;
+  } catch {
+    return {};
+  }
+}
+
+interface RegistryState {
+  /** Handlers by action id; the latest registration wins. */
+  handlers: Record<ActionId, RegisteredAction[]>;
+  /** This client's bindings over the defaults; null unbinds (14, client settings). */
+  overrides: Record<ActionId, string | null>;
+  paletteOpen: boolean;
+  setPaletteOpen(open: boolean): void;
+  setOverride(id: ActionId, shortcut: string | null | undefined): void;
+  register(action: RegisteredAction): () => void;
+}
+
+export const useRegistry = create<RegistryState>((set) => ({
+  handlers: {},
+  overrides: typeof localStorage === "undefined" ? {} : loadOverrides(),
+  paletteOpen: false,
+  setPaletteOpen: (open) => set({ paletteOpen: open }),
+  setOverride(id, shortcut) {
+    set((s) => {
+      const overrides = { ...s.overrides };
+      if (shortcut === undefined) delete overrides[id];
+      else overrides[id] = shortcut === null ? null : (normalizeShortcut(shortcut) ?? shortcut);
+      localStorage.setItem(OVERRIDES_KEY, JSON.stringify(overrides));
+      return { overrides };
+    });
+  },
+  register(action) {
+    set((s) => ({
+      handlers: { ...s.handlers, [action.id]: [...(s.handlers[action.id] ?? []), action] },
+    }));
+    return () =>
+      set((s) => {
+        const list = (s.handlers[action.id] ?? []).filter((a) => a !== action);
+        const handlers = { ...s.handlers };
+        if (list.length > 0) handlers[action.id] = list;
+        else delete handlers[action.id];
+        return { handlers };
+      });
+  },
+}));
+
+/** The binding in effect: the override, else the default; null when unbound. */
+export function bindingOf(id: ActionId, overrides: Record<ActionId, string | null>): string | null {
+  if (id in overrides) return overrides[id] ?? null;
+  const fallback = ACTIONS[id]?.shortcut ?? null;
+  return fallback ? normalizeShortcut(fallback) : null;
+}
+
+/** Bindings used by more than one action, for the keybindings screen (10). */
+export function conflicts(overrides: Record<ActionId, string | null>): Record<string, ActionId[]> {
+  const byKey: Record<string, ActionId[]> = {};
+  for (const id of Object.keys(ACTIONS)) {
+    const key = bindingOf(id, overrides);
+    if (key) byKey[key] = [...(byKey[key] ?? []), id];
+  }
+  return Object.fromEntries(Object.entries(byKey).filter(([, ids]) => ids.length > 1));
+}
+
+/**
+ * Offers an action while the component is mounted and `enabled` holds, the same condition its
+ * button uses (S71). The handler may change between renders.
+ */
+export function useAction(
+  id: ActionId,
+  run: () => void,
+  options: { enabled?: boolean; label?: string; keywords?: string } = {},
+) {
+  const latest = useRef(run);
+  latest.current = run;
+  const enabled = options.enabled ?? true;
+  const { label, keywords } = options;
+  useEffect(() => {
+    if (!enabled) return;
+    return useRegistry.getState().register({
+      id,
+      run: () => latest.current(),
+      ...(label ? { label } : {}),
+      ...(keywords ? { keywords } : {}),
+    });
+  }, [id, enabled, label, keywords]);
+}

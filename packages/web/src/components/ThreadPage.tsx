@@ -27,6 +27,7 @@ import {
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
+import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
@@ -43,6 +44,7 @@ import {
 import { DiffView } from "./workspace/DiffView.tsx";
 import { FileBrowser } from "./workspace/FileBrowser.tsx";
 import { GitControls, HooksDialog } from "./workspace/GitControls.tsx";
+import { ProjectActionsMenu } from "./workspace/ProjectActions.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
 
 /** xterm is large: loaded the first time a terminal opens. */
@@ -494,6 +496,9 @@ function Composer(props: {
     if (!activeRun) return;
     void client.command("run.interrupt", { threadId: props.threadId, runId: activeRun.id });
   };
+  const input = useRef<HTMLTextAreaElement>(null);
+  useAction("run.stop", stop, { enabled: activeRun !== null });
+  useAction("composer.focus", () => input.current?.focus());
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -524,6 +529,7 @@ function Composer(props: {
     >
       <AttachmentChips items={files.items} onRemove={files.remove} />
       <textarea
+        ref={input}
         onPaste={(e) => {
           if (e.clipboardData.files.length > 0) {
             e.preventDefault();
@@ -605,6 +611,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     (s) => Object.values(s.runs).filter((r) => r.status === "queued").length,
   );
   const returned = useStore(props.store, (s) => s.returnedText);
+  const client = useClient();
   const [draft, setDraft] = useState("");
   // Panels are remembered per thread, in this browser (10).
   const panelKey = `codeforge.panels.${props.threadId}`;
@@ -625,6 +632,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     localStorage.setItem(panelKey, JSON.stringify({ panel, terminal: terminalOpen }));
   }, [panelKey, panel, terminalOpen]);
   const [rollbackRun, setRollbackRun] = useState<RunView | null>(null);
+  const [terminalFocus, setTerminalFocus] = useState<WorkspaceUi["terminalFocus"]>(null);
   const [hooksOpen, setHooksOpen] = useState(false);
   const [gitVersion, setGitVersion] = useState(0);
   const canTerminal = useCan("terminal");
@@ -642,6 +650,11 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       },
       terminalOpen,
       toggleTerminal,
+      showTerminal(id) {
+        setTerminalOpen(true);
+        setTerminalFocus((current) => ({ id, version: (current?.version ?? 0) + 1 }));
+      },
+      terminalFocus,
       openRollback: setRollbackRun,
       openHooks: () => setHooksOpen(true),
       gitVersion,
@@ -649,20 +662,67 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       appendToDraft: (text) =>
         setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text)),
     }),
-    [props.threadId, props.store, panel, diffTarget, terminalOpen, toggleTerminal, gitVersion],
+    [
+      props.threadId,
+      props.store,
+      panel,
+      diffTarget,
+      terminalOpen,
+      toggleTerminal,
+      terminalFocus,
+      gitVersion,
+    ],
   );
 
-  // Ctrl+` toggles the terminal drawer (14, default shortcuts).
+  // Shown in a focused window: the thread is read (03, unread).
+  const unread =
+    thread !== null &&
+    thread !== undefined &&
+    thread.attentionAt !== null &&
+    (thread.lastReadAt ?? 0) < thread.attentionAt;
   useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "`") {
-        event.preventDefault();
-        toggleTerminal();
+    if (!unread) return;
+    const mark = () => {
+      if (document.visibilityState === "visible" && document.hasFocus()) {
+        void client.command("thread.markRead", { threadId: props.threadId });
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggleTerminal]);
+    mark();
+    window.addEventListener("focus", mark);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      window.removeEventListener("focus", mark);
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [unread, client, props.threadId]);
+
+  // The thread's buttons, in the palette and on shortcuts too (S71).
+  const workspaceReady = !thread?.worktree || thread.worktree.state === "ready";
+  useAction("terminal.toggle", toggleTerminal, { enabled: canTerminal && workspaceReady });
+  useAction("panel.diff", () => setPanel("changes"), { enabled: workspaceReady });
+  useAction("panel.files", () => setPanel("files"), { enabled: workspaceReady });
+  useAction("panel.right", () => setPanel((p) => (p ? null : "changes")), {
+    enabled: workspaceReady,
+  });
+  useAction(
+    "thread.pin",
+    () =>
+      void client.command("thread.setPinned", {
+        threadId: props.threadId,
+        pinned: !thread?.pinned,
+      }),
+    { enabled: thread !== null && thread !== undefined },
+  );
+  const lastRun = useStore(props.store, (s) =>
+    Object.values(s.runs)
+      .filter((r) => r.rolledBackAt === null)
+      .reduce<RunView | null>((a, r) => (a && a.ordinal > r.ordinal ? a : r), null),
+  );
+  const retryable =
+    lastRun !== null && (lastRun.status === "failed" || lastRun.status === "interrupted");
+  useAction("run.retry", () => lastRun && void client.command("run.retry", { runId: lastRun.id }), {
+    enabled: retryable && !activeRun,
+  });
 
   // A cancelled queued message comes back to the composer (S11).
   const seen = useRef(returned.length);
@@ -694,6 +754,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             <span className="thread-header-spacer" />
             <LimitMeters instance={instance} compact />
             <ContextMeter thread={thread} />
+            {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
             {worktreeReady && <GitControls ui={ui} />}
             <div className="panel-toggles">
               {(["changes", "files"] as const).map((tab) => (

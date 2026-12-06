@@ -19,6 +19,7 @@ import {
   InstanceId,
   ItemId,
   MessageId,
+  ProjectActionId,
   ProjectId,
   RunId,
   ThreadId,
@@ -38,6 +39,62 @@ export const ProjectView = z.object({
   updatedAt: EpochMs,
 });
 export type ProjectView = z.infer<typeof ProjectView>;
+
+/** The color tokens a theme sets (10, themes): CSS variables the whole UI is drawn with. */
+export const THEME_TOKENS = [
+  "bg",
+  "card",
+  "card-border",
+  "text",
+  "text-muted",
+  "hover",
+  "active",
+  "accent",
+  "accent-text",
+  "user-bubble",
+  "danger",
+  "danger-soft",
+  "warning",
+  "success",
+  "idle",
+  "focus",
+] as const;
+const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const ThemeTokens = z.record(z.enum(THEME_TOKENS), HexColor);
+export type ThemeTokens = z.infer<typeof ThemeTokens>;
+
+/** An installed theme, shared by every client of the environment; each picks its own (10). */
+export const ThemeView = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  name: z.string().min(1).max(80),
+  /** One mode or both; a one-mode theme switches the app to that mode. */
+  light: ThemeTokens.nullable(),
+  dark: ThemeTokens.nullable(),
+  customCss: z.string().max(100_000),
+  source: z.enum(["codeforge", "vscode"]),
+});
+export type ThemeView = z.infer<typeof ThemeView>;
+
+export const ProjectActionIcon = z.enum(["play", "test", "lint", "configure", "build", "debug"]);
+export type ProjectActionIcon = z.infer<typeof ProjectActionIcon>;
+
+/** A saved shell command run with one click, for every project (global) or one (03, 07). */
+export const ProjectActionView = z.object({
+  id: ProjectActionId,
+  /** Null for a global action. */
+  projectId: ProjectId.nullable(),
+  label: z.string(),
+  command: z.string(),
+  icon: ProjectActionIcon,
+  sortOrder: z.number().int(),
+  runOnWorktreeCreate: z.boolean(),
+  runOnSettle: z.boolean(),
+  stopOnSettle: z.boolean(),
+  background: z.boolean(),
+  previewUrl: z.string().nullable(),
+  openPreviewOnRun: z.boolean(),
+});
+export type ProjectActionView = z.infer<typeof ProjectActionView>;
 
 /** The model a thread uses; `model: null` is the provider's default ("default" is never sent). */
 export const ModelSelection = z.object({
@@ -85,6 +142,10 @@ export const ThreadView = z.object({
   handoffPending: z.boolean().default(false),
   /** Where the title came from: the placeholder, generated from the conversation, or the user. */
   titleSource: z.enum(["default", "auto", "user"]).default("default"),
+  /** When something last needed the user's eyes: a run settled or an ask opened (03, unread). */
+  attentionAt: EpochMs.nullable().default(null),
+  /** When a client last showed the thread to the user; unread while before `attentionAt`. */
+  lastReadAt: EpochMs.nullable().default(null),
   lastActivityAt: EpochMs,
   createdAt: EpochMs,
   updatedAt: EpochMs,

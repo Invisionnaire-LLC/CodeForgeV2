@@ -1,0 +1,39 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { en } from "../packages/web/src/i18n/en.ts";
+import { checkCatalog } from "./i18n.ts";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SOURCE = /\.(?:ts|tsx)$/;
+
+async function* walk(dir: string): AsyncGenerator<string> {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(full);
+    else if (SOURCE.test(entry.name) && !entry.name.includes(".test.")) yield full;
+  }
+}
+
+const files: { path: string; source: string; sendsKeys: boolean }[] = [];
+for (const pkg of ["web", "core", "server", "client-runtime", "contracts"]) {
+  for await (const file of walk(path.join(root, "packages", pkg, "src"))) {
+    if (file.endsWith(path.join("i18n", "en.ts"))) continue;
+    files.push({
+      path: path.relative(root, file),
+      source: await readFile(file, "utf8"),
+      sendsKeys: pkg === "core" || pkg === "server",
+    });
+  }
+}
+const report = checkCatalog(en, files);
+for (const m of report.missing) console.error(`${m.where}: "${m.key}" is not in the catalog`);
+for (const key of report.unused) console.error(`en.ts: "${key}" is never used`);
+for (const key of report.badPlurals) console.error(`en.ts: "${key}" has a plural without "other"`);
+const problems = report.missing.length + report.unused.length + report.badPlurals.length;
+if (problems > 0) {
+  console.error(`\n${problems} catalog problem(s).`);
+  process.exitCode = 1;
+} else {
+  console.log(`Message catalog OK (${Object.keys(en).length} keys).`);
+}

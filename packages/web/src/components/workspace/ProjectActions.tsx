@@ -1,0 +1,447 @@
+import { ServiceCallError } from "@codeforge/client-runtime";
+import type {
+  FileCommands,
+  ProjectActionIcon,
+  ProjectActionId,
+  ProjectActionRunResult,
+  ProjectActionStatus,
+  ProjectActionView,
+  ProjectId,
+} from "@codeforge/contracts";
+import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCan, useClient, useShell } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
+import { errorText, t } from "../../i18n/t.ts";
+import { Dialog } from "../Dialog.tsx";
+import type { WorkspaceUi } from "./context.tsx";
+
+const ICONS: readonly ProjectActionIcon[] = ["play", "test", "lint", "configure", "build", "debug"];
+const GLYPH: Record<ProjectActionIcon, string> = {
+  play: "▶",
+  test: "✓",
+  lint: "≋",
+  configure: "⚙",
+  build: "▣",
+  debug: "◉",
+};
+
+/** A project's actions: global ones first, then its own, each in its order (03). */
+function useProjectActions(projectId: ProjectId) {
+  const all = useShell((s) => s.actions);
+  return useMemo(() => {
+    const list = Object.values(all);
+    const byOrder = (a: ProjectActionView, b: ProjectActionView) => a.sortOrder - b.sortOrder;
+    return {
+      global: list.filter((a) => a.projectId === null).sort(byOrder),
+      own: list.filter((a) => a.projectId === projectId).sort(byOrder),
+    };
+  }, [all, projectId]);
+}
+
+function ActionDialog(props: {
+  projectId: ProjectId;
+  action: ProjectActionView | null;
+  onClose(): void;
+}) {
+  const client = useClient();
+  const { action } = props;
+  const [label, setLabel] = useState(action?.label ?? "");
+  const [command, setCommand] = useState(action?.command ?? "");
+  const [icon, setIcon] = useState<ProjectActionIcon>(action?.icon ?? "play");
+  const [everywhere, setEverywhere] = useState(action ? action.projectId === null : false);
+  const [setup, setSetup] = useState(action?.runOnWorktreeCreate ?? false);
+  const [onSettle, setOnSettle] = useState(action?.runOnSettle ?? false);
+  const [stopOnSettle, setStopOnSettle] = useState(action?.stopOnSettle ?? false);
+  const [previewUrl, setPreviewUrl] = useState(action?.previewUrl ?? "");
+  const [openPreview, setOpenPreview] = useState(action?.openPreviewOnRun ?? false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const fields = {
+      label: label.trim(),
+      command: command.trim(),
+      icon,
+      runOnWorktreeCreate: setup,
+      runOnSettle: onSettle,
+      stopOnSettle,
+      previewUrl: previewUrl.trim() || null,
+      openPreviewOnRun: openPreview && previewUrl.trim() !== "",
+    };
+    const result = action
+      ? await client.command("projectAction.update", { actionId: action.id, ...fields })
+      : await client.command("projectAction.create", {
+          projectId: everywhere ? null : props.projectId,
+          ...fields,
+        });
+    if (result.status === "rejected")
+      setError(result.error.message || errorText(result.error.code));
+    else props.onClose();
+  };
+  const remove = async () => {
+    if (!action || !window.confirm(t("actions.deleteConfirm", { label: action.label }))) return;
+    await client.command("projectAction.delete", { actionId: action.id });
+    props.onClose();
+  };
+  return (
+    <Dialog
+      title={action ? t("actions.editTitle", { label: action.label }) : t("actions.addTitle")}
+      onClose={props.onClose}
+    >
+      <form className="account-form" onSubmit={(e) => void submit(e)}>
+        <label className="field-label">
+          {t("actions.label")}
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
+        </label>
+        <label className="field-label">
+          {t("actions.command")}
+          <textarea
+            className="input"
+            rows={2}
+            value={command}
+            onChange={(e) => setCommand(e.target.value)}
+          />
+        </label>
+        <label className="field-label">
+          {t("actions.icon")}
+          <select
+            className="input"
+            value={icon}
+            onChange={(e) => setIcon(e.target.value as ProjectActionIcon)}
+          >
+            {ICONS.map((i) => (
+              <option key={i} value={i}>
+                {GLYPH[i]} {t(`actions.icon.${i}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!action && (
+          <label className="setting-toggle">
+            <input
+              type="checkbox"
+              checked={everywhere}
+              onChange={(e) => setEverywhere(e.target.checked)}
+            />
+            <span>{t("actions.everywhere")}</span>
+          </label>
+        )}
+        <label className="setting-toggle">
+          <input type="checkbox" checked={setup} onChange={(e) => setSetup(e.target.checked)} />
+          <span>{t("actions.runOnWorktreeCreate")}</span>
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={onSettle}
+            onChange={(e) => setOnSettle(e.target.checked)}
+          />
+          <span>{t("actions.runOnSettle")}</span>
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={stopOnSettle}
+            onChange={(e) => setStopOnSettle(e.target.checked)}
+          />
+          <span>{t("actions.stopOnSettle")}</span>
+        </label>
+        <label className="field-label">
+          {t("actions.previewUrl")}
+          <input
+            className="input"
+            value={previewUrl}
+            placeholder={t("actions.previewUrlPlaceholder")}
+            onChange={(e) => setPreviewUrl(e.target.value)}
+          />
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={openPreview}
+            disabled={!previewUrl.trim()}
+            onChange={(e) => setOpenPreview(e.target.checked)}
+          />
+          <span>{t("actions.openPreviewOnRun")}</span>
+        </label>
+        {error && <p className="field-error small">{error}</p>}
+        <div className="form-actions">
+          {action && (
+            <button
+              type="button"
+              className="button button-small button-danger"
+              onClick={() => void remove()}
+            >
+              {t("actions.delete")}
+            </button>
+          )}
+          <span className="thread-header-spacer" />
+          <button type="button" className="button button-quiet" onClick={props.onClose}>
+            {t("rollback.cancel")}
+          </button>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={!label.trim() || !command.trim()}
+          >
+            {t("accounts.save")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Each action, runnable from the palette as "Run action: …" (S71). */
+function PaletteEntry(props: { action: ProjectActionView; run(action: ProjectActionView): void }) {
+  useAction(`projectAction.${props.action.id}`, () => props.run(props.action), {
+    label: t("action.runProjectAction", { label: props.action.label }),
+    keywords: props.action.command,
+  });
+  return null;
+}
+
+/**
+ * The project's actions in the thread header (S38): click a row to run it in a terminal of the
+ * thread, stop it from here or its tab, drag to reorder, edit on hover, add new ones.
+ */
+export function ProjectActionsMenu(props: { ui: WorkspaceUi; projectId: ProjectId }) {
+  const client = useClient();
+  const admin = useCan("admin");
+  const canRun = useCan("terminal");
+  const { ui, projectId } = props;
+  const { global, own } = useProjectActions(projectId);
+  const [open, setOpen] = useState(false);
+  const [running, setRunning] = useState<ProjectActionStatus["running"]>({});
+  const [fileCommands, setFileCommands] = useState<FileCommands | null>(null);
+  const [editing, setEditing] = useState<ProjectActionView | "new" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<ProjectActionId | null>(null);
+  const [order, setOrder] = useState<Record<string, ProjectActionId[]>>({});
+
+  const refresh = useCallback(() => {
+    client.call("projectAction.status", { threadId: ui.threadId }).then(
+      (r) => setRunning((r as ProjectActionStatus).running),
+      () => {},
+    );
+    client.call("projectAction.fileCommands", { projectId }).then(
+      (r) => setFileCommands(r as FileCommands),
+      () => setFileCommands(null),
+    );
+  }, [client, ui.threadId, projectId]);
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
+
+  const fail = (e: unknown) =>
+    setProblem(e instanceof ServiceCallError ? `${errorText(e.code)} ${e.message}` : String(e));
+
+  const run = async (action: ProjectActionView) => {
+    setProblem(null);
+    try {
+      const { terminalId } = (await client.call("projectAction.run", {
+        threadId: ui.threadId,
+        actionId: action.id,
+      })) as ProjectActionRunResult;
+      setRunning((r) => ({ ...r, [action.id]: terminalId }));
+      if (!action.background) ui.showTerminal(terminalId);
+      if (action.openPreviewOnRun && action.previewUrl) {
+        window.open(action.previewUrl, "_blank", "noopener,noreferrer");
+      }
+      setOpen(false);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const stop = async (action: ProjectActionView) => {
+    try {
+      await client.call("projectAction.stop", { threadId: ui.threadId, actionId: action.id });
+      refresh();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const importCommand = async (name: string) => {
+    try {
+      await client.call("projectAction.import", { projectId, name });
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  // Dragging reorders at once and reverts if the server refuses (07, reorder).
+  const listOf = (scope: "global" | "own") => {
+    const base = scope === "global" ? global : own;
+    const ids = order[scope];
+    if (!ids) return base;
+    return ids.flatMap((id) => base.find((a) => a.id === id) ?? []);
+  };
+  const reorder = async (scope: "global" | "own", next: ProjectActionId[]) => {
+    setOrder((o) => ({ ...o, [scope]: next }));
+    const result = await client.command("projectAction.reorder", {
+      projectId: scope === "global" ? null : projectId,
+      orderedActionIds: next,
+    });
+    setOrder((o) => {
+      const { [scope]: _done, ...rest } = o;
+      return rest;
+    });
+    if (result.status === "rejected") setProblem(errorText(result.error.code));
+  };
+  const onDrop = (scope: "global" | "own", target: ProjectActionId) => {
+    if (!dragging || dragging === target) return;
+    const ids = listOf(scope).map((a) => a.id);
+    if (!ids.includes(dragging)) return;
+    const next = ids.filter((id) => id !== dragging);
+    next.splice(next.indexOf(target), 0, dragging);
+    setDragging(null);
+    void reorder(scope, next);
+  };
+  // The keyboard way to reorder (10, a11y): Alt+Up and Alt+Down on a row.
+  const nudge = (scope: "global" | "own", id: ProjectActionId, by: -1 | 1) => {
+    const ids = listOf(scope).map((a) => a.id);
+    const from = ids.indexOf(id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    next.splice(from, 1);
+    next.splice(to, 0, id);
+    void reorder(scope, next);
+  };
+
+  const row = (action: ProjectActionView, scope: "global" | "own") => {
+    const live = running[action.id] !== undefined;
+    return (
+      <li
+        key={action.id}
+        className={`action-row${dragging === action.id ? " action-dragging" : ""}`}
+        draggable={admin || canRun}
+        onDragStart={(e: DragEvent) => {
+          e.dataTransfer.effectAllowed = "move";
+          setDragging(action.id);
+        }}
+        onDragOver={(e: DragEvent) => e.preventDefault()}
+        onDrop={() => void onDrop(scope, action.id)}
+        onDragEnd={() => setDragging(null)}
+      >
+        <button
+          type="button"
+          className="action-run"
+          disabled={!canRun}
+          onClick={() => void run(action)}
+          onKeyDown={(e) => {
+            if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+            e.preventDefault();
+            nudge(scope, action.id, e.key === "ArrowUp" ? -1 : 1);
+          }}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          title={`${action.command} — ${t("actions.reorderHint")}`}
+        >
+          <span className="action-icon" aria-hidden="true">
+            {GLYPH[action.icon]}
+          </span>
+          <span className="action-label">{action.label}</span>
+          {action.runOnWorktreeCreate && <span className="chip">{t("actions.tagSetup")}</span>}
+          {action.runOnSettle && <span className="chip">{t("actions.tagOnSettle")}</span>}
+          {action.projectId === null && <span className="chip">{t("actions.tagGlobal")}</span>}
+          {live && <span className="action-running" role="img" aria-label={t("actions.running")} />}
+        </button>
+        {live && canRun && (
+          <button type="button" className="link-button small" onClick={() => void stop(action)}>
+            {t("actions.stop")}
+          </button>
+        )}
+        {admin && (
+          <button
+            type="button"
+            className="link-button small action-edit"
+            onClick={() => {
+              setEditing(action);
+              setOpen(false);
+            }}
+          >
+            {t("accounts.edit")}
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  useAction("actions.open", () => setOpen(true));
+  const imported = new Set(own.map((a) => a.label));
+  const fileRows = (fileCommands?.commands ?? []).filter((c) => !imported.has(c.name));
+  return (
+    <span className="actions-menu">
+      {canRun && [...global, ...own].map((a) => <PaletteEntry key={a.id} action={a} run={run} />)}
+      <button
+        type="button"
+        className="button button-small"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {t("actions.title")} ▾
+      </button>
+      {open && (
+        <div className="menu actions-popover" role="menu">
+          {global.length + own.length === 0 && fileRows.length === 0 && (
+            <p className="muted small panel-pad">{t("actions.none")}</p>
+          )}
+          <ul className="action-list">
+            {listOf("global").map((a) => row(a, "global"))}
+            {listOf("own").map((a) => row(a, "own"))}
+          </ul>
+          {fileRows.length > 0 && (
+            <ul className="action-list action-file-list">
+              {fileRows.map((c) => (
+                <li key={c.name} className="action-row">
+                  <span className="action-run action-file" title={c.command}>
+                    <span className="action-icon" aria-hidden="true">
+                      {GLYPH[(c.icon as ProjectActionIcon | null) ?? "play"] ?? GLYPH.play}
+                    </span>
+                    <span className="action-label">{c.name}</span>
+                    <span className="chip">{t("actions.tagFile")}</span>
+                  </span>
+                  {admin && (
+                    <button
+                      type="button"
+                      className="link-button small"
+                      onClick={() => void importCommand(c.name)}
+                    >
+                      {t("actions.import")}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {fileCommands?.problem && <p className="field-error small">{fileCommands.problem}</p>}
+          {admin && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setEditing("new");
+                setOpen(false);
+              }}
+            >
+              + {t("actions.add")}
+            </button>
+          )}
+        </div>
+      )}
+      {problem && (
+        <span className="field-error small" role="alert">
+          {problem}
+        </span>
+      )}
+      {editing && (
+        <ActionDialog
+          projectId={projectId}
+          action={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </span>
+  );
+}

@@ -39,6 +39,8 @@ const thread: ThreadView = {
   context: null,
   handoffPending: false,
   titleSource: "default",
+  attentionAt: null,
+  lastReadAt: null,
   lastActivityAt: 0,
   createdAt: 0,
   updatedAt: 0,

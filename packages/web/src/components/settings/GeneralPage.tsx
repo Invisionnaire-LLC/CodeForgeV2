@@ -1,5 +1,6 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { EnvironmentSettings } from "@codeforge/contracts";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
@@ -47,6 +48,14 @@ export function GeneralPage() {
         <h1 className="thread-heading">{t("settings.title")}</h1>
       </header>
       <div className="settings-body">
+        <nav className="settings-links" aria-label={t("settings.more")}>
+          <Link to="/settings/appearance" className="link-button">
+            {t("theme.title")}
+          </Link>
+          <Link to="/settings/keybindings" className="link-button">
+            {t("keybindings.title")}
+          </Link>
+        </nav>
         {error && <p className="field-error small">{error}</p>}
         {settings && (
           <ul className="account-list">

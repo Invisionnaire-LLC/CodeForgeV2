@@ -1,7 +1,18 @@
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { desktop, useClient, useConnection, useFetchWhoAmI, WhoAmIProvider } from "../client.tsx";
+import {
+  desktop,
+  useClient,
+  useConnection,
+  useFetchWhoAmI,
+  useShell,
+  WhoAmIProvider,
+} from "../client.tsx";
+import { Palette, useShortcuts } from "../commands/Palette.tsx";
+import { useAction, useRegistry } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
+import { useApplyTheme } from "../theme/apply.ts";
+import { ThemePicker } from "../theme/ThemePicker.tsx";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { useNotifications } from "./useNotifications.ts";
@@ -11,13 +22,11 @@ function NotifyButton() {
   const [permission, setPermission] = useState(() =>
     !desktop && "Notification" in window ? Notification.permission : "granted",
   );
+  const ask = () => void Notification.requestPermission().then(setPermission);
+  useAction("notifications.enable", ask, { enabled: permission === "default" });
   if (permission !== "default") return null;
   return (
-    <button
-      type="button"
-      className="link-button small"
-      onClick={() => void Notification.requestPermission().then(setPermission)}
-    >
+    <button type="button" className="link-button small" onClick={ask}>
       {t("notify.enable")}
     </button>
   );
@@ -77,9 +86,39 @@ function useConnectionProbe() {
   }, [client]);
 }
 
+/** App-wide actions for the palette and shortcuts (10, S71). */
+function useShellActions(admin: boolean, toggleSidebar: () => void) {
+  const navigate = useNavigate();
+  useShortcuts();
+  useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
+  useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
+  useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));
+  useAction("panel.left", toggleSidebar);
+  useAction("settings.open", () => void navigate({ to: "/settings/general" }));
+  useAction("settings.keybindings", () => void navigate({ to: "/settings/keybindings" }));
+  useAction("settings.accounts", () => void navigate({ to: "/settings/accounts" }), {
+    enabled: admin,
+  });
+  useAction("settings.devices", () => void navigate({ to: "/settings/devices" }), {
+    enabled: admin,
+  });
+}
+
 export function AppShell() {
   useConnectionProbe();
   useNotifications();
+  // The chosen theme applies before anything else draws (10, themes).
+  const themes = useShell((s) => s.themes);
+  const themesLoaded = useShell((s) => s.loaded);
+  useApplyTheme(themes, themesLoaded);
+  const [sidebarHidden, setSidebarHidden] = useState(
+    () => localStorage.getItem("codeforge.sidebarHidden") === "1",
+  );
+  const toggleSidebar = () =>
+    setSidebarHidden((hidden) => {
+      localStorage.setItem("codeforge.sidebarHidden", hidden ? "0" : "1");
+      return !hidden;
+    });
   const status = useConnection((s) => s.status);
   const me = useFetchWhoAmI();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -89,6 +128,19 @@ export function AppShell() {
     return <SignInScreen revoked={status === "revoked"} />;
   }
   const admin = me === null || me.scopes.includes("admin");
+  return (
+    <ShellBody admin={admin} me={me} sidebarHidden={sidebarHidden} toggleSidebar={toggleSidebar} />
+  );
+}
+
+function ShellBody(props: {
+  admin: boolean;
+  me: ReturnType<typeof useFetchWhoAmI>;
+  sidebarHidden: boolean;
+  toggleSidebar(): void;
+}) {
+  const { admin, me } = props;
+  useShellActions(admin, props.toggleSidebar);
   return (
     <WhoAmIProvider value={me}>
       <div className="app">
@@ -113,12 +165,14 @@ export function AppShell() {
             <ConnectionBadge />
           </span>
         </header>
-        <div className="workspace">
+        <div className={`workspace${props.sidebarHidden ? " sidebar-hidden" : ""}`}>
           <Sidebar />
           <main className="card chat-card">
             <Outlet />
           </main>
         </div>
+        <Palette />
+        <ThemePicker />
       </div>
     </WhoAmIProvider>
   );

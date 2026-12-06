@@ -11,12 +11,15 @@ import {
   type ItemId,
   type ItemView,
   type MessageView,
+  type ProjectActionId,
+  type ProjectActionView,
   type ProjectId,
   type ProjectView,
   type RunId,
   type RunView,
   type ServerInfo,
   type ShellSnapshot,
+  type ThemeView,
   type ThreadId,
   type ThreadSnapshot,
   type ThreadView,
@@ -32,6 +35,10 @@ export interface ShellState {
   projects: Readonly<Record<ProjectId, ProjectView>>;
   threads: Readonly<Record<ThreadId, ThreadView>>;
   instances: readonly InstanceView[];
+  /** Project actions, global and per project, each list in its own order (03). */
+  actions: Readonly<Record<ProjectActionId, ProjectActionView>>;
+  /** Installed themes (10); which one is in use is this client's choice. */
+  themes: readonly ThemeView[];
 }
 
 export const emptyShell: ShellState = {
@@ -41,6 +48,8 @@ export const emptyShell: ShellState = {
   projects: {},
   threads: {},
   instances: [],
+  actions: {},
+  themes: [],
 };
 
 export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): ShellState {
@@ -51,6 +60,8 @@ export function shellFromSnapshot(snapshot: ShellSnapshot, sequence: number): Sh
     projects: Object.fromEntries(snapshot.projects.map((p) => [p.id, p])),
     threads: Object.fromEntries(snapshot.threads.map((t) => [t.id, t])),
     instances: snapshot.instances,
+    actions: Object.fromEntries(snapshot.actions.map((a) => [a.id, a])),
+    themes: snapshot.themes,
   };
 }
 
@@ -74,6 +85,48 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
           projects: { ...next.projects, [event.payload.project.id]: event.payload.project },
         };
         break;
+      case "theme.installed":
+        next = {
+          ...next,
+          themes: [
+            ...next.themes.filter((t) => t.id !== event.payload.theme.id),
+            event.payload.theme,
+          ].sort((a, b) => a.name.localeCompare(b.name)),
+        };
+        break;
+      case "theme.uninstalled":
+        next = { ...next, themes: next.themes.filter((t) => t.id !== event.payload.themeId) };
+        break;
+      case "projectAction.created":
+        next = {
+          ...next,
+          actions: { ...next.actions, [event.payload.action.id]: event.payload.action },
+        };
+        break;
+      case "projectAction.updated": {
+        const action = next.actions[event.payload.actionId];
+        if (action) {
+          next = {
+            ...next,
+            actions: { ...next.actions, [action.id]: { ...action, ...event.payload.patch } },
+          };
+        }
+        break;
+      }
+      case "projectAction.reordered": {
+        const actions = { ...next.actions };
+        event.payload.orderedActionIds.forEach((id, index) => {
+          const action = actions[id];
+          if (action) actions[id] = { ...action, sortOrder: index + 1 };
+        });
+        next = { ...next, actions };
+        break;
+      }
+      case "projectAction.deleted": {
+        const { [event.payload.actionId]: _gone, ...actions } = next.actions;
+        next = { ...next, actions };
+        break;
+      }
       case "project.relocated": {
         const project = next.projects[event.payload.projectId];
         if (project) {
@@ -168,16 +221,30 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
       }
       case "thread.renamed":
       case "thread.statusChanged":
+      case "thread.read":
+      case "thread.pinned":
       case "thread.queuePaused":
       case "thread.queueResumed": {
         const thread = next.threads[event.payload.threadId];
         if (!thread) break;
-        const patch =
+        const patch: Partial<ThreadView> =
           event.type === "thread.renamed"
-            ? { title: event.payload.title }
+            ? {
+                title: event.payload.title,
+                titleSource: event.payload.source ?? "user",
+              }
             : event.type === "thread.statusChanged"
-              ? { status: event.payload.status, lastActivityAt: event.payload.lastActivityAt }
-              : { queuePaused: event.type === "thread.queuePaused" };
+              ? {
+                  status: event.payload.status,
+                  lastActivityAt: event.payload.lastActivityAt,
+                  // The event's own time: the same value the server stored.
+                  ...(event.payload.attention ? { attentionAt: envelope.occurredAt } : {}),
+                }
+              : event.type === "thread.read"
+                ? { lastReadAt: event.payload.at }
+                : event.type === "thread.pinned"
+                  ? { pinned: event.payload.pinned }
+                  : { queuePaused: event.type === "thread.queuePaused" };
         next = { ...next, threads: { ...next.threads, [thread.id]: { ...thread, ...patch } } };
         break;
       }

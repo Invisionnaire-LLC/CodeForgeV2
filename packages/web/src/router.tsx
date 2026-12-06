@@ -2,9 +2,12 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 import { AppShell } from "./components/AppShell.tsx";
 import { PairPage } from "./components/auth/PairPage.tsx";
 import { Home } from "./components/Home.tsx";
+import { Onboarding } from "./components/Onboarding.tsx";
 import { AccountsPage } from "./components/settings/AccountsPage.tsx";
+import { AppearancePage } from "./components/settings/AppearancePage.tsx";
 import { DevicesPage } from "./components/settings/DevicesPage.tsx";
 import { GeneralPage } from "./components/settings/GeneralPage.tsx";
+import { KeybindingsPage } from "./components/settings/KeybindingsPage.tsx";
 import { ThreadPage } from "./components/ThreadPage.tsx";
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -35,6 +38,24 @@ const generalRoute = createRoute({
   component: GeneralPage,
 });
 
+const keybindingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/keybindings",
+  component: KeybindingsPage,
+});
+
+const appearanceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/appearance",
+  component: AppearancePage,
+});
+
+const onboardingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/onboarding",
+  component: Onboarding,
+});
+
 const pairRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pair",
@@ -48,6 +69,9 @@ export const router = createRouter({
     accountsRoute,
     devicesRoute,
     generalRoute,
+    keybindingsRoute,
+    appearanceRoute,
+    onboardingRoute,
     pairRoute,
   ]),
 });

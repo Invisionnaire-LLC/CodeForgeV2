@@ -97,8 +97,11 @@ export function TerminalPane(props: {
       term.options.theme = themeFromCss();
     };
     scheme.addEventListener("change", retheme);
+    // A theme change (10): the terminal follows the app's colors.
+    window.addEventListener("codeforge:theme", retheme);
     return () => {
       scheme.removeEventListener("change", retheme);
+      window.removeEventListener("codeforge:theme", retheme);
       observer.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);
       input.dispose();
@@ -145,6 +148,15 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
     setTerminals((list) => [...list, view]);
     setActive(view.id);
   }, [client, threadId]);
+
+  // A project action ran: show its terminal, which may be new (07).
+  const focus = props.ui.terminalFocus;
+  useEffect(() => {
+    if (!focus) return;
+    void refresh()
+      .then(() => setActive(focus.id))
+      .catch(() => {});
+  }, [focus, refresh]);
 
   useEffect(() => {
     let cancelled = false;

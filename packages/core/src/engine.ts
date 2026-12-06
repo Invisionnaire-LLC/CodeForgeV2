@@ -142,6 +142,11 @@ export function createEngine(deps: EngineDeps): Engine {
         if (!thread) continue;
         const status = deriveThreadStatus(tx, threadId);
         if (status === thread.status) continue;
+        // Asks and settled runs want the user's eyes; starting to run does not (03, unread).
+        const attention =
+          status === "needs-input" ||
+          ((thread.status === "running" || thread.status === "needs-input") &&
+            (status === "idle" || status === "error"));
         published.push(
           apply(
             tx,
@@ -149,7 +154,12 @@ export function createEngine(deps: EngineDeps): Engine {
             {
               event: {
                 type: "thread.statusChanged",
-                payload: { threadId, status, lastActivityAt: now },
+                payload: {
+                  threadId,
+                  status,
+                  lastActivityAt: now,
+                  ...(attention ? { attention } : {}),
+                },
               },
               projectId: thread.projectId,
               threadId,

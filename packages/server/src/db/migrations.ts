@@ -321,6 +321,45 @@ ALTER TABLE provider_instances ADD COLUMN accent_color TEXT;
 ALTER TABLE projects ADD COLUMN default_instance_id TEXT;
 `,
   },
+  {
+    version: 12,
+    name: "project actions",
+    sql: `
+-- Saved one-click commands: global (no project) or for one project (03, project action).
+CREATE TABLE project_actions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  label TEXT NOT NULL,
+  command TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  sort_order INTEGER NOT NULL,
+  run_on_worktree_create INTEGER NOT NULL,
+  run_on_settle INTEGER NOT NULL,
+  stop_on_settle INTEGER NOT NULL,
+  background INTEGER NOT NULL,
+  preview_url TEXT,
+  open_preview_on_run INTEGER NOT NULL
+);
+CREATE INDEX project_actions_scope ON project_actions(project_id, sort_order);
+`,
+  },
+  {
+    version: 13,
+    name: "unread",
+    sql: `
+-- When a thread last needed the user's eyes, and when a client last showed it (03, unread).
+ALTER TABLE threads ADD COLUMN attention_at INTEGER;
+ALTER TABLE threads ADD COLUMN last_read_at INTEGER;
+`,
+  },
+  {
+    version: 14,
+    name: "themes",
+    sql: `
+-- Installed themes, shared by every client; which one is in use is each client's choice (10).
+CREATE TABLE themes (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL);
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

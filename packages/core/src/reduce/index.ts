@@ -5,8 +5,10 @@ import { askReducers } from "./asks.ts";
 import { checkpointReducers } from "./checkpoints.ts";
 import { instanceReducers } from "./instances.ts";
 import { itemReducers } from "./items.ts";
+import { projectActionReducers } from "./projectActions.ts";
 import { projectReducers } from "./projects.ts";
 import { runReducers } from "./runs.ts";
+import { themeReducers } from "./themes.ts";
 import { threadReducers } from "./threads.ts";
 
 export type Reducer<T extends DomainEventType> = (
@@ -25,6 +27,8 @@ const reducers: ReducerTable = {
   ...askReducers,
   ...checkpointReducers,
   ...instanceReducers,
+  ...projectActionReducers,
+  ...themeReducers,
 };
 
 export function reduce(

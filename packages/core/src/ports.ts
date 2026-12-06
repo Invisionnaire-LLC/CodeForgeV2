@@ -16,10 +16,13 @@ import type {
   JobId,
   MessageId,
   MessageView,
+  ProjectActionId,
+  ProjectActionView,
   ProjectId,
   ProjectView,
   RunId,
   RunView,
+  ThemeView,
   ThreadId,
   ThreadView,
 } from "@codeforge/contracts";
@@ -97,6 +100,10 @@ export interface ReadModel {
   threadsUsingWorktree(path: string): ThreadId[];
   attachment(id: AttachmentId): AttachmentRecord | null;
   instance(id: InstanceId): InstanceView | null;
+  themes(): ThemeView[];
+  projectAction(id: ProjectActionId): ProjectActionView | null;
+  /** One list in its order: the global actions (null) or one project's own. */
+  projectActions(projectId: ProjectId | null): ProjectActionView[];
   instances(): InstanceView[];
   /** Threads (archived ones included, deleted ones not) bound to an instance. */
   threadsOfInstance(id: InstanceId): ThreadId[];
@@ -109,6 +116,11 @@ export interface ReadModel {
 
 /** Writes to projection tables. Only reducers call these, and only inside a commit. */
 export interface ProjectionWriter {
+  putTheme(theme: ThemeView): void;
+  deleteTheme(id: string): void;
+  insertProjectAction(action: ProjectActionView): void;
+  updateProjectAction(id: ProjectActionId, patch: Partial<Omit<ProjectActionView, "id">>): void;
+  deleteProjectAction(id: ProjectActionId): void;
   insertProject(project: ProjectRecord): void;
   updateProject(id: ProjectId, patch: Partial<Omit<ProjectRecord, "id">>): void;
   insertThread(thread: ThreadView): void;

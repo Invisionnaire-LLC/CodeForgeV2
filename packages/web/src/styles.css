@@ -10,7 +10,7 @@
   --card: #ffffff;
   --card-border: #dfe3e8;
   --text: #1c2129;
-  --text-muted: #667085;
+  --text-muted: #636d81;
   --hover: #f2f4f7;
   --active: #e6ecfa;
   --accent: #3b6fd9;
@@ -18,9 +18,9 @@
   --user-bubble: #e8eefb;
   --danger: #c4372f;
   --danger-soft: #fbeae9;
-  --warning: #c98a12;
+  --warning: #c58712;
   --success: #2f9c5a;
-  --idle: #9aa3b2;
+  --idle: #8c94a2;
   --focus: #3b6fd9;
 }
 
@@ -40,7 +40,7 @@
     --danger-soft: #3a1f1e;
     --warning: #e6b450;
     --success: #5cc488;
-    --idle: #5d6573;
+    --idle: #5f6774;
     --focus: #6b95ec;
   }
 }
@@ -1284,6 +1284,278 @@ h2 {
 }
 .diff-comments-bar {
   gap: 10px;
+}
+.actions-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.actions-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  width: 340px;
+  margin: 0;
+}
+.action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+}
+.action-row:hover {
+  background: var(--hover);
+}
+.action-dragging {
+  opacity: 0.5;
+}
+.action-run {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  color: inherit;
+}
+.action-file {
+  cursor: default;
+}
+.action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.action-icon {
+  width: 1.2em;
+  text-align: center;
+  color: var(--text-muted);
+}
+.action-running {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success, #3fb950);
+  margin-left: auto;
+}
+.action-edit {
+  visibility: hidden;
+}
+.action-row:hover .action-edit,
+.action-row:focus-within .action-edit {
+  visibility: visible;
+}
+.action-file-list {
+  border-top: 1px solid var(--card-border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.thread-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.thread-item > .thread-row {
+  flex: 1;
+  min-width: 0;
+}
+.thread-pin {
+  visibility: hidden;
+}
+.thread-item:hover .thread-pin,
+.thread-item:focus-within .thread-pin,
+.thread-pin[aria-pressed="true"] {
+  visibility: visible;
+}
+.thread-row-unread .thread-title {
+  font-weight: 700;
+}
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.sidebar-search {
+  padding: 0 10px 6px;
+}
+.sidebar-search .input {
+  width: 100%;
+}
+.palette {
+  width: min(560px, 92vw);
+  margin-top: 12vh;
+  padding: 8px;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+}
+.palette[open] {
+  display: flex;
+}
+.palette::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+.palette-input {
+  width: 100%;
+}
+.palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+}
+.palette-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.palette-item-active {
+  background: var(--active);
+}
+.palette-empty {
+  padding: 6px 8px;
+}
+.palette-key {
+  font: 11px var(--font-code);
+  padding: 1px 6px;
+  border: 1px solid var(--card-border);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.keybindings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.keybindings th,
+.keybindings td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--card-border);
+}
+.keybinding-buttons {
+  white-space: nowrap;
+}
+.keybinding-clash td {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sidebar-hidden > .sidebar {
+  display: none;
+}
+.swatch {
+  display: inline-flex;
+  width: 44px;
+  height: 30px;
+  padding: 4px;
+  border: 1px solid;
+  border-radius: 6px;
+  flex: none;
+}
+.swatch-card {
+  flex: 1;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 4px;
+}
+.swatch-text {
+  height: 3px;
+  width: 70%;
+  border-radius: 2px;
+}
+.swatch-accent {
+  height: 5px;
+  width: 45%;
+  border-radius: 2px;
+}
+.theme-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.theme-note {
+  display: block;
+}
+.theme-selected {
+  border-color: var(--accent);
+}
+.palette-hint {
+  margin: 2px 4px 4px;
+}
+.settings-links {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+/* xterm paints its viewport black by default; the terminal follows the theme (S70). */
+.terminal-host .xterm .xterm-viewport {
+  background-color: var(--card);
+}
+.onboarding-steps {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.onboarding-step {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  padding: 12px 14px;
+}
+.onboarding-mark {
+  font-size: 18px;
+  color: var(--text-muted);
+  width: 1.2em;
+}
+.onboarding-done .onboarding-mark {
+  color: var(--success);
+}
+.onboarding-title {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.onboarding-providers {
+  margin: 6px 0 10px;
+  padding-left: 18px;
 }
 .settings-body {
   overflow: auto;

@@ -25,14 +25,40 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
-/** Looks up `key` and fills `{name}` placeholders; a missing parameter stays visible as `{name}`. */
-export function t(key: MessageKey, params?: MessageParams): string {
-  const template: string = en[key];
+const plurals = new Intl.PluralRules("en");
+
+/**
+ * Fills a message: `{name}` placeholders, and ICU-style plurals such as
+ * `{count, plural, one {# step} other {# steps}}` where `#` is the number (10, i18n). A missing
+ * parameter stays visible as `{name}`.
+ */
+export function format(template: string, params?: MessageParams): string {
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+  const withPlurals = template.replace(
+    /\{(\w+), plural,((?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{[^{}]*\})+)\s*\}/g,
+    (match, name: string, cases: string) => {
+      const value = params[name];
+      if (typeof value !== "number") return match;
+      const options = new Map(
+        [...cases.matchAll(/(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g)].map((m) => [
+          m[1] as string,
+          m[2] as string,
+        ]),
+      );
+      const text =
+        options.get(`=${value}`) ?? options.get(plurals.select(value)) ?? options.get("other");
+      return text === undefined ? match : text.replace(/#/g, String(value));
+    },
+  );
+  return withPlurals.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name];
     return value === undefined ? match : String(value);
   });
+}
+
+/** Looks up `key` in the catalog and fills it (see `format`). */
+export function t(key: MessageKey, params?: MessageParams): string {
+  return format(en[key], params);
 }
 
 /** The translated message for a wire error code, with a generic fallback for new codes. */

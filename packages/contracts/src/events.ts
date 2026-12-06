@@ -13,10 +13,12 @@ import {
   MessageView,
   ModelCatalog,
   ModelSelection,
+  ProjectActionView,
   ProjectView,
   RunFailure,
   RunView,
   SkippedFile,
+  ThemeView,
   ThreadView,
   ThreadWorktree,
   UsageLimit,
@@ -27,6 +29,7 @@ import {
   InstanceId,
   ItemId,
   MessageId,
+  ProjectActionId,
   ProjectId,
   RunId,
   ThreadId,
@@ -98,6 +101,24 @@ export const DomainEvent = z.discriminatedUnion("type", [
       accentColor: z.string().nullable().optional(),
     }),
   ),
+  event("projectAction.created", z.object({ action: ProjectActionView })),
+  event(
+    "projectAction.updated",
+    z.object({
+      actionId: ProjectActionId,
+      patch: ProjectActionView.omit({ id: true, projectId: true, sortOrder: true }).partial(),
+    }),
+  ),
+  event(
+    "projectAction.reordered",
+    z.object({
+      projectId: ProjectId.nullable(),
+      orderedActionIds: z.array(ProjectActionId),
+    }),
+  ),
+  event("projectAction.deleted", z.object({ actionId: ProjectActionId })),
+  event("theme.installed", z.object({ theme: ThemeView })),
+  event("theme.uninstalled", z.object({ themeId: z.string() })),
   event(
     "project.defaultInstanceChanged",
     z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
@@ -125,8 +146,16 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event("thread.worktreeUpdated", z.object({ threadId: ThreadId, worktree: ThreadWorktree })),
   event(
     "thread.statusChanged",
-    z.object({ threadId: ThreadId, status: ThreadStatus, lastActivityAt: EpochMs }),
+    z.object({
+      threadId: ThreadId,
+      status: ThreadStatus,
+      lastActivityAt: EpochMs,
+      /** A run settled or an ask opened: the thread is unread until a client shows it. */
+      attention: z.boolean().optional(),
+    }),
   ),
+  event("thread.read", z.object({ threadId: ThreadId, at: EpochMs })),
+  event("thread.pinned", z.object({ threadId: ThreadId, pinned: z.boolean() })),
   event(
     "thread.queuePaused",
     z.object({ threadId: ThreadId, reason: z.enum(["stop", "recovery"]) }),

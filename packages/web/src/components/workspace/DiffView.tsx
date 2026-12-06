@@ -179,11 +179,15 @@ function Patch(props: {
               <div className="diff-row diff-row-split">
                 {gutter(left, "old")}
                 <span className={`diff-text ${rowClass(left?.kind === "add" ? null : left)}`}>
-                  {left && left.kind !== "add" ? left.text : ""}
+                  {left && left.kind !== "add"
+                    ? `${left.kind === "del" ? "-" : " "}${left.text}`
+                    : ""}
                 </span>
                 {gutter(right?.kind === "del" ? null : right, "new")}
                 <span className={`diff-text ${rowClass(right?.kind === "del" ? null : right)}`}>
-                  {right && right.kind !== "del" ? right.text : ""}
+                  {right && right.kind !== "del"
+                    ? `${right.kind === "add" ? "+" : " "}${right.text}`
+                    : ""}
                 </span>
               </div>
               {extras(right && right.kind !== "del" ? right : left)}
