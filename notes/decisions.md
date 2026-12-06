@@ -1192,3 +1192,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the theme's mode), since a black board under light cards would fight the theme. While
      arranging, accent dots mark the snap grid's cells over the fine ones. It is not a theme
      token: themes set the sixteen tokens they always have.
+
+198. **A tile resizes from every side and corner, and its edges are shared borders.** While
+     arranging, a tile had one resize handle, the bottom-right corner. Now a strip along each
+     side and a marked corner at each end resize it: the side or corner held follows the pointer
+     and the opposite one stays (`stretched` in `web/src/board/grid.ts`).
+     - A full board has no free cell, so a resize that only took empty space was refused nearly
+       everywhere. A tile's edge is now a border it shares (`reshapeTile`): a neighbour it grows
+       over gives way, keeping the part on its own side, down to its modules' minimum (past
+       that the resize is refused, with the red preview); and when an edge pulls back, a
+       neighbour whose whole side lay along it follows. So a border dragged one way and back
+       leaves the board as it was.
+     - Only cells the resize itself freed are filled. Empty cells that were there before stay
+       empty, and an edge with nothing beside it leaves empty cells.
+     - Shift and the arrow keys, which resize from the top-left corner, follow the same rule.
+       The bottom-right corner is still the one button a screen reader finds.

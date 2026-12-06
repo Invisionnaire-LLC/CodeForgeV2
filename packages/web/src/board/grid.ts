@@ -74,15 +74,97 @@ export function moveTile(board: Board, tileId: string, to: Cell): Board | null {
   return checked(replaceTile(board, tileId, { ...tile, ...to }));
 }
 
-/** Clamped to the tile's minimum and the board's edge; null if it would cover another tile. */
+/**
+ * A new width and height from the tile's top-left corner, clamped to its minimum and the board's
+ * edge; null if a neighbour cannot give way (`reshapeTile`).
+ */
 export function resizeTile(board: Board, tileId: string, size: Size): Board | null {
   const tile = tileById(board, tileId);
   if (!tile) return null;
   const min = tileMinimum(tile);
   const w = Math.min(Math.max(size.w, min.w), BOARD_COLUMNS - tile.x);
   const h = Math.min(Math.max(size.h, min.h), BOARD_ROWS - tile.y);
-  if (!fits(board, { x: tile.x, y: tile.y, w, h }, tileId)) return null;
-  return checked(replaceTile(board, tileId, { ...tile, w, h }));
+  return reshapeTile(board, tileId, { x: tile.x, y: tile.y, w, h });
+}
+
+/** The side or corner of a tile a resize holds, as compass points (decision 198). */
+export type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+/**
+ * The tile's box with the edges a handle holds moved to the cell under the pointer: never smaller
+ * than its modules need, never past the board's edge. The other edges stay where they are.
+ */
+export function stretched(tile: BoardTile, handle: ResizeHandle, to: Cell): Rect {
+  const min = tileMinimum(tile);
+  const within = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  let left = tile.x;
+  let top = tile.y;
+  let right = tile.x + tile.w;
+  let bottom = tile.y + tile.h;
+  if (handle.includes("e")) right = within(to.x + 1, left + min.w, BOARD_COLUMNS);
+  if (handle.includes("w")) left = within(to.x, 0, right - min.w);
+  if (handle.includes("s")) bottom = within(to.y + 1, top + min.h, BOARD_ROWS);
+  if (handle.includes("n")) top = within(to.y, 0, bottom - min.h);
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/**
+ * The tile with a new box (decision 198). Its edges are borders it shares with its neighbours:
+ * a tile it grows over gives way, keeping what is left of it on its own side, and the tiles
+ * beside an edge that pulls back follow it. Null when a neighbour would end up smaller than its
+ * modules need.
+ */
+export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | null {
+  const tile = tileById(board, tileId);
+  if (!tile) return null;
+  if (rect.x < 0 || rect.y < 0) return null;
+  if (rect.x + rect.w > BOARD_COLUMNS || rect.y + rect.h > BOARD_ROWS) return null;
+  const rest: BoardTile[] = [];
+  const freed: Rect[] = [tile];
+  for (const other of board.tiles) {
+    if (other.id === tileId) continue;
+    if (!overlaps(other, rect)) {
+      rest.push({ ...other });
+      continue;
+    }
+    const kept = yielded(other, tile, rect);
+    if (!kept) return null;
+    rest.push({ ...other, ...kept });
+    freed.push(other);
+  }
+  // What the tile and its neighbours let go of, less what the tile now covers.
+  const open = cellsOf(freed);
+  for (const taken of [rect, ...rest]) {
+    cellsIn(taken, (cell) => {
+      open[cell] = false;
+    });
+  }
+  growInto(rest, open);
+  const placed = new Map(rest.map((other) => [other.id, other]));
+  placed.set(tile.id, { ...tile, ...rect });
+  return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+}
+
+/**
+ * What a neighbour keeps when `tile` grows to `rect` over it: the part on the side it was already
+ * on, the larger one when it was past a corner. Null when that is smaller than its modules need.
+ */
+function yielded(other: BoardTile, tile: BoardTile, rect: Rect): Rect | null {
+  const min = tileMinimum(other);
+  const right = other.x + other.w;
+  const bottom = other.y + other.h;
+  const kept: Rect[] = [];
+  if (other.x >= tile.x + tile.w)
+    kept.push({ ...other, x: rect.x + rect.w, w: right - rect.x - rect.w });
+  if (right <= tile.x) kept.push({ ...other, w: rect.x - other.x });
+  if (other.y >= tile.y + tile.h)
+    kept.push({ ...other, y: rect.y + rect.h, h: bottom - rect.y - rect.h });
+  if (bottom <= tile.y) kept.push({ ...other, h: rect.y - other.y });
+  const fit = kept
+    .map(({ x, y, w, h }) => ({ x, y, w, h }))
+    .filter((part) => part.w >= min.w && part.h >= min.h)
+    .sort((a, b) => b.w * b.h - a.w * a.h);
+  return fit[0] ?? null;
 }
 
 /**

@@ -10,11 +10,13 @@ import {
   moveTile,
   readingOrder,
   removeModule,
+  reshapeTile,
   resizeTile,
   setActive,
   slideTarget,
   slideTile,
   snapTile,
+  stretched,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
@@ -69,6 +71,66 @@ describe("board grid", () => {
     expect(tileOf(small, "terminal")).toMatchObject({ w: 3, h: 2 });
     const wide = resizeTile(DEFAULT_BOARD, terminal?.id ?? "", { w: 20, h: 4 });
     expect(tileOf(wide, "terminal")).toMatchObject({ w: 9, h: 4 });
+  });
+
+  it("resizes from any side or corner: the edge held follows the pointer", () => {
+    const chat = tileOf(DEFAULT_BOARD, "chat");
+    if (!chat) throw new Error("expected the chat");
+    // The chat is at column 3, row 0, 5 by 8, and needs 4 by 4.
+    expect(stretched(chat, "e", { x: 9, y: 5 })).toEqual({ x: 3, y: 0, w: 7, h: 8 });
+    expect(stretched(chat, "w", { x: 1, y: 5 })).toEqual({ x: 1, y: 0, w: 7, h: 8 });
+    expect(stretched(chat, "s", { x: 0, y: 9 })).toEqual({ x: 3, y: 0, w: 5, h: 10 });
+    expect(stretched(chat, "n", { x: 0, y: 2 })).toEqual({ x: 3, y: 2, w: 5, h: 6 });
+    expect(stretched(chat, "nw", { x: 2, y: 1 })).toEqual({ x: 2, y: 1, w: 6, h: 7 });
+    expect(stretched(chat, "ne", { x: 9, y: 1 })).toEqual({ x: 3, y: 1, w: 7, h: 7 });
+    expect(stretched(chat, "sw", { x: 2, y: 9 })).toEqual({ x: 2, y: 0, w: 6, h: 10 });
+    expect(stretched(chat, "se", { x: 8, y: 9 })).toEqual({ x: 3, y: 0, w: 6, h: 10 });
+    // Never smaller than its modules need: the edge stops and the opposite one stays.
+    expect(stretched(chat, "w", { x: 7, y: 0 })).toEqual({ x: 4, y: 0, w: 4, h: 8 });
+    expect(stretched(chat, "n", { x: 0, y: 11 })).toEqual({ x: 3, y: 4, w: 5, h: 4 });
+    expect(stretched(chat, "e", { x: 0, y: 0 })).toEqual({ x: 3, y: 0, w: 4, h: 8 });
+  });
+
+  it("moves the border a tile shares with its neighbours: they give way, or follow", () => {
+    const at = (board: Board | null, kind: string) => {
+      const tile = tileOf(board, kind);
+      return tile ? [tile.x, tile.y, tile.w, tile.h] : null;
+    };
+    const chat = tileOf(DEFAULT_BOARD, "chat")?.id ?? "";
+    const terminal = tileOf(DEFAULT_BOARD, "terminal")?.id ?? "";
+
+    // The chat grows right and the changes tile gives way; pulled back, it follows.
+    const wider = reshapeTile(DEFAULT_BOARD, chat, { x: 3, y: 0, w: 6, h: 8 });
+    expect(at(wider, "chat")).toEqual([3, 0, 6, 8]);
+    expect(at(wider, "changes")).toEqual([9, 0, 3, 8]);
+    if (!wider) throw new Error("expected a board");
+    expect(reshapeTile(wider, chat, { x: 3, y: 0, w: 5, h: 8 })).toEqual(DEFAULT_BOARD);
+    // The changes tile is now at its narrowest: the border goes no further.
+    expect(reshapeTile(wider, chat, { x: 3, y: 0, w: 7, h: 8 })).toBeNull();
+
+    // Left over the projects list, which keeps its full height; the terminal follows below.
+    const left = reshapeTile(DEFAULT_BOARD, chat, { x: 2, y: 0, w: 6, h: 8 });
+    expect(at(left, "projects")).toEqual([0, 0, 2, 12]);
+    expect(at(left, "terminal")).toEqual([2, 8, 10, 4]);
+
+    // Down over the terminal, and the changes tile beside the chat follows.
+    const taller = reshapeTile(DEFAULT_BOARD, chat, { x: 3, y: 0, w: 5, h: 9 });
+    expect(at(taller, "terminal")).toEqual([3, 9, 9, 3]);
+    expect(at(taller, "changes")).toEqual([8, 0, 4, 9]);
+
+    // The terminal's top edge up: both tiles above give way.
+    const up = reshapeTile(DEFAULT_BOARD, terminal, { x: 3, y: 6, w: 9, h: 6 });
+    expect(at(up, "chat")).toEqual([3, 0, 5, 6]);
+    expect(at(up, "changes")).toEqual([8, 0, 4, 6]);
+
+    // An edge with nothing beside it leaves empty cells.
+    const short = reshapeTile(DEFAULT_BOARD, terminal, { x: 3, y: 8, w: 9, h: 2 });
+    expect(short && fits(short, { x: 3, y: 10, w: 9, h: 2 })).toBe(true);
+
+    for (const board of [wider, left, taller, up, short]) {
+      expect(board && boardProblem(board)).toBeNull();
+    }
+    expect(reshapeTile(DEFAULT_BOARD, chat, { x: 3, y: 0, w: 10, h: 8 })).toBeNull();
   });
 
   it("adds a module in free space, or as a tab when the board is full", () => {

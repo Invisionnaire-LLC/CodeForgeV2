@@ -17,14 +17,17 @@ import {
   fits,
   moveTile,
   newId,
+  type ResizeHandle,
   readingOrder,
   removeModule,
+  reshapeTile,
   resizeTile,
   type SnapZone,
   setActive,
   slideTarget,
   slideTile,
   snapTile,
+  stretched,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
@@ -47,9 +50,12 @@ interface Rect {
   h: number;
 }
 
+/** The sides first, then the corners, which sit over their ends. */
+const GRIPS: readonly ResizeHandle[] = ["n", "e", "s", "w", "nw", "ne", "sw", "se"];
+
 type Drag =
   | { mode: "move"; tileId: string; offset: { x: number; y: number } }
-  | { mode: "resize"; tileId: string };
+  | { mode: "resize"; tileId: string; handle: ResizeHandle };
 
 interface DragState {
   drag: Drag;
@@ -264,12 +270,8 @@ export function Board(props: {
     } else {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
-      ghost = {
-        x: tile.x,
-        y: tile.y,
-        w: Math.max(1, at.x - tile.x + 1),
-        h: Math.max(1, at.y - tile.y + 1),
-      };
+      // The side or corner held follows the pointer; the opposite ones stay put.
+      ghost = stretched(tile, d.handle, at);
     }
     const next = { ...drag, moved: true, ghost, into, swap, slide, snap, home };
     if (JSON.stringify(next) !== JSON.stringify(drag)) setDrag(next);
@@ -302,7 +304,7 @@ export function Board(props: {
       else if (slide) apply(slideTile(board, d.tileId, slide), (b) => placed(b, d.tileId));
       else apply(moveTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
     } else {
-      apply(resizeTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
+      apply(reshapeTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
     }
   };
 
@@ -346,12 +348,23 @@ export function Board(props: {
   const ghost = drag?.moved ? drag.ghost : null;
   let ghostOk = false;
   if (ghost && drag) {
-    ghostOk = drag.snap
-      ? drag.snap.fits
-      : drag.into !== null ||
-        drag.swap !== null ||
-        drag.slide !== null ||
-        fits(board, ghost, drag.drag.tileId);
+    if (drag.drag.mode === "resize") {
+      ghostOk = reshapeTile(board, drag.drag.tileId, ghost) !== null;
+    } else {
+      ghostOk = drag.snap
+        ? drag.snap.fits
+        : drag.into !== null ||
+          drag.swap !== null ||
+          drag.slide !== null ||
+          fits(board, ghost, drag.drag.tileId);
+    }
+  }
+  // The board holds the pointer while dragging, so it shows the cursor: the handle's while
+  // resizing, a closed hand while moving.
+  let dragging = "";
+  if (drag?.moved) {
+    dragging =
+      drag.drag.mode === "resize" ? ` board-sizing-${drag.drag.handle}` : " board-dragging";
   }
   const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
   const addHere = (kind: ModuleKind) => {
@@ -368,7 +381,7 @@ export function Board(props: {
   return (
     <div
       ref={element}
-      className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}${drag?.moved ? " board-dragging" : ""}`}
+      className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}${dragging}`}
       style={style}
       {...(arranging ? { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp } : {})}
     >
@@ -392,7 +405,7 @@ export function Board(props: {
               offset: { x: at.x - tile.x, y: at.y - tile.y },
             });
           }}
-          onResizeStart={(e) => begin(e, { mode: "resize", tileId: tile.id })}
+          onResizeStart={(e, handle) => begin(e, { mode: "resize", tileId: tile.id, handle })}
           onKey={(e) => onKey(e, tile)}
         />
       ))}
@@ -439,7 +452,7 @@ function Tile(props: {
   onTab(index: number): void;
   onRemove(moduleId: string): void;
   onMoveStart(e: PointerEvent): void;
-  onResizeStart(e: PointerEvent): void;
+  onResizeStart(e: PointerEvent, handle: ResizeHandle): void;
   onKey(e: KeyboardEvent): void;
 }) {
   const { tile, arranging } = props;
@@ -466,9 +479,9 @@ function Tile(props: {
             tabIndex: 0,
             onKeyDown: props.onKey,
             title: t("board.keysHint"),
-            // A press anywhere on the tile moves it; only × and the resize corner keep their jobs.
+            // A press anywhere on the tile moves it; only × and the resize handles keep their jobs.
             onPointerDown: (e: PointerEvent) => {
-              if (e.target instanceof Element && e.target.closest(".board-remove, .board-resize")) {
+              if (e.target instanceof Element && e.target.closest(".board-remove, .board-grip")) {
                 return;
               }
               props.onMoveStart(e);
@@ -528,15 +541,28 @@ function Tile(props: {
         </div>
       )}
       {arranging && <div className="board-tile-shield" aria-hidden="true" />}
-      {arranging && (
-        <button
-          type="button"
-          className="board-resize"
-          aria-label={t("board.resize", { name })}
-          title={t("board.resize", { name })}
-          onPointerDown={props.onResizeStart}
-        />
-      )}
+      {arranging &&
+        // Every side and corner resizes (decision 198). The bottom-right corner is the one a
+        // screen reader finds; Shift and the arrow keys resize from the keyboard.
+        GRIPS.map((handle) =>
+          handle === "se" ? (
+            <button
+              key={handle}
+              type="button"
+              className="board-grip board-grip-se"
+              aria-label={t("board.resize", { name })}
+              title={t("board.resize", { name })}
+              onPointerDown={(e) => props.onResizeStart(e, handle)}
+            />
+          ) : (
+            <div
+              key={handle}
+              className={`board-grip board-grip-${handle}`}
+              aria-hidden="true"
+              onPointerDown={(e) => props.onResizeStart(e, handle)}
+            />
+          ),
+        )}
     </section>
   );
 }

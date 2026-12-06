@@ -2298,6 +2298,22 @@ h2 {
 .board-dragging {
   cursor: grabbing;
 }
+.board-sizing-n,
+.board-sizing-s {
+  cursor: ns-resize;
+}
+.board-sizing-e,
+.board-sizing-w {
+  cursor: ew-resize;
+}
+.board-sizing-nw,
+.board-sizing-se {
+  cursor: nwse-resize;
+}
+.board-sizing-ne,
+.board-sizing-sw {
+  cursor: nesw-resize;
+}
 .board-handle {
   display: inline-flex;
   align-items: center;
@@ -2328,17 +2344,80 @@ h2 {
 .board-tab-wrap .board-remove {
   margin-left: 0;
 }
-.board-resize {
+/* A tile's resize handles while arranging (decision 198): a strip along each side, which lights
+   up under the pointer, and a marked corner at each end. */
+.board-grip {
   position: absolute;
-  right: 0;
-  bottom: 0;
   z-index: 3;
-  width: 16px;
-  height: 16px;
   border: 0;
   padding: 0;
-  cursor: nwse-resize;
+  background: none;
   touch-action: none;
+}
+.board-grip-n,
+.board-grip-s {
+  left: 12px;
+  right: 12px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.board-grip-e,
+.board-grip-w {
+  top: 12px;
+  bottom: 12px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.board-grip-n {
+  top: 0;
+}
+.board-grip-s {
+  bottom: 0;
+}
+.board-grip-e {
+  right: 0;
+}
+.board-grip-w {
+  left: 0;
+}
+.board-grip-n:hover,
+.board-grip-s:hover,
+.board-grip-e:hover,
+.board-grip-w:hover {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.board-grip-nw,
+.board-grip-ne,
+.board-grip-sw,
+.board-grip-se {
+  width: 12px;
+  height: 12px;
+}
+.board-grip-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(315deg, transparent 50%, var(--accent) 50%);
+  border-top-left-radius: var(--radius-small);
+}
+.board-grip-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(45deg, transparent 50%, var(--accent) 50%);
+  border-top-right-radius: var(--radius-small);
+}
+.board-grip-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(225deg, transparent 50%, var(--accent) 50%);
+  border-bottom-left-radius: var(--radius-small);
+}
+.board-grip-se {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
   border-bottom-right-radius: var(--radius-small);
 }
