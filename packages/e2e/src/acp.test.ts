@@ -110,7 +110,12 @@ describe("generic ACP agents (M8)", () => {
       command: string;
       terminal: { id: string } | null;
     };
-    expect(setup.command).toBe(`FAKE_LOGIN=1 ${process.execPath} ${AGENT} --login`);
+    // POSIX shells take the variables inline; on Windows they go in the terminal's environment.
+    expect(setup.command).toBe(
+      process.platform === "win32"
+        ? `${process.execPath} ${AGENT} --login`
+        : `FAKE_LOGIN=1 ${process.execPath} ${AGENT} --login`,
+    );
     expect(setup.command).not.toContain("PATH");
     if (setup.terminal) await client.call("terminal.kill", { terminalId: setup.terminal.id });
 

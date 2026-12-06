@@ -157,7 +157,18 @@ describe("snapshots", () => {
       sh(dir, "commit", "-q", "-m", "sub");
       const before = await snapshot(r);
       await writeFile(path.join(dir, "lib", "readme.md"), "moved\n");
-      sh(path.join(dir, "lib"), "commit", "-q", "-am", "move");
+      // The submodule's clone has no identity of its own; CI machines have no global one.
+      sh(
+        path.join(dir, "lib"),
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "user.name=Test",
+        "commit",
+        "-q",
+        "-am",
+        "move",
+      );
       await expect(restore(r, before.tree)).rejects.toBeInstanceOf(RestoreBlocked);
     } finally {
       await rm(lib, { recursive: true, force: true });
