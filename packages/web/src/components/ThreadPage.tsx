@@ -14,9 +14,7 @@ import {
   createContext,
   type FormEvent,
   type KeyboardEvent,
-  lazy,
   memo,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -26,6 +24,10 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { Board } from "../board/Board.tsx";
+import { addModule, newId, setActive } from "../board/grid.ts";
+import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
+import { useBoard } from "../board/useBoard.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -36,22 +38,14 @@ import { StatusDot } from "./StatusDot.tsx";
 import { ContextMeter, ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import {
-  type PanelTab,
+  type RevealKind,
   useWorkspaceUi,
   WorkspaceContext,
   type WorkspaceUi,
 } from "./workspace/context.tsx";
-import { DiffView } from "./workspace/DiffView.tsx";
-import { FileBrowser } from "./workspace/FileBrowser.tsx";
 import { GitControls, HooksDialog } from "./workspace/GitControls.tsx";
-import { PreviewPanel } from "./workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "./workspace/ProjectActions.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
-
-/** xterm is large: loaded the first time a terminal opens. */
-const TerminalDrawer = lazy(() =>
-  import("./workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalDrawer })),
-);
 
 type Store = StoreApi<ThreadState>;
 
@@ -656,50 +650,51 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const returned = useStore(props.store, (s) => s.returnedText);
   const client = useClient();
   const [draft, setDraft] = useState("");
-  // Panels are remembered per thread, in this browser (10).
-  const panelKey = `codeforge.panels.${props.threadId}`;
-  const saved = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem(panelKey) ?? "{}") as {
-        panel?: PanelTab | null;
-        terminal?: boolean;
-      };
-    } catch {
-      return {};
-    }
-  }, [panelKey]);
-  const [panel, setPanel] = useState<PanelTab | null>(saved.panel ?? null);
+  // The project's board replaces fixed panels (decision 182).
+  const { board, change: changeBoard, failed: boardFailed } = useBoard(thread?.projectId ?? null);
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const [drawer, setDrawer] = useState<RevealKind | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const reveal = useCallback(
+    (kind: RevealKind) => {
+      const current = boardRef.current;
+      const tile = current.tiles.find((t) => t.modules.some((m) => m.kind === kind));
+      if (!tile) {
+        setDrawer(kind);
+        return;
+      }
+      setDrawer(null);
+      const index = tile.modules.findIndex((m) => m.kind === kind);
+      if (index !== tile.active) changeBoard(setActive(current, tile.id, index));
+      setFlash(tile.id);
+      window.setTimeout(() => setFlash((f) => (f === tile.id ? null : f)), 600);
+    },
+    [changeBoard],
+  );
   const [diffTarget, setDiffTarget] = useState<DiffTarget>({ kind: "thread" });
-  const [terminalOpen, setTerminalOpen] = useState(saved.terminal ?? false);
-  useEffect(() => {
-    localStorage.setItem(panelKey, JSON.stringify({ panel, terminal: terminalOpen }));
-  }, [panelKey, panel, terminalOpen]);
   const [rollbackRun, setRollbackRun] = useState<RunView | null>(null);
   const [terminalFocus, setTerminalFocus] = useState<WorkspaceUi["terminalFocus"]>(null);
   const [hooksOpen, setHooksOpen] = useState(false);
   const [gitVersion, setGitVersion] = useState(0);
   const canTerminal = useCan("terminal");
-  const toggleTerminal = useCallback(() => setTerminalOpen((open) => !open), []);
   const ui: WorkspaceUi = useMemo(
     () => ({
       threadId: props.threadId,
       store: props.store,
-      panel,
-      setPanel,
+      reveal,
       diffTarget,
       showDiff(target) {
         setDiffTarget(target);
-        setPanel("changes");
+        reveal("changes");
       },
-      terminalOpen,
-      toggleTerminal,
       showTerminal(id) {
-        setTerminalOpen(true);
+        reveal("terminal");
         setTerminalFocus((current) => ({ id, version: (current?.version ?? 0) + 1 }));
       },
       terminalFocus,
       showPreview(url) {
-        setPanel("preview");
+        reveal("preview");
         if (url) void client.command("thread.setPreview", { threadId: props.threadId, url });
       },
       openRollback: setRollbackRun,
@@ -709,17 +704,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       appendToDraft: (text) =>
         setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text)),
     }),
-    [
-      client,
-      props.threadId,
-      props.store,
-      panel,
-      diffTarget,
-      terminalOpen,
-      toggleTerminal,
-      terminalFocus,
-      gitVersion,
-    ],
+    [client, props.threadId, props.store, reveal, diffTarget, terminalFocus, gitVersion],
   );
 
   // Shown in a focused window: the thread is read (03, unread).
@@ -746,19 +731,23 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
 
   // The thread's buttons, in the palette and on shortcuts too (S71).
   const workspaceReady = !thread?.worktree || thread.worktree.state === "ready";
-  useAction("terminal.toggle", toggleTerminal, { enabled: canTerminal && workspaceReady });
-  useAction("panel.diff", () => setPanel("changes"), { enabled: workspaceReady });
-  useAction("panel.files", () => setPanel("files"), { enabled: workspaceReady });
-  useAction("panel.preview", () => setPanel("preview"), { enabled: workspaceReady });
+  useAction("terminal.toggle", () => reveal("terminal"), {
+    enabled: canTerminal && workspaceReady,
+  });
+  useAction("panel.diff", () => reveal("changes"), { enabled: workspaceReady });
+  useAction("panel.files", () => reveal("files"), { enabled: workspaceReady });
+  useAction("panel.preview", () => reveal("preview"), { enabled: workspaceReady });
   // A page set from elsewhere (an agent's tool, another device) brings the preview forward.
-  const previewUrl = thread?.previewUrl ?? null;
+  // The page the thread had when it opened is not news: only a later change brings it forward.
+  const previewUrl = thread ? thread.previewUrl : undefined;
   const seenPreview = useRef(previewUrl);
   useEffect(() => {
+    if (seenPreview.current === undefined) seenPreview.current = previewUrl;
     if (previewUrl === seenPreview.current) return;
     seenPreview.current = previewUrl;
-    if (previewUrl) setPanel("preview");
-  }, [previewUrl]);
-  useAction("panel.right", () => setPanel((p) => (p ? null : "changes")), {
+    if (previewUrl) reveal("preview");
+  }, [previewUrl, reveal]);
+  useAction("panel.right", () => (drawer ? setDrawer(null) : reveal("changes")), {
     enabled: workspaceReady,
   });
   useAction(
@@ -794,6 +783,30 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   if (status === "missing") return <div className="empty-state muted">{t("thread.missing")}</div>;
   if (!thread) return <div className="empty-state muted">{t("thread.loading")}</div>;
   const worktreeReady = !thread.worktree || thread.worktree.state === "ready";
+  const busy = activeRun !== null || waiting > 0;
+  const moduleContext: ModuleContext = {
+    ui,
+    thread,
+    instance,
+    worktreeReady,
+    chat: (
+      <div className="thread-main">
+        <Timeline store={props.store} threadId={props.threadId} />
+        <QueueBar thread={thread} waiting={waiting} />
+        <ThreadSettingsBar thread={thread} busy={busy} />
+        <Composer
+          threadId={props.threadId}
+          busy={busy}
+          activeRun={activeRun}
+          canSteer={instance?.capabilities.steer === true}
+          accepts={instance?.capabilities.attachments ?? { images: false, files: false }}
+          draft={draft}
+          setDraft={setDraft}
+        />
+      </div>
+    ),
+  };
+  const onBoard = new Set(board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
   return (
     <WorkspaceContext.Provider value={ui}>
       <DraftContext.Provider value={setDraft}>
@@ -809,33 +822,11 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               </span>
             )}
             <span className="thread-header-spacer" />
-            <LimitMeters instance={instance} compact />
-            <ContextMeter thread={thread} />
+            {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
+            {!onBoard.has("context") && <ContextMeter thread={thread} />}
             {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
-            {worktreeReady && <GitControls ui={ui} />}
+            {worktreeReady && !onBoard.has("git") && <GitControls ui={ui} />}
             <div className="panel-toggles">
-              {(["changes", "files", "preview"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  className={`button button-small${panel === tab ? " button-active" : ""}`}
-                  aria-pressed={panel === tab}
-                  onClick={() => setPanel(panel === tab ? null : tab)}
-                >
-                  {t(`panel.${tab}`)}
-                </button>
-              ))}
-              {canTerminal && (
-                <button
-                  type="button"
-                  className={`button button-small${terminalOpen ? " button-active" : ""}`}
-                  aria-pressed={terminalOpen}
-                  title={t("panel.toggleTerminal")}
-                  onClick={toggleTerminal}
-                >
-                  {t("panel.terminal")}
-                </button>
-              )}
               <ThreadMenu thread={thread} />
             </div>
           </header>
@@ -849,63 +840,45 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               {t("thread.worktreeFailed", { error: thread.worktree.error ?? "" })}
             </div>
           )}
-          <div className="thread-body">
-            <div className="thread-main">
-              <Timeline store={props.store} threadId={props.threadId} />
-              <QueueBar thread={thread} waiting={waiting} />
-              <ThreadSettingsBar thread={thread} busy={activeRun !== null || waiting > 0} />
-              <Composer
-                threadId={props.threadId}
-                busy={activeRun !== null || waiting > 0}
-                activeRun={activeRun}
-                canSteer={instance?.capabilities.steer === true}
-                accepts={instance?.capabilities.attachments ?? { images: false, files: false }}
-                draft={draft}
-                setDraft={setDraft}
-              />
+          {boardFailed && (
+            <div className="queue-bar queue-bar-error" role="alert">
+              {t("board.saveFailed", { error: boardFailed })}
             </div>
-            {panel && worktreeReady && (
-              <aside className="side-panel" aria-label={t(`panel.${panel}`)}>
-                <div className="side-panel-tabs" role="tablist">
-                  {(["changes", "files", "preview"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      role="tab"
-                      aria-selected={panel === tab}
-                      className={`side-panel-tab${panel === tab ? " side-panel-tab-active" : ""}`}
-                      onClick={() => setPanel(tab)}
-                    >
-                      {t(`panel.${tab}`)}
-                    </button>
-                  ))}
+          )}
+          <div className="thread-body">
+            <Board board={board} change={changeBoard} ctx={moduleContext} flash={flash} />
+            {drawer && (
+              <aside className="side-panel" aria-label={moduleTitle(drawer)}>
+                <div className="side-panel-tabs">
+                  <span className="board-tile-title">{moduleTitle(drawer)}</span>
                   <span className="terminal-tabs-spacer" />
+                  <button
+                    type="button"
+                    className="link-button small"
+                    onClick={() => {
+                      changeBoard(
+                        addModule(board, drawer, { tile: newId("t"), module: newId("m") }),
+                      );
+                      setDrawer(null);
+                    }}
+                  >
+                    {t("board.drawer.add")}
+                  </button>
                   <button
                     type="button"
                     className="icon-button icon-button-small"
                     aria-label={t("panel.close")}
-                    onClick={() => setPanel(null)}
+                    onClick={() => setDrawer(null)}
                   >
                     ×
                   </button>
                 </div>
                 <div className="side-panel-body">
-                  {panel === "changes" ? (
-                    <DiffView ui={ui} />
-                  ) : panel === "preview" ? (
-                    <PreviewPanel ui={ui} url={thread.previewUrl} />
-                  ) : (
-                    <FileBrowser ui={ui} />
-                  )}
+                  <ModuleBody module={{ id: "drawer", kind: drawer }} ctx={moduleContext} />
                 </div>
               </aside>
             )}
           </div>
-          {terminalOpen && worktreeReady && canTerminal && (
-            <Suspense fallback={<div className="terminal-drawer" />}>
-              <TerminalDrawer ui={ui} />
-            </Suspense>
-          )}
         </div>
         {rollbackRun && (
           <RollbackDialog ui={ui} run={rollbackRun} onClose={() => setRollbackRun(null)} />

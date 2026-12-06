@@ -119,7 +119,7 @@ export function TerminalPane(props: {
   return <div className="terminal-host" ref={host} hidden={!props.visible} />;
 }
 
-/** The terminal drawer under the chat: tabs per terminal, each a real shell on the server (07). */
+/** The terminal module: tabs per terminal, each a real shell on the server (07). */
 export function TerminalDrawer(props: { ui: WorkspaceUi }) {
   const client = useClient();
   const { threadId } = props.ui;
@@ -227,15 +227,6 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
           onClick={() => void open()}
         >
           +
-        </button>
-        <span className="terminal-tabs-spacer" />
-        <button
-          type="button"
-          className="icon-button icon-button-small"
-          aria-label={t("panel.close")}
-          onClick={props.ui.toggleTerminal}
-        >
-          ▾
         </button>
       </div>
       <div className="terminal-body">

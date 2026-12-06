@@ -1,0 +1,129 @@
+import { type Board, boardProblem } from "@codeforge/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  addModule,
+  boardOf,
+  combine,
+  firstFree,
+  moveTile,
+  readingOrder,
+  removeModule,
+  resizeTile,
+  setActive,
+  splitOut,
+} from "./grid.ts";
+import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
+
+const ids = { tile: "t_new", module: "m_new" };
+const tileOf = (board: Board | null, kind: string) =>
+  board?.tiles.find((t) => t.modules.some((m) => m.kind === kind));
+const moduleId = (board: Board, kind: string) =>
+  board.tiles.flatMap((t) => t.modules).find((m) => m.kind === kind)?.id ?? "";
+
+describe("board layouts", () => {
+  it("the default board and every starting layout follow the board rules", () => {
+    expect(boardProblem(DEFAULT_BOARD)).toBeNull();
+    for (const board of Object.values(PRESETS)) expect(boardProblem(board)).toBeNull();
+  });
+
+  it("falls back to the default board when none is saved or the saved one is broken", () => {
+    expect(boardOf(null)).toBe(DEFAULT_BOARD);
+    const broken: Board = {
+      ...DEFAULT_BOARD,
+      tiles: DEFAULT_BOARD.tiles.map((t, i) =>
+        i === 0 ? t : { ...t, modules: [{ id: "w", kind: "weather" }], active: 0 },
+      ),
+    };
+    expect(boardOf(broken)).toBe(DEFAULT_BOARD);
+  });
+});
+
+describe("board grid", () => {
+  it("moves a tile only to free cells", () => {
+    const terminal = tileOf(DEFAULT_BOARD, "terminal");
+    expect(moveTile(DEFAULT_BOARD, terminal?.id ?? "", { x: 0, y: 0 })).toBeNull();
+    const tiles = PRESETS.tiles;
+    const usage = tileOf(tiles, "usage");
+    const free = firstFree(
+      { ...tiles, tiles: tiles.tiles.filter((t) => t !== usage) },
+      {
+        w: usage?.w ?? 0,
+        h: usage?.h ?? 0,
+      },
+    );
+    expect(free).not.toBeNull();
+    const moved = moveTile(tiles, usage?.id ?? "", { x: 10, y: 6 });
+    expect(tileOf(moved, "usage")).toMatchObject({ x: 10, y: 6 });
+  });
+
+  it("clamps a resize to the module's minimum and the board edge", () => {
+    const terminal = tileOf(DEFAULT_BOARD, "terminal");
+    const small = resizeTile(DEFAULT_BOARD, terminal?.id ?? "", { w: 1, h: 1 });
+    expect(tileOf(small, "terminal")).toMatchObject({ w: 3, h: 2 });
+    const wide = resizeTile(DEFAULT_BOARD, terminal?.id ?? "", { w: 20, h: 4 });
+    expect(tileOf(wide, "terminal")).toMatchObject({ w: 12, h: 4 });
+  });
+
+  it("adds a module in free space, or as a tab when the board is full", () => {
+    const onDefault = addModule(DEFAULT_BOARD, "usage", ids);
+    const host = tileOf(onDefault, "usage");
+    expect(host?.modules.map((m) => m.kind)).toEqual(["terminal", "usage"]);
+    expect(host?.active).toBe(1);
+    const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "usage"));
+    const added = addModule(tiles ?? PRESETS.tiles, "usage", ids);
+    expect(tileOf(added, "usage")?.modules).toHaveLength(1);
+  });
+
+  it("refuses a second copy of a module", () => {
+    expect(addModule(DEFAULT_BOARD, "changes", ids)).toBeNull();
+  });
+
+  it("never removes the chat, and drops a tile left empty", () => {
+    expect(removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "chat"))).toBeNull();
+    const without = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
+    expect(without?.tiles).toHaveLength(DEFAULT_BOARD.tiles.length - 1);
+  });
+
+  it("does not combine anything with the chat", () => {
+    const chat = tileOf(DEFAULT_BOARD, "chat");
+    const terminal = tileOf(DEFAULT_BOARD, "terminal");
+    expect(combine(DEFAULT_BOARD, terminal?.id ?? "", chat?.id ?? "")).toBeNull();
+    expect(combine(DEFAULT_BOARD, chat?.id ?? "", terminal?.id ?? "")).toBeNull();
+  });
+
+  it("combines two tiles as tabs", () => {
+    const changes = tileOf(DEFAULT_BOARD, "changes");
+    const terminal = tileOf(DEFAULT_BOARD, "terminal");
+    const both = combine(DEFAULT_BOARD, terminal?.id ?? "", changes?.id ?? "");
+    expect(tileOf(both, "terminal")?.modules.map((m) => m.kind)).toEqual([
+      "changes",
+      "files",
+      "preview",
+      "terminal",
+    ]);
+    expect(both?.tiles).toHaveLength(DEFAULT_BOARD.tiles.length - 1);
+  });
+
+  it("splits a tab out into a tile of its own", () => {
+    const freed = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
+    if (!freed) throw new Error("expected a board");
+    const split = splitOut(freed, moduleId(freed, "files"), { x: 0, y: 8 }, ids);
+    expect(tileOf(split, "files")?.modules.map((m) => m.kind)).toEqual(["files"]);
+    expect(tileOf(split, "changes")?.modules.map((m) => m.kind)).toEqual(["changes", "preview"]);
+  });
+
+  it("switches the tab a tile shows", () => {
+    const changes = tileOf(DEFAULT_BOARD, "changes");
+    expect(tileOf(setActive(DEFAULT_BOARD, changes?.id ?? "", 2), "changes")?.active).toBe(2);
+  });
+
+  it("orders tiles top to bottom, then left to right, for narrow screens", () => {
+    const order = readingOrder(PRESETS.columns).map((t) => [t.x, t.y]);
+    expect(order[0]).toEqual([0, 0]);
+    for (let i = 1; i < order.length; i++) {
+      const [px, py] = order[i - 1] as [number, number];
+      const [x, y] = order[i] as [number, number];
+      expect(py < y || (py === y && px < x)).toBe(true);
+    }
+  });
+});

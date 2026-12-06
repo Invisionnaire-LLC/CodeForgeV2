@@ -3,23 +3,25 @@ import type { DiffTarget, RunView, TerminalId, ThreadId } from "@codeforge/contr
 import { createContext, useContext } from "react";
 import type { StoreApi } from "zustand/vanilla";
 
-export type PanelTab = "changes" | "files" | "preview";
+/** The modules other parts of the page can bring forward (decision 182). */
+export type RevealKind = "changes" | "files" | "preview" | "terminal";
 
-/** What the thread page shares with its panels, run footers and notices. */
+/** What the thread page shares with its modules, run footers and notices. */
 export interface WorkspaceUi {
   threadId: ThreadId;
   store: StoreApi<ThreadState>;
-  panel: PanelTab | null;
-  setPanel(tab: PanelTab | null): void;
+  /**
+   * Brings a module forward: its tab on the board, or a temporary drawer when the board does not
+   * have it.
+   */
+  reveal(kind: RevealKind): void;
   diffTarget: DiffTarget;
   showDiff(target: DiffTarget): void;
-  terminalOpen: boolean;
-  toggleTerminal(): void;
-  /** Opens the drawer on this terminal (a project action's output, 07). */
+  /** Brings the terminal module forward on this terminal (a project action's output, 07). */
   showTerminal(terminalId: TerminalId): void;
-  /** The terminal the drawer should bring forward, and a counter that changes each time. */
+  /** The terminal the terminal module should bring forward, and a counter that changes each time. */
   terminalFocus: { id: TerminalId; version: number } | null;
-  /** Opens the preview panel, on this page when one is given (it becomes the thread's). */
+  /** Brings the preview forward, on this page when one is given (it becomes the thread's). */
   showPreview(url?: string): void;
   openRollback(run: RunView): void;
   openHooks(): void;

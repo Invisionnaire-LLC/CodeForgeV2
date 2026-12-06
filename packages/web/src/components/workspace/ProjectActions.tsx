@@ -202,15 +202,22 @@ function PaletteEntry(props: { action: ProjectActionView; run(action: ProjectAct
 
 /**
  * The project's actions in the thread header (S38): click a row to run it in a terminal of the
- * thread, stop it from here or its tab, drag to reorder, edit on hover, add new ones.
+ * thread, stop it from here or its tab, drag to reorder, edit on hover, add new ones. Docked, the
+ * same list sits open in a board tile (the commands module, decision 182).
  */
-export function ProjectActionsMenu(props: { ui: WorkspaceUi; projectId: ProjectId }) {
+export function ProjectActionsMenu(props: {
+  ui: WorkspaceUi;
+  projectId: ProjectId;
+  docked?: boolean;
+}) {
   const client = useClient();
   const admin = useCan("admin");
   const canRun = useCan("terminal");
   const { ui, projectId } = props;
   const { global, own } = useProjectActions(projectId);
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const docked = props.docked === true;
+  const open = docked || opened;
   const [running, setRunning] = useState<ProjectActionStatus["running"]>({});
   const [fileCommands, setFileCommands] = useState<FileCommands | null>(null);
   const [editing, setEditing] = useState<ProjectActionView | "new" | null>(null);
@@ -364,23 +371,27 @@ export function ProjectActionsMenu(props: { ui: WorkspaceUi; projectId: ProjectI
     );
   };
 
-  useAction("actions.open", () => setOpen(true));
+  useAction("actions.open", () => setOpen(true), { enabled: !docked });
   const imported = new Set(own.map((a) => a.label));
   const fileRows = (fileCommands?.commands ?? []).filter((c) => !imported.has(c.name));
   return (
-    <span className="actions-menu">
-      {canRun && [...global, ...own].map((a) => <PaletteEntry key={a.id} action={a} run={run} />)}
-      <button
-        type="button"
-        className="button button-small"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t("actions.title")} ▾
-      </button>
+    <span className={docked ? "actions-docked" : "actions-menu"}>
+      {canRun &&
+        !docked &&
+        [...global, ...own].map((a) => <PaletteEntry key={a.id} action={a} run={run} />)}
+      {!docked && (
+        <button
+          type="button"
+          className="button button-small"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t("actions.title")} ▾
+        </button>
+      )}
       {open && (
-        <div className="menu actions-popover" role="menu">
+        <div className={docked ? "actions-list-docked" : "menu actions-popover"} role="menu">
           {global.length + own.length === 0 && fileRows.length === 0 && (
             <p className="muted small panel-pad">{t("actions.none")}</p>
           )}

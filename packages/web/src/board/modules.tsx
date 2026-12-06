@@ -1,0 +1,131 @@
+import type {
+  BoardModule,
+  InstanceView,
+  ModuleKind,
+  Scope,
+  ThreadView,
+} from "@codeforge/contracts";
+import { isModuleKind } from "@codeforge/contracts";
+import { lazy, type ReactNode, Suspense } from "react";
+import { useCan } from "../client.tsx";
+import { ContextMeter } from "../components/ThreadSettings.tsx";
+import { LimitMeters } from "../components/UsageLimits.tsx";
+import type { WorkspaceUi } from "../components/workspace/context.tsx";
+import { DiffView } from "../components/workspace/DiffView.tsx";
+import { FileBrowser } from "../components/workspace/FileBrowser.tsx";
+import { GitControls } from "../components/workspace/GitControls.tsx";
+import { PreviewPanel } from "../components/workspace/PreviewPanel.tsx";
+import { ProjectActionsMenu } from "../components/workspace/ProjectActions.tsx";
+import type { MessageKey } from "../i18n/en.ts";
+import { t } from "../i18n/t.ts";
+
+const TerminalDrawer = lazy(() =>
+  import("../components/workspace/TerminalDrawer.tsx").then((m) => ({
+    default: m.TerminalDrawer,
+  })),
+);
+
+/** What every module gets from the thread page it sits on. */
+export interface ModuleContext {
+  ui: WorkspaceUi;
+  thread: ThreadView;
+  instance: InstanceView | undefined;
+  /** The timeline and composer, which only the thread page can build. */
+  chat: ReactNode;
+  worktreeReady: boolean;
+}
+
+/**
+ * The module contract (decision 182): a new module is a new entry here, never a change to the
+ * board. Sizes and the repeatable rule live in contracts (`MODULE_SPECS`), where the server checks
+ * them too.
+ */
+interface ModuleDef {
+  titleKey: MessageKey;
+  /** The scope a device needs to use it; without it the tile says so instead. */
+  scope?: Scope;
+  /** Works on the thread's worktree, so it waits until the worktree exists. */
+  needsWorktree: boolean;
+  render(ctx: ModuleContext): ReactNode;
+}
+
+const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
+  chat: { titleKey: "module.chat", needsWorktree: false, render: (ctx) => ctx.chat },
+  terminal: {
+    titleKey: "module.terminal",
+    scope: "terminal",
+    needsWorktree: true,
+    render: (ctx) => (
+      <Suspense fallback={null}>
+        <TerminalDrawer ui={ctx.ui} />
+      </Suspense>
+    ),
+  },
+  changes: {
+    titleKey: "module.changes",
+    needsWorktree: true,
+    render: (ctx) => <DiffView ui={ctx.ui} />,
+  },
+  files: {
+    titleKey: "module.files",
+    needsWorktree: true,
+    render: (ctx) => <FileBrowser ui={ctx.ui} />,
+  },
+  preview: {
+    titleKey: "module.preview",
+    needsWorktree: true,
+    render: (ctx) => <PreviewPanel ui={ctx.ui} url={ctx.thread.previewUrl} />,
+  },
+  usage: {
+    titleKey: "module.usage",
+    needsWorktree: false,
+    render: (ctx) => (
+      <div className="module-pad">
+        <LimitMeters instance={ctx.instance} />
+      </div>
+    ),
+  },
+  context: {
+    titleKey: "module.context",
+    needsWorktree: false,
+    render: (ctx) => (
+      <div className="module-pad">
+        {ctx.thread.context ? (
+          <ContextMeter thread={ctx.thread} />
+        ) : (
+          <p className="small muted">{t("module.contextNone")}</p>
+        )}
+      </div>
+    ),
+  },
+  commands: {
+    titleKey: "module.commands",
+    needsWorktree: true,
+    render: (ctx) => <ProjectActionsMenu ui={ctx.ui} projectId={ctx.thread.projectId} docked />,
+  },
+  git: {
+    titleKey: "module.git",
+    needsWorktree: true,
+    render: (ctx) => (
+      <div className="module-pad">
+        <GitControls ui={ctx.ui} />
+      </div>
+    ),
+  },
+};
+
+export function moduleTitle(kind: string): string {
+  return isModuleKind(kind) ? t(MODULES[kind].titleKey) : kind;
+}
+
+/** One module's content, or a short line saying why it cannot show here. */
+export function ModuleBody(props: { module: BoardModule; ctx: ModuleContext }) {
+  const kind = props.module.kind;
+  const def = isModuleKind(kind) ? MODULES[kind] : null;
+  const allowed = useCan(def?.scope ?? "read");
+  if (!def || !allowed) return <p className="small muted module-pad">{t("module.notAvailable")}</p>;
+  if (def.needsWorktree && !props.ctx.worktreeReady) {
+    return <p className="small muted module-pad">{t("module.waitingWorktree")}</p>;
+  }
+  return <>{def.render(props.ctx)}</>;
+}
