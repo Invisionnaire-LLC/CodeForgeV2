@@ -1,6 +1,6 @@
 import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Plus, Star, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, FolderOpen, Plus, Star, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
@@ -10,6 +10,27 @@ import { AddProjectDialog } from "./AddProject.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
+const COLLAPSED_KEY = "codeforge.collapsedProjects";
+
+/** The projects this browser has folded away; every project starts open (decision 185). */
+function useCollapsedProjects(): [ReadonlySet<string>, (projectId: string) => void] {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (projectId: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(projectId)) next.add(projectId);
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  return [collapsed, toggle];
+}
 
 /**
  * This browser's account for new threads (05): "same" follows the open thread. A stored account
@@ -117,6 +138,9 @@ function ProjectGroup(props: {
   preferred: InstanceId | null;
   /** The project of the open thread (or the first one): Mod+N makes a thread here. */
   current: boolean;
+  /** Folded away: only the open thread, if it is here, still shows. */
+  collapsed: boolean;
+  onToggle(): void;
 }) {
   const admin = useCan("admin");
   const client = useClient();
@@ -154,12 +178,35 @@ function ProjectGroup(props: {
     await client.command("project.remove", { projectId: project.id });
   }
 
+  const shown = props.collapsed
+    ? props.threads.filter((thread) => thread.id === props.activeThreadId)
+    : props.threads;
+
   return (
     <section className="project-group" aria-label={project.name}>
       <div className="project-header">
-        <span className="project-name" title={project.rootPath}>
-          {project.name}
-        </span>
+        <button
+          type="button"
+          className="project-name project-toggle"
+          title={project.rootPath}
+          aria-expanded={!props.collapsed}
+          onClick={props.onToggle}
+        >
+          {props.collapsed ? (
+            <ChevronRight size={14} className="icon" aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} className="icon" aria-hidden="true" />
+          )}
+          {props.collapsed ? (
+            <Folder size={14} className="icon" aria-hidden="true" />
+          ) : (
+            <FolderOpen size={14} className="icon" aria-hidden="true" />
+          )}
+          <span className="project-label">{project.name}</span>
+          {props.collapsed && props.threads.length > 0 && (
+            <span className="project-count">{props.threads.length}</span>
+          )}
+        </button>
         <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
           <button
             type="button"
@@ -252,11 +299,12 @@ function ProjectGroup(props: {
           )}
         </div>
       )}
-      {props.threads.length === 0 ? (
+      {props.collapsed ? null : props.threads.length === 0 ? (
         <p className="muted small project-empty">{t("sidebar.noThreads")}</p>
-      ) : (
-        <ul className="thread-list">
-          {props.threads.map((thread) => (
+      ) : null}
+      {shown.length > 0 && (
+        <ul className="thread-list project-threads">
+          {shown.map((thread) => (
             <ThreadRow
               key={thread.id}
               thread={thread}
@@ -288,6 +336,7 @@ export function Sidebar() {
   ) as InstanceId | null;
 
   const [query, setQuery] = useState("");
+  const [collapsed, toggleCollapsed] = useCollapsedProjects();
   const pinned = useMemo(
     () =>
       Object.values(threads)
@@ -396,6 +445,9 @@ export function Sidebar() {
             threads={list}
             preferred={preferred}
             current={project.id === currentProject}
+            // Search shows every match, folded or not.
+            collapsed={!query && collapsed.has(project.id)}
+            onToggle={() => toggleCollapsed(project.id)}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />
         ))}

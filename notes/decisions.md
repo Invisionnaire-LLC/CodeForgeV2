@@ -1045,3 +1045,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      General stay admin-only. The paired device's name left the top bar (the Devices page marks
      "This device"), and the connection badge shows only while connecting or offline, or when
      the page is out of date: a live connection needs no badge.
+
+185. **Projects fold in the sidebar.** Threads stay grouped under their project, now indented
+     beneath it with a guide line. The project row is a button with a chevron and a folder icon
+     that folds the project away; every project starts open, and this browser remembers the ones
+     folded (`codeforge.collapsedProjects` in local storage). A folded project shows how many
+     threads it holds and still shows the open thread, so the thread on screen never disappears
+     from the list. Searching shows every match, folded or not. Previous/next thread keeps the
+     full order, folded projects included.
