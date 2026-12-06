@@ -103,6 +103,28 @@ h2 {
   height: 40px;
 }
 
+/* The macOS desktop window has no title bar: the top bar moves the window, and its window
+   buttons sit at the left (desktop main.ts places them). Controls in the bar stay clickable. */
+.inset-title-bar .topbar {
+  -webkit-app-region: drag;
+  user-select: none;
+  padding-left: 88px;
+}
+.inset-title-bar.full-screen .topbar {
+  padding-left: 16px;
+}
+.inset-title-bar .topbar :is(a, button, input, select, .chip) {
+  -webkit-app-region: no-drag;
+}
+/* Screens without the top bar (sign-in, pairing) still get a strip that moves the window. */
+.inset-title-bar body:not(:has(.topbar))::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 40px;
+  -webkit-app-region: drag;
+}
+
 .brand {
   font-weight: 650;
   letter-spacing: 0.01em;

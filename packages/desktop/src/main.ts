@@ -197,6 +197,11 @@ function createWindow() {
     show: false,
     backgroundColor: "#0f1115",
     title: "CodeForge",
+    // On macOS the page fills the window and the window buttons sit in its top bar, which the
+    // page makes draggable (the renderer leaves room for them).
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -218,6 +223,9 @@ function createWindow() {
   };
   window.on("resize", remember);
   window.on("move", remember);
+  // In full screen macOS hides the window buttons, so the top bar no longer needs their room.
+  window.on("enter-full-screen", () => window?.webContents.send("cf:fullScreen", true));
+  window.on("leave-full-screen", () => window?.webContents.send("cf:fullScreen", false));
   window.on("closed", () => {
     window = null;
   });

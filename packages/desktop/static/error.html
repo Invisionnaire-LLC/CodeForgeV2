@@ -13,6 +13,8 @@
       code { color: #8b93a3; }
       button { margin-right: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid #262b34;
         background: #222c40; color: inherit; font: inherit; cursor: pointer; }
+      /* The macOS window has no title bar: the top strip moves the window. */
+      body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
     </style>
   </head>
   <body>

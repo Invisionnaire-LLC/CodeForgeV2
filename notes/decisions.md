@@ -914,3 +914,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        warning on a loopback server, and the addresses, pairing link and plain-HTTP note with
        `--host 0.0.0.0 --allow-lan`. The pairing page loaded on the LAN address.
      - `e2e/src/remote.test.ts` checks that `lanAddresses` holds only non-loopback IPv4 addresses.
+173. **macOS window without a title bar.**
+     - On macOS the desktop window hides its title bar (`titleBarStyle: "hiddenInset"`). The
+       page fills the window, and the close, minimize and full-screen buttons sit in the app's
+       top bar, like other agent apps on the Mac. Windows and Linux keep their usual frames.
+     - The top bar moves the window (`-webkit-app-region: drag`, so a double-click zooms) and
+       leaves 88px at the left for the buttons; its links, buttons and chips stay clickable.
+       In full screen macOS hides the buttons, so the shell tells the page and the room goes.
+     - Screens without the top bar (sign-in, pairing) and the shell's splash and error pages
+       get a 40px strip that moves the window.
+     - The preload bridge gains `insetTitleBar` and `onFullScreen`; a browser sees neither, so
+       CodeForge in a browser is unchanged.
+174. **Checked.**
+     - In the installed macOS app: the buttons line up with the top bar, a real drag on the bar
+       moved the window, a real click on a bar link opened its page, and in full screen the
+       buttons hid and the top bar's left room went away. The smoke test passed.

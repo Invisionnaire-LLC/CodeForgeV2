@@ -21,6 +21,13 @@ contextBridge.exposeInMainWorld("codeforgeDesktop", {
     ipcRenderer.on("cf:deepLink", handler);
     return () => ipcRenderer.removeListener("cf:deepLink", handler);
   },
+  /** The window buttons sit inside the page's top bar (macOS), so it leaves room for them. */
+  insetTitleBar: process.platform === "darwin",
+  onFullScreen: (listener: (fullScreen: boolean) => void) => {
+    const handler = (_event: unknown, fullScreen: unknown) => listener(fullScreen === true);
+    ipcRenderer.on("cf:fullScreen", handler);
+    return () => ipcRenderer.removeListener("cf:fullScreen", handler);
+  },
   restartServer: () => ipcRenderer.send("cf:restartServer"),
   openLogs: () => ipcRenderer.send("cf:openLogs"),
 });

@@ -10,6 +10,8 @@
       body { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
       .dot { width: 10px; height: 10px; border-radius: 50%; background: #6b95ec; animation: pulse 1s infinite alternate; }
       @keyframes pulse { from { opacity: .3 } to { opacity: 1 } }
+      /* The macOS window has no title bar: the top strip moves the window. */
+      body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
     </style>
   </head>
   <body>

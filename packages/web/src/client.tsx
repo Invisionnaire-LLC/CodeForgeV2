@@ -21,6 +21,9 @@ interface DesktopBridge {
   getToken(): Promise<string | null>;
   onDeepLink(listener: (path: string) => void): () => void;
   notify(input: { title: string; body: string; path: string }): void;
+  /** The window buttons sit inside the top bar (macOS desktop app). */
+  insetTitleBar?: boolean;
+  onFullScreen?(listener: (fullScreen: boolean) => void): () => void;
 }
 
 export const desktop: DesktopBridge | null =
