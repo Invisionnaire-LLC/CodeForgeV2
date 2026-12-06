@@ -29,7 +29,10 @@ import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
+import { SideToggles } from "../board/SideToggles.tsx";
+import { sideOf, sidesOf } from "../board/sides.ts";
 import { useBoard } from "../board/useBoard.ts";
+import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -673,6 +676,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         return;
       }
       setDrawer(null);
+      // A module on a side this device hides comes back with its side.
+      const side = sideOf(current, tile.id);
+      if (side) useSides.getState().show(side);
       const index = tile.modules.findIndex((m) => m.kind === kind);
       if (index !== tile.active) changeBoard(setActive(current, tile.id, index));
       setFlash(tile.id);
@@ -763,9 +769,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     enabled: canArrange,
   });
   useAction("board.reset", () => applyLayout("reset", changeBoard), { enabled: canArrange });
-  useAction("panel.right", () => (drawer ? setDrawer(null) : reveal("changes")), {
-    enabled: workspaceReady,
-  });
+  const hiddenSides = useSides((s) => s.hidden);
   useAction(
     "thread.pin",
     () =>
@@ -823,6 +827,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     ),
   };
   const onBoard = new Set(board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
+  // Without the projects module the app's own sidebar is on the left, and hides with that side.
+  const sides = sidesOf(board);
+  const present = { ...sides, left: sides.left || !onBoard.has("projects") };
   return (
     <WorkspaceContext.Provider value={ui}>
       <DraftContext.Provider value={setDraft}>
@@ -848,6 +855,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
             {worktreeReady && !onBoard.has("git") && <GitControls ui={ui} />}
             <div className="panel-toggles">
+              <SideToggles present={present} arranging={arranging && canArrange} />
               {canArrange && (
                 <button
                   type="button"
@@ -887,6 +895,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               ctx={moduleContext}
               flash={flash}
               arranging={arranging && canArrange}
+              hidden={hiddenSides}
               editable={canRun}
               onNarrow={setNarrow}
             />

@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import { Bell, CalendarClock, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { boardOf } from "../board/grid.ts";
+import { useSides } from "../board/useSides.ts";
 import {
   desktop,
   useClient,
@@ -88,14 +89,17 @@ function useConnectionProbe() {
 }
 
 /** App-wide actions for the palette and shortcuts (10, S71). */
-function useShellActions(admin: boolean, toggleSidebar: () => void) {
+function useShellActions(admin: boolean) {
   const navigate = useNavigate();
+  const toggleSide = useSides((s) => s.toggle);
+  // A thread page has its own buttons for the sides, with this action among them (decision 194).
+  const onThread = useRouterState({ select: (s) => s.location.pathname.startsWith("/thread/") });
   useShortcuts();
   useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
   useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
   useAction("schedules.open", () => void navigate({ to: "/schedules" }));
   useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));
-  useAction("panel.left", toggleSidebar);
+  useAction("panel.left", () => toggleSide("left"), { enabled: !onThread });
   useAction("settings.open", () => void navigate({ to: "/settings/general" }));
   useAction("settings.keybindings", () => void navigate({ to: "/settings/keybindings" }));
   useAction("settings.accounts", () => void navigate({ to: "/settings/accounts" }), {
@@ -113,14 +117,6 @@ export function AppShell() {
   const themes = useShell((s) => s.themes);
   const themesLoaded = useShell((s) => s.loaded);
   useApplyTheme(themes, themesLoaded);
-  const [sidebarHidden, setSidebarHidden] = useState(
-    () => localStorage.getItem("codeforge.sidebarHidden") === "1",
-  );
-  const toggleSidebar = () =>
-    setSidebarHidden((hidden) => {
-      localStorage.setItem("codeforge.sidebarHidden", hidden ? "0" : "1");
-      return !hidden;
-    });
   const status = useConnection((s) => s.status);
   const me = useFetchWhoAmI();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -130,19 +126,14 @@ export function AppShell() {
     return <SignInScreen revoked={status === "revoked"} />;
   }
   const admin = me === null || me.scopes.includes("admin");
-  return (
-    <ShellBody admin={admin} me={me} sidebarHidden={sidebarHidden} toggleSidebar={toggleSidebar} />
-  );
+  return <ShellBody admin={admin} me={me} />;
 }
 
-function ShellBody(props: {
-  admin: boolean;
-  me: ReturnType<typeof useFetchWhoAmI>;
-  sidebarHidden: boolean;
-  toggleSidebar(): void;
-}) {
+function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI> }) {
   const { admin, me } = props;
-  useShellActions(admin, props.toggleSidebar);
+  useShellActions(admin);
+  // The left side this device hides is this sidebar, and on a thread page the board's too.
+  const sidebarHidden = useSides((s) => s.hidden.left);
   // Settings replace the project sidebar with their own list; Back returns to where you were.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const inSettings = pathname.startsWith("/settings");
@@ -172,7 +163,7 @@ function ShellBody(props: {
             <ConnectionBadge />
           </span>
         </header>
-        <div className={`workspace${props.sidebarHidden ? " sidebar-hidden" : ""}`}>
+        <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
           {inSettings && <SettingsNav back={lastPage.current} />}
           {!inSettings && !docked && <Sidebar />}
           <main className="card chat-card">

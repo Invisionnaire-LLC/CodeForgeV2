@@ -1064,6 +1064,23 @@ h2 {
   background: var(--active);
   border-color: var(--accent);
 }
+/* Show or hide the left, bottom and right of the board (decision 194). */
+.side-toggles {
+  display: inline-flex;
+  gap: 2px;
+}
+.side-toggle[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--text);
+}
+.side-toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.side-toggle:disabled:hover {
+  background: none;
+  color: var(--text-muted);
+}
 .chip-warning {
   color: var(--warning);
   border-color: var(--warning);

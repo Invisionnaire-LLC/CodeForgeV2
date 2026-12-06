@@ -15,6 +15,7 @@ export const ACTIONS = {
   "run.retry": { label: "action.retry", shortcut: null },
   "panel.left": { label: "action.toggleSidebar", shortcut: "Mod+B" },
   "panel.right": { label: "action.togglePanel", shortcut: "Mod+Alt+B" },
+  "panel.bottom": { label: "action.toggleBottom", shortcut: "Mod+J" },
   "terminal.toggle": { label: "action.toggleTerminal", shortcut: "Mod+`" },
   "panel.diff": { label: "action.openDiff", shortcut: "Mod+Shift+D" },
   "panel.files": { label: "action.openFiles", shortcut: "Mod+Shift+E" },

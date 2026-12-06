@@ -1125,3 +1125,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        board the projects list goes to the right edge and back.
      - Order of a drop: join as tabs (on a header), plain move, swap, slide, else refused.
      - Arrow keys do the same when the next cell is taken, so the keyboard can move it too.
+
+194. **Three buttons show or hide the left, bottom and right of the board.** The thread header
+     has a button for each side, beside Arrange.
+     - A side is where a tile is from the chat (`sideOf` in `web/src/board/sides.ts`): wholly
+       left of it, wholly right of it, else wholly below it. A tile above the chat is on no side
+       and always shows. On the default board that is the projects list, the changes/files/preview
+       tile and the terminal. A side with no tiles has its button off.
+     - Hiding is per device (`localStorage`, `web/src/board/useSides.ts`), like the sidebar it
+       grew out of; the saved board, which every device shares, never changes. The tiles that stay
+       grow into the hidden tiles' cells, the chat first (`showBoard`); cells that were already
+       empty stay empty. Edits still work on the saved board.
+     - Left is the old sidebar toggle (`panel.left`, Mod+B, same stored key): it hides the app's
+       fixed sidebar and the board's left side together. Right is `panel.right` (Mod+Alt+B), which
+       used to open or close the drawer; the drawer keeps its own close button and `panel.diff`
+       still opens it. Bottom is new: `panel.bottom`, Mod+J.
+     - Going to a module on a hidden side (the terminal shortcut, a diff link, a preview an agent
+       opened) shows that side again. Arrange mode shows the whole board and turns the buttons off.

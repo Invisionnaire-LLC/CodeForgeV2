@@ -28,6 +28,7 @@ import {
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { cellAt } from "./pointer.ts";
+import { type Side, showBoard } from "./sides.ts";
 
 /** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
 const STACK_BELOW = 640;
@@ -106,6 +107,8 @@ export function Board(props: {
   /** A tile to highlight briefly, after something brought it forward. */
   flash: string | null;
   arranging: boolean;
+  /** The sides this device hides (decision 194); arrange mode shows the whole board. */
+  hidden: Readonly<Record<Side, boolean>>;
   /** This device may change the board: a double-click on empty space adds a module there. */
   editable: boolean;
   onNarrow(narrow: boolean): void;
@@ -135,7 +138,9 @@ export function Board(props: {
     at: { x: number; y: number };
     problem: string | null;
   } | null>(null);
-  const tiles = narrow ? readingOrder(board) : board.tiles;
+  // What is drawn; every edit below still works on the saved board.
+  const shown = arranging ? board : showBoard(board, props.hidden);
+  const tiles = narrow ? readingOrder(shown) : shown.tiles;
 
   /** Applies an edit, or says there is no room when the rules refuse it. */
   const apply = (next: BoardData | null, then?: (b: BoardData) => string) => {
