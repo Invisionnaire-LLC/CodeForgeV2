@@ -319,27 +319,72 @@ export function growInto(tiles: BoardTile[], open: boolean[]): void {
   }
 }
 
-/** Where a dragged tile snaps to (decision 195): a side at full height, or a corner at half. */
-export type SnapZone = "left" | "right" | "top-left" | "bottom-left" | "top-right" | "bottom-right";
+/**
+ * Where a dragged tile snaps to (decisions 195, 196): a side at full height, the top or bottom at
+ * full width, or a corner at half height.
+ */
+export type SnapZone =
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "top-left"
+  | "bottom-left"
+  | "top-right"
+  | "bottom-right";
+
+type Minimum = (tile: Pick<BoardTile, "modules">) => Size;
+
+/** The board with rows and columns exchanged, so the rules for columns also work on rows. */
+const turned = (board: Board): Board => ({
+  ...board,
+  tiles: board.tiles.map((tile) => ({ ...tile, x: tile.y, y: tile.x, w: tile.h, h: tile.w })),
+});
 
 /**
- * The tile docked against the left or right edge, full height, or in a corner at half height
- * (decision 195). It keeps its width, up to half the board, and takes a narrower one when only
- * that fits. Room is made in this order:
+ * The tile docked against an edge of the board (decisions 195, 196): the left or right edge at
+ * full height, a corner at half height, or the top or bottom edge at full width. Against a side
+ * it keeps its width, and against the top or bottom its height, up to half the board; it takes
+ * less when only that fits. Null when nothing makes room.
+ */
+export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | null {
+  if (zone !== "top" && zone !== "bottom") return dock(board, tileId, zone, tileMinimum, checked);
+  // The top and bottom are the sides of the board turned over: its rows become columns. That
+  // works because the grid is square.
+  const minimum: Minimum = (tile) => {
+    const min = tileMinimum(tile);
+    return { w: min.h, h: min.w };
+  };
+  const side = zone === "top" ? "left" : "right";
+  const docked = dock(turned(board), tileId, side, minimum, (next) =>
+    boardProblem(turned(next)) ? null : next,
+  );
+  return docked && turned(docked);
+}
+
+/**
+ * The tile against the left or right edge, full height, or in a corner at half height. Room is
+ * made in this order:
  * - the spot is empty: the tile drops in;
  * - a corner whose tiles sit within the tile's columns: they keep the other half of the height;
  * - otherwise the rest of the board gives up that many columns (`squeezed`) and the tile takes
  *   the strip, leaving its other half empty when it docks in a corner.
- * The tiles that stay grow into the cells the tile left. Null when nothing makes room.
+ * The tiles that stay grow into the cells the tile left.
  */
-export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | null {
+function dock(
+  board: Board,
+  tileId: string,
+  zone: Exclude<SnapZone, "top" | "bottom">,
+  minimum: Minimum,
+  valid: (board: Board) => Board | null,
+): Board | null {
   const tile = tileById(board, tileId);
   if (!tile) return null;
   const corner = zone.includes("-");
   const h = corner ? BOARD_ROWS / 2 : BOARD_ROWS;
   const y = zone.startsWith("bottom") ? BOARD_ROWS - h : 0;
   const atRight = zone.endsWith("right");
-  const min = tileMinimum(tile);
+  const min = minimum(tile);
   if (h < min.h) return null;
   const widest = Math.max(min.w, Math.min(tile.w, BOARD_COLUMNS / 2));
   const others = board.tiles.filter((other) => other.id !== tileId);
@@ -355,7 +400,7 @@ export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | 
     const placed = new Map(rest.map((other) => [other.id, other]));
     placed.set(tile.id, { ...tile, ...at });
     // Tiles keep their order, so the tile itself is still where it was in the list.
-    return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+    return valid({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
   };
 
   const dropIn = (at: Rect): Board | null => {
@@ -378,13 +423,13 @@ export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | 
       // It keeps the rows on the far side of the corner.
       const top = at.y === 0 ? at.h : other.y;
       const bottom = at.y === 0 ? other.y + other.h : at.y;
-      if (bottom - top < tileMinimum(other).h) return null;
+      if (bottom - top < minimum(other).h) return null;
       rest.push({ ...other, y: top, h: bottom - top });
     }
     return settle(rest, at, cellsOf([tile]));
   };
   const squeeze = (at: Rect): Board | null => {
-    const made = squeezed(others, cellsOf([tile]), at.w, atRight);
+    const made = squeezed(others, cellsOf([tile]), at.w, atRight, minimum);
     return made ? settle(made.tiles, at, made.open) : null;
   };
 
@@ -409,6 +454,7 @@ function squeezed(
   open: readonly boolean[],
   count: number,
   atRight: boolean,
+  minimum: Minimum,
 ): { tiles: BoardTile[]; open: boolean[] } | null {
   const tiles = from.map((tile) => ({ ...tile }));
   // The open cells as columns, so a column can be taken out.
@@ -422,7 +468,7 @@ function squeezed(
       let spare = Number.POSITIVE_INFINITY;
       for (const tile of tiles) {
         if (tile.x <= column && column < tile.x + tile.w) {
-          spare = Math.min(spare, tile.w - tileMinimum(tile).w);
+          spare = Math.min(spare, tile.w - minimum(tile).w);
         }
       }
       if (spare > most) {

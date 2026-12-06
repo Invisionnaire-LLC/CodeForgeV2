@@ -29,9 +29,22 @@ describe("zoneAt", () => {
     expect(zoneAt({ x: 1280, y: 640 }, rect)).toBe("bottom-right");
   });
 
-  it("does not snap away from those edges, and keeps the strip between 24 and 64 px", () => {
+  it("snaps along the top and bottom edges between the side strips", () => {
+    // The top zone is thin, because tile headers sit just under the edge; above the board counts.
+    expect(zoneAt({ x: 700, y: 55 }, rect)).toBe("top");
+    expect(zoneAt({ x: 700, y: 20 }, rect)).toBe("top");
+    expect(zoneAt({ x: 700, y: 70 }, rect)).toBeNull();
+    // The board is 600 px tall, so the bottom strip is half a row: 25 px.
+    expect(zoneAt({ x: 700, y: 630 }, rect)).toBe("bottom");
+    expect(zoneAt({ x: 700, y: 620 }, rect)).toBeNull();
+    // In a side strip the corners win.
+    expect(zoneAt({ x: 120, y: 55 }, rect)).toBe("top-left");
+    expect(zoneAt({ x: 1280, y: 645 }, rect)).toBe("bottom-right");
+  });
+
+  it("does not snap away from the edges, and keeps the side strips between 24 and 64 px", () => {
     expect(zoneAt({ x: 160, y: 350 }, rect)).toBeNull();
-    expect(zoneAt({ x: 700, y: 55 }, rect)).toBeNull();
+    expect(zoneAt({ x: 700, y: 350 }, rect)).toBeNull();
     const narrow = { left: 0, top: 0, width: 240, height: 600 };
     expect(zoneAt({ x: 20, y: 300 }, narrow)).toBe("left");
     expect(zoneAt({ x: 30, y: 300 }, narrow)).toBeNull();

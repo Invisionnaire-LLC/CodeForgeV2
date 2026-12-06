@@ -2165,6 +2165,8 @@ h2 {
   overflow: hidden;
   position: relative;
   transition: box-shadow 0.2s;
+  /* A glide to a new place and size is drawn from the tile's corner (decision 196). */
+  transform-origin: 0 0;
 }
 .board-tile-flash {
   box-shadow: 0 0 0 2px var(--accent);
@@ -2324,12 +2326,34 @@ h2 {
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
   border-bottom-right-radius: var(--radius-small);
 }
+/* Where a dragged tile will land. Placed in cells by hand, not by the grid, so it can glide from
+   spot to spot (decision 196): a cell is a twelfth of the board less its 6 px padding and gaps. */
 .board-ghost {
+  --cell: calc((100% - 78px) / 12 + 6px);
+  position: absolute;
+  left: calc(6px + var(--ghost-x) * var(--cell));
+  top: calc(6px + var(--ghost-y) * var(--cell));
+  width: calc(var(--ghost-w) * var(--cell) - 6px);
+  height: calc(var(--ghost-h) * var(--cell) - 6px);
   border: 2px dashed var(--accent);
   border-radius: var(--radius-small);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   pointer-events: none;
   z-index: 4;
+  transition:
+    left 0.14s cubic-bezier(0.2, 0, 0, 1),
+    top 0.14s cubic-bezier(0.2, 0, 0, 1),
+    width 0.14s cubic-bezier(0.2, 0, 0, 1),
+    height 0.14s cubic-bezier(0.2, 0, 0, 1),
+    border-color 0.14s,
+    background-color 0.14s;
+}
+/* The tile being dragged follows the pointer above the rest. */
+.board-tile-lifted {
+  z-index: 5;
+  opacity: 0.9;
+  pointer-events: none;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 35%);
 }
 .board-ghost-blocked {
   border-color: var(--danger);

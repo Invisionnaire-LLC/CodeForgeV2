@@ -231,8 +231,24 @@ describe("board grid", () => {
     expect(at(column, "chat")).toEqual([2, 0, 4, 12]);
     expect(at(column, "changes")).toEqual([6, 0, 3, 12]);
 
+    // The top and bottom edges: full width, and the tile keeps its height.
+    const top = snapTile(DEFAULT_BOARD, terminal, "top");
+    expect(at(top, "terminal")).toEqual([0, 0, 12, 4]);
+    expect(at(top, "projects")).toEqual([0, 4, 3, 8]);
+    expect(at(top, "chat")).toEqual([3, 4, 5, 8]);
+    expect(at(top, "changes")).toEqual([8, 4, 4, 8]);
+    const bottom = snapTile(top ?? DEFAULT_BOARD, terminal, "bottom");
+    expect(at(bottom, "terminal")).toEqual([0, 8, 12, 4]);
+    expect(at(bottom, "projects")).toEqual([0, 0, 3, 8]);
+    expect(at(bottom, "chat")).toEqual([3, 0, 5, 8]);
+    // A tall tile takes half the board at most, and the rest keeps at least its smallest height.
+    const banner = snapTile(DEFAULT_BOARD, projects, "top");
+    expect(at(banner, "projects")).toEqual([0, 0, 12, 6]);
+    expect(at(banner, "chat")).toEqual([0, 6, 8, 4]);
+    expect(at(banner, "terminal")).toEqual([0, 10, 12, 2]);
+
     // Every result follows the board rules; with no room at all the snap is refused.
-    for (const board of [right, corner, both, shared, across, column]) {
+    for (const board of [right, corner, both, shared, across, column, top, bottom, banner]) {
       expect(board && boardProblem(board)).toBeNull();
     }
     const one = (id: string, kind: string, x: number, y: number, w: number, h: number) => ({

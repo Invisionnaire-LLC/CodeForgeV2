@@ -1163,4 +1163,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Order of a drop: snap (at an edge), join as tabs (on a header), plain move, swap, slide
        (decision 193), else refused. Home and End dock the focused tile left or right from the
        keyboard; Shift and the arrow keys then make it half height. There is no top or bottom
-       zone: the request was for sides and corners.
+       zone: the request was for sides and corners. (Decision 196 adds them.)
+
+196. **Top and bottom snap zones, and the board moves smoothly.**
+     - A tile dragged to the top or bottom edge docks there at full width. It keeps its height,
+       up to half the board, and the rest gives up that many rows. It is decision 195's rule for
+       a side run on the board turned over, rows for columns (`snapTile`), which the square grid
+       allows. Page Up and Page Down do it from the keyboard.
+     - The bottom zone is half a row deep (24 to 64 px). The top zone is only 12 px, plus
+       anything above the board, because tile headers sit just under the top edge and a drop on a
+       header joins tabs. In the side strips the corners still win.
+     - Nothing on the board animated before: tiles and the drop preview jumped. Now the dragged
+       tile follows the pointer, kept inside the board; the preview glides from spot to spot;
+       and when the layout changes (a drop, a snap, a key, a hidden side, a starting layout)
+       every tile glides to its new place and size in 220 ms, and a new tile fades in
+       (`web/src/board/motion.ts`).
+     - The grid places tiles and grid placement cannot be transitioned, so a tile is drawn at
+       its old box with a transform that runs out (the Web Animations API). The preview is
+       placed in cells by the stylesheet instead, so plain transitions move it.
+     - A drag moves the tile's element directly and only redraws the board when the preview
+       changes, not on every pointer event. A resized board is not animated, and nothing is
+       under `prefers-reduced-motion`.

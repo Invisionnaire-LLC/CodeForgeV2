@@ -29,6 +29,7 @@ import {
   swapTiles,
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
+import { tileNode, useGlide } from "./motion.ts";
 import { cellAt, zoneAt } from "./pointer.ts";
 import { type Side, showBoard } from "./sides.ts";
 
@@ -147,6 +148,11 @@ export function Board(props: {
   // What is drawn; every edit below still works on the saved board.
   const shown = arranging ? board : showBoard(board, props.hidden);
   const tiles = narrow ? readingOrder(shown) : shown.tiles;
+  // Tiles glide when what is drawn changes, and when a drag ends (decision 196).
+  const places = tiles.map((tile) => `${tile.id}:${tile.x},${tile.y},${tile.w},${tile.h}`);
+  /** How far the dragged tile is drawn from its place. */
+  const lift = useRef({ dx: 0, dy: 0 });
+  const dropped = useGlide(element, `${drag === null}|${places.join("|")}`, !narrow);
 
   /** Applies an edit, or says there is no room when the rules refuse it. */
   const apply = (next: BoardData | null, then?: (b: BoardData) => string) => {
@@ -210,13 +216,34 @@ export function Board(props: {
     if (d.mode === "move") {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
+      // The tile itself follows the pointer; the ghost shows where it will land. Moved here, not
+      // through state, so a drag does not redraw the board on every pointer event.
+      const root = element.current;
+      const node = tileNode(root, tile.id);
+      if (root && node) {
+        // It stays on the board: past an edge the pointer goes on and the tile waits there.
+        const within = (by: number, low: number, high: number) => Math.max(low, Math.min(high, by));
+        const dx = within(
+          e.clientX - drag.start.x,
+          -node.offsetLeft,
+          root.clientWidth - node.offsetLeft - node.offsetWidth,
+        );
+        const dy = within(
+          e.clientY - drag.start.y,
+          -node.offsetTop,
+          root.clientHeight - node.offsetTop - node.offsetHeight,
+        );
+        node.style.transform = `translate(${dx}px, ${dy}px)`;
+        lift.current = { dx, dy };
+      }
       ghost = {
         x: Math.max(0, Math.min(BOARD_COLUMNS - tile.w, at.x - d.offset.x)),
         y: Math.max(0, Math.min(BOARD_ROWS - tile.h, at.y - d.offset.y)),
         w: tile.w,
         h: tile.h,
       };
-      // At the board's left or right edge the tile docks there: full height, or half in a corner.
+      // At an edge of the board the tile docks there: a side at full height, a corner at half,
+      // the top or bottom at full width.
       const edge = zone(e);
       if (edge !== home) home = null;
       if (edge && edge !== home) {
@@ -244,7 +271,8 @@ export function Board(props: {
         h: Math.max(1, at.y - tile.y + 1),
       };
     }
-    setDrag({ ...drag, moved: true, ghost, into, swap, slide, snap, home });
+    const next = { ...drag, moved: true, ghost, into, swap, slide, snap, home };
+    if (JSON.stringify(next) !== JSON.stringify(drag)) setDrag(next);
   };
 
   const placed = (b: BoardData, tileId: string) => {
@@ -260,6 +288,12 @@ export function Board(props: {
     setDrag(null);
     const { ghost, into, swap, slide, snap } = drag;
     const d = drag.drag;
+    // The tile goes back under the grid's control, and glides from where it was let go.
+    const node = d.mode === "move" ? tileNode(element.current, d.tileId) : null;
+    if (node?.style.transform) {
+      node.style.transform = "";
+      dropped.current = { id: d.tileId, ...lift.current };
+    }
     if (!drag.moved || !ghost) return;
     if (d.mode === "move") {
       if (snap) apply(snapTile(board, d.tileId, snap.zone), (b) => placed(b, d.tileId));
@@ -280,11 +314,17 @@ export function Board(props: {
       ArrowDown: [0, 1],
     };
     if (e.target !== e.currentTarget) return;
-    // Home and End dock the tile against the left or right edge, as a drag there does.
-    if (e.key === "Home" || e.key === "End") {
+    // Home, End, Page Up and Page Down dock the tile against an edge, as a drag there does.
+    const edges: Record<string, SnapZone> = {
+      Home: "left",
+      End: "right",
+      PageUp: "top",
+      PageDown: "bottom",
+    };
+    const edge = edges[e.key];
+    if (edge) {
       e.preventDefault();
-      const side = e.key === "Home" ? "left" : "right";
-      apply(snapTile(board, tile.id, side), (b) => placed(b, tile.id));
+      apply(snapTile(board, tile.id, edge), (b) => placed(b, tile.id));
       return;
     }
     const step = steps[e.key];
@@ -339,6 +379,7 @@ export function Board(props: {
           narrow={narrow}
           flash={props.flash === tile.id}
           target={drag?.into === tile.id}
+          lifted={drag?.moved === true && drag.drag.mode === "move" && drag.drag.tileId === tile.id}
           ctx={props.ctx}
           arranging={arranging}
           onTab={(index) => change(setActive(board, tile.id, index))}
@@ -358,10 +399,15 @@ export function Board(props: {
       {ghost && (
         <div
           className={`board-ghost${ghostOk ? "" : " board-ghost-blocked"}`}
-          style={{
-            gridColumn: `${ghost.x + 1} / span ${ghost.w}`,
-            gridRow: `${ghost.y + 1} / span ${ghost.h}`,
-          }}
+          // Placed by the stylesheet from these cells, so it can glide from spot to spot.
+          style={
+            {
+              "--ghost-x": ghost.x,
+              "--ghost-y": ghost.y,
+              "--ghost-w": ghost.w,
+              "--ghost-h": ghost.h,
+            } as CSSProperties
+          }
           aria-hidden="true"
         />
       )}
@@ -386,6 +432,8 @@ function Tile(props: {
   narrow: boolean;
   flash: boolean;
   target: boolean;
+  /** Being dragged: it follows the pointer above the other tiles. */
+  lifted: boolean;
   ctx: ModuleContext;
   arranging: boolean;
   onTab(index: number): void;
@@ -406,10 +454,12 @@ function Tile(props: {
   if (chat) classes.push("board-tile-chat");
   if (props.flash) classes.push("board-tile-flash");
   if (props.target) classes.push("board-tile-target");
+  if (props.lifted) classes.push("board-tile-lifted");
   return (
     <section
       className={classes.join(" ")}
       style={place}
+      data-tile={tile.id}
       aria-label={name}
       {...(arranging
         ? {

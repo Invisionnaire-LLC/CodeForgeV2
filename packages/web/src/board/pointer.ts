@@ -21,18 +21,28 @@ export function cellAt(point: Point, rect: Box): Point {
   };
 }
 
+/** How far inside the top edge the top zone reaches: tile headers, where a drop joins tabs, start just below. */
+const TOP_REACH_PX = 12;
+
 /**
- * The snap zone under a pointer (decision 195): a strip along the board's left and right edges,
- * half a column wide (24 to 64 px). Its top and bottom quarters are the corners; the half between
- * them is the full-height side. Null away from those edges.
+ * The snap zone under a pointer (decisions 195, 196). A strip along the board's left and right
+ * edges, half a column wide (24 to 64 px): its top and bottom quarters are the corners and the
+ * half between them is the full-height side. Between those strips, the top edge (12 px, and
+ * anything above the board) and the bottom edge (half a row, 24 to 64 px). Null elsewhere.
  */
 export function zoneAt(point: Point, rect: Box): SnapZone | null {
-  const reach = Math.max(24, Math.min(64, rect.width / BOARD_COLUMNS / 2));
+  const reach = (cell: number) => Math.max(24, Math.min(64, cell / 2));
+  const across = reach(rect.width / BOARD_COLUMNS);
   const fromLeft = point.x - rect.left;
-  const side = fromLeft < reach ? "left" : fromLeft > rect.width - reach ? "right" : null;
-  if (!side) return null;
-  const down = (point.y - rect.top) / rect.height;
-  if (down < 0.25) return `top-${side}`;
-  if (down > 0.75) return `bottom-${side}`;
-  return side;
+  const fromTop = point.y - rect.top;
+  const side = fromLeft < across ? "left" : fromLeft > rect.width - across ? "right" : null;
+  if (side) {
+    const down = fromTop / rect.height;
+    if (down < 0.25) return `top-${side}`;
+    if (down > 0.75) return `bottom-${side}`;
+    return side;
+  }
+  if (fromTop < TOP_REACH_PX) return "top";
+  if (fromTop > rect.height - reach(rect.height / BOARD_ROWS)) return "bottom";
+  return null;
 }
