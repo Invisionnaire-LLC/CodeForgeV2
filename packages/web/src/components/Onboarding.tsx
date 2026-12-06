@@ -4,7 +4,7 @@ import { useCan, useShell } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { bindingOf, useRegistry } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
-import { AddProjectForm } from "./Sidebar.tsx";
+import { AddProjectDialog } from "./AddProject.tsx";
 
 function Step(props: { done: boolean; title: string; children: React.ReactNode }) {
   return (
@@ -46,18 +46,12 @@ export function Onboarding() {
         <ol className="onboarding-steps">
           <Step done={hasProject} title={t("onboarding.projectTitle")}>
             <p className="small muted">{t("onboarding.projectBody")}</p>
-            {admin &&
-              (adding ? (
-                <AddProjectForm onDone={() => setAdding(false)} />
-              ) : (
-                <button
-                  type="button"
-                  className="button button-small"
-                  onClick={() => setAdding(true)}
-                >
-                  {t("sidebar.addProject")}
-                </button>
-              ))}
+            {admin && (
+              <button type="button" className="button button-small" onClick={() => setAdding(true)}>
+                {t("sidebar.addProject")}
+              </button>
+            )}
+            {adding && <AddProjectDialog onClose={() => setAdding(false)} />}
           </Step>
           <Step done={ready} title={t("onboarding.providerTitle")}>
             <p className="small muted">{t("onboarding.providerBody")}</p>

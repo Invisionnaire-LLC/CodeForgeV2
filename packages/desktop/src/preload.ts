@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("codeforgeDesktop", {
     ipcRenderer.on("cf:fullScreen", handler);
     return () => ipcRenderer.removeListener("cf:fullScreen", handler);
   },
+  /** The system folder picker; null when the user cancels. */
+  pickFolder: (): Promise<string | null> => ipcRenderer.invoke("cf:pickFolder"),
   restartServer: () => ipcRenderer.send("cf:restartServer"),
   openLogs: () => ipcRenderer.send("cf:openLogs"),
 });

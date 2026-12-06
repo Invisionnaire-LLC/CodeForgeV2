@@ -34,6 +34,27 @@ export type FileEntry = z.infer<typeof FileEntry>;
 export const FilesListResult = z.object({ entries: z.array(FileEntry), truncated: z.boolean() });
 export type FilesListResult = z.infer<typeof FilesListResult>;
 
+/** Folders on the server's machine, for picking a project's folder (`folders.browse`). */
+export const FoldersBrowseParams = z.object({
+  /** An absolute path; the user's home folder when left out. */
+  path: z.string().max(4096).optional(),
+  showHidden: z.boolean().default(false),
+});
+export const FolderBrowse = z.object({
+  /** The folder listed, absolute. */
+  path: z.string(),
+  /** Its parent, or null at the top of a drive. */
+  parent: z.string().nullable(),
+  home: z.string(),
+  /** Where folders start: "/" on macOS and Linux, each drive on Windows. */
+  roots: z.array(z.string()),
+  folders: z.array(z.object({ name: z.string(), path: z.string() })),
+  /** The folder holds a Git repository. */
+  git: z.boolean(),
+  truncated: z.boolean(),
+});
+export type FolderBrowse = z.infer<typeof FolderBrowse>;
+
 export const FilesReadParams = z.object({
   threadId: ThreadId,
   path: RelPath.min(1),
@@ -445,6 +466,7 @@ export const serviceScopes = {
   "device.revoke": "admin",
   "server.network": "admin",
   "server.remoteAccess": "admin",
+  "folders.browse": "admin",
   "attachment.urls": "read",
   "settings.get": "read",
   "settings.set": "admin",

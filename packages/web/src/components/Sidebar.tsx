@@ -1,9 +1,10 @@
 import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
+import { AddProjectDialog } from "./AddProject.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
@@ -28,69 +29,6 @@ function useNewThreadAccount(): [string, (value: string) => void] {
       setValue(next);
     },
   ];
-}
-
-export function AddProjectForm(props: { onDone(): void }) {
-  const client = useClient();
-  // A path in the server's own style: the folder lives on the machine the server runs on.
-  const platform = useShell((s) => s.server?.platform);
-  const [path, setPath] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!path.trim() || busy) return;
-    setBusy(true);
-    setError(null);
-    const result = await client.command("project.create", { rootPath: path.trim() });
-    setBusy(false);
-    if (result.status === "rejected") {
-      setError(errorText(result.error.code));
-      return;
-    }
-    props.onDone();
-  }
-
-  return (
-    <form className="add-project" onSubmit={submit}>
-      <label className="field-label" htmlFor="add-project-path">
-        {t("addProject.label")}
-      </label>
-      <input
-        id="add-project-path"
-        className="input"
-        value={path}
-        placeholder={t(
-          platform === "win32"
-            ? "addProject.placeholderWindows"
-            : platform === "darwin"
-              ? "addProject.placeholderMac"
-              : "addProject.placeholder",
-        )}
-        onChange={(e) => setPath(e.target.value)}
-        aria-describedby="add-project-hint"
-        aria-invalid={error !== null}
-        // biome-ignore lint/a11y/noAutofocus: the form opens on an explicit click
-        autoFocus
-      />
-      <p
-        id="add-project-hint"
-        className={error ? "field-error" : "field-hint"}
-        role={error ? "alert" : undefined}
-      >
-        {error ?? t("addProject.hint")}
-      </p>
-      <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onDone}>
-          {t("addProject.cancel")}
-        </button>
-        <button type="submit" className="button button-primary" disabled={busy || !path.trim()}>
-          {t("addProject.submit")}
-        </button>
-      </div>
-    </form>
-  );
 }
 
 /** A short badge so threads on different accounts are told apart at a glance (05). */
@@ -405,13 +343,13 @@ export function Sidebar() {
     <nav className="card sidebar" aria-label={t("sidebar.projects")}>
       <div className="sidebar-header">
         <h2 className="sidebar-title">{t("sidebar.projects")}</h2>
-        {!adding && admin && (
+        {admin && (
           <button type="button" className="button button-small" onClick={() => setAdding(true)}>
             {t("sidebar.addProject")}
           </button>
         )}
       </div>
-      {adding && <AddProjectForm onDone={() => setAdding(false)} />}
+      {adding && <AddProjectDialog onClose={() => setAdding(false)} preferred={preferred} />}
       <div className="sidebar-search">
         <input
           id="thread-search"

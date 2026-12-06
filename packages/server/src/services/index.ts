@@ -8,6 +8,7 @@ import {
   FilesListParams,
   FilesReadParams,
   FilesSearchParams,
+  FoldersBrowseParams,
   GitApproveHooksParams,
   GitCommitParams,
   GitDiffFileParams,
@@ -54,6 +55,7 @@ import { git } from "../workspace/git.ts";
 import { PathError, resolveInside } from "../workspace/paths.ts";
 import { ServiceError } from "./errors.ts";
 import { listDirectory, readTextFile, searchContent, searchNames } from "./files.ts";
+import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import type { TerminalManager } from "./terminals.ts";
@@ -178,6 +180,10 @@ export function createServices(deps: ServicesDeps): Services {
       return null;
     },
     "server.network": () => network(),
+    "folders.browse": (p) => {
+      const { path, showHidden } = parse(FoldersBrowseParams, p);
+      return browseFolders(path, showHidden);
+    },
     "server.remoteAccess": () => {
       if (!deps.remote) throw new ServiceError("not_found", "Remote access is not managed here.");
       return deps.remote.describe();

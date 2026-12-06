@@ -24,6 +24,8 @@ interface DesktopBridge {
   /** The window buttons sit inside the top bar (macOS desktop app). */
   insetTitleBar?: boolean;
   onFullScreen?(listener: (fullScreen: boolean) => void): () => void;
+  /** The system folder picker (desktop app); null when the user cancels. */
+  pickFolder?(): Promise<string | null>;
 }
 
 export const desktop: DesktopBridge | null =

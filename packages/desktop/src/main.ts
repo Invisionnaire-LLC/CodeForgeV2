@@ -426,6 +426,17 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       note.on("click", () => openLink(target));
       note.show();
     });
+    // The system folder picker, for a project's folder: the shell's server runs on this machine,
+    // so a folder picked here is one the server can open.
+    ipcMain.handle("cf:pickFolder", async () => {
+      const options: Electron.OpenDialogOptions = {
+        properties: ["openDirectory", "createDirectory"],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    });
     ipcMain.on("cf:restartServer", () => supervisor.restart());
     ipcMain.on("cf:openLogs", () => openLogs());
     buildMenu();

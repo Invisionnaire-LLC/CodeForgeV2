@@ -929,3 +929,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - In the installed macOS app: the buttons line up with the top bar, a real drag on the bar
        moved the window, a real click on a bar link opened its page, and in full screen the
        buttons hid and the top bar's left room went away. The smoke test passed.
+175. **Add a project by picking its folder.**
+     - Add project opens a dialog that browses folders on the machine the server runs on,
+       starting at the home folder: click into a folder, go Up or Home, type or paste a path,
+       pick a drive on Windows, show hidden folders. It replaces the typed-path form.
+     - A new service, `folders.browse` (admin), lists only folder names, never files or their
+       contents. An admin can already add any path as a project, so this grants nothing new.
+       Unreadable folders say so ("This computer does not let CodeForge read that folder").
+     - In the desktop app the dialog also offers the system folder picker (the shell's
+       `pickFolder`, Electron's open dialog). The shell's server runs on the same machine, so
+       a folder picked there is one the server can open. Browsers have no picker that gives a
+       path, so they use the folder browser only.
+     - Adding a folder creates the project and opens a new thread in it, ready to chat, with the
+       same account a "New thread" would use. A folder that is already a project opens a new
+       thread there instead of failing.
+176. **Checked.**
+     - In the browser: browsed home → Documents, typed a path, added a folder; the project
+       appeared and a new thread opened in it. Adding it again opened a second thread there.
+     - In the installed macOS app: the dialog offers the system picker, and it opened as a
+       sheet and cancelled cleanly.
+     - `server/src/services/folders.test.ts` covers folders only, sorting, hidden folders,
+       links to folders, the Git flag, the top of a drive and the error cases.
