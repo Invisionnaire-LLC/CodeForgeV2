@@ -2,6 +2,7 @@ import type { TerminalId, TerminalList, TerminalView } from "@codeforge/contract
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
@@ -208,7 +209,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
               title={t("terminal.kill", { title: term.title })}
               onClick={() => void kill(term.id)}
             >
-              ×
+              <X size={13} aria-hidden="true" />
             </button>
           </span>
         ))}
@@ -219,7 +220,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
           title={t("terminal.new")}
           onClick={() => void open()}
         >
-          +
+          <Plus size={14} aria-hidden="true" />
         </button>
       </div>
       <div className="terminal-body">

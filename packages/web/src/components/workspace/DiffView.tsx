@@ -1,5 +1,6 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { DiffTarget, FilePatch, GitDiffResult, RunId } from "@codeforge/contracts";
+import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useCan, useClient } from "../../client.tsx";
@@ -266,8 +267,9 @@ function FileDiff(props: {
   return (
     <div className="diff-file">
       <div className="panel-subhead">
-        <button type="button" className="link-button small" onClick={props.onBack}>
-          ← {t("diff.back")}
+        <button type="button" className="link-button small icon-label" onClick={props.onBack}>
+          <ArrowLeft size={13} aria-hidden="true" />
+          {t("diff.back")}
         </button>
         <code className="diff-file-path">{props.path}</code>
         <span className="thread-header-spacer" />

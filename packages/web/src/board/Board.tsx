@@ -1,5 +1,6 @@
 import type { Board as BoardData, BoardTile } from "@codeforge/contracts";
 import { BOARD_COLUMNS, BOARD_ROWS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
+import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -20,7 +21,7 @@ import {
   setActive,
   splitOut,
 } from "./grid.ts";
-import { ModuleBody, type ModuleContext, moduleTitle } from "./modules.tsx";
+import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { cellAt } from "./pointer.ts";
 
 /** Below this width the tiles stack in one column and the board scrolls (decision 182). */
@@ -332,11 +333,14 @@ function Tile(props: {
               title={t("board.handle", { name })}
               onPointerDown={props.onMoveStart}
             >
-              ⠿
+              <GripVertical size={14} aria-hidden="true" />
             </button>
           )}
           {only ? (
-            <span className="board-tile-title">{moduleTitle(only.kind)}</span>
+            <span className="board-tile-title">
+              <ModuleIcon kind={only.kind} />
+              {moduleTitle(only.kind)}
+            </span>
           ) : (
             <div className="board-tabs" role="tablist">
               {tile.modules.map((module, index) => (
@@ -351,6 +355,7 @@ function Tile(props: {
                       ? { onPointerDown: (e) => props.onSplitStart(e, module.id, module.kind) }
                       : {})}
                   >
+                    <ModuleIcon kind={module.kind} size={13} />
                     {moduleTitle(module.kind)}
                   </button>
                   {arranging && (
@@ -395,7 +400,7 @@ function RemoveButton(props: { kind: string; onClick(): void }) {
       title={label}
       onClick={props.onClick}
     >
-      ×
+      <X size={14} aria-hidden="true" />
     </button>
   );
 }

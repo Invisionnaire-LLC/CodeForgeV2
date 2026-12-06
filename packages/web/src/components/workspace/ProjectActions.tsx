@@ -8,6 +8,16 @@ import type {
   ProjectActionView,
   ProjectId,
 } from "@codeforge/contracts";
+import {
+  Bug,
+  ChevronDown,
+  FlaskConical,
+  Hammer,
+  type LucideIcon,
+  Play,
+  Settings,
+  SpellCheck,
+} from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
@@ -16,14 +26,20 @@ import { Dialog } from "../Dialog.tsx";
 import type { WorkspaceUi } from "./context.tsx";
 
 const ICONS: readonly ProjectActionIcon[] = ["play", "test", "lint", "configure", "build", "debug"];
-const GLYPH: Record<ProjectActionIcon, string> = {
-  play: "▶",
-  test: "✓",
-  lint: "≋",
-  configure: "⚙",
-  build: "▣",
-  debug: "◉",
+const GLYPH: Record<ProjectActionIcon, LucideIcon> = {
+  play: Play,
+  test: FlaskConical,
+  lint: SpellCheck,
+  configure: Settings,
+  build: Hammer,
+  debug: Bug,
 };
+
+/** An action's icon; a .codeforge file may name one CodeForge does not know, which plays. */
+function ActionIcon(props: { icon: string | null }) {
+  const Icon = GLYPH[props.icon as ProjectActionIcon] ?? Play;
+  return <Icon size={14} />;
+}
 
 /** A project's actions: global ones first, then its own, each in its order (03). */
 function useProjectActions(projectId: ProjectId) {
@@ -110,7 +126,7 @@ function ActionDialog(props: {
           >
             {ICONS.map((i) => (
               <option key={i} value={i}>
-                {GLYPH[i]} {t(`actions.icon.${i}`)}
+                {t(`actions.icon.${i}`)}
               </option>
             ))}
           </select>
@@ -342,7 +358,7 @@ export function ProjectActionsMenu(props: {
           title={`${action.command} — ${t("actions.reorderHint")}`}
         >
           <span className="action-icon" aria-hidden="true">
-            {GLYPH[action.icon]}
+            <ActionIcon icon={action.icon} />
           </span>
           <span className="action-label">{action.label}</span>
           {action.runOnWorktreeCreate && <span className="chip">{t("actions.tagSetup")}</span>}
@@ -382,12 +398,13 @@ export function ProjectActionsMenu(props: {
       {!docked && (
         <button
           type="button"
-          className="button button-small"
+          className="button button-small icon-label"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {t("actions.title")} ▾
+          {t("actions.title")}
+          <ChevronDown size={13} aria-hidden="true" />
         </button>
       )}
       {open && (
@@ -405,7 +422,7 @@ export function ProjectActionsMenu(props: {
                 <li key={c.name} className="action-row">
                   <span className="action-run action-file" title={c.command}>
                     <span className="action-icon" aria-hidden="true">
-                      {GLYPH[(c.icon as ProjectActionIcon | null) ?? "play"] ?? GLYPH.play}
+                      <ActionIcon icon={c.icon} />
                     </span>
                     <span className="action-label">{c.name}</span>
                     <span className="chip">{t("actions.tagFile")}</span>

@@ -1,10 +1,11 @@
 import { type Board, MODULE_KINDS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
+import { LayoutGrid, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWhoAmI } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { addModule, newId } from "./grid.ts";
 import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
-import { MODULES } from "./modules.tsx";
+import { MODULES, ModuleIcon } from "./modules.tsx";
 
 export type Layout = keyof typeof PRESETS | "reset";
 
@@ -47,15 +48,27 @@ export function ArrangeBar(props: { board: Board; change(next: Board): void; onD
 
   return (
     <div className="arrange-bar" role="toolbar" aria-label={t("board.arrange")}>
-      <span className="small muted">{t("board.add")}</span>
+      <span className="small muted icon-label">
+        <Plus size={13} aria-hidden="true" />
+        {t("board.add")}
+      </span>
       {addable.length === 0 && <span className="small muted">{t("board.addNothing")}</span>}
       {addable.map((kind) => (
-        <button key={kind} type="button" className="button button-small" onClick={() => add(kind)}>
-          + {t(MODULES[kind].titleKey)}
+        <button
+          key={kind}
+          type="button"
+          className="button button-small icon-label"
+          onClick={() => add(kind)}
+        >
+          <ModuleIcon kind={kind} size={13} />
+          {t(MODULES[kind].titleKey)}
         </button>
       ))}
       <span className="arrange-bar-gap" />
-      <span className="small muted">{t("board.layouts")}</span>
+      <span className="small muted icon-label">
+        <LayoutGrid size={13} aria-hidden="true" />
+        {t("board.layouts")}
+      </span>
       {(["tiles", "panes", "columns", "reset"] as const).map((layout) => (
         <button
           key={layout}

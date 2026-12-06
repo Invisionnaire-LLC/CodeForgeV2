@@ -6,6 +6,19 @@ import type {
   ThreadView,
 } from "@codeforge/contracts";
 import { isModuleKind } from "@codeforge/contracts";
+import {
+  BookOpen,
+  FileDiff,
+  FolderTree,
+  Gauge,
+  GitBranch,
+  Globe,
+  type LucideIcon,
+  MessageSquare,
+  Play,
+  SquareTerminal,
+  Zap,
+} from "lucide-react";
 import { lazy, type ReactNode, Suspense } from "react";
 import { useCan } from "../client.tsx";
 import { ContextMeter } from "../components/ThreadSettings.tsx";
@@ -42,6 +55,7 @@ export interface ModuleContext {
  */
 interface ModuleDef {
   titleKey: MessageKey;
+  icon: LucideIcon;
   /** The scope a device needs to use it; without it the tile says so instead. */
   scope?: Scope;
   /** Works on the thread's worktree, so it waits until the worktree exists. */
@@ -50,9 +64,15 @@ interface ModuleDef {
 }
 
 export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
-  chat: { titleKey: "module.chat", needsWorktree: false, render: (ctx) => ctx.chat },
+  chat: {
+    titleKey: "module.chat",
+    icon: MessageSquare,
+    needsWorktree: false,
+    render: (ctx) => ctx.chat,
+  },
   terminal: {
     titleKey: "module.terminal",
+    icon: SquareTerminal,
     scope: "terminal",
     needsWorktree: true,
     render: (ctx) => (
@@ -63,21 +83,25 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
   },
   changes: {
     titleKey: "module.changes",
+    icon: FileDiff,
     needsWorktree: true,
     render: (ctx) => <DiffView ui={ctx.ui} />,
   },
   files: {
     titleKey: "module.files",
+    icon: FolderTree,
     needsWorktree: true,
     render: (ctx) => <FileBrowser ui={ctx.ui} />,
   },
   preview: {
     titleKey: "module.preview",
+    icon: Globe,
     needsWorktree: true,
     render: (ctx) => <PreviewPanel ui={ctx.ui} url={ctx.thread.previewUrl} />,
   },
   usage: {
     titleKey: "module.usage",
+    icon: Gauge,
     needsWorktree: false,
     render: (ctx) => (
       <div className="module-pad">
@@ -91,6 +115,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
   },
   context: {
     titleKey: "module.context",
+    icon: BookOpen,
     needsWorktree: false,
     render: (ctx) => (
       <div className="module-pad">
@@ -104,11 +129,13 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
   },
   commands: {
     titleKey: "module.commands",
+    icon: Play,
     needsWorktree: true,
     render: (ctx) => <ProjectActionsMenu ui={ctx.ui} projectId={ctx.thread.projectId} docked />,
   },
   git: {
     titleKey: "module.git",
+    icon: GitBranch,
     needsWorktree: true,
     render: (ctx) => (
       <div className="module-pad">
@@ -120,6 +147,12 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
 
 export function moduleTitle(kind: string): string {
   return isModuleKind(kind) ? t(MODULES[kind].titleKey) : kind;
+}
+
+/** The module's icon beside its title (decision 183); unknown kinds get a plain mark. */
+export function ModuleIcon(props: { kind: string; size?: number }) {
+  const Icon = isModuleKind(props.kind) ? MODULES[props.kind].icon : Zap;
+  return <Icon size={props.size ?? 14} className="icon" aria-hidden="true" />;
 }
 
 /** One module's content, or a short line saying why it cannot show here. */

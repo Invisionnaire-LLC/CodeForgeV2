@@ -1,9 +1,11 @@
 import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Plus, Star, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
+import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { AddProjectDialog } from "./AddProject.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -31,11 +33,16 @@ function useNewThreadAccount(): [string, (value: string) => void] {
   ];
 }
 
-/** A short badge so threads on different accounts are told apart at a glance (05). */
+/**
+ * The logo of the thread's account, so threads on different accounts are told apart at a glance
+ * (05, decision 183). Two accounts of one kind add their initials.
+ */
 function AccountBadge(props: { instanceId: string }) {
-  const instance = useShell((s) => s.instances.find((i) => i.id === props.instanceId));
-  const many = useShell((s) => s.instances.filter((i) => i.enabled).length > 1);
-  if (!instance || !many) return null;
+  const instances = useShell((s) => s.instances);
+  const instance = instances.find((i) => i.id === props.instanceId);
+  const enabled = instances.filter((i) => i.enabled);
+  if (!instance || enabled.length < 2) return null;
+  const twin = enabled.some((i) => i.id !== instance.id && i.kind === instance.kind);
   const initials = instance.label
     .split(/\s+/)
     .map((w) => w[0] ?? "")
@@ -44,7 +51,7 @@ function AccountBadge(props: { instanceId: string }) {
     .toUpperCase();
   return (
     <span
-      className={`account-badge account-kind-${instance.kind}`}
+      className="account-badge"
       title={instance.label}
       style={
         instance.accentColor
@@ -52,7 +59,8 @@ function AccountBadge(props: { instanceId: string }) {
           : undefined
       }
     >
-      {initials}
+      <ProviderIcon kind={instance.kind} size={12} />
+      {twin && initials}
     </span>
   );
 }
@@ -95,7 +103,7 @@ function ThreadRow(props: { thread: ThreadView; active: boolean }) {
           })
         }
       >
-        {props.thread.pinned ? "★" : "☆"}
+        <Star size={13} aria-hidden="true" fill={props.thread.pinned ? "currentColor" : "none"} />
       </button>
     </li>
   );
@@ -162,7 +170,7 @@ function ProjectGroup(props: {
             aria-label={t("sidebar.newThread", { project: project.name })}
             title={t("sidebar.newThread", { project: project.name })}
           >
-            +
+            <Plus size={15} aria-hidden="true" />
           </button>
           {admin && (
             <button
@@ -172,7 +180,7 @@ function ProjectGroup(props: {
               aria-label={t("sidebar.removeProject", { project: project.name })}
               title={t("sidebar.removeProject", { project: project.name })}
             >
-              ×
+              <X size={15} aria-hidden="true" />
             </button>
           )}
         </span>

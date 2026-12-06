@@ -6,6 +6,7 @@ import {
   type AttachmentUrls,
   attachmentProblem,
 } from "@codeforge/contracts";
+import { FileText, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktop, deviceToken, useClient, useConnection } from "../client.tsx";
 import { errorText, formatBytes, t } from "../i18n/t.ts";
@@ -136,7 +137,7 @@ export function AttachmentChips(props: {
             <img src={item.preview} alt="" className="attachment-thumb" />
           ) : (
             <span className="attachment-icon" aria-hidden="true">
-              ▤
+              <FileText size={16} />
             </span>
           )}
           <span className="attachment-meta">
@@ -156,7 +157,7 @@ export function AttachmentChips(props: {
             title={t("attach.remove", { name: item.name })}
             onClick={() => props.onRemove(item.key)}
           >
-            ×
+            <X size={14} aria-hidden="true" />
           </button>
         </li>
       ))}
@@ -197,7 +198,7 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
             ) : (
               <>
                 <span className="attachment-icon" aria-hidden="true">
-                  ▤
+                  <FileText size={16} />
                 </span>
                 <span className="attachment-meta">
                   {url ? (

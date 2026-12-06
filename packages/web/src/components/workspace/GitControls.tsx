@@ -5,6 +5,7 @@ import type {
   PullRequestStatus,
   SuggestedCommitMessage,
 } from "@codeforge/contracts";
+import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useClient } from "../../client.tsx";
@@ -199,14 +200,20 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       {pr?.pr && (
         <a
-          className="chip chip-link"
+          className="chip chip-link icon-label"
           href={pr.pr.url}
           target="_blank"
           rel="noreferrer"
           title={t("git.prChecks", pr.pr.checks)}
         >
           {t(mr ? "git.mrOpen" : "git.prOpen", { number: pr.pr.number })}
-          {pr.pr.checks.failed > 0 ? " ✕" : pr.pr.checks.pending > 0 ? " …" : " ✓"}
+          {pr.pr.checks.failed > 0 ? (
+            <CircleX size={13} aria-hidden="true" />
+          ) : pr.pr.checks.pending > 0 ? (
+            <CircleDashed size={13} aria-hidden="true" />
+          ) : (
+            <CircleCheck size={13} aria-hidden="true" />
+          )}
         </a>
       )}
       <button

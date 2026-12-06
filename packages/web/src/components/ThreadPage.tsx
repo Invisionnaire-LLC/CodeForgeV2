@@ -10,6 +10,7 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { ArrowDown, Ellipsis, LayoutGrid, Paperclip, X } from "lucide-react";
 import {
   createContext,
   type FormEvent,
@@ -32,6 +33,7 @@ import { useBoard } from "../board/useBoard.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
+import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
@@ -468,7 +470,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
       </div>
       {showJump && (
         <button type="button" className="jump-pill" onClick={jump}>
-          ↓
+          <ArrowDown size={16} aria-hidden="true" />
         </button>
       )}
     </div>
@@ -602,7 +604,7 @@ function Composer(props: {
               title={t("attach.add")}
               onClick={() => picker.current?.click()}
             >
-              +
+              <Paperclip size={16} aria-hidden="true" />
             </button>
           </>
         )}
@@ -828,7 +830,12 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             <StatusDot status={thread.status} />
             <h1 className="thread-heading">{thread.title}</h1>
             {projectName && <span className="muted small">{projectName}</span>}
-            {instance && <span className="chip provider-chip">{instance.label}</span>}
+            {instance && (
+              <span className="chip provider-chip">
+                <ProviderIcon kind={instance.kind} size={13} />
+                {instance.label}
+              </span>
+            )}
             {thread.worktree?.state === "ready" && (
               <span className="chip" title={thread.worktree.path}>
                 {t("git.worktree", { branch: thread.worktree.branch })}
@@ -843,10 +850,11 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               {canArrange && (
                 <button
                   type="button"
-                  className={`button button-small${arranging ? " button-active" : ""}`}
+                  className={`button button-small icon-label${arranging ? " button-active" : ""}`}
                   aria-pressed={arranging}
                   onClick={() => setArranging(!arranging)}
                 >
+                  <LayoutGrid size={13} aria-hidden="true" />
                   {t("board.arrange")}
                 </button>
               )}
@@ -903,7 +911,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                     aria-label={t("panel.close")}
                     onClick={() => setDrawer(null)}
                   >
-                    ×
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
                 <div className="side-panel-body">
@@ -957,7 +965,7 @@ function ThreadMenu(props: { thread: Thread }) {
         title={t("thread.menu")}
         onClick={() => setOpen(!open)}
       >
-        ⋯
+        <Ellipsis size={16} aria-hidden="true" />
       </button>
       {open && (
         <div className="menu menu-right" role="menu">

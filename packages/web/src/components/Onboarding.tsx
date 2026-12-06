@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Circle, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { useCan, useShell } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
@@ -10,7 +11,7 @@ function Step(props: { done: boolean; title: string; children: React.ReactNode }
   return (
     <li className={`onboarding-step${props.done ? " onboarding-done" : ""}`}>
       <span className="onboarding-mark" aria-hidden="true">
-        {props.done ? "✓" : "○"}
+        {props.done ? <CircleCheck size={16} /> : <Circle size={16} />}
       </span>
       <div>
         <h2 className="onboarding-title">

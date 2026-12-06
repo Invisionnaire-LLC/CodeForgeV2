@@ -1,4 +1,5 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Bell, CalendarClock, MonitorSmartphone, Settings, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   desktop,
@@ -26,7 +27,8 @@ function NotifyButton() {
   useAction("notifications.enable", ask, { enabled: permission === "default" });
   if (permission !== "default") return null;
   return (
-    <button type="button" className="link-button small" onClick={ask}>
+    <button type="button" className="link-button small icon-label" onClick={ask}>
+      <Bell size={14} aria-hidden="true" />
       {t("notify.enable")}
     </button>
   );
@@ -149,18 +151,22 @@ function ShellBody(props: {
           <span className="brand">{t("app.title")}</span>
           <span className="topbar-actions">
             <NotifyButton />
-            <Link to="/schedules" className="link-button small">
+            <Link to="/schedules" className="link-button small icon-label">
+              <CalendarClock size={14} aria-hidden="true" />
               {t("schedules.title")}
             </Link>
             {admin && (
               <>
-                <Link to="/settings/accounts" className="link-button small">
+                <Link to="/settings/accounts" className="link-button small icon-label">
+                  <Users size={14} aria-hidden="true" />
                   {t("accounts.title")}
                 </Link>
-                <Link to="/settings/devices" className="link-button small">
+                <Link to="/settings/devices" className="link-button small icon-label">
+                  <MonitorSmartphone size={14} aria-hidden="true" />
                   {t("devices.title")}
                 </Link>
-                <Link to="/settings/general" className="link-button small">
+                <Link to="/settings/general" className="link-button small icon-label">
+                  <Settings size={14} aria-hidden="true" />
                   {t("settings.title")}
                 </Link>
               </>

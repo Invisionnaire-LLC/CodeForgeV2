@@ -1022,3 +1022,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - "Show diff", "open preview" and project actions bring their module's tab forward. When
        the board has no such module, it opens in a temporary drawer with "Add to board".
      - Usage, context and git show in the thread header until they are on the board.
+
+183. **Icons and provider logos.** Text glyphs used as icons (▶ ✓ ⚙ × + ⋯ ▾ ⠿ and the like) are
+     replaced by Lucide icons (`lucide-react`, ISC), imported one by one so only the icons used
+     ship. Modules carry an icon in `MODULES`, shown on tile titles, tabs and the Add buttons; the
+     top navigation, the Arrange button, project actions and back links have icons too. Every
+     icon beside text is `aria-hidden`; icon-only buttons keep their labels.
+     - Accounts show the logo of the agent they run: the sidebar badge (initials only when two
+       enabled accounts share a kind), the thread header chip, the accounts list and the Add
+       account form. Logos are inline SVG path data from Lobe Icons (MIT,
+       `@lobehub/icons-static-svg` 1.107.0), screened for scripts and external references. They
+       are trademarks of their owners and are used only to say which agent an account runs.
+     - Claude, Codex, Gemini, GitHub Copilot, Qwen Code, Cline, goose and OpenCode have logos
+       (`web/src/icons/ProviderIcon.tsx`). Auggie has no logo in the set, so it, custom ACP agents
+       and the replay account get Lucide's Bot.
+     - Entry JS grows about 10 KB gzipped (241.7 to 251.6 KB of 280).

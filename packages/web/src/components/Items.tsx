@@ -1,5 +1,6 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type { ItemView } from "@codeforge/contracts";
+import { Check, Circle, CircleDot } from "lucide-react";
 import { memo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
@@ -22,6 +23,12 @@ type Payload = Record<string, unknown>;
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+/** The mark before a to-do entry: done, in progress or waiting. */
+function TodoMark(props: { state: string | undefined }) {
+  const Icon = props.state === "done" ? Check : props.state === "in-progress" ? CircleDot : Circle;
+  return <Icon size={13} className="todo-mark" aria-hidden="true" />;
+}
 
 function StatusBadge(props: { item: ItemView }) {
   if (props.item.status === "running")
@@ -221,9 +228,7 @@ function TodoList(props: { item: ItemView }) {
       <ul className="todo-list">
         {entries.map((e) => (
           <li key={e.text} className={`todo-${e.state}`}>
-            <span aria-hidden="true">
-              {e.state === "done" ? "✓" : e.state === "in-progress" ? "▸" : "○"}
-            </span>{" "}
+            <TodoMark state={e.state} />
             {e.text}
           </li>
         ))}

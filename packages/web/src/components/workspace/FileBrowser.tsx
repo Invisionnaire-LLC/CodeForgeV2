@@ -5,6 +5,7 @@ import type {
   FilesReadResult,
   FilesSearchResult,
 } from "@codeforge/contracts";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "zustand";
 import { useCan, useClient } from "../../client.tsx";
@@ -43,7 +44,9 @@ function Folder(props: {
             aria-expanded={expanded}
             onClick={() => setOpen({ ...open, [entry.path]: !expanded })}
           >
-            <span className="tree-twisty">{expanded ? "▾" : "▸"}</span>
+            <span className="tree-twisty" aria-hidden="true">
+              {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            </span>
             <span className={entry.ignored ? "muted" : ""}>{entry.name}</span>
             {entry.ignored && !expanded && (
               <span className="muted small"> · {t("files.ignored")}</span>
@@ -103,8 +106,9 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
   return (
     <div className="file-preview">
       <div className="panel-subhead">
-        <button type="button" className="link-button small" onClick={props.onBack}>
-          ← {t("files.back")}
+        <button type="button" className="link-button small icon-label" onClick={props.onBack}>
+          <ArrowLeft size={13} aria-hidden="true" />
+          {t("files.back")}
         </button>
         <code className="diff-file-path">{props.path}</code>
         <span className="thread-header-spacer" />

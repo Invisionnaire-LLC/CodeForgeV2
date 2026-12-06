@@ -11,6 +11,7 @@ import {
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
+import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
 
@@ -187,30 +188,33 @@ function AddAccount(props: { onDone(): void }) {
       <div className="form-grid">
         <label className="field-label">
           {t("accounts.kind")}
-          <select
-            className="input"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-              if (acpAgentId(e.target.value) !== null && name === "Work") setName("");
-            }}
-          >
-            <optgroup label={t("accounts.groupProviders")}>
-              {KINDS.map((k) => (
-                <option key={k.kind} value={k.kind}>
-                  {k.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t("accounts.groupAcp")}>
-              {ACP_AGENTS.map((a) => (
-                <option key={a.id} value={acpKind(a.id)}>
-                  {a.label}
-                </option>
-              ))}
-              <option value={acpKind(ACP_CUSTOM)}>{t("accounts.acpCustom")}</option>
-            </optgroup>
-          </select>
+          <span className="kind-select">
+            <ProviderIcon kind={kind} size={18} />
+            <select
+              className="input"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                if (acpAgentId(e.target.value) !== null && name === "Work") setName("");
+              }}
+            >
+              <optgroup label={t("accounts.groupProviders")}>
+                {KINDS.map((k) => (
+                  <option key={k.kind} value={k.kind}>
+                    {k.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t("accounts.groupAcp")}>
+                {ACP_AGENTS.map((a) => (
+                  <option key={a.id} value={acpKind(a.id)}>
+                    {a.label}
+                  </option>
+                ))}
+                <option value={acpKind(ACP_CUSTOM)}>{t("accounts.acpCustom")}</option>
+              </optgroup>
+            </select>
+          </span>
         </label>
         <label className="field-label">
           {t("accounts.name")}
@@ -444,6 +448,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
               aria-hidden="true"
             />
           )}
+          <ProviderIcon kind={instance.kind} size={18} />
           <strong>{instance.label}</strong>
           <span className={`chip account-status account-${tone}`}>{status}</span>
         </div>
