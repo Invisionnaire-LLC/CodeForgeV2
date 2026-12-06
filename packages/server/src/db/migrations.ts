@@ -391,6 +391,14 @@ ALTER TABLE provider_instances ADD COLUMN launch_args TEXT;
 ALTER TABLE threads ADD COLUMN preview_url TEXT;
 `,
   },
+  {
+    version: 18,
+    name: "project board",
+    sql: `
+-- A project's module board as JSON; NULL is the default board (decision 182).
+ALTER TABLE projects ADD COLUMN board TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

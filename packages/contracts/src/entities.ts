@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Board } from "./board.ts";
 import {
   AskKind,
   AskStatus,
@@ -36,6 +37,8 @@ export const ProjectView = z.object({
   sortOrder: z.number().int(),
   /** The account new threads here use, over each client's own default (05). */
   defaultInstanceId: InstanceId.nullable().default(null),
+  /** The module board its threads show; null is the default board (decision 182). */
+  board: Board.nullable().default(null),
   createdAt: EpochMs,
   updatedAt: EpochMs,
 });

@@ -4,6 +4,7 @@ export const projectReducers: {
   "project.created": Reducer<"project.created">;
   "project.removed": Reducer<"project.removed">;
   "project.defaultInstanceChanged": Reducer<"project.defaultInstanceChanged">;
+  "project.boardChanged": Reducer<"project.boardChanged">;
   "project.relocated": Reducer<"project.relocated">;
 } = {
   "project.relocated": ({ projectId, rootPath, handoffThreadIds }, { at, meta, write }) => {
@@ -12,6 +13,9 @@ export const projectReducers: {
   },
   "project.defaultInstanceChanged": ({ projectId, instanceId }, { at, write }) => {
     write.updateProject(projectId, { defaultInstanceId: instanceId, updatedAt: at });
+  },
+  "project.boardChanged": ({ projectId, board }, { at, write }) => {
+    write.updateProject(projectId, { board, updatedAt: at });
   },
   "project.created": ({ project }, { meta, write }) => {
     write.insertProject({ ...project, rootKey: meta.rootKey ?? project.rootPath, removedAt: null });

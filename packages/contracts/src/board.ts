@@ -1,0 +1,138 @@
+import { z } from "zod";
+
+/**
+ * A project's module board: tiles on a fixed snap grid, each showing one module or several as tabs.
+ * One board per project; every thread in it shows the same board (decision 182).
+ */
+export const BOARD_COLUMNS = 12;
+export const BOARD_ROWS = 12;
+export const MAX_TILES = 40;
+
+export const MODULE_KINDS = [
+  "chat",
+  "terminal",
+  "changes",
+  "files",
+  "preview",
+  "usage",
+  "context",
+  "commands",
+  "git",
+] as const;
+export type ModuleKind = (typeof MODULE_KINDS)[number];
+
+interface Size {
+  w: number;
+  h: number;
+}
+
+/** Each module's smallest and default size in cells, and whether a board may hold it twice. */
+export const MODULE_SPECS: Readonly<
+  Record<ModuleKind, { min: Size; size: Size; repeatable: boolean }>
+> = {
+  chat: { min: { w: 4, h: 4 }, size: { w: 6, h: 12 }, repeatable: false },
+  terminal: { min: { w: 3, h: 2 }, size: { w: 6, h: 4 }, repeatable: false },
+  changes: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
+  files: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
+  preview: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
+  usage: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
+  context: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
+  commands: { min: { w: 2, h: 2 }, size: { w: 3, h: 4 }, repeatable: false },
+  git: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
+};
+
+export function isModuleKind(kind: string): kind is ModuleKind {
+  return (MODULE_KINDS as readonly string[]).includes(kind);
+}
+
+const BoardItemId = z.string().min(1).max(64);
+
+/** The kind stays a plain string so a board saved by a newer client still parses. */
+export const BoardModule = z.object({ id: BoardItemId, kind: z.string().min(1).max(64) });
+export type BoardModule = z.infer<typeof BoardModule>;
+
+export const BoardTile = z.object({
+  id: BoardItemId,
+  x: z
+    .number()
+    .int()
+    .min(0)
+    .max(BOARD_COLUMNS - 1),
+  y: z
+    .number()
+    .int()
+    .min(0)
+    .max(BOARD_ROWS - 1),
+  w: z.number().int().min(1).max(BOARD_COLUMNS),
+  h: z.number().int().min(1).max(BOARD_ROWS),
+  /** Shown as tabs, in this order. */
+  modules: z.array(BoardModule).min(1).max(8),
+  /** The tab showing. */
+  active: z.number().int().nonnegative(),
+});
+export type BoardTile = z.infer<typeof BoardTile>;
+
+export const Board = z.object({
+  version: z.literal(1),
+  tiles: z.array(BoardTile).max(MAX_TILES),
+});
+export type Board = z.infer<typeof Board>;
+
+/** The first rule a board breaks, in English for logs and rejections; null when it is fine. */
+export function boardProblem(board: Board): string | null {
+  for (const tile of board.tiles) {
+    if (tile.x + tile.w > BOARD_COLUMNS || tile.y + tile.h > BOARD_ROWS) {
+      return `Tile ${tile.id} goes past the edge of the board.`;
+    }
+  }
+  for (const tile of board.tiles) {
+    for (const module of tile.modules) {
+      if (!isModuleKind(module.kind)) return `Unknown module "${module.kind}".`;
+    }
+  }
+  const ids = new Set<string>();
+  for (const tile of board.tiles) {
+    for (const id of [tile.id, ...tile.modules.map((m) => m.id)]) {
+      if (ids.has(id)) return `The id ${id} is used twice.`;
+      ids.add(id);
+    }
+  }
+  const chats = board.tiles.filter((tile) => tile.modules.some((m) => m.kind === "chat"));
+  if (chats.length !== 1 || chats.flatMap((tile) => tile.modules).length !== 1) {
+    return "A board has exactly one chat, alone in its tile.";
+  }
+  const seen = new Set<string>();
+  for (const module of board.tiles.flatMap((tile) => tile.modules)) {
+    if (seen.has(module.kind) && !MODULE_SPECS[module.kind as ModuleKind].repeatable) {
+      return `The ${module.kind} module is on the board twice.`;
+    }
+    seen.add(module.kind);
+  }
+  for (const tile of board.tiles) {
+    const min = tileMinimum(tile);
+    if (tile.w < min.w || tile.h < min.h) return `Tile ${tile.id} is smaller than its modules.`;
+    if (tile.active >= tile.modules.length) return `Tile ${tile.id} shows a tab it does not have.`;
+  }
+  const taken: boolean[] = new Array(BOARD_COLUMNS * BOARD_ROWS).fill(false);
+  for (const tile of board.tiles) {
+    for (let y = tile.y; y < tile.y + tile.h; y++) {
+      for (let x = tile.x; x < tile.x + tile.w; x++) {
+        if (taken[y * BOARD_COLUMNS + x]) return `Tile ${tile.id} overlaps another tile.`;
+        taken[y * BOARD_COLUMNS + x] = true;
+      }
+    }
+  }
+  return null;
+}
+
+/** The smallest a tile may be: the largest minimum of the modules it holds. */
+export function tileMinimum(tile: Pick<BoardTile, "modules">): Size {
+  let w = 1;
+  let h = 1;
+  for (const module of tile.modules) {
+    if (!isModuleKind(module.kind)) continue;
+    w = Math.max(w, MODULE_SPECS[module.kind].min.w);
+    h = Math.max(h, MODULE_SPECS[module.kind].min.h);
+  }
+  return { w, h };
+}

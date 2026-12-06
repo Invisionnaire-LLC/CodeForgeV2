@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Board } from "./board.ts";
 import { EpochMs, ItemStatus, RuntimeMode, ThreadStatus } from "./domain.ts";
 import {
   AskAnswer,
@@ -149,6 +150,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "project.defaultInstanceChanged",
     z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
   ),
+  event("project.boardChanged", z.object({ projectId: ProjectId, board: Board })),
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",

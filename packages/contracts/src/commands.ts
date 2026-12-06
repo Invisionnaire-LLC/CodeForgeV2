@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Board } from "./board.ts";
 import type { Scope } from "./domain.ts";
 import { RuntimeMode } from "./domain.ts";
 import {
@@ -218,6 +219,11 @@ export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
   z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
 );
+/** The project's module board; checked against the board rules (decision 182). */
+export const ProjectSetBoard = command(
+  "project.setBoard",
+  z.object({ projectId: ProjectId, board: Board }),
+);
 export const InstanceSetEnabled = command(
   "instance.setEnabled",
   z.object({ instanceId: InstanceId, enabled: z.boolean() }),
@@ -315,6 +321,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   InstanceAdd,
   InstanceUpdate,
   ProjectSetDefaultInstance,
+  ProjectSetBoard,
   ProjectActionCreate,
   ProjectActionUpdate,
   ProjectActionReorder,
@@ -367,6 +374,8 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.setInstance": "run",
   "instance.add": "admin",
   "project.setDefaultInstance": "admin",
+  // How the board looks, not what runs: like reordering project actions.
+  "project.setBoard": "run",
   "projectAction.create": "admin",
   "projectAction.update": "admin",
   "projectAction.reorder": "run",

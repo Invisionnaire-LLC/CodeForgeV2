@@ -188,6 +188,19 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         }
         break;
       }
+      case "project.boardChanged": {
+        const project = next.projects[event.payload.projectId];
+        if (project) {
+          next = {
+            ...next,
+            projects: {
+              ...next.projects,
+              [project.id]: { ...project, board: event.payload.board },
+            },
+          };
+        }
+        break;
+      }
       case "project.removed": {
         const { [event.payload.projectId]: _removed, ...projects } = next.projects;
         const threads = Object.fromEntries(

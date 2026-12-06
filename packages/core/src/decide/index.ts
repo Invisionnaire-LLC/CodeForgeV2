@@ -24,6 +24,7 @@ import {
   decideProjectCreate,
   decideProjectRelocate,
   decideProjectRemove,
+  decideProjectSetBoard,
   decideProjectSetDefaultInstance,
 } from "./project.ts";
 import {
@@ -103,6 +104,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideProjectRelocate(command.payload, read);
     case "project.setDefaultInstance":
       return decideProjectSetDefaultInstance(command.payload, read);
+    case "project.setBoard":
+      return decideProjectSetBoard(command.payload, read);
     case "project.create":
       return decideProjectCreate(command.payload, read, ctx);
     case "project.remove":

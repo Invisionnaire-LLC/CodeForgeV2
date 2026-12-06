@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  Board,
+  boardProblem,
   CommandEnvelope,
   CommandResult,
   compareProtocol,
   defaultEnvironmentSettings,
   EnvironmentSettings,
   errorCodes,
+  ProjectView,
   RunId,
   ThreadId,
 } from "./index.ts";
@@ -91,5 +94,59 @@ describe("environment settings", () => {
     expect(EnvironmentSettings.parse({})).toEqual(defaultEnvironmentSettings);
     expect(defaultEnvironmentSettings.bindAddress).toBe("127.0.0.1");
     expect(defaultEnvironmentSettings.remoteAccessEnabled).toBe(false);
+  });
+});
+
+describe("board", () => {
+  const tile = (id: string, kinds: string[], x: number, y: number, w: number, h: number) => ({
+    id,
+    x,
+    y,
+    w,
+    h,
+    modules: kinds.map((kind, i) => ({ id: `${id}-m${i}`, kind })),
+    active: 0,
+  });
+  const good = {
+    version: 1 as const,
+    tiles: [tile("a", ["chat"], 0, 0, 6, 12), tile("b", ["changes"], 6, 0, 6, 8)],
+  };
+  const withTiles = (...tiles: ReturnType<typeof tile>[]) => ({ version: 1 as const, tiles });
+
+  it("accepts a valid board", () => {
+    expect(boardProblem(good)).toBeNull();
+  });
+
+  it("names the first rule a board breaks", () => {
+    const chat = tile("a", ["chat"], 0, 0, 6, 12);
+    const bad = [
+      withTiles(chat, tile("b", ["changes"], 10, 0, 4, 8)),
+      withTiles(chat, tile("b", ["weather"], 6, 0, 6, 8)),
+      withTiles(chat, tile("a", ["changes"], 6, 0, 6, 8)),
+      withTiles(tile("b", ["changes"], 6, 0, 6, 8)),
+      withTiles(tile("a", ["chat", "files"], 0, 0, 6, 12)),
+      withTiles(chat, tile("b", ["changes"], 6, 0, 6, 6), tile("c", ["changes"], 6, 6, 6, 6)),
+      withTiles(chat, tile("b", ["terminal"], 6, 0, 2, 2)),
+      withTiles(chat, { ...tile("b", ["changes"], 6, 0, 6, 8), active: 1 }),
+      withTiles(chat, tile("b", ["changes"], 5, 0, 6, 8)),
+    ];
+    for (const board of bad) expect(boardProblem(board)).not.toBeNull();
+  });
+
+  it("projects without a board parse with the default", () => {
+    const project = ProjectView.parse({
+      id: `prj_${uuid}`,
+      name: "x",
+      rootPath: "/x",
+      sortOrder: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    expect(project.board).toBeNull();
+  });
+
+  it("caps the number of tiles", () => {
+    const many = Array.from({ length: 41 }, (_, i) => tile(`t${i}`, ["usage"], 0, 0, 1, 1));
+    expect(Board.safeParse(withTiles(...many)).success).toBe(false);
   });
 });
