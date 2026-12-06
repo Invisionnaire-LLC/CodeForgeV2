@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand too (`gh workflow run ci.yml`): a run without a push, after the workflow was off.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

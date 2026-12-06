@@ -1248,3 +1248,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        other's runs; the badge went in `ae824bb`.
      - Text on a page is copy, and copy changes: a test outside the web package should not
        depend on it.
+
+202. **CI is on again.** Switched back on the same day (2026-12-06), at the user's word, once
+     its three failures had fixes (decisions 200, 201). The workflow can also be started by hand
+     now (`workflow_dispatch`, `gh workflow run ci.yml`): while it was off, pushes started no
+     run, so the fixes had none of their own.
