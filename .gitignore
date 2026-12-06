@@ -7,3 +7,6 @@ coverage/
 *.tsbuildinfo
 .claude/dev.env
 packages/desktop/build/
+
+# Brainstorm mockups
+.superpowers/
