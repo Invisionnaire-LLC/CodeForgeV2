@@ -1,4 +1,4 @@
-import type { InstanceView, RuntimeMode, ThreadView } from "@codeforge/contracts";
+import type { InstanceView, ModelSelection, RuntimeMode, ThreadView } from "@codeforge/contracts";
 import { useState } from "react";
 import { useClient, useShell } from "../client.tsx";
 import { compactCount, errorText, t } from "../i18n/t.ts";
@@ -55,13 +55,17 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
     const r = await result;
     setError(r.status === "rejected" && r.error ? errorText(r.error.code) : null);
   };
-  const setModel = (modelId: string | null, effort: string | null) =>
+  const agentModes = instance.catalog?.agentModes ?? [];
+  const agentDefault = agentModes.find((m) => m.id === instance.catalog?.defaultAgentMode);
+  const select = (changes: Partial<ModelSelection>) =>
     void run(
       client.command("thread.setModel", {
         threadId: thread.id,
-        modelSelection: { model: modelId, effort },
+        modelSelection: { ...thread.modelSelection, ...changes },
       }),
     );
+  const setModel = (modelId: string | null, effort: string | null) =>
+    select({ model: modelId, effort });
   const switchTo = (target: InstanceView) => {
     // Say what is lost before moving (S42): another home means a summarized handoff.
     const sameStore =
@@ -132,6 +136,28 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
             {model.efforts.map((effort) => (
               <option key={effort} value={effort}>
                 {effort}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {agentModes.length > 0 && (
+        <label className="setting">
+          <span className="small muted">{t("mode.label")}</span>
+          <select
+            className="input input-small"
+            value={thread.modelSelection.agentMode ?? ""}
+            title={t("mode.hint.agent")}
+            onChange={(e) => select({ agentMode: e.target.value || null })}
+          >
+            <option value="">
+              {agentDefault
+                ? t("mode.agentDefault", { mode: agentDefault.label })
+                : t("model.default")}
+            </option>
+            {agentModes.map((m) => (
+              <option key={m.id} value={m.id} title={m.description || undefined}>
+                {m.label}
               </option>
             ))}
           </select>

@@ -341,6 +341,45 @@ describe("ACP prompt turns", () => {
     expect(failures.at(-1)).toMatchObject({ failure: { code: "cancelled" } });
   });
 
+  it("tool output sent as one Markdown code block is unwrapped; other output is kept", () => {
+    const translator = createAcpTranslator();
+    translator.beginTurn(ref);
+    const output = (id: string, text: string) => {
+      const events = translator.update({
+        sessionUpdate: "tool_call",
+        toolCallId: id,
+        title: "ls",
+        kind: "execute",
+        status: "completed",
+        content: [{ type: "content", content: { type: "text", text } }],
+      });
+      const item = events.find((e) => e.type === "item-updated" && e.kind === "command");
+      return item?.type === "item-updated" ? item.payload?.output : undefined;
+    };
+    expect(output("a", "```console\ntotal 8\nreadme.md\n```")).toBe("total 8\nreadme.md");
+    expect(output("b", "~~~\n\n~~~")).toBe("");
+    expect(output("c", "```\none\n```\nand more")).toBe("```\none\n```\nand more");
+    expect(output("d", "plain output")).toBe("plain output");
+    // A failed tool's message, sent the same way, reads as plain text too.
+    const failed = translator.update({
+      sessionUpdate: "tool_call",
+      toolCallId: "e",
+      title: "Write notes.txt",
+      kind: "edit",
+      status: "failed",
+      content: [
+        {
+          type: "content",
+          content: { type: "text", text: "```\nUser refused permission to run tool\n```" },
+        },
+      ],
+    });
+    expect(failed.find((e) => e.type === "item-updated")).toMatchObject({
+      kind: "tool-call",
+      payload: { error: "User refused permission to run tool" },
+    });
+  });
+
   it("sends images inline when the agent takes them, other files as paths outside the project", async () => {
     const t = setup();
     const { session } = await open(t);
@@ -560,6 +599,8 @@ describe("ACP sessions: resume and models", () => {
             group: "main",
             name: "Main",
             options: [
+              // The agent's own "default" entry is a label; CodeForge's Default stands for it.
+              { value: "default", name: "Default (recommended)" },
               { value: "fast", name: "Fast" },
               { value: "smart", name: "Smart" },
             ],
@@ -573,6 +614,7 @@ describe("ACP sessions: resume and models", () => {
         type: "select",
         currentValue: "low",
         options: [
+          { value: "default", name: "Default" },
           { value: "low", name: "Low" },
           { value: "high", name: "High" },
         ],
@@ -588,37 +630,131 @@ describe("ACP sessions: resume and models", () => {
       });
     });
     const { session } = await open(t);
-    expect(t.catalogs[0]).toEqual([
-      {
-        id: "fast",
-        label: "Fast",
-        isDefault: true,
-        efforts: ["low", "high"],
-        defaultEffort: "low",
-      },
-      {
-        id: "smart",
-        label: "Smart",
-        isDefault: false,
-        efforts: ["low", "high"],
-        defaultEffort: "low",
-      },
-    ]);
+    expect(t.catalogs[0]).toEqual({
+      models: [
+        {
+          id: "fast",
+          label: "Fast",
+          isDefault: true,
+          efforts: ["low", "high"],
+          defaultEffort: "low",
+        },
+        {
+          id: "smart",
+          label: "Smart",
+          isDefault: false,
+          efforts: ["low", "high"],
+          defaultEffort: "low",
+        },
+      ],
+      agentModes: [],
+      defaultAgentMode: null,
+    });
     await session.startTurn({
       ...ref,
       text: "go",
-      modelSelection: { model: "smart", effort: "high" },
+      modelSelection: { model: "smart", effort: "high", agentMode: null },
     });
     await session.startTurn({
       ...ref,
       attempt: 2,
       text: "go",
-      modelSelection: { model: "unknown-model", effort: null },
+      modelSelection: { model: "unknown-model", effort: null, agentMode: null },
     });
     expect(t.agent().calls("session/set_config_option")).toEqual([
       { sessionId: "sess_1", configId: "model", value: "smart" },
       { sessionId: "sess_1", configId: "effort", value: "high" },
     ]);
+  });
+
+  it("the agent's own modes are offered, passed on by id, and restored when cleared", async () => {
+    const modeOption = (mode: string) => [
+      {
+        id: "mode",
+        name: "Mode",
+        category: "mode",
+        type: "select",
+        currentValue: mode,
+        options: [
+          { value: "default", name: "Manual", description: "Always ask" },
+          { value: "plan", name: "Plan" },
+          { value: "bypass", name: "Bypass permissions" },
+        ],
+      },
+    ];
+    const t = setup((a) => {
+      a.handlers["session/new"] = () => ({
+        sessionId: "sess_1",
+        configOptions: modeOption("bypass"),
+      });
+      a.handlers["session/set_config_option"] = (p) => ({
+        configOptions: modeOption(String(p.value)),
+      });
+    });
+    const { session } = await open(t);
+    // A mode named "default" is a real mode here, kept as the agent named it.
+    expect(t.catalogs[0]).toEqual({
+      models: [],
+      agentModes: [
+        { id: "default", label: "Manual", description: "Always ask" },
+        { id: "plan", label: "Plan", description: "" },
+        { id: "bypass", label: "Bypass permissions", description: "" },
+      ],
+      defaultAgentMode: "bypass",
+    });
+    const turn = (attempt: number, agentMode: string | null) =>
+      session.startTurn({
+        ...ref,
+        attempt,
+        text: "go",
+        modelSelection: { model: null, effort: null, agentMode },
+      });
+    await turn(1, "default");
+    await turn(2, "default"); // already set: nothing sent
+    await turn(3, "no-such-mode"); // not offered: nothing sent
+    // The agent left plan mode on its own; clearing the choice goes back to the start.
+    t.agent().update({ sessionUpdate: "current_mode_update", currentModeId: "plan" });
+    await tick();
+    await turn(4, null);
+    expect(t.agent().calls("session/set_config_option")).toEqual([
+      { sessionId: "sess_1", configId: "mode", value: "default" },
+      { sessionId: "sess_1", configId: "mode", value: "bypass" },
+    ]);
+  });
+
+  it("modes sent only as the older modes state are set with session/set_mode", async () => {
+    const t = setup((a) => {
+      a.handlers["session/new"] = () => ({
+        sessionId: "sess_1",
+        modes: {
+          currentModeId: "ask",
+          availableModes: [
+            { id: "ask", name: "Ask" },
+            { id: "code", name: "Code", description: "Writes code" },
+          ],
+        },
+      });
+      a.handlers["session/set_mode"] = () => {
+        throw rpcError(-32603, "mode switch failed");
+      };
+    });
+    const { session, events } = await open(t);
+    expect(t.catalogs[0]).toMatchObject({
+      agentModes: [
+        { id: "ask", label: "Ask" },
+        { id: "code", label: "Code", description: "Writes code" },
+      ],
+      defaultAgentMode: "ask",
+    });
+    await session.startTurn({
+      ...ref,
+      text: "go",
+      modelSelection: { model: null, effort: null, agentMode: "code" },
+    });
+    expect(t.agent().calls("session/set_mode")).toEqual([{ sessionId: "sess_1", modeId: "code" }]);
+    // A mode that cannot be set fails the turn instead of running in the wrong one.
+    expect(t.agent().calls("session/prompt")).toEqual([]);
+    expect(events.some((e) => e.type === "turn-updated" && e.phase === "failed")).toBe(true);
   });
 
   it("closes with session/close when the agent offers it", async () => {

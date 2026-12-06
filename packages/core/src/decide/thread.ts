@@ -57,7 +57,7 @@ export function decideThreadCreate(
                 binding.kind === "new-worktree"
                   ? { path: "", branch: binding.branchName, state: "creating" }
                   : null,
-              modelSelection: { model: null, effort: null },
+              modelSelection: { model: null, effort: null, agentMode: null },
               context: null,
               handoffPending: false,
               attentionAt: null,

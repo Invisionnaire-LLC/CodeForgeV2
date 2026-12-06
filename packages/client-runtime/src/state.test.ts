@@ -35,7 +35,7 @@ const thread: ThreadView = {
   pinned: false,
   queuePaused: false,
   worktree: null,
-  modelSelection: { model: null, effort: null },
+  modelSelection: { model: null, effort: null, agentMode: null },
   context: null,
   handoffPending: false,
   titleSource: "default",

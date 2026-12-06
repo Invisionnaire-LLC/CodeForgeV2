@@ -1,5 +1,6 @@
 // A minimal Agent Client Protocol agent over stdio, for tests and hand checks (M8). It echoes
-// prompts, asks permission when a prompt says "permission", and offers two models.
+// prompts, asks permission when a prompt says "permission", offers two models and two modes, and
+// says its mode when a prompt asks "which mode".
 import { createInterface } from "node:readline";
 
 if (process.argv.includes("--login")) {
@@ -11,6 +12,7 @@ let sessions = 0;
 let nextId = 1000;
 const waiting = new Map();
 let model = "fast";
+let mode = "ask";
 
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
@@ -35,10 +37,28 @@ const configOptions = () => [
       { value: "smart", name: "Smart model" },
     ],
   },
+  {
+    id: "mode",
+    name: "Mode",
+    category: "mode",
+    type: "select",
+    currentValue: mode,
+    options: [
+      { value: "ask", name: "Ask first", description: "Asks before changing anything" },
+      { value: "auto", name: "Automatic" },
+    ],
+  },
 ];
 
 async function prompt({ sessionId, prompt: blocks }) {
   const text = blocks.map((b) => b.text ?? "").join(" ");
+  if (/\bwhich mode\b/i.test(text)) {
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: `mode: ${mode}` },
+    });
+    return { stopReason: "end_turn" };
+  }
   if (/permission/i.test(text)) {
     update(sessionId, {
       sessionUpdate: "tool_call",
@@ -101,8 +121,9 @@ const methods = {
     return { sessionId: `fake-${sessions}`, configOptions: configOptions() };
   },
   "session/load": () => ({ configOptions: configOptions() }),
-  "session/set_config_option": ({ value }) => {
-    model = value;
+  "session/set_config_option": ({ configId, value }) => {
+    if (configId === "mode") mode = value;
+    else model = value;
     return { configOptions: configOptions() };
   },
   "session/prompt": prompt,

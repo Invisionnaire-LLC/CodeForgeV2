@@ -25,6 +25,8 @@ const CATALOG_MANIFEST = {
 export function bundledCatalog(kind: keyof typeof CATALOG_MANIFEST.kinds): ModelCatalog {
   return {
     models: CATALOG_MANIFEST.kinds[kind],
+    agentModes: [],
+    defaultAgentMode: null,
     source: "bundled",
     updatedAt: CATALOG_MANIFEST.updatedAt,
   };

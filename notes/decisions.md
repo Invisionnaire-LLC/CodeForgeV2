@@ -705,3 +705,37 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        - agent-run sign-in.
      - CodeForge injects no text into ACP agents beyond the existing attachment list. The size
        budget for injected text (12) starts with MCP tools.
+
+### Checked with Claude Agent over ACP
+
+146. **Checked with a real agent: Claude Agent 0.115.0** (`@agentclientprotocol/claude-agent-acp`,
+     signed in through the existing Claude account).
+     - Full turns finish.
+     - Commands and their output show.
+     - The model list fills in, and so does the 1M context meter.
+     - In Manual mode the agent's own permission request shows as an approval card with its
+       three options and the diff. No reached it as its `reject` option, and the agent said it
+       did not write the file.
+147. **The agent's own modes.** ACP session modes pass through as the agent defines them:
+     - They come from the `mode` config option, or from the older `modes` state with
+       `session/set_mode` for agents that send only that.
+     - Ids are the agent's own (05 rule 3), so Claude Agent's `default` ("Manual") is a real mode,
+       not a label.
+     - The thread stores the choice as `modelSelection.agentMode`. It is applied before each turn,
+       like the model.
+     - If the mode cannot be set, the turn fails rather than run in another mode.
+     - The Mode picker names the agent's default: Claude Agent starts sessions in the user's
+       `defaultMode`, here "Bypass permissions". Before this, nothing in CodeForge said so.
+     - These are not CodeForge's runtime modes, which ACP accounts still do not offer (05 rule 2):
+       the agent enforces its own.
+     - Stored selections and catalogs from before this have no modes, and read as none.
+148. **Clearing a choice restores the session's starting value.** Clearing the model, effort or
+     mode used to leave the earlier choice in place for the rest of the session. Now it is set
+     back to what the session opened with.
+149. **The catalog comes from new sessions only.** A new session's values are the agent's defaults.
+     A resumed session's values include the user's own choices, so they would mark the wrong
+     default. An agent's `default` model or effort entry is dropped, because CodeForge's own
+     Default stands for it, and the decider refuses "default" as a model id (05 rule 6).
+150. **Markdown fences.** ACP text content may be Markdown. Claude Agent wraps tool output and
+     errors in a single fenced block, which showed as literal backticks. Tool text that is exactly
+     one fenced block is unwrapped, the same way for every agent. Anything else is kept as sent.

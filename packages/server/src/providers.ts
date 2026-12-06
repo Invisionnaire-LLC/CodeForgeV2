@@ -521,10 +521,13 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       killTree: (pid) => deps.processes.killTree(pid),
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
       spawn: ({ command, args, cwd, env }) => rpcChild(command, args, cwd, env, "acp"),
-      reportCatalog: (models) =>
+      reportCatalog: ({ models, agentModes, defaultAgentMode }) =>
         submit({
           type: "instance.catalog",
-          payload: { instanceId: instance.id, catalog: catalogFrom(models, "provider") },
+          payload: {
+            instanceId: instance.id,
+            catalog: { ...catalogFrom(models, "provider"), agentModes, defaultAgentMode },
+          },
         }),
       reportAuth: (authState) =>
         submit({
@@ -758,7 +761,13 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   const catalogFrom = (
     models: ModelCatalog["models"],
     source: ModelCatalog["source"],
-  ): ModelCatalog => ({ models, source, updatedAt: Date.now() });
+  ): ModelCatalog => ({
+    models,
+    agentModes: [],
+    defaultAgentMode: null,
+    source,
+    updatedAt: Date.now(),
+  });
 
   async function codexProbe(instance: InstanceView, cli: DetectedCli) {
     const probe = await probeCodex(codexHost(cli, instance), homedir());

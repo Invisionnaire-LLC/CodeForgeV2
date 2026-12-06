@@ -197,6 +197,32 @@ describe("generic ACP agents (M8)", () => {
     expect(
       Object.values(state.items).some((i) => i.payload.text === "echo (smart): which model"),
     ).toBe(true);
+
+    // The agent's own modes, with the one it starts in, and a choice passed on by its id.
+    expect(
+      client.shell.getState().instances.find((i) => i.id === instanceId)?.catalog,
+    ).toMatchObject({
+      agentModes: [
+        { id: "ask", label: "Ask first", description: "Asks before changing anything" },
+        { id: "auto", label: "Automatic" },
+      ],
+      defaultAgentMode: "ask",
+    });
+    expect(
+      (
+        await client.command("thread.setModel", {
+          threadId,
+          modelSelection: { model: "smart", effort: null, agentMode: "auto" },
+        })
+      ).status,
+    ).toBe("accepted");
+    expect((await client.sendMessage(threadId, "which mode")).status).toBe("accepted");
+    state = await waitFor(
+      h.store,
+      (s) => Object.values(s.runs).filter((r) => r.status === "completed").length === 4,
+      "fourth run",
+    );
+    expect(Object.values(state.items).some((i) => i.payload.text === "mode: auto")).toBe(true);
     h.release();
   });
 

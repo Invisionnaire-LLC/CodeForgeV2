@@ -1,4 +1,4 @@
-import type { AskAnswer, ModelCatalog } from "@codeforge/contracts";
+import type { AskAnswer, ModelCatalog, ModelSelection } from "@codeforge/contracts";
 import {
   type AdapterEvent,
   type Capabilities,
@@ -28,6 +28,9 @@ import {
 
 type Json = Record<string, unknown>;
 
+/** What a session offers to choose, in catalog form. */
+type AgentCatalog = Pick<ModelCatalog, "models" | "agentModes" | "defaultAgentMode">;
+
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -54,8 +57,11 @@ export interface AcpHost {
   logger: Logger;
   /** CodeForge's version, sent in the handshake. */
   clientVersion: string;
-  /** The agent advertised models (on a session, since ACP has no passive model list). */
-  reportCatalog?(models: ModelCatalog["models"]): void;
+  /**
+   * The agent advertised models and modes, read from a new session's defaults (ACP has no
+   * passive list).
+   */
+  reportCatalog?(catalog: AgentCatalog): void;
   /** A session opened (signed in) or the agent asked for authentication. */
   reportAuth?(state: "ok" | "needs-login"): void;
 }
@@ -209,29 +215,80 @@ function configOptions(value: unknown): ConfigOption[] {
   }));
 }
 
+/** The choices CodeForge passes on, by their ACP config option category. */
+const CATEGORIES = ["model", "thought_level", "mode"] as const;
+type Category = (typeof CATEGORIES)[number];
+
 /** The first select option of a category (the agent lists them by priority). */
 const selectOf = (options: ConfigOption[], category: string) =>
   options.find((o) => o.category === category && o.type === "select" && o.values.length > 0) ??
   null;
 
+/** A "default" entry is the agent's label for its own default, which CodeForge's Default is. */
+const choosable = (v: { value: string }) => v.value.toLowerCase() !== "default";
+
+/**
+ * The agent's session modes (spec, session modes): the `mode` config option, or the older `modes`
+ * state for agents that only send that. Ids pass through as the agent gave them (05 rule 3).
+ */
+interface ModeState {
+  /** The config option carrying them; null when they came as the older `modes` state. */
+  configId: string | null;
+  current: string | null;
+  modes: ModelCatalog["agentModes"];
+}
+
+function modeState(options: ConfigOption[], legacy: unknown): ModeState | null {
+  const option = selectOf(options, "mode");
+  if (option) {
+    return {
+      configId: option.id,
+      current: typeof option.currentValue === "string" ? option.currentValue : null,
+      modes: option.values.map((v) => ({
+        id: v.value,
+        label: v.name || v.value,
+        description: v.description,
+      })),
+    };
+  }
+  if (!isObject(legacy) || !Array.isArray(legacy.availableModes)) return null;
+  const modes = legacy.availableModes
+    .filter(isObject)
+    .filter((m) => str(m.id))
+    .map((m) => ({
+      id: str(m.id),
+      label: str(m.name) || str(m.id),
+      description: str(m.description),
+    }));
+  if (modes.length === 0) return null;
+  return { configId: null, current: str(legacy.currentModeId) || null, modes };
+}
+
 /**
  * Models are the agent's `model` option; efforts are its `thought_level` option, offered with
- * every model because ACP does not tie the two.
+ * every model because ACP does not tie the two. Modes are the agent's own.
  */
-function catalogOf(options: ConfigOption[]): ModelCatalog["models"] {
+function catalogOf(options: ConfigOption[], modes: ModeState | null): AgentCatalog {
   const model = selectOf(options, "model");
-  if (!model) return [];
   const thought = selectOf(options, "thought_level");
-  const efforts = thought?.values.map((v) => v.value) ?? [];
+  const efforts = thought?.values.filter(choosable).map((v) => v.value) ?? [];
   const defaultEffort =
-    thought && typeof thought.currentValue === "string" ? thought.currentValue : null;
-  return model.values.map((v) => ({
-    id: v.value,
-    label: v.name || v.value,
-    isDefault: v.value === model.currentValue,
-    efforts,
-    defaultEffort,
-  }));
+    thought &&
+    typeof thought.currentValue === "string" &&
+    choosable({ value: thought.currentValue })
+      ? thought.currentValue
+      : null;
+  return {
+    models: (model?.values ?? []).filter(choosable).map((v) => ({
+      id: v.value,
+      label: v.name || v.value,
+      isDefault: v.value === model?.currentValue,
+      efforts,
+      defaultEffort,
+    })),
+    agentModes: modes?.modes ?? [],
+    defaultAgentMode: modes?.current ?? null,
+  };
 }
 
 export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): ProviderAdapter {
@@ -250,23 +307,44 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
       let reported = false;
       let interruptWanted = false;
       let options: ConfigOption[] = [];
+      /** The older `modes` state, for agents that send modes only that way. */
+      let legacyModes: Json | null = null;
+      let modes: ModeState | null = null;
+      /** What the session started with, restored when a choice is cleared. */
+      const starting = new Map<Category, string>();
 
       const emit = (events: AdapterEvent[]) => {
         if (exited) return;
         for (const event of events) for (const listener of listeners) listener(event);
       };
-      const takeOptions = (value: unknown) => {
-        if (!Array.isArray(value)) return;
-        options = configOptions(value);
-        const models = catalogOf(options);
-        if (models.length > 0) host.reportCatalog?.(models);
+      const takeOptions = (value: unknown, legacy?: unknown) => {
+        if (Array.isArray(value)) options = configOptions(value);
+        if (isObject(legacy)) legacyModes = legacy;
+        modes = modeState(options, legacyModes);
+      };
+      const current = (category: Category): string | null => {
+        if (category === "mode") return modes?.current ?? null;
+        const value = selectOf(options, category)?.currentValue;
+        return typeof value === "string" ? value : null;
+      };
+      /** Records the session's starting values; a new session's are the agent's defaults. */
+      const opened = (fresh: boolean) => {
+        for (const category of CATEGORIES) {
+          const value = current(category);
+          if (value !== null) starting.set(category, value);
+        }
+        const catalog = catalogOf(options, modes);
+        if (fresh && (catalog.models.length > 0 || catalog.agentModes.length > 0)) {
+          host.reportCatalog?.(catalog);
+        }
       };
 
       // Sessions belong to this connection; tool servers are the agent's own (none passed).
       const setup = { cwd, mcpServers: [] };
       const openNew = async () => {
         const created = await rpc.request<Json>("session/new", setup);
-        takeOptions(created.configOptions);
+        takeOptions(created.configOptions, created.modes);
+        opened(true);
         return str(created.sessionId);
       };
       let agentSession: string;
@@ -277,7 +355,8 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
             // Resume skips the history replay; load replays it as updates, which no turn takes.
             const method = live.resume ? "session/resume" : "session/load";
             const resumed = await rpc.request<Json>(method, { sessionId: resumeRef, ...setup });
-            takeOptions(resumed?.configOptions);
+            takeOptions(resumed?.configOptions, resumed?.modes);
+            opened(false);
             agentSession = resumeRef;
           } catch (error) {
             // Only "not found" means the conversation is gone; anything else keeps the reference
@@ -303,11 +382,19 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
         throw error;
       }
 
-      const applyChoice = async (category: string, value: string | null | undefined) => {
-        // Only an advertised option and value is set (05 rule 7); "default" is never sent.
+      const applyChoice = async (category: Category, chosen: string | null | undefined) => {
+        // Only an advertised option and value is set (05 rule 7). No choice means the session's
+        // starting value, so clearing a choice undoes it rather than leaving it in place.
+        const value = chosen ?? starting.get(category);
+        if (!value || current(category) === value) return;
+        if (category === "mode" && modes?.configId === null) {
+          if (!modes.modes.some((m) => m.id === value)) return;
+          await rpc.request("session/set_mode", { sessionId: agentSession, modeId: value });
+          takeOptions(undefined, { ...legacyModes, currentModeId: value });
+          return;
+        }
         const option = selectOf(options, category);
-        if (!value || !option || option.currentValue === value) return;
-        if (!option.values.some((v) => v.value === value)) return;
+        if (!option?.values.some((v) => v.value === value)) return;
         const result = await rpc.request<Json>("session/set_config_option", {
           sessionId: agentSession,
           configId: option.id,
@@ -315,10 +402,12 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
         });
         takeOptions(result?.configOptions);
       };
-      if (modelSelection) {
-        await applyChoice("model", modelSelection.model).catch(() => {});
-        await applyChoice("thought_level", modelSelection.effort).catch(() => {});
-      }
+      const applySelection = async (selection: ModelSelection) => {
+        await applyChoice("model", selection.model);
+        await applyChoice("thought_level", selection.effort);
+        await applyChoice("mode", selection.agentMode);
+      };
+      if (modelSelection) await applySelection(modelSelection).catch(() => {});
 
       const finishExit = (reason: string) => {
         if (exited) return;
@@ -344,6 +433,16 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
         const update = isObject(params.update) ? params.update : {};
         if (update.sessionUpdate === "config_option_update") {
           takeOptions(update.configOptions);
+          return;
+        }
+        if (update.sessionUpdate === "current_mode_update") {
+          // The agent changed mode itself (leaving plan mode, say): keep in step either way.
+          const id = str(update.currentModeId);
+          const configId = modes?.configId;
+          if (configId) {
+            options = options.map((o) => (o.id === configId ? { ...o, currentValue: id } : o));
+          }
+          takeOptions(undefined, legacyModes ? { ...legacyModes, currentModeId: id } : undefined);
           return;
         }
         emit(translator.update(update));
@@ -414,10 +513,8 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
           };
           let prompt: Promise<Json>;
           try {
-            if (input.modelSelection) {
-              await applyChoice("model", input.modelSelection.model);
-              await applyChoice("thought_level", input.modelSelection.effort);
-            }
+            // A mode that cannot be set fails the turn rather than run in another one.
+            if (input.modelSelection) await applySelection(input.modelSelection);
             const attached = input.attachments ?? [];
             // Images go inline when the agent takes them; other files by their path (05 rule 12).
             const inline = live.images ? attached.filter((a) => a.kind === "image") : [];

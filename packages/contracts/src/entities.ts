@@ -157,6 +157,8 @@ export type ScheduleView = z.infer<typeof ScheduleView>;
 export const ModelSelection = z.object({
   model: z.string().min(1).nullable(),
   effort: z.string().min(1).nullable().default(null),
+  /** An agent's own session mode (ACP), passed on as offered; null keeps the agent's default. */
+  agentMode: z.string().min(1).nullable().default(null),
 });
 export type ModelSelection = z.infer<typeof ModelSelection>;
 
@@ -190,7 +192,7 @@ export const ThreadView = z.object({
   /** After a Stop or a recovery, queued runs wait until the user resumes the queue. */
   queuePaused: z.boolean(),
   worktree: ThreadWorktree.nullable(),
-  modelSelection: ModelSelection.default({ model: null, effort: null }),
+  modelSelection: ModelSelection.default({ model: null, effort: null, agentMode: null }),
   context: ContextUsage.nullable().default(null),
   /**
    * The next turn starts a fresh provider conversation seeded with a summary of the thread, because
@@ -430,8 +432,20 @@ export const CatalogModel = z.object({
 });
 export type CatalogModel = z.infer<typeof CatalogModel>;
 
+/** A session mode an agent defines and enforces itself (ACP session modes). */
+export const AgentMode = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  description: z.string().default(""),
+});
+export type AgentMode = z.infer<typeof AgentMode>;
+
 export const ModelCatalog = z.object({
   models: z.array(CatalogModel),
+  /** The agent's own modes; empty for accounts without them. */
+  agentModes: z.array(AgentMode).default([]),
+  /** The mode a new session starts in, as the agent reported it. */
+  defaultAgentMode: z.string().nullable().default(null),
   /** `bundled`: the shipped manifest; `provider`: read from the installed CLI. */
   source: z.enum(["bundled", "provider"]),
   updatedAt: EpochMs,

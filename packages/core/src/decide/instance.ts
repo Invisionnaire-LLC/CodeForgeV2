@@ -41,14 +41,18 @@ export function effectiveMode(thread: ThreadView, instance: InstanceView | null)
   return modes.includes(thread.runtimeMode) ? thread.runtimeMode : "supervised";
 }
 
-/** Keeps a model the account offers; otherwise falls back to the account's default. */
+/** Keeps a model and mode the account offers; otherwise falls back to the account's default. */
 function carriedSelection(selection: ModelSelection, instance: InstanceView): ModelSelection {
-  if (selection.model === null) return { model: null, effort: null };
+  const agentMode = instance.catalog?.agentModes.some((m) => m.id === selection.agentMode)
+    ? selection.agentMode
+    : null;
+  if (selection.model === null) return { model: null, effort: null, agentMode };
   const model = instance.catalog?.models.find((m) => m.id === selection.model);
-  if (!model) return { model: null, effort: null };
+  if (!model) return { model: null, effort: null, agentMode };
   return {
     model: model.id,
     effort: selection.effort && model.efforts.includes(selection.effort) ? selection.effort : null,
+    agentMode,
   };
 }
 
@@ -65,7 +69,7 @@ export function decideThreadSetModel(
   const thread = read.thread(payload.threadId);
   if (!thread) return reject("not_found", "No such thread.");
   const instance = read.instance(thread.instanceId);
-  const { model, effort } = payload.modelSelection;
+  const { model, effort, agentMode } = payload.modelSelection;
   // "Default" is a label, never a model id (05 rule 6).
   if (model !== null && model.toLowerCase() === "default") {
     return reject("model_unknown", "Choose a model, or clear the choice for the default.");
@@ -77,10 +81,14 @@ export function decideThreadSetModel(
   if (effort !== null && known && !known.efforts.includes(effort)) {
     return reject("model_unknown", "That model does not offer this effort level.");
   }
+  // An agent's modes are its own: only one it offers is passed on (05 rule 3).
+  if (agentMode !== null && !instance?.catalog?.agentModes.some((m) => m.id === agentMode)) {
+    return reject("model_unknown", "This agent does not offer that mode.");
+  }
   return accept([
     threadEvent(thread, {
       type: "thread.modelChanged",
-      payload: { threadId: thread.id, modelSelection: { model, effort } },
+      payload: { threadId: thread.id, modelSelection: { model, effort, agentMode } },
     }),
   ]);
 }
@@ -329,7 +337,11 @@ export function decideInstanceReport(
       }
       return accept([{ event: { type: "instance.authChanged", payload: command.payload } }]);
     case "instance.catalog":
-      if (same(instance.catalog?.models, command.payload.catalog.models)) {
+      if (
+        same(instance.catalog?.models, command.payload.catalog.models) &&
+        same(instance.catalog?.agentModes, command.payload.catalog.agentModes) &&
+        instance.catalog?.defaultAgentMode === command.payload.catalog.defaultAgentMode
+      ) {
         return { kind: "drop", reason: "unchanged" };
       }
       return accept([{ event: { type: "instance.catalogChanged", payload: command.payload } }]);

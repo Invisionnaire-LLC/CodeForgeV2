@@ -531,6 +531,9 @@ export const en = {
   "mode.auto-edit": "Auto-edit",
   "mode.full-access": "Full access",
   "mode.hint.default": "What the agent may do without asking.",
+  "mode.hint.agent":
+    "The agent's own modes. The agent enforces them itself; CodeForge passes your choice on.",
+  "mode.agentDefault": "Agent default ({mode})",
   "mode.hint.codex":
     "Codex enforces these itself; in supervised and auto-edit it still runs commands it judges read-only without asking.",
 

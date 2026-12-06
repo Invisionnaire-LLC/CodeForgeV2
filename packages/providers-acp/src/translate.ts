@@ -21,6 +21,16 @@ function capText(text: string, max = 32_000): string {
   return `${head}\n… ${text.length - head.length - tail.length} characters omitted …\n${tail}`;
 }
 
+/**
+ * Tool output that is one Markdown code block, unwrapped: ACP text content may be Markdown, and
+ * tool cards already show output as code. Anything else is kept as sent.
+ */
+function unfenced(text: string): string {
+  const block = /^(`{3,}|~{3,})[^\n`]*\n([\s\S]*?)\n?\1[ \t]*$/.exec(text.trim());
+  if (!block?.[1] || block[2] === undefined || block[2].includes(block[1])) return text;
+  return block[2];
+}
+
 /** ACP's error codes (spec, schema: ErrorCode). */
 export const AUTH_REQUIRED = -32000;
 export const RESOURCE_NOT_FOUND = -32002;
@@ -94,7 +104,7 @@ function toolContent(call: ToolCall) {
     .filter(Boolean)
     .join("\n");
   const diffs = call.content.filter((c) => c.type === "diff");
-  return { text, diffs };
+  return { text: unfenced(text), diffs };
 }
 
 function diffPreview(diff: Json): string {

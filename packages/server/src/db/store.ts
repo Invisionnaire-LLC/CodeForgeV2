@@ -73,7 +73,15 @@ const toThread = (r: Row): ThreadView => ({
   pinned: num(r.pinned) === 1,
   queuePaused: num(r.queue_paused) === 1,
   worktree: r.worktree === null || r.worktree === undefined ? null : json(r.worktree),
-  modelSelection: r.model_selection ? json(r.model_selection) : { model: null, effort: null },
+  // Selections stored before agent modes (M8) have no agentMode.
+  modelSelection: {
+    model: null,
+    effort: null,
+    agentMode: null,
+    ...(r.model_selection
+      ? (json(r.model_selection) as Partial<ThreadView["modelSelection"]>)
+      : {}),
+  },
   context: r.context ? json(r.context) : null,
   handoffPending: num(r.handoff_pending ?? 0) === 1,
   titleSource: (r.title_source ?? "default") as ThreadView["titleSource"],
@@ -118,6 +126,8 @@ const toAction = (r: Row): ProjectActionView => ({
   openPreviewOnRun: num(r.open_preview_on_run) === 1,
 });
 
+type StoredCatalog = NonNullable<InstanceView["catalog"]>;
+
 const toInstance = (r: Row): InstanceView => ({
   id: str(r.id) as InstanceId,
   kind: str(r.kind),
@@ -129,7 +139,16 @@ const toInstance = (r: Row): InstanceView => ({
   authState: str(r.auth_state) as InstanceView["authState"],
   identity: (r.identity ?? null) as string | null,
   cliVersion: (r.cli_version ?? null) as string | null,
-  catalog: r.catalog ? json(r.catalog) : null,
+  // Catalogs stored before agent modes (M8) have none.
+  catalog: r.catalog
+    ? {
+        agentModes: [],
+        defaultAgentMode: null,
+        ...json<Omit<StoredCatalog, "agentModes" | "defaultAgentMode"> & Partial<StoredCatalog>>(
+          r.catalog,
+        ),
+      }
+    : null,
   capabilities: json(r.capabilities),
   sortOrder: num(r.sort_order),
   limits: r.limits ? json(r.limits) : [],

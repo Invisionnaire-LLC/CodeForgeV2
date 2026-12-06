@@ -1140,7 +1140,7 @@ h2 {
 }
 .setting .input-small {
   width: auto;
-  max-width: 220px;
+  max-width: 300px;
 }
 .limit-meters {
   display: inline-flex;

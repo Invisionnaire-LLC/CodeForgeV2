@@ -9,6 +9,8 @@ const SAME_HOME = "ins_01a24900-0000-7000-8000-00000000000a" as InstanceId;
 const catalog: NonNullable<InstanceView["catalog"]> = {
   source: "bundled",
   updatedAt: 1,
+  agentModes: [],
+  defaultAgentMode: null,
   models: [
     {
       id: "model-a",
@@ -77,7 +79,11 @@ describe("model selection", () => {
         payload: { threadId, modelSelection: { model, effort } },
       });
     expect(set("model-a", "high").status).toBe("accepted");
-    expect(threadOf(h, threadId).modelSelection).toEqual({ model: "model-a", effort: "high" });
+    expect(threadOf(h, threadId).modelSelection).toEqual({
+      model: "model-a",
+      effort: "high",
+      agentMode: null,
+    });
     expect(set("model-z")).toMatchObject({ status: "rejected", error: { code: "model_unknown" } });
     expect(set("Default")).toMatchObject({ status: "rejected", error: { code: "model_unknown" } });
     expect(set("model-b", "high")).toMatchObject({
@@ -85,6 +91,38 @@ describe("model selection", () => {
       error: { code: "model_unknown" },
     });
     expect(set(null).status).toBe("accepted");
+  });
+
+  it("passes on only an agent mode the account offers, and keeps it across accounts that offer it", async () => {
+    const modes = {
+      ...catalog,
+      agentModes: [
+        { id: "default", label: "Manual", description: "" },
+        { id: "plan", label: "Plan", description: "" },
+      ],
+      defaultAgentMode: "default",
+    };
+    const h = await createHarness({
+      catalog: modes,
+      extraInstances: [account(OTHER, { catalog: { ...modes, agentModes: [] } })],
+    });
+    const threadId = await h.thread(await h.project());
+    const set = (agentMode: string | null) =>
+      h.client({
+        type: "thread.setModel",
+        payload: { threadId, modelSelection: { model: null, effort: null, agentMode } },
+      });
+    expect(set("no-such-mode")).toMatchObject({
+      status: "rejected",
+      error: { code: "model_unknown" },
+    });
+    // An agent's mode id is its own: "default" here is a real mode, not a label.
+    expect(set("default").status).toBe("accepted");
+    expect(set("plan").status).toBe("accepted");
+    expect(threadOf(h, threadId).modelSelection.agentMode).toBe("plan");
+    // An account without that mode drops it rather than carry it over.
+    h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } });
+    expect(threadOf(h, threadId).modelSelection.agentMode).toBeNull();
   });
 });
 
@@ -170,7 +208,11 @@ describe("S42 — switch a thread's account", () => {
       payload: { threadId, modelSelection: { model: "model-a", effort: null } },
     });
     h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } });
-    expect(threadOf(h, threadId).modelSelection).toEqual({ model: null, effort: null });
+    expect(threadOf(h, threadId).modelSelection).toEqual({
+      model: null,
+      effort: null,
+      agentMode: null,
+    });
   });
 });
 
