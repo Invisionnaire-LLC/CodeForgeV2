@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, CalendarClock, MonitorSmartphone, Settings, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bell, CalendarClock, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
   desktop,
   useClient,
@@ -16,6 +16,7 @@ import { useApplyTheme } from "../theme/apply.ts";
 import { ThemePicker } from "../theme/ThemePicker.tsx";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { SettingsNav } from "./settings/SettingsNav.tsx";
 import { useNotifications } from "./useNotifications.ts";
 
 /** Browsers need a click to allow notifications; the desktop shell needs none. */
@@ -47,12 +48,9 @@ function ConnectionBadge() {
       </div>
     );
   }
-  const label =
-    status === "live"
-      ? t("connection.live")
-      : status === "connecting"
-        ? t("connection.connecting")
-        : t("connection.offline");
+  // Only trouble shows: a live connection needs no badge (decision 184).
+  if (status === "live") return null;
+  const label = status === "connecting" ? t("connection.connecting") : t("connection.offline");
   return (
     <div className={`connection connection-${status}`} role="status" aria-live="polite">
       <span className="connection-dot" aria-hidden="true" />
@@ -144,6 +142,11 @@ function ShellBody(props: {
 }) {
   const { admin, me } = props;
   useShellActions(admin, props.toggleSidebar);
+  // Settings replace the project sidebar with their own list; Back returns to where you were.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const inSettings = pathname.startsWith("/settings");
+  const lastPage = useRef("/");
+  if (!inSettings) lastPage.current = pathname;
   return (
     <WhoAmIProvider value={me}>
       <div className="app">
@@ -155,28 +158,15 @@ function ShellBody(props: {
               <CalendarClock size={14} aria-hidden="true" />
               {t("schedules.title")}
             </Link>
-            {admin && (
-              <>
-                <Link to="/settings/accounts" className="link-button small icon-label">
-                  <Users size={14} aria-hidden="true" />
-                  {t("accounts.title")}
-                </Link>
-                <Link to="/settings/devices" className="link-button small icon-label">
-                  <MonitorSmartphone size={14} aria-hidden="true" />
-                  {t("devices.title")}
-                </Link>
-                <Link to="/settings/general" className="link-button small icon-label">
-                  <Settings size={14} aria-hidden="true" />
-                  {t("settings.title")}
-                </Link>
-              </>
-            )}
-            {me && me.kind === "paired" && <span className="chip">{me.label}</span>}
+            <Link to="/settings/general" className="link-button small icon-label">
+              <Settings size={14} aria-hidden="true" />
+              {t("settings.title")}
+            </Link>
             <ConnectionBadge />
           </span>
         </header>
         <div className={`workspace${props.sidebarHidden ? " sidebar-hidden" : ""}`}>
-          <Sidebar />
+          {inSettings ? <SettingsNav back={lastPage.current} /> : <Sidebar />}
           <main className="card chat-card">
             <Outlet />
           </main>

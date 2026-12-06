@@ -1037,3 +1037,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        (`web/src/icons/ProviderIcon.tsx`). Auggie has no logo in the set, so it, custom ACP agents
        and the replay account get Lucide's Bot.
      - Entry JS grows about 10 KB gzipped (241.7 to 251.6 KB of 280).
+
+184. **A settings page and a quieter top bar.** The top bar keeps Scheduled and Settings only.
+     Accounts and Devices move into Settings, which now has its own list in place of the project
+     sidebar: General, Accounts, Devices (both admin only), Appearance and Keyboard shortcuts,
+     with Back to the page open before. Settings is reachable by every device; the switches on
+     General stay admin-only. The paired device's name left the top bar (the Devices page marks
+     "This device"), and the connection badge shows only while connecting or offline, or when
+     the page is out of date: a live connection needs no badge.

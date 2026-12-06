@@ -8,7 +8,6 @@ export const es: Record<MessageKey, string> = {
   "app.title": "CodeForge",
 
   "connection.connecting": "Conectando…",
-  "connection.live": "Conectado",
   "connection.offline": "Sin conexión — reconectando",
   "connection.versionMismatch": "Esta página está desactualizada. Recárgala para actualizarla.",
   "connection.retry": "Reintentar ahora",
@@ -365,6 +364,8 @@ export const es: Record<MessageKey, string> = {
   "limits.tooltipNoReset": "Límite ({window}): {used} % usado",
   "limits.exceeded": "Límite ({window}) alcanzado, se restablece a las {time}",
   "settings.title": "Configuración",
+  "settings.general": "General",
+  "settings.back": "Volver",
   "action.palette": "Paleta de comandos",
   "action.newThread": "Nuevo hilo en el proyecto actual",
   "action.stop": "Detener el turno en curso",
@@ -413,7 +414,6 @@ export const es: Record<MessageKey, string> = {
   "onboarding.paletteTip": "Pulsa {keys} para la paleta de comandos; ahí está cada botón.",
   "onboarding.paletteTipUnbound":
     "La paleta de comandos tiene cada botón; dale un atajo en Atajos de teclado.",
-  "settings.more": "Más ajustes",
   "theme.title": "Apariencia",
   "language.label": "Idioma",
   "language.system": "El de este navegador ({language})",

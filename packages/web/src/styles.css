@@ -282,6 +282,38 @@ h2 {
   justify-content: space-between;
   padding: 12px 12px 8px 14px;
 }
+.settings-nav {
+  padding: 10px 8px;
+}
+.settings-back {
+  align-self: flex-start;
+  margin: 0 0 10px 2px;
+}
+.settings-nav-title {
+  padding: 0 8px 6px;
+}
+.settings-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.settings-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+}
+.settings-nav-link:hover {
+  background: var(--hover);
+}
+.settings-nav-link.is-active {
+  background: var(--active);
+  font-weight: 600;
+}
 .sidebar-title {
   font-size: 12px;
   text-transform: uppercase;
@@ -1733,11 +1765,6 @@ h2 {
 }
 .palette-hint {
   margin: 2px 4px 4px;
-}
-.settings-links {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
 }
 /* xterm paints its viewport black by default; the terminal follows the theme (S70). */
 .terminal-host .xterm .xterm-viewport {

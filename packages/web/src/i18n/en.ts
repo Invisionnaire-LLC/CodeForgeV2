@@ -3,7 +3,6 @@ export const en = {
   "app.title": "CodeForge",
 
   "connection.connecting": "Connecting…",
-  "connection.live": "Connected",
   "connection.offline": "Offline — reconnecting",
   "connection.versionMismatch": "This page is out of date. Reload to update.",
   "connection.retry": "Retry now",
@@ -354,6 +353,8 @@ export const en = {
   "limits.tooltipNoReset": "{window} limit: {used}% used",
   "limits.exceeded": "{window} limit reached, resets at {time}",
   "settings.title": "Settings",
+  "settings.general": "General",
+  "settings.back": "Back",
   "action.palette": "Command palette",
   "action.newThread": "New thread in the current project",
   "action.stop": "Stop the running turn",
@@ -401,7 +402,6 @@ export const en = {
   "onboarding.paletteTip": "Press {keys} for the command palette; every button is in it.",
   "onboarding.paletteTipUnbound":
     "The command palette has every button; give it a shortcut in Keyboard shortcuts.",
-  "settings.more": "More settings",
   "theme.title": "Appearance",
   "language.label": "Language",
   "language.system": "Match this browser ({language})",
