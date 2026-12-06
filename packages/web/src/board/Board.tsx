@@ -21,6 +21,8 @@ import {
   removeModule,
   resizeTile,
   setActive,
+  slideTarget,
+  slideTile,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
@@ -54,6 +56,8 @@ interface DragState {
   into: string | null;
   /** The tile the drop lands on, which trades places with the dragged one (decision 188). */
   swap: string | null;
+  /** Where the tile lands after crossing its neighbours, which shift back (decision 193). */
+  slide: { x: number; y: number } | null;
 }
 
 function useNarrow(element: React.RefObject<HTMLElement | null>, onChange: (n: boolean) => void) {
@@ -159,6 +163,7 @@ export function Board(props: {
       ghost: null,
       into: null,
       swap: null,
+      slide: null,
     });
   };
 
@@ -182,6 +187,7 @@ export function Board(props: {
     let ghost: Rect | null = null;
     let into: string | null = null;
     let swap: string | null = null;
+    let slide: DragState["slide"] = null;
     if (d.mode === "move") {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
@@ -193,9 +199,13 @@ export function Board(props: {
         h: tile.h,
       };
       // Dropped on one other tile, the two trade places; the ghost shows where it would land.
-      swap = into || fits(board, ghost, tile.id) ? null : swapTarget(board, tile.id, ghost);
+      const blocked = !into && !fits(board, ghost, tile.id);
+      swap = blocked ? swapTarget(board, tile.id, ghost) : null;
       const other = board.tiles.find((x) => x.id === swap);
       if (other) ghost = { x: other.x, y: other.y, w: other.w, h: other.h };
+      // Covering several tiles, it crosses them instead and they shift into the space it left.
+      slide = blocked && !swap ? slideTarget(board, tile.id, ghost) : null;
+      if (slide) ghost = { ...ghost, ...slide };
     } else {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
@@ -206,7 +216,7 @@ export function Board(props: {
         h: Math.max(1, at.y - tile.y + 1),
       };
     }
-    setDrag({ ...drag, moved: true, ghost, into, swap });
+    setDrag({ ...drag, moved: true, ghost, into, swap, slide });
   };
 
   const placed = (b: BoardData, tileId: string) => {
@@ -220,12 +230,13 @@ export function Board(props: {
       element.current.releasePointerCapture(e.pointerId);
     }
     setDrag(null);
-    const { ghost, into, swap } = drag;
+    const { ghost, into, swap, slide } = drag;
     const d = drag.drag;
     if (!drag.moved || !ghost) return;
     if (d.mode === "move") {
       if (into) apply(combine(board, d.tileId, into), () => t("board.joined"));
       else if (swap) apply(swapTiles(board, d.tileId, swap), (b) => placed(b, d.tileId));
+      else if (slide) apply(slideTile(board, d.tileId, slide), (b) => placed(b, d.tileId));
       else apply(moveTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
     } else {
       apply(resizeTile(board, d.tileId, ghost), (b) => placed(b, d.tileId));
@@ -243,16 +254,26 @@ export function Board(props: {
     if (!step || e.target !== e.currentTarget) return;
     e.preventDefault();
     const [dx, dy] = step;
+    const to = { x: tile.x + dx, y: tile.y + dy };
+    // With no free cell that way, the tile crosses its neighbours to the nearest spot it can take.
+    const across = () => {
+      const target = slideTarget(board, tile.id, to);
+      return target && slideTile(board, tile.id, target);
+    };
     const next = e.shiftKey
       ? resizeTile(board, tile.id, { w: tile.w + dx, h: tile.h + dy })
-      : moveTile(board, tile.id, { x: tile.x + dx, y: tile.y + dy });
+      : (moveTile(board, tile.id, to) ?? across());
     apply(next, (b) => placed(b, tile.id));
   };
 
   const ghost = drag?.moved ? drag.ghost : null;
   let ghostOk = false;
   if (ghost && drag) {
-    ghostOk = drag.into !== null || drag.swap !== null || fits(board, ghost, drag.drag.tileId);
+    ghostOk =
+      drag.into !== null ||
+      drag.swap !== null ||
+      drag.slide !== null ||
+      fits(board, ghost, drag.drag.tileId);
   }
   const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
   const addHere = (kind: ModuleKind) => {

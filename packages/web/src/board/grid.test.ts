@@ -11,6 +11,8 @@ import {
   removeModule,
   resizeTile,
   setActive,
+  slideTarget,
+  slideTile,
   swapTarget,
   swapTiles,
 } from "./grid.ts";
@@ -129,6 +131,44 @@ describe("board grid", () => {
     const swapped = swapTiles(DEFAULT_BOARD, terminal?.id ?? "", chat?.id ?? "");
     expect(tileOf(swapped, "terminal")).toMatchObject({ x: 3, y: 0, w: 5, h: 8 });
     expect(tileOf(swapped, "chat")).toMatchObject({ x: 3, y: 8, w: 9, h: 4 });
+  });
+
+  it("slides a tile across its neighbours, which shift into the space it left", () => {
+    // The projects column covers two tiles wherever it lands on the full default board, so it
+    // neither moves nor swaps; it crosses to the right edge and everything else shifts left.
+    const projects = tileOf(DEFAULT_BOARD, "projects")?.id ?? "";
+    expect(swapTarget(DEFAULT_BOARD, projects, { x: 5, y: 0, w: 3, h: 12 })).toBeNull();
+    expect(slideTile(DEFAULT_BOARD, projects, { x: 5, y: 0 })).toBeNull(); // splits the terminal
+    expect(slideTarget(DEFAULT_BOARD, projects, { x: 1, y: 0 })).toEqual({ x: 9, y: 0 });
+    const right = slideTile(DEFAULT_BOARD, projects, { x: 9, y: 0 });
+    expect(tileOf(right, "projects")).toMatchObject({ x: 9, y: 0, w: 3, h: 12 });
+    expect(tileOf(right, "chat")).toMatchObject({ x: 0, y: 0, w: 5, h: 8 });
+    expect(tileOf(right, "changes")).toMatchObject({ x: 5, y: 0, w: 4, h: 8 });
+    expect(tileOf(right, "terminal")).toMatchObject({ x: 0, y: 8, w: 9, h: 4 });
+    // And back again.
+    if (!right) throw new Error("expected a board");
+    expect(slideTarget(right, projects, { x: 4, y: 0 })).toEqual({ x: 0, y: 0 });
+    expect(slideTile(right, projects, { x: 0, y: 0 })).toEqual(DEFAULT_BOARD);
+
+    // Up and down work the same way: the terminal goes above the chat and the changes tile.
+    const terminal = tileOf(DEFAULT_BOARD, "terminal")?.id ?? "";
+    expect(slideTarget(DEFAULT_BOARD, terminal, { x: 3, y: 5 })).toEqual({ x: 3, y: 0 });
+    const top = slideTile(DEFAULT_BOARD, terminal, { x: 3, y: 0 });
+    expect(tileOf(top, "terminal")).toMatchObject({ x: 3, y: 0 });
+    expect(tileOf(top, "chat")).toMatchObject({ x: 3, y: 4 });
+    expect(tileOf(top, "projects")).toMatchObject({ x: 0, y: 0 });
+
+    // The nearest spot wins: on the Tiles layout the column can stop between chat and the rest.
+    const tiles = tileOf(PRESETS.tiles, "projects")?.id ?? "";
+    expect(slideTarget(PRESETS.tiles, tiles, { x: 4, y: 0 })).toEqual({ x: 5, y: 0 });
+    expect(slideTarget(PRESETS.tiles, tiles, { x: 8, y: 0 })).toEqual({ x: 9, y: 0 });
+    // Not along one axis, off the board, or nowhere to go: no slide.
+    expect(slideTile(DEFAULT_BOARD, terminal, { x: 0, y: 0 })).toBeNull();
+    expect(slideTile(DEFAULT_BOARD, projects, { x: 10, y: 0 })).toBeNull();
+    expect(slideTarget(DEFAULT_BOARD, projects, { x: 0, y: 0 })).toBeNull();
+    // On the Columns layout the taller chat stands in the way of the projects list.
+    const list = tileOf(PRESETS.columns, "projects")?.id ?? "";
+    expect(slideTarget(PRESETS.columns, list, { x: 4, y: 0 })).toBeNull();
   });
 
   it("switches the tab a tile shows", () => {

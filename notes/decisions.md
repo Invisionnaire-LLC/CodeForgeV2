@@ -1111,3 +1111,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      missing folder (or a file in its place) is `workspace_missing` ("The project folder is
      missing"), the code runs already use for it; `git_unavailable` is left for a git that really
      is not on the PATH. No new error code or text.
+
+193. **A tile dropped on several tiles slides across them.** Decision 188 let a tile trade places
+     with the one tile it lands on. A full-height column such as the projects list covers two
+     tiles wherever it lands on the default board (the chat or the changes tile, and the terminal
+     below), so it could neither move nor swap: every drag showed the red ghost.
+     - Now a tile that cannot move or swap slides along its row or column: it crosses its
+       neighbours and they shift back by its width (or height) into the space it left
+       (`slideTile` in `web/src/board/grid.ts`). A neighbour that reaches outside the strip being
+       crossed stops the slide, since shifting it would split the layout.
+     - The drag picks the axis it mostly follows and the nearest spot on that side the slide
+       accepts (`slideTarget`), and the ghost jumps there, as it does for a swap. On the default
+       board the projects list goes to the right edge and back.
+     - Order of a drop: join as tabs (on a header), plain move, swap, slide, else refused.
+     - Arrow keys do the same when the next cell is taken, so the keyboard can move it too.

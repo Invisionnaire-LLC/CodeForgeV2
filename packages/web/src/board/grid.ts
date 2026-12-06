@@ -197,6 +197,66 @@ export function swapTiles(board: Board, tileId: string, otherId: string): Board 
   return checked(swapped);
 }
 
+/**
+ * The tile moved along its row or column past its neighbours, which shift back into the space it
+ * left (decision 193): how a full-height column crosses a board with no free cells. Null when the
+ * move is not along one axis, or a tile in the way reaches outside the strip being crossed.
+ */
+export function slideTile(board: Board, tileId: string, to: Cell): Board | null {
+  const tile = tileById(board, tileId);
+  if (!tile || to.x < 0 || to.y < 0) return null;
+  if (to.x + tile.w > BOARD_COLUMNS || to.y + tile.h > BOARD_ROWS) return null;
+  const dx = to.x - tile.x;
+  const dy = to.y - tile.y;
+  if ((dx === 0) === (dy === 0)) return null;
+  // The cells the tile passes over: from its leading edge to where that edge ends up.
+  const passed: Rect =
+    dx !== 0
+      ? { x: dx > 0 ? tile.x + tile.w : to.x, y: tile.y, w: Math.abs(dx), h: tile.h }
+      : { x: tile.x, y: dy > 0 ? tile.y + tile.h : to.y, w: tile.w, h: Math.abs(dy) };
+  const inside = (other: BoardTile) =>
+    other.x >= passed.x &&
+    other.y >= passed.y &&
+    other.x + other.w <= passed.x + passed.w &&
+    other.y + other.h <= passed.y + passed.h;
+  const tiles: BoardTile[] = [];
+  for (const other of board.tiles) {
+    if (other.id === tileId) tiles.push({ ...tile, ...to });
+    else if (!overlaps(other, passed)) tiles.push(other);
+    else if (!inside(other)) return null;
+    else if (dx !== 0) tiles.push({ ...other, x: other.x - Math.sign(dx) * tile.w });
+    else tiles.push({ ...other, y: other.y - Math.sign(dy) * tile.h });
+  }
+  return checked({ ...board, tiles });
+}
+
+/**
+ * Where a drag toward `toward` slides the tile: along the axis the drag mostly follows, the cell
+ * on that side nearest to it that `slideTile` accepts. Null when there is none.
+ */
+export function slideTarget(board: Board, tileId: string, toward: Cell): Cell | null {
+  const tile = tileById(board, tileId);
+  if (!tile) return null;
+  const dx = toward.x - tile.x;
+  const dy = toward.y - tile.y;
+  if (dx === 0 && dy === 0) return null;
+  const across = Math.abs(dx) >= Math.abs(dy);
+  const step = Math.sign(across ? dx : dy);
+  const aim = across ? toward.x : toward.y;
+  const last = across ? BOARD_COLUMNS - tile.w : BOARD_ROWS - tile.h;
+  let best: Cell | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let at = (across ? tile.x : tile.y) + step; at >= 0 && at <= last; at += step) {
+    const cell = across ? { x: at, y: tile.y } : { x: tile.x, y: at };
+    const distance = Math.abs(at - aim);
+    if (distance < bestDistance && slideTile(board, tileId, cell)) {
+      best = cell;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 export function setActive(board: Board, tileId: string, index: number): Board {
   const tile = tileById(board, tileId);
   if (!tile) return board;
