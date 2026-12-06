@@ -106,8 +106,11 @@ const EnvAllowlist = z
   )
   .max(200)
   .nullable();
+/** Arguments for an ACP agent's command; an empty list clears them (the registry's own). */
+const LaunchArgs = z.array(z.string().max(1000)).max(50).nullable();
 const InstanceOptions = {
   binaryPath: BinaryPath.optional(),
+  launchArgs: LaunchArgs.optional(),
   envAllowlist: EnvAllowlist.optional(),
   accentColor: AccentColor.nullable().optional(),
 };

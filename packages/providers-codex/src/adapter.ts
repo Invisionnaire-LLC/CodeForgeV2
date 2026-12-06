@@ -7,8 +7,22 @@ import {
   type TurnRef,
   withFileList,
 } from "@codeforge/core";
-import type { Logger } from "@codeforge/shared";
-import { type CodexChild, createRpc, type Rpc, RpcClosed, RpcError, type RpcId } from "./rpc.ts";
+import {
+  createRpc,
+  type Logger,
+  type Rpc,
+  type RpcChild,
+  RpcClosed,
+  RpcError,
+  type RpcId,
+} from "@codeforge/shared";
+
+/** A spawned app-server process, as the server lends it. */
+export type CodexChild = RpcChild;
+
+const rpcFor = (child: CodexChild, logger: Logger): Rpc =>
+  createRpc(child, logger, { name: "codex", versionField: false });
+
 import { createCodexTranslator } from "./translate.ts";
 
 /** Host abilities the server lends the adapter; the adapter never reaches the OS itself. */
@@ -82,7 +96,7 @@ const APPROVE: AskOption[] = [
 
 async function start(host: CodexHost, cwd: string): Promise<{ rpc: Rpc; child: CodexChild }> {
   const child = host.spawn({ args: ["app-server"], cwd, env: host.env });
-  const rpc = createRpc(child, host.logger);
+  const rpc = rpcFor(child, host.logger);
   try {
     await rpc.request(
       "initialize",
@@ -132,7 +146,7 @@ export interface CodexProbe {
  */
 export async function probeCodex(host: CodexHost, cwd: string): Promise<CodexProbe> {
   const child = host.spawn({ args: ["app-server"], cwd, env: host.env });
-  const rpc = createRpc(child, host.logger);
+  const rpc = rpcFor(child, host.logger);
   try {
     const init = await rpc.request<{ userAgent?: string }>(
       "initialize",

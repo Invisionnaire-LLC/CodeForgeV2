@@ -3,9 +3,11 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  acpLaunch,
   childEnvironment,
   claudeConversationExists,
   instanceEnvironment,
+  locate,
   loginCommand,
   proposeHome,
 } from "./providers.ts";
@@ -109,5 +111,29 @@ describe("account options (05 rule 5)", () => {
       '"C:ToolsClaude Codeclaude.exe" auth login',
     );
     expect(loginCommand("codex", "/opt/codex")).toBe("/opt/codex login");
+  });
+});
+
+describe("ACP agents (M8)", () => {
+  it("start with the registry's command unless the account names its own", () => {
+    expect(acpLaunch({ kind: "acp:gemini", binaryPath: null, launchArgs: null })).toEqual({
+      command: "gemini",
+      args: ["--acp"],
+    });
+    expect(
+      acpLaunch({ kind: "acp:gemini", binaryPath: "/opt/gemini", launchArgs: ["--acp", "-y"] }),
+    ).toEqual({ command: "/opt/gemini", args: ["--acp", "-y"] });
+    expect(acpLaunch({ kind: "acp:custom", binaryPath: "/bin/agent", launchArgs: null })).toEqual({
+      command: "/bin/agent",
+      args: [],
+    });
+    expect(acpLaunch({ kind: "acp:custom", binaryPath: null, launchArgs: null })).toBeNull();
+    expect(acpLaunch({ kind: "codex", binaryPath: null, launchArgs: null })).toBeNull();
+  });
+
+  it("find a command on the PATH, or at the path given", async () => {
+    expect(await locate(process.execPath)).toBe(process.execPath);
+    expect(await locate(path.join(tmpdir(), "no-such-agent"))).toBeNull();
+    expect(await locate("no-such-agent-cf")).toBeNull();
   });
 });

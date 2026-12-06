@@ -3,7 +3,14 @@ import { createWriteStream, existsSync, mkdirSync, type WriteStream } from "node
 import { readdir, readFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
-import type { InstanceId, InstanceView, ModelCatalog } from "@codeforge/contracts";
+import {
+  ACP_CUSTOM,
+  acpAgent,
+  acpAgentId,
+  type InstanceId,
+  type InstanceView,
+  type ModelCatalog,
+} from "@codeforge/contracts";
 import {
   type Capabilities,
   CLAUDE_INSTANCE_ID,
@@ -15,6 +22,13 @@ import {
   type ReadModel,
 } from "@codeforge/core";
 import {
+  type AcpHost,
+  type AcpProbe,
+  acpCapabilities,
+  createAcpAdapter,
+  probeAcp,
+} from "@codeforge/providers-acp";
+import {
   createClaudeAdapter,
   type FixtureEntry,
   sanitizeFixtureEntry,
@@ -25,9 +39,35 @@ import {
   createCodexAdapter,
   probeCodex,
 } from "@codeforge/providers-codex";
-import type { IdGenerator, Logger } from "@codeforge/shared";
+import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import { bundledCatalog } from "./catalog.ts";
 import type { ProcessHost } from "./processes.ts";
+
+/** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
+export function acpLaunch(
+  instance: Pick<InstanceView, "kind" | "binaryPath" | "launchArgs">,
+): { command: string; args: readonly string[] } | null {
+  const agent = acpAgent(instance.kind);
+  if (!agent && acpAgentId(instance.kind) !== ACP_CUSTOM) return null;
+  const command = instance.binaryPath ?? agent?.command;
+  if (!command) return null;
+  return { command, args: instance.launchArgs ?? agent?.args ?? [] };
+}
+
+/**
+ * Variables a terminal sign-in method may not set without the user's approval (spec,
+ * authentication: launch safety): they change what runs or whom it trusts.
+ */
+const UNSAFE_AUTH_VARIABLE =
+  /^(PATH|PATHEXT|LD_.*|DYLD_.*|NODE_OPTIONS|PYTHONPATH|PYTHONSTARTUP|BASH_ENV|ENV|ZDOTDIR|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|REQUESTS_CA_BUNDLE)$/i;
+
+/** One word for the setup terminal's shell, quoted only when it needs to be. */
+function shellWord(word: string, platform: NodeJS.Platform = process.platform): string {
+  if (/^[\w@%+=:,./\\-]+$/.test(word)) return word;
+  return platform === "win32"
+    ? `"${word.replace(/"/g, '\\"')}"`
+    : `'${word.replace(/'/g, "'\\''")}'`;
+}
 
 export type ProviderKind = "claude" | "codex";
 
@@ -123,6 +163,26 @@ export async function detectCli(
   }
   if (!file) return null;
   return probeCli(kind, file);
+}
+
+/**
+ * Where a command runs from: a path as given, or the first match on the PATH. On Windows only a
+ * native executable counts, since Node cannot start an npm .cmd shim without a shell.
+ */
+export async function locate(
+  command: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string | null> {
+  if (/[\\/]/.test(command)) return existsSync(command) ? command : null;
+  const found =
+    platform === "win32"
+      ? await run("where.exe", [command], 5000)
+      : await run("which", [command], 5000);
+  const candidates = found.stdout
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return candidates.find((c) => platform !== "win32" || c.toLowerCase().endsWith(".exe")) ?? null;
 }
 
 /** A CLI at a known path: its version, and whether it is new enough. Null when it does not run. */
@@ -332,6 +392,7 @@ export function builtinInstances(): InstanceView[] {
     limits: [],
     binaryPath: null,
     envAllowlist: null,
+    launchArgs: null,
     accentColor: null,
   };
   return [
@@ -386,6 +447,40 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     engine.submit(deps.ids.next("command"), command);
   };
 
+  /** A spawned child as the JSON-RPC adapters see it: decoded text, one exit report. */
+  function rpcChild(
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    env: Record<string, string | undefined>,
+    kind: string,
+  ): RpcChild {
+    const child = deps.processes.spawn({ command, args: [...args], cwd, env, kind });
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    let exited = false;
+    const exitListeners: ((reason: string) => void)[] = [];
+    const fire = (reason: string) => {
+      if (exited) return;
+      exited = true;
+      for (const l of exitListeners) l(reason);
+    };
+    child.on("exit", (code, signal) => fire(signal ? `signal ${signal}` : `exit code ${code}`));
+    child.on("error", (error) => fire(`could not start: ${error.message}`));
+    child.stdin?.on("error", () => {});
+    return {
+      pid: child.pid ?? null,
+      write: (text) => child.stdin?.write(text) ?? false,
+      end: () => child.stdin?.end(),
+      onStdout: (l) => child.stdout?.on("data", l),
+      onStderr: (l) => child.stderr?.on("data", l),
+      onExit: (l) => {
+        if (exited) l("exited");
+        else exitListeners.push(l);
+      },
+    };
+  }
+
   function codexHost(cli: DetectedCli, instance: InstanceView): CodexHost {
     const { homeDir } = instance;
     const env = instanceEnvironment("codex", homeDir, deps.env, instance.envAllowlist);
@@ -395,42 +490,88 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       clientVersion: deps.appVersion,
       logger: logger.child({ provider: "codex" }),
       killTree: (pid) => deps.processes.killTree(pid),
-      spawn: ({ args, cwd, env: childEnv }) => {
+      spawn: ({ args, cwd, env: childEnv }): CodexChild => {
         // Codex refuses a CODEX_HOME that does not exist yet.
         if (homeDir) mkdirSync(homeDir, { recursive: true });
-        const child = deps.processes.spawn({
-          command: cli.path,
-          args,
-          cwd,
-          env: childEnv,
-          kind: "codex",
-        });
-        child.stdout?.setEncoding("utf8");
-        child.stderr?.setEncoding("utf8");
-        let exited = false;
-        const exitListeners: ((reason: string) => void)[] = [];
-        const fire = (reason: string) => {
-          if (exited) return;
-          exited = true;
-          for (const l of exitListeners) l(reason);
-        };
-        child.on("exit", (code, signal) => fire(signal ? `signal ${signal}` : `exit code ${code}`));
-        child.on("error", (error) => fire(`could not start: ${error.message}`));
-        const out: CodexChild = {
-          pid: child.pid ?? null,
-          write: (text) => child.stdin?.write(text) ?? false,
-          end: () => child.stdin?.end(),
-          onStdout: (l) => child.stdout?.on("data", l),
-          onStderr: (l) => child.stderr?.on("data", l),
-          onExit: (l) => {
-            if (exited) l("exited");
-            else exitListeners.push(l);
-          },
-        };
-        child.stdin?.on("error", () => {});
-        return out;
+        return rpcChild(cli.path, args, cwd, childEnv, "codex");
       },
     };
+  }
+
+  /**
+   * ACP agents, per launch (command, arguments, environment): where the command is, and what the
+   * agent advertised in a passive handshake. Undefined while being checked.
+   */
+  type AcpState =
+    | { status: "ready"; path: string; probe: AcpProbe }
+    | { status: "failed"; detail: string };
+  const acpStates = new Map<string, AcpState>();
+  const acpChecking = new Set<string>();
+  const acpKey = (instance: InstanceView) =>
+    JSON.stringify([acpLaunch(instance), instance.envAllowlist]);
+
+  function acpHost(instance: InstanceView, path: string): AcpHost {
+    const launch = acpLaunch(instance);
+    return {
+      command: path,
+      args: launch?.args ?? [],
+      env: instanceEnvironment(instance.kind, null, deps.env, instance.envAllowlist),
+      clientVersion: deps.appVersion,
+      logger: logger.child({ provider: "acp", instance: instance.id }),
+      killTree: (pid) => deps.processes.killTree(pid),
+      readAttachment: async (file) => (await readFile(file)).toString("base64"),
+      spawn: ({ command, args, cwd, env }) => rpcChild(command, args, cwd, env, "acp"),
+      reportCatalog: (models) =>
+        submit({
+          type: "instance.catalog",
+          payload: { instanceId: instance.id, catalog: catalogFrom(models, "provider") },
+        }),
+      reportAuth: (authState) =>
+        submit({
+          type: "instance.auth",
+          payload: { instanceId: instance.id, authState, identity: null },
+        }),
+    };
+  }
+
+  /** Finds the agent's command, then shakes hands with it once (05 rule 4: no session). */
+  async function checkAcp(instance: InstanceView): Promise<AcpState> {
+    const launch = acpLaunch(instance);
+    if (!launch) return { status: "failed", detail: "No command for this agent" };
+    const path = await locate(launch.command);
+    if (!path) {
+      const agent = acpAgent(instance.kind);
+      return {
+        status: "failed",
+        detail: agent?.install
+          ? `${launch.command} not found; install it with: ${agent.install}`
+          : `${launch.command} not found`,
+      };
+    }
+    try {
+      const probe = await probeAcp(acpHost(instance, path), homedir());
+      return { status: "ready", path, probe };
+    } catch (error) {
+      return { status: "failed", detail: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** Checks the agent again; what was known stays in use until the new answer is in. */
+  function recheckAcp(instance: InstanceView) {
+    const key = acpKey(instance);
+    if (acpChecking.has(key)) return;
+    acpChecking.add(key);
+    void checkAcp(instance).then((state) => {
+      acpStates.set(key, state);
+      acpChecking.delete(key);
+      registry.refreshHealth();
+    });
+  }
+
+  function acpStateFor(instance: InstanceView): AcpState | undefined {
+    const known = acpStates.get(acpKey(instance));
+    if (!known) recheckAcp(instance);
+    return known;
   }
 
   /** Accounts that name their own CLI: probed once per path; undefined while being probed. */
@@ -456,6 +597,12 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
 
   function build(instance: InstanceView): ProviderAdapter | null {
     if (instance.kind === "replay") return deps.replay;
+    if (acpLaunch(instance)) {
+      const state = acpStateFor(instance);
+      return state?.status === "ready"
+        ? createAcpAdapter(acpHost(instance, state.path), state.probe)
+        : null;
+    }
     const kind = instance.kind as ProviderKind;
     const cli = cliFor(instance);
     if (!cli?.supported) return null;
@@ -496,6 +643,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       instance.binaryPath,
       instance.envAllowlist,
       instance.binaryPath ? (customClis.get(instance.binaryPath)?.path ?? null) : null,
+      instance.launchArgs,
+      acpLaunch(instance) ? (acpStates.get(acpKey(instance)) ?? null) : null,
     ]);
     const cached = adapters.get(id);
     if (cached?.key === key) return cached.adapter;
@@ -514,6 +663,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         capabilities: capabilityView(deps.replay.capabilities),
       };
     }
+    if (acpLaunch(instance)) return acpHealth(instance);
     const kind = instance.kind as ProviderKind;
     const cli = cliFor(instance);
     const label = LABEL[kind] ?? kind;
@@ -549,6 +699,33 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       detail: `CLI ${cli.version}`,
       cliVersion: cli.version,
       capabilities: adapter ? capabilityView(adapter.capabilities) : NO_CAPABILITIES,
+    };
+  }
+
+  function acpHealth(instance: InstanceView) {
+    const state = acpStateFor(instance);
+    if (!state) {
+      return {
+        available: false,
+        detail: "Checking…",
+        cliVersion: null,
+        capabilities: NO_CAPABILITIES,
+      };
+    }
+    if (state.status === "failed") {
+      return {
+        available: false,
+        detail: state.detail,
+        cliVersion: null,
+        capabilities: NO_CAPABILITIES,
+      };
+    }
+    const { name, version } = state.probe;
+    return {
+      available: true,
+      detail: [name, version].filter(Boolean).join(" ") || "ACP agent",
+      cliVersion: version,
+      capabilities: capabilityView(acpCapabilities(state.probe)),
     };
   }
 
@@ -599,6 +776,28 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         payload: { instanceId: instance.id, catalog: catalogFrom(probe.models, "provider") },
       });
     }
+  }
+
+  /**
+   * An agent's terminal sign-in (spec, authentication): its own command and arguments plus the
+   * method's, typed for the user to read before running. Variables that change what runs are
+   * left out.
+   */
+  function acpSetup(instance: InstanceView) {
+    const state = acpStates.get(acpKey(instance));
+    const method = state?.status === "ready" ? state.probe.terminalAuth[0] : undefined;
+    if (state?.status !== "ready" || !method) return null;
+    const launch = acpLaunch(instance);
+    const env = instanceEnvironment(instance.kind, null, deps.env, instance.envAllowlist);
+    const shown: string[] = [];
+    for (const [key, value] of Object.entries(method.env)) {
+      if (UNSAFE_AUTH_VARIABLE.test(key) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+      // POSIX shells take the variables on the typed line, where the user reads them first.
+      if (process.platform === "win32") env[key] = value;
+      else shown.push(`${key}=${shellWord(value)}`);
+    }
+    const words = [state.path, ...(launch?.args ?? []), ...method.args].map((w) => shellWord(w));
+    return { command: [...shown, ...words].join(" "), env };
   }
 
   const registry: ProviderRegistry & { attach(engine: Engine): void } = {
@@ -660,6 +859,12 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     async checkAuth(id) {
       const instance = read.instance(id);
       if (!instance || instance.kind === "replay") return;
+      if (acpLaunch(instance)) {
+        // ACP has no passive sign-in check: look for the agent again (it may be installed now).
+        // Sign-in shows when a session opens or the agent asks for it.
+        recheckAcp(instance);
+        return;
+      }
       const cli = cliFor(instance);
       if (!cli?.supported) return;
       try {
@@ -693,6 +898,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     },
     setup(id) {
       const instance = read.instance(id);
+      if (instance && acpLaunch(instance)) return acpSetup(instance);
       if (!instance || (instance.kind !== "claude" && instance.kind !== "codex")) return null;
       if (instance.homeDir) mkdirSync(instance.homeDir, { recursive: true });
       return {

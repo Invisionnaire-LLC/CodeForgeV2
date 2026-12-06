@@ -375,6 +375,14 @@ CREATE TABLE schedules (
 CREATE INDEX schedules_project ON schedules(project_id);
 `,
   },
+  {
+    version: 16,
+    name: "acp agents",
+    sql: `
+-- An ACP agent account's own command arguments (M8); null uses the agent registry's.
+ALTER TABLE provider_instances ADD COLUMN launch_args TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

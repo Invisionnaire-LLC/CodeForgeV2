@@ -1,5 +1,13 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
-import type { InstanceSetup, InstanceView } from "@codeforge/contracts";
+import {
+  ACP_AGENTS,
+  ACP_CUSTOM,
+  acpAgent,
+  acpAgentId,
+  acpKind,
+  type InstanceSetup,
+  type InstanceView,
+} from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
@@ -14,6 +22,47 @@ const KINDS = [
   { kind: "claude", label: "Claude Code" },
   { kind: "codex", label: "Codex" },
 ] as const;
+
+/** How an account kind is named: a first-party provider, a known ACP agent, or a custom one. */
+function kindLabel(kind: string): string {
+  const provider = KINDS.find((k) => k.kind === kind);
+  if (provider) return provider.label;
+  if (acpAgentId(kind) === ACP_CUSTOM) return t("accounts.acpCustom");
+  return acpAgent(kind)?.label ?? kind;
+}
+
+/** Arguments are edited one per line, so none needs quoting. */
+const argLines = (text: string) =>
+  text
+    .split("\n")
+    .map((a) => a.trim())
+    .filter(Boolean);
+
+/** The command an ACP account runs, as one line for reading. */
+function launchLine(instance: Pick<InstanceView, "kind" | "binaryPath" | "launchArgs">): string {
+  const agent = acpAgent(instance.kind);
+  const command = instance.binaryPath ?? agent?.command ?? "";
+  const args = instance.launchArgs ?? agent?.args ?? [];
+  return [command, ...args].join(" ");
+}
+
+/** Where to get a known agent, shown when adding it and while it is not found. */
+function InstallHint(props: { kind: string }) {
+  const agent = acpAgent(props.kind);
+  if (!agent) return null;
+  return (
+    <p className="small muted">
+      {agent.install ? (
+        <>
+          {t("accounts.agentInstall")} <code>{agent.install}</code>{" "}
+        </>
+      ) : null}
+      <a href={agent.url} target="_blank" rel="noreferrer">
+        {t("accounts.agentDocs")}
+      </a>
+    </p>
+  );
+}
 
 /** The identity stays masked until clicked (05, set up). */
 function Identity(props: { value: string | null }) {
@@ -91,12 +140,20 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
 
 function AddAccount(props: { onDone(): void }) {
   const client = useClient();
-  const [kind, setKind] = useState<"claude" | "codex">("claude");
+  const [kind, setKind] = useState<string>("claude");
   const [name, setName] = useState("Work");
   const [home, setHome] = useState("");
+  const [command, setCommand] = useState("");
+  const [args, setArgs] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const kindLabel = KINDS.find((k) => k.kind === kind)?.label ?? kind;
+  const acp = acpAgentId(kind) !== null;
+  const custom = acpAgentId(kind) === ACP_CUSTOM;
+  const label = acp
+    ? [kindLabel(kind), name.trim()].filter(Boolean).join(" ")
+    : `${kindLabel(kind)} ${name.trim() || "Personal"}`;
   useEffect(() => {
+    // ACP agents keep their own state; only the first-party CLIs take a config folder.
+    if (acpAgentId(kind) !== null) return;
     let live = true;
     const label = name.trim() || "Personal";
     client.call("instance.proposeHome", { kind, label }).then(
@@ -111,8 +168,16 @@ function AddAccount(props: { onDone(): void }) {
   }, [client, kind, name]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const label = `${kindLabel} ${name.trim() || "Personal"}`;
-    const result = await client.command("instance.add", { kind, label, homeDir: home });
+    const result = await client.command(
+      "instance.add",
+      acp
+        ? {
+            kind,
+            label,
+            ...(custom ? { binaryPath: command.trim(), launchArgs: argLines(args) } : {}),
+          }
+        : { kind, label, homeDir: home },
+    );
     if (result.status === "rejected") setError(errorText(result.error.code));
     else props.onDone();
   };
@@ -125,24 +190,72 @@ function AddAccount(props: { onDone(): void }) {
           <select
             className="input"
             value={kind}
-            onChange={(e) => setKind(e.target.value as "claude" | "codex")}
+            onChange={(e) => {
+              setKind(e.target.value);
+              if (acpAgentId(e.target.value) !== null && name === "Work") setName("");
+            }}
           >
-            {KINDS.map((k) => (
-              <option key={k.kind} value={k.kind}>
-                {k.label}
-              </option>
-            ))}
+            <optgroup label={t("accounts.groupProviders")}>
+              {KINDS.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {k.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={t("accounts.groupAcp")}>
+              {ACP_AGENTS.map((a) => (
+                <option key={a.id} value={acpKind(a.id)}>
+                  {a.label}
+                </option>
+              ))}
+              <option value={acpKind(ACP_CUSTOM)}>{t("accounts.acpCustom")}</option>
+            </optgroup>
           </select>
         </label>
         <label className="field-label">
           {t("accounts.name")}
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="field-label form-wide">
-          {t("accounts.home")}
-          <input className="input" value={home} onChange={(e) => setHome(e.target.value)} />
-          <span className="field-hint">{t("accounts.homeHint")}</span>
-        </label>
+        {!acp && (
+          <label className="field-label form-wide">
+            {t("accounts.home")}
+            <input className="input" value={home} onChange={(e) => setHome(e.target.value)} />
+            <span className="field-hint">{t("accounts.homeHint")}</span>
+          </label>
+        )}
+        {acp && !custom && (
+          <div className="field-label form-wide">
+            {t("accounts.agentStarts")}
+            <div>
+              <code>{launchLine({ kind, binaryPath: null, launchArgs: null })}</code>
+            </div>
+            <InstallHint kind={kind} />
+          </div>
+        )}
+        {custom && (
+          <>
+            <label className="field-label form-wide">
+              {t("accounts.agentCommand")}
+              <input
+                className="input"
+                value={command}
+                required
+                onChange={(e) => setCommand(e.target.value)}
+              />
+              <span className="field-hint">{t("accounts.agentCommandHint")}</span>
+            </label>
+            <label className="field-label form-wide">
+              {t("accounts.agentArgs")}
+              <textarea
+                className="input"
+                rows={2}
+                value={args}
+                onChange={(e) => setArgs(e.target.value)}
+              />
+              <span className="field-hint">{t("accounts.agentArgsHint")}</span>
+            </label>
+          </>
+        )}
       </div>
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
@@ -150,7 +263,7 @@ function AddAccount(props: { onDone(): void }) {
           {t("addProject.cancel")}
         </button>
         <button type="submit" className="button button-primary">
-          {t("accounts.addSubmit", { label: `${kindLabel} ${name.trim() || "Personal"}` })}
+          {t("accounts.addSubmit", { label })}
         </button>
       </div>
     </form>
@@ -165,7 +278,9 @@ function EditAccountDialog(props: { instance: InstanceView; onClose(): void }) {
   const client = useClient();
   const { instance } = props;
   const cli = instance.kind !== "replay";
+  const acp = acpAgentId(instance.kind) !== null;
   const [label, setLabel] = useState(instance.label);
+  const [args, setArgs] = useState((instance.launchArgs ?? []).join("\n"));
   const [home, setHome] = useState(instance.homeDir ?? "");
   const [binary, setBinary] = useState(instance.binaryPath ?? "");
   const [allowlist, setAllowlist] = useState((instance.envAllowlist ?? []).join("\n"));
@@ -182,7 +297,7 @@ function EditAccountDialog(props: { instance: InstanceView; onClose(): void }) {
       label: label.trim(),
       ...(cli
         ? {
-            homeDir: home.trim(),
+            ...(acp ? { launchArgs: argLines(args) } : { homeDir: home.trim() }),
             binaryPath: binary.trim(),
             envAllowlist: names.length > 0 ? names : null,
           }
@@ -202,24 +317,39 @@ function EditAccountDialog(props: { instance: InstanceView; onClose(): void }) {
         </label>
         {cli && (
           <>
+            {!acp && (
+              <label className="field-label">
+                {t("accounts.home")}
+                <input
+                  className="input"
+                  value={home}
+                  placeholder={t("accounts.defaultHome")}
+                  onChange={(e) => setHome(e.target.value)}
+                />
+              </label>
+            )}
             <label className="field-label">
-              {t("accounts.home")}
-              <input
-                className="input"
-                value={home}
-                placeholder={t("accounts.defaultHome")}
-                onChange={(e) => setHome(e.target.value)}
-              />
-            </label>
-            <label className="field-label">
-              {t("accounts.binaryPath")}
+              {acp ? t("accounts.agentCommand") : t("accounts.binaryPath")}
               <input
                 className="input"
                 value={binary}
-                placeholder={t("accounts.binaryPathDefault")}
+                placeholder={acpAgent(instance.kind)?.command ?? t("accounts.binaryPathDefault")}
                 onChange={(e) => setBinary(e.target.value)}
               />
             </label>
+            {acp && (
+              <label className="field-label">
+                {t("accounts.agentArgs")}
+                <textarea
+                  className="input"
+                  rows={2}
+                  value={args}
+                  placeholder={acpAgent(instance.kind)?.args.join("\n")}
+                  onChange={(e) => setArgs(e.target.value)}
+                />
+                <span className="small muted">{t("accounts.agentArgsHint")}</span>
+              </label>
+            )}
             <label className="field-label">
               {t("accounts.envAllowlist")}
               <textarea
@@ -284,17 +414,20 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
       setBusy(null);
     }
   };
+  const acp = acpAgentId(instance.kind) !== null;
+  // ACP has no passive sign-in check: an agent is ready until it asks for sign-in.
+  const ready = instance.kind === "replay" || (acp && instance.authState === "unknown");
   const status = !instance.enabled
     ? t("accounts.disabled")
     : !instance.available
       ? (instance.detail ?? t("accounts.unavailable"))
-      : instance.kind === "replay"
+      : ready
         ? t("accounts.ready")
         : t(`accounts.auth.${instance.authState}`);
   const tone =
     !instance.enabled || !instance.available
       ? "muted"
-      : instance.authState === "ok" || instance.kind === "replay"
+      : instance.authState === "ok" || ready
         ? "ok"
         : instance.authState === "needs-login"
           ? "warn"
@@ -315,7 +448,15 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           <span className={`chip account-status account-${tone}`}>{status}</span>
         </div>
         <dl className="account-facts small">
-          {signIn && (
+          {acp && (
+            <>
+              <dt>{t("accounts.agentStarts")}</dt>
+              <dd>
+                <code>{launchLine(instance)}</code>
+              </dd>
+            </>
+          )}
+          {signIn && !acp && (
             <>
               <dt>{t("accounts.identity")}</dt>
               <dd>
@@ -327,10 +468,10 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
               </dd>
             </>
           )}
-          <dt>{t("accounts.cli")}</dt>
+          <dt>{acp ? t("accounts.agentVersion") : t("accounts.cli")}</dt>
           <dd>
             {instance.cliVersion ?? instance.detail ?? "—"}
-            {instance.binaryPath && (
+            {!acp && instance.binaryPath && (
               <>
                 {" · "}
                 <code>{instance.binaryPath}</code>
@@ -363,6 +504,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
             </>
           )}
         </dl>
+        {acp && !instance.available && <InstallHint kind={instance.kind} />}
         {message && <p className="field-error small">{message}</p>}
       </div>
       <div className="account-actions">
@@ -383,19 +525,33 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
             >
               {busy === "auth" ? t("git.working") : t("accounts.checkAuth")}
             </button>
-            <button
-              type="button"
-              className="button button-small"
-              disabled={busy !== null}
-              onClick={() =>
-                void act("catalog", () =>
-                  client.call("instance.refreshCatalog", { instanceId: instance.id }),
-                )
-              }
-            >
-              {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}
-            </button>
+            {!acp && (
+              <button
+                type="button"
+                className="button button-small"
+                disabled={busy !== null}
+                onClick={() =>
+                  void act("catalog", () =>
+                    client.call("instance.refreshCatalog", { instanceId: instance.id }),
+                  )
+                }
+              >
+                {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}
+              </button>
+            )}
           </>
+        )}
+        {acp && !instance.available && instance.enabled && (
+          <button
+            type="button"
+            className="button button-small"
+            disabled={busy !== null}
+            onClick={() =>
+              void act("auth", () => client.call("instance.checkAuth", { instanceId: instance.id }))
+            }
+          >
+            {busy === "auth" ? t("git.working") : t("accounts.recheck")}
+          </button>
         )}
         <button type="button" className="button button-small" onClick={() => setEditing(true)}>
           {t("accounts.edit")}

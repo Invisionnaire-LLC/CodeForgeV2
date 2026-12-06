@@ -17,6 +17,7 @@
     "@codeforge/contracts": "workspace:*",
     "@codeforge/core": "workspace:*",
     "@codeforge/providers-claude": "workspace:*",
+    "@codeforge/providers-acp": "workspace:*",
     "@codeforge/providers-codex": "workspace:*",
     "@codeforge/shared": "workspace:*",
     "@lydell/node-pty": "1.2.0-beta.18",

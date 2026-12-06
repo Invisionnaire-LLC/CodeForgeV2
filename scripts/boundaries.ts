@@ -14,8 +14,16 @@ const packageRules: Readonly<Record<string, PackageRule>> = {
   core: { allowed: ["contracts", "shared"], pure: true },
   "providers-claude": { allowed: ["contracts", "shared", "core"], pure: true },
   "providers-codex": { allowed: ["contracts", "shared", "core"], pure: true },
+  "providers-acp": { allowed: ["contracts", "shared", "core"], pure: true },
   server: {
-    allowed: ["contracts", "shared", "core", "providers-claude", "providers-codex"],
+    allowed: [
+      "contracts",
+      "shared",
+      "core",
+      "providers-claude",
+      "providers-codex",
+      "providers-acp",
+    ],
     pure: false,
   },
   "client-runtime": { allowed: ["contracts", "shared"], pure: true },

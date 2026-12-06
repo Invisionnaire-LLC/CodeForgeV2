@@ -46,6 +46,7 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   limits: [],
   binaryPath: null,
   envAllowlist: null,
+  launchArgs: null,
   accentColor: null,
   ...overrides,
 });

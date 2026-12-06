@@ -502,6 +502,8 @@ export const InstanceView = z.object({
    * a prefix); null passes the server's environment, cleaned (05 rule 5).
    */
   envAllowlist: z.array(z.string()).nullable().default(null),
+  /** An ACP agent's arguments, passed as they are; null uses the agent registry's (05, ACP). */
+  launchArgs: z.array(z.string()).nullable().default(null),
   /** Marks the account's threads so mixed accounts stand out (05). */
   accentColor: AccentColor.nullable().default(null),
 });

@@ -18,7 +18,7 @@ export type {
   ProjectRelocateChecked,
 } from "./commands.ts";
 export { rollbackTarget, threadDirectory } from "./decide/checkpoint.ts";
-export { ADDABLE_KINDS, effectiveMode } from "./decide/instance.ts";
+export { effectiveMode } from "./decide/instance.ts";
 export { RECOVERY_CAP } from "./decide/run.ts";
 export { createEngine, type Engine, EVENT_SCHEMA_VERSION, type LiveDelta } from "./engine.ts";
 export { CLAUDE_INSTANCE_ID, CODEX_INSTANCE_ID, REPLAY_INSTANCE_ID } from "./instances.ts";

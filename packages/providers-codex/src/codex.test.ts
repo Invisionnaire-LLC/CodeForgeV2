@@ -1,6 +1,5 @@
-import { noopLogger } from "@codeforge/shared";
+import { createRpc, noopLogger, type RpcChild, RpcClosed } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
-import { type CodexChild, createRpc, RpcClosed } from "./rpc.ts";
 import { capOutput, classifyError, createCodexTranslator } from "./translate.ts";
 
 const ref = { runId: "run_1" as never, attempt: 1 };
@@ -9,7 +8,7 @@ function fakeChild() {
   const written: string[] = [];
   let stdout: (t: string) => void = () => {};
   let exit: (r: string) => void = () => {};
-  const child: CodexChild = {
+  const child: RpcChild = {
     pid: 1,
     write: (t) => {
       written.push(t);
@@ -30,7 +29,7 @@ function fakeChild() {
 describe("JSON-RPC client", () => {
   it("frames requests without a jsonrpc field and matches replies by id, across chunk splits", async () => {
     const f = fakeChild();
-    const rpc = createRpc(f.child, noopLogger);
+    const rpc = createRpc(f.child, noopLogger, { name: "codex", versionField: false });
     const a = rpc.request("thread/start", { cwd: "/w" });
     const b = rpc.request("model/list", {});
     expect(JSON.parse(f.written[0] ?? "")).toEqual({
@@ -47,7 +46,7 @@ describe("JSON-RPC client", () => {
 
   it("rejects every pending request at once when the process exits", async () => {
     const f = fakeChild();
-    const rpc = createRpc(f.child, noopLogger);
+    const rpc = createRpc(f.child, noopLogger, { name: "codex", versionField: false });
     const pending = [rpc.request("a", {}), rpc.request("b", {})];
     f.exit("exit code 1");
     for (const p of pending) await expect(p).rejects.toBeInstanceOf(RpcClosed);
@@ -56,7 +55,7 @@ describe("JSON-RPC client", () => {
 
   it("routes notifications and server requests; skips garbage", () => {
     const f = fakeChild();
-    const rpc = createRpc(f.child, noopLogger);
+    const rpc = createRpc(f.child, noopLogger, { name: "codex", versionField: false });
     const notes: string[] = [];
     const requests: string[] = [];
     rpc.onNotification((m) => notes.push(m));

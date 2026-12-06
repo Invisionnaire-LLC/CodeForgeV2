@@ -253,6 +253,7 @@ export async function createHarness(options: HarnessOptions = {}) {
             limits: [],
             binaryPath: null,
             envAllowlist: null,
+            launchArgs: null,
             accentColor: null,
           },
           ...(options.extraInstances ?? []),

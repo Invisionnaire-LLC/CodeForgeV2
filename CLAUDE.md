@@ -37,8 +37,12 @@ The package layout and commands are in `README.md`.
 ## Where things stand
 
 - Milestones M0–M7 are done (see `notes/decisions.md`). M8 (extensions) is in progress: scheduled
-  tasks are done (decisions 128–134). Left: generic ACP adapter, other Git hosts, MCP tools exposed
-  to agents, Tailscale/SSH helpers, more languages, built-in preview.
+  tasks (decisions 128–134) and the generic ACP adapter (`providers-acp`, decisions 135–145) are
+  done. Left: other Git hosts, MCP tools exposed to agents, Tailscale/SSH helpers, more languages,
+  built-in preview.
+- ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
+  ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
+  script's path).
 - Windows, macOS (arm64) and Linux (x64) packages build, pass their budgets and the `--smoke` test
   (decisions 124–127). On a fresh Mac, Electron's binary may not download during `pnpm install`:
   run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron`.

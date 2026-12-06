@@ -1,7 +1,8 @@
-import type { Logger } from "@codeforge/shared";
+import type { Logger } from "./logger.ts";
+import { type Cancel, type Scheduler, systemScheduler } from "./scheduler.ts";
 
-/** A spawned app-server process, as the server lends it (the adapter never reaches the OS). */
-export interface CodexChild {
+/** A spawned agent process, as the server lends it (an adapter never reaches the OS). */
+export interface RpcChild {
   readonly pid: number | null;
   write(text: string): boolean;
   end(): void;
@@ -46,19 +47,35 @@ export interface Rpc {
   readonly closed: Promise<string>;
 }
 
+export interface RpcOptions {
+  /** Names the peer in logs. */
+  name: string;
+  /**
+   * Send the `"jsonrpc": "2.0"` member, as the specification requires (ACP). Codex's app-server
+   * dialect leaves it out.
+   */
+  versionField: boolean;
+  defaultTimeoutMs?: number;
+  /** Request timeouts; the system's timers by default. */
+  scheduler?: Scheduler;
+}
+
 /**
- * JSON-RPC 2.0 over newline-delimited JSON, without the "jsonrpc" field (the app-server's dialect).
- * Every request has a timeout; a closed process rejects all pending requests at once; unknown
- * or malformed messages are logged and skipped, never fatal.
+ * JSON-RPC 2.0 over newline-delimited JSON (05, JSON-RPC client rules). Every request has a
+ * timeout; a closed process rejects all pending requests at once; unknown or malformed messages are
+ * logged and skipped, never fatal.
  */
-export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 60_000): Rpc {
+export function createRpc(child: RpcChild, logger: Logger, options: RpcOptions): Rpc {
+  const defaultTimeoutMs = options.defaultTimeoutMs ?? 60_000;
+  const version = options.versionField ? { jsonrpc: "2.0" } : {};
+  const scheduler = options.scheduler ?? systemScheduler;
   let nextId = 1;
   let buffer = "";
   let closedReason: string | null = null;
   const stderr: string[] = [];
   const pending = new Map<
     RpcId,
-    { resolve(v: unknown): void; reject(e: Error): void; timer: ReturnType<typeof setTimeout> }
+    { resolve(v: unknown): void; reject(e: Error): void; cancel: Cancel }
   >();
   const notificationListeners: ((m: string, p: Record<string, unknown>) => void)[] = [];
   const requestListeners: ((id: RpcId, m: string, p: Record<string, unknown>) => void)[] = [];
@@ -71,7 +88,7 @@ export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 
     if (closedReason !== null) return;
     closedReason = reason;
     for (const [id, entry] of pending) {
-      clearTimeout(entry.timer);
+      entry.cancel();
       entry.reject(new RpcClosed(reason));
       pending.delete(id);
     }
@@ -81,7 +98,7 @@ export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 
   const send = (message: Record<string, unknown>) => {
     if (closedReason !== null) return false;
     try {
-      return child.write(`${JSON.stringify(message)}\n`);
+      return child.write(`${JSON.stringify({ ...version, ...message })}\n`);
     } catch (error) {
       close(`write failed: ${error instanceof Error ? error.message : String(error)}`);
       return false;
@@ -93,7 +110,7 @@ export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 
     try {
       message = JSON.parse(line) as Record<string, unknown>;
     } catch {
-      logger.warn("codex: unparseable line", { length: line.length });
+      logger.warn(`${options.name}: unparseable line`, { length: line.length });
       return;
     }
     const id = message.id as RpcId | undefined;
@@ -114,7 +131,7 @@ export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 
       const entry = pending.get(id);
       if (!entry) return;
       pending.delete(id);
-      clearTimeout(entry.timer);
+      entry.cancel();
       const error = message.error as
         | { code?: number; message?: string; data?: unknown }
         | undefined;
@@ -150,11 +167,11 @@ export function createRpc(child: CodexChild, logger: Logger, defaultTimeoutMs = 
       if (closedReason !== null) return Promise.reject(new RpcClosed(closedReason));
       const id = nextId++;
       return new Promise<T>((resolve, reject) => {
-        const timer = setTimeout(() => {
+        const cancel = scheduler.setTimeout(() => {
           pending.delete(id);
           reject(new RpcError(-32000, `${method} timed out after ${timeoutMs} ms`));
         }, timeoutMs);
-        pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
+        pending.set(id, { resolve: resolve as (v: unknown) => void, reject, cancel });
         if (!send({ id, method, params })) {
           // `send` closed the client, which rejected this request already.
         }

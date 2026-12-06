@@ -630,3 +630,78 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      server runs (the desktop app keeps it running while open; there is no OS-level wake).
 134. **Smaller fix:** the add-project field's example path follows the server's platform (it
      showed a Windows path on macOS).
+
+## M8 — Extensions: generic ACP adapter (2026-12-05)
+
+135. **One strict ACP adapter.** `providers-acp` speaks Agent Client Protocol version 1 as
+     published at agentclientprotocol.com, with no agent-specific code (05). An agent that answers
+     `initialize` with another version is refused with both versions named. The JSON-RPC client
+     moved from `providers-codex` to `shared` (`createRpc`), with an option for the
+     `"jsonrpc": "2.0"` member that ACP requires and Codex's dialect leaves out.
+136. **Known agents are data.** `contracts/src/acp.ts` lists agents with their launch command,
+     arguments, install command and docs link, taken from the official ACP registry
+     (cdn.agentclientprotocol.com). An account's kind is `acp:<agent id>`, so each agent keeps its
+     own history store; `acp:custom` names its own command (`binaryPath`) and arguments
+     (`launchArgs`, migration 16). CodeForge does not install agents: it finds the command on the
+     PATH or at the path given and shows the install command when it is missing (05 rule 13).
+137. **Capabilities come from the agent's advertisement.** A passive handshake (`initialize` only,
+     no session) reads them when the account is checked. Resume prefers `session/resume` (no
+     replay) over `session/load`; "resource not found" (-32002) means the conversation is gone
+     and a fresh one starts with a handoff, and any other failure keeps the reference (05 rule 15).
+     Images go inline only when `promptCapabilities.image` is set; other files go as paths. No
+     steering, no rollback.
+138. **No runtime modes for ACP accounts.** ACP has no permission modes CodeForge could map one to
+     one, and emulating them is not allowed (05 rule 2). The agent asks through
+     `session/request_permission` when it decides to. The agent's own modes and slash commands
+     are not shown yet.
+139. **What CodeForge offers the agent.** No file system, terminal or elicitation capabilities
+     (the agent uses its own tools); requests for them are refused with -32601, never left
+     waiting. No MCP servers are passed. `auth.terminal` is offered: Set up types the agent's
+     command plus the method's arguments in a terminal, with the method's variables on the typed
+     line where the user reads them. Variables that change what runs or whom it trusts (PATH,
+     LD_*, DYLD_*, NODE_OPTIONS, proxies, CA files…) are dropped. Agent-run sign-in
+     (`authenticate`) is not called, since it may start a login flow on its own. Sign-in state comes
+     from use: a session that opens marks the account signed in, and `auth_required` (-32000)
+     marks it as needing sign-in. "Check sign-in" looks for the agent again; what was known stays in
+     use until the new answer arrives.
+140. **Mapping updates.**
+     - Message and thought chunks become text and reasoning items. A new `messageId`, or a tool
+       call or plan in between, starts a new item.
+     - Tool calls map by ACP's own categories:
+       - diffs become file changes;
+       - `execute` becomes a command, with the title as the command;
+       - `fetch` becomes a web fetch;
+       - anything else becomes a tool card.
+     - Plans become the todo list.
+     - `usage_update` feeds the context meter.
+     - The stop reasons `max_tokens`, `max_turn_requests` and `refusal` fail the run with their
+       reason.
+     - ACP has no error code for quotas, so a quota failure is recognized by its wording, the same
+       way for every agent (05 rule 10).
+141. **Permissions.** The agent's option ids, names and kinds pass through unchanged (05 rule 3). A
+     plain Deny picks the agent's `reject_once`, then `reject_always`. If the agent offered no
+     rejection, Deny answers "cancelled". Stop sends `session/cancel` and answers every open
+     request as cancelled, as the spec requires.
+142. **Models.** These come from the session's `configOptions`: category `model` for the models,
+     and `thought_level` for the efforts offered with every model. ACP has no passive model list,
+     so the catalog is reported when a session opens. A choice is applied with
+     `session/set_config_option` before the next turn, only when the agent offers that value
+     (05 rule 7). An agent that uses the unstable `models` field instead shows no model list
+     (OpenCode 1.3.9).
+143. **`startTurn` returns once the prompt is sent.** The turn's end arrives as the prompt's
+     answer. Waiting for it inside `startTurn` blocked the thread's job lane, so answers to
+     permission asks never reached the agent. The end-to-end test found this.
+144. **Checked with a real agent.** OpenCode 1.3.9 worked through CodeForge for the handshake and
+     capabilities, session open, its usage report and Stop. Its turns never finish on this machine
+     because its configured default model is missing, which is outside CodeForge.
+145. **Not yet.**
+     - Windows needs a native executable path, because Node cannot start npm `.cmd` shims without
+       a shell.
+     - Not built yet:
+       - the agent's own modes and commands;
+       - passing MCP servers to the agent;
+       - session list and fork;
+       - CodeForge-side file system and terminal for agents;
+       - agent-run sign-in.
+     - CodeForge injects no text into ACP agents beyond the existing attachment list. The size
+       budget for injected text (12) starts with MCP tools.

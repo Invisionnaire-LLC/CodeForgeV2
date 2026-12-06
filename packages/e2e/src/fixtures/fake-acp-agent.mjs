@@ -1,0 +1,126 @@
+// A minimal Agent Client Protocol agent over stdio, for tests and hand checks (M8). It echoes
+// prompts, asks permission when a prompt says "permission", and offers two models.
+import { createInterface } from "node:readline";
+
+if (process.argv.includes("--login")) {
+  process.stdout.write(`Signed in (FAKE_LOGIN=${process.env.FAKE_LOGIN ?? ""}).\n`);
+  process.exit(0);
+}
+
+let sessions = 0;
+let nextId = 1000;
+const waiting = new Map();
+let model = "fast";
+
+const send = (message) =>
+  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+const update = (sessionId, u) =>
+  send({ method: "session/update", params: { sessionId, update: u } });
+const ask = (method, params) =>
+  new Promise((resolve) => {
+    const id = nextId++;
+    waiting.set(id, resolve);
+    send({ id, method, params });
+  });
+
+const configOptions = () => [
+  {
+    id: "model",
+    name: "Model",
+    category: "model",
+    type: "select",
+    currentValue: model,
+    options: [
+      { value: "fast", name: "Fast model" },
+      { value: "smart", name: "Smart model" },
+    ],
+  },
+];
+
+async function prompt({ sessionId, prompt: blocks }) {
+  const text = blocks.map((b) => b.text ?? "").join(" ");
+  if (/permission/i.test(text)) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "t1",
+      title: "touch notes.txt",
+      kind: "execute",
+      status: "pending",
+    });
+    const answer = await ask("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId: "t1" },
+      options: [
+        { optionId: "allow", name: "Allow once", kind: "allow_once" },
+        { optionId: "deny", name: "Reject", kind: "reject_once" },
+      ],
+    });
+    const allowed = answer?.outcome?.optionId === "allow";
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "t1",
+      status: allowed ? "completed" : "failed",
+      content: [
+        { type: "content", content: { type: "text", text: allowed ? "done" : "rejected" } },
+      ],
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: allowed ? "Allowed." : "Denied." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  update(sessionId, {
+    sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text: "echo " },
+  });
+  update(sessionId, {
+    sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text: `(${model}): ${text}` },
+  });
+  return { stopReason: "end_turn" };
+}
+
+const methods = {
+  initialize: () => ({
+    protocolVersion: 1,
+    agentCapabilities: { loadSession: true, promptCapabilities: { image: false } },
+    agentInfo: { name: "fake-acp", title: "Fake ACP agent", version: "0.1.0" },
+    authMethods: [
+      {
+        id: "terminal-login",
+        name: "Log in from the terminal",
+        type: "terminal",
+        args: ["--login"],
+        env: { FAKE_LOGIN: "1", PATH: "/not/yours" },
+      },
+    ],
+  }),
+  "session/new": () => {
+    sessions += 1;
+    return { sessionId: `fake-${sessions}`, configOptions: configOptions() };
+  },
+  "session/load": () => ({ configOptions: configOptions() }),
+  "session/set_config_option": ({ value }) => {
+    model = value;
+    return { configOptions: configOptions() };
+  },
+  "session/prompt": prompt,
+};
+
+createInterface({ input: process.stdin }).on("line", async (line) => {
+  if (!line.trim()) return;
+  const message = JSON.parse(line);
+  if (message.method === undefined) {
+    waiting.get(message.id)?.(message.result);
+    waiting.delete(message.id);
+    return;
+  }
+  if (message.id === undefined) return; // notifications: session/cancel
+  const handler = methods[message.method];
+  if (!handler) {
+    send({ id: message.id, error: { code: -32601, message: `no ${message.method}` } });
+    return;
+  }
+  send({ id: message.id, result: await handler(message.params ?? {}) });
+});

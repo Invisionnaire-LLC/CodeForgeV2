@@ -101,6 +101,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
       enabled: z.boolean().optional(),
       binaryPath: z.string().nullable().optional(),
       envAllowlist: z.array(z.string()).nullable().optional(),
+      launchArgs: z.array(z.string()).nullable().optional(),
       accentColor: z.string().nullable().optional(),
     }),
   ),

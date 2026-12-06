@@ -1,9 +1,12 @@
-import type {
-  CommandPayload,
-  InstanceView,
-  ModelSelection,
-  RuntimeMode,
-  ThreadView,
+import {
+  ACP_CUSTOM,
+  acpAgent,
+  acpAgentId,
+  type CommandPayload,
+  type InstanceView,
+  type ModelSelection,
+  type RuntimeMode,
+  type ThreadView,
 } from "@codeforge/contracts";
 import {
   accept,
@@ -15,8 +18,18 @@ import {
 } from "../commands.ts";
 import type { ReadModel } from "../ports.ts";
 
-/** Kinds a user can add accounts for. The replay provider is built in, never added. */
-export const ADDABLE_KINDS = ["claude", "codex"] as const;
+/**
+ * Kinds a user can add accounts for: the two first-party providers, and any ACP agent the registry
+ * knows or one the account names itself (`acp:custom`, with its own command). The replay provider
+ * is built in, never added.
+ */
+function addable(kind: string, binaryPath: string | null): string | null {
+  if (kind === "claude" || kind === "codex") return null;
+  const agent = acpAgentId(kind);
+  if (agent === ACP_CUSTOM) return binaryPath ? null : "A custom agent needs its command.";
+  if (agent !== null && acpAgent(kind)) return null;
+  return "CodeForge cannot add accounts of that kind.";
+}
 
 /** Where a provider keeps its history: the same home means one native history store (05). */
 const homeKey = (instance: InstanceView) =>
@@ -140,9 +153,9 @@ export function decideInstanceAdd(
   read: ReadModel,
   ctx: DecideContext,
 ): Decision {
-  if (!(ADDABLE_KINDS as readonly string[]).includes(payload.kind)) {
-    return reject("kind_unknown", "CodeForge cannot add accounts of that kind.");
-  }
+  const binaryPath = payload.binaryPath?.trim() || null;
+  const refused = addable(payload.kind, binaryPath);
+  if (refused) return reject("kind_unknown", refused);
   const homeDir = payload.homeDir?.trim() || null;
   if (homeDir && read.instances().some((i) => i.kind === payload.kind && i.homeDir === homeDir)) {
     return reject("validation_failed", "Another account already uses that folder.");
@@ -179,8 +192,10 @@ export function decideInstanceAdd(
               },
               sortOrder: order,
               limits: [],
-              binaryPath: payload.binaryPath?.trim() || null,
+              binaryPath,
               envAllowlist: payload.envAllowlist ?? null,
+              launchArgs:
+                payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               accentColor: payload.accentColor ?? null,
             },
           },
@@ -201,6 +216,13 @@ export function decideInstanceUpdate(
   if (instance.kind === "replay" && payload.homeDir !== undefined) {
     return reject("validation_failed", "The replay provider has no home folder.");
   }
+  if (
+    acpAgentId(instance.kind) === ACP_CUSTOM &&
+    payload.binaryPath !== undefined &&
+    !payload.binaryPath.trim()
+  ) {
+    return reject("validation_failed", "A custom agent needs its command.");
+  }
   return accept([
     {
       event: {
@@ -220,6 +242,12 @@ export function decideInstanceUpdate(
                   payload.envAllowlist && payload.envAllowlist.length > 0
                     ? payload.envAllowlist
                     : null,
+              }),
+          ...(payload.launchArgs === undefined
+            ? {}
+            : {
+                launchArgs:
+                  payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               }),
           ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
         },

@@ -135,6 +135,7 @@ const toInstance = (r: Row): InstanceView => ({
   limits: r.limits ? json(r.limits) : [],
   binaryPath: (r.binary_path ?? null) as string | null,
   envAllowlist: r.env_allowlist ? json(r.env_allowlist) : null,
+  launchArgs: r.launch_args ? json(r.launch_args) : null,
   accentColor: (r.accent_color ?? null) as string | null,
 });
 
@@ -312,6 +313,7 @@ const instanceColumns: ColumnMap = {
   limits: ["limits", asJson],
   binaryPath: ["binary_path", plain],
   envAllowlist: ["env_allowlist", asJson],
+  launchArgs: ["launch_args", asJson],
   accentColor: ["accent_color", plain],
 };
 const checkpointColumns: ColumnMap = {
