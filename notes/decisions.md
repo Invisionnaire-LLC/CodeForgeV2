@@ -580,3 +580,22 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
 123. **Security checklist:** `docs/security-checklist.md`; open items are update signature
      verification and code signing (no update feed or certificates yet), and the dependency audit
      has only CI evidence.
+
+## macOS and Linux packaging (2026-12-05)
+
+124. **Both packaging jobs run.** On an arm64 Mac: `pnpm verify` passes, `dist:mac` builds an
+     unsigned arm64 dmg (104.5 MB) and the packaged app passes `--smoke` both unpacked and from
+     the mounted dmg, leaving no process. Linux ran the CI job's steps in an x64 `node:24-bookworm`
+     container (`dist:linux`, then `--smoke` under xvfb): AppImage 95.3 MB, smoke OK. The CI
+     macOS job now runs the smoke test too. Sizes and ceilings are in `notes/budgets.md`.
+125. **Payload budget followed symbolic links.** On macOS it counted Electron's framework three
+     times (`Versions/Current` and the top-level links point into `Versions/A`) and reported
+     739 MB unpacked for a 253 MB app. `budget.ts` now uses `lstat`: links count as entries and
+     are not followed. The macOS and Linux ceilings are the measured builds plus about 20%.
+126. **Test fix, macOS only:** `workspace.test.ts` compared a worktree path from git, which is
+     resolved, with a temp folder behind `/var -> /private/var`. The test resolves its temp folder
+     first; the product code was right.
+127. **Still open for packaging:** code signing and notarization (Gatekeeper will refuse the
+     unsigned dmg until it is opened from Finder's context menu), auto-update, app icons (the
+     default Electron icon ships), and `desktopName` on Linux so desktops link the window to its
+     `.desktop` entry.

@@ -13,8 +13,15 @@ above the ceilings. Measured on Windows 11 x64, Node 26.14, in-memory SQLite, 20
 
 Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 225.4 KB (ceiling 280 KB),
 all scripts 308.1 KB (400 KB), all CSS 6.5 KB (12 KB). Desktop payloads per platform are in
-`packages/desktop/scripts/budget.ts`; the macOS and Linux ceilings are estimates until CI measures
-them.
+`packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
+
+| Platform             | Installer | Unpacked | Files | Ceilings (installer / unpacked / files) |
+| -------------------- | --------- | -------- | ----- | --------------------------------------- |
+| macOS arm64 (dmg)    | 104.5 MB  | 252.9 MB | 71    | 125 MB / 300 MB / 90                    |
+| Linux x64 (AppImage) | 95.3 MB   | 269.8 MB | 33    | 120 MB / 320 MB / 45                    |
+
+The Linux tar.gz is 113.5 MB; the budget checks the AppImage. macOS counts the framework's
+symbolic links as files but does not follow them.
 
 Not measured yet: time to first paint for a long thread, re-render counts per delta, server memory
 after an hour, cold start, installer size in CI (M6).

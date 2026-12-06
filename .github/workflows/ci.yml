@@ -66,8 +66,8 @@ jobs:
           name: codeforge-windows-installer
           path: packages/desktop/dist/*.exe
 
-  # macOS and Linux (M7): packaged unsigned with the payload budget enforced. Linux also runs the
-  # packaged app's smoke test under a virtual display.
+  # macOS and Linux (M7): packaged unsigned with the payload budget enforced, then the packaged
+  # app's smoke test (Linux under a virtual display).
   package-macos:
     name: package (macos)
     runs-on: macos-latest
@@ -81,6 +81,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @codeforge/desktop dist:mac
+      - run: packages/desktop/dist/mac-arm64/CodeForge.app/Contents/MacOS/CodeForge --smoke
       - uses: actions/upload-artifact@v4
         with:
           name: codeforge-macos

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RunId, ThreadId } from "@codeforge/contracts";
@@ -18,9 +18,11 @@ const sh = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
 
 beforeEach(async () => {
-  base = await mkdtemp(path.join(tmpdir(), "cf-ws-"));
+  // Real path: on macOS the temp folder is behind a symlink (/var -> /private/var), and git
+  // reports worktree paths resolved.
+  base = await realpath(await mkdtemp(path.join(tmpdir(), "cf-ws-")));
   root = path.join(base, "app");
-  await import("node:fs/promises").then((fs) => fs.mkdir(root));
+  await mkdir(root);
   sh(root, "init", "-q", "-b", "main");
   sh(root, "config", "user.email", "test@example.invalid");
   sh(root, "config", "user.name", "Test");

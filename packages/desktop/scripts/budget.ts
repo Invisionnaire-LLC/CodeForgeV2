@@ -1,11 +1,12 @@
 /**
  * Payload budget (11, notes/spikes/installer-size.md): fails the build when the installer, the
  * unpacked app or its file count grows past the budget for the platform being packaged. Nothing
- * is excluded: the unpacked folder is exactly what the installer lays down. The macOS and Linux
- * ceilings are first estimates (Electron's framework is many files on macOS); tighten them once
- * CI has measured real builds.
+ * is excluded: the unpacked folder is exactly what the installer lays down. Symbolic links count
+ * as entries but are not followed: macOS frameworks link `Versions/Current` to `Versions/A`, and
+ * following them counted Electron's framework three times. The macOS and Linux ceilings are the
+ * measured builds plus about 20% headroom (notes/budgets.md).
  */
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const MB = 1024 * 1024;
@@ -20,16 +21,16 @@ const TARGETS = {
   darwin: {
     installer: ".dmg",
     unpacked: "mac-arm64",
-    installerBytes: 160 * MB,
-    unpackedBytes: 420 * MB,
-    files: 1500,
+    installerBytes: 125 * MB,
+    unpackedBytes: 300 * MB,
+    files: 90,
   },
   linux: {
     installer: ".AppImage",
     unpacked: "linux-unpacked",
-    installerBytes: 170 * MB,
-    unpackedBytes: 420 * MB,
-    files: 120,
+    installerBytes: 120 * MB,
+    unpackedBytes: 320 * MB,
+    files: 45,
   },
 } as const;
 const target = TARGETS[process.platform as keyof typeof TARGETS];
@@ -45,7 +46,7 @@ function walk(dir: string): { files: number; bytes: number } {
   let bytes = 0;
   for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
-    const info = statSync(full);
+    const info = lstatSync(full);
     if (info.isDirectory()) {
       const inner = walk(full);
       files += inner.files;

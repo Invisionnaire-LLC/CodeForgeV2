@@ -51,5 +51,5 @@ These leave room for the web bundle, fonts and icons, not for another runtime.
 - **No separate Node runtime.** The server runs on Electron's Node, which also has `node:sqlite`
   (see [sqlite.md](sqlite.md)). So the server's minimum Node in production is Electron's (24.23
   today).
-- Not measured yet: a signed build, arm64, the auto-update blockmap overhead, and macOS and Linux
-  (M7).
+- Not measured yet: a signed build and the auto-update blockmap overhead. macOS arm64 and Linux
+  x64 were measured on 2026-12-05 (notes/budgets.md).

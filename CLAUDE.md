@@ -37,6 +37,8 @@ The package layout and commands are in `README.md`.
 ## Where things stand
 
 - Milestones M0–M7 are done (see `notes/decisions.md`). M8 (extensions) is next.
-- Open: code signing and auto-update; the macOS and Linux packaging jobs have not run yet
-  (`pnpm --filter @codeforge/desktop dist:mac` on a Mac); theme install from GitHub (needs a sandboxed
-  JS engine); `pendingBackgroundWork` and wake runs; hand walks of S31, S35, S40 and S50.
+- Windows, macOS (arm64) and Linux (x64) packages build, pass their budgets and the `--smoke` test
+  (decisions 124–127). On a fresh Mac, Electron's binary may not download during `pnpm install`:
+  run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron`.
+- Open: code signing, notarization and auto-update; app icons; theme install from GitHub (needs a
+  sandboxed JS engine); `pendingBackgroundWork` and wake runs; hand walks of S31, S35, S40 and S50.
