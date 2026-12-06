@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { en } from "../packages/web/src/i18n/en.ts";
 import { checkCatalog, checkTranslation } from "./i18n.ts";
 
@@ -40,7 +40,9 @@ const languages: string[] = [];
 for (const name of await readdir(i18nDir)) {
   if (!CATALOG.test(name) || name === "en.ts") continue;
   const language = name.replace(/\.ts$/, "");
-  const module = (await import(path.join(i18nDir, name))) as Record<string, unknown>;
+  // An import takes a URL: a Windows path ("D:\…") would read as a URL scheme.
+  const url = pathToFileURL(path.join(i18nDir, name)).href;
+  const module = (await import(url)) as Record<string, unknown>;
   const translation = module[language.replace("-", "")] as Record<string, string> | undefined;
   if (!translation) {
     console.error(`${name}: exports no catalog named ${language}`);

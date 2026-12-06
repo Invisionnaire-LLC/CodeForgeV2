@@ -699,9 +699,9 @@ export const es: Record<MessageKey, string> = {
     "El acceso por la red está desactivado: otros dispositivos solo llegan a este servidor por un túnel, abajo.",
   "remote.title": "Acceder a CodeForge desde otros dispositivos",
   "remote.introLoopback":
-    "CodeForge solo escucha en este equipo. Un túnel lo lleva a tus otros dispositivos sin abrirlo a tu red.",
+    "CodeForge solo escucha en este equipo. Accede a él desde tus otros dispositivos con la opción de estas que ya uses.",
   "remote.introNetwork":
-    "CodeForge también escucha en tu red. Un túnel añade una entrada privada y cifrada desde cualquier lugar.",
+    "CodeForge también escucha en tu red. Para una entrada privada y cifrada desde cualquier lugar, usa la opción de estas que ya tengas.",
   "remote.check": "Volver a comprobar",
   "remote.checking": "Comprobando…",
   "remote.copy": "Copiar",
@@ -719,6 +719,22 @@ export const es: Record<MessageKey, string> = {
   "remote.tailscaleServing":
     "CodeForge está en tu tailnet en {url}. Vincula un dispositivo y su enlace usará esta dirección.",
   "remote.tailscaleStop": "Para dejar de servirlo:",
+  "remote.twingate": "Twingate",
+  "remote.twingateAbout":
+    "Twingate llega a este equipo a través de un Connector que ejecutas en tu red, así que CodeForge también tiene que escuchar en tu red.",
+  "remote.twingateLoopback":
+    "CodeForge solo escucha en este equipo, así que un Connector no puede llegar a él. Activa el acceso remoto en la app de escritorio, o inicia el servidor con --host 0.0.0.0 --allow-lan, y vuelve a comprobar.",
+  "remote.twingateResource":
+    "En la consola de administración de Twingate, añade un Resource para este equipo con el puerto {port}, usando una de estas direcciones:",
+  "remote.twingateNoAddress":
+    "Este equipo no tiene ahora ninguna dirección de red. Conéctalo a una red y vuelve a comprobar.",
+  "remote.twingateLoopbackName":
+    "No uses 127.0.0.1 ni localhost: los clientes de Twingate los entienden como su propio dispositivo.",
+  "remote.twingateThen":
+    "Luego abre {url} en un dispositivo con sesión iniciada en Twingate y vincúlalo con un código de Vincular un dispositivo.",
+  "remote.twingatePlain":
+    "Twingate cifra el trayecto entre tus dispositivos y el Connector; entre el Connector y este equipo, CodeForge usa HTTP sin cifrar.",
+  "remote.twingateDocs": "Guía de Twingate sobre Resources",
   "remote.ssh": "Túnel SSH",
   "remote.sshOff":
     "Este equipo no acepta conexiones SSH. Activa primero su servidor SSH (en un Mac: Sesión remota, en General → Compartir).",

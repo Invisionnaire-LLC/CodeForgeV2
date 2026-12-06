@@ -679,9 +679,9 @@ export const en = {
     "Network access is off: other devices reach this server only through a tunnel, below.",
   "remote.title": "Reach CodeForge from other devices",
   "remote.introLoopback":
-    "CodeForge listens only on this computer. A tunnel brings it to your other devices without opening it to your network.",
+    "CodeForge listens only on this computer. Reach it from your other devices through whichever of these you already use.",
   "remote.introNetwork":
-    "CodeForge also listens on your network. A tunnel adds a private, encrypted way in from anywhere.",
+    "CodeForge also listens on your network. For a private, encrypted way in from anywhere, use whichever of these you already have.",
   "remote.check": "Check again",
   "remote.checking": "Checking…",
   "remote.copy": "Copy",
@@ -699,6 +699,22 @@ export const en = {
   "remote.tailscaleServing":
     "CodeForge is on your tailnet at {url}. Pair a device and its link uses this address.",
   "remote.tailscaleStop": "To stop serving it:",
+  "remote.twingate": "Twingate",
+  "remote.twingateAbout":
+    "Twingate reaches this computer through a Connector you run on your network, so CodeForge has to listen on your network too.",
+  "remote.twingateLoopback":
+    "CodeForge listens only on this computer, so a Connector can't reach it. Turn on remote access in the desktop app, or start the server with --host 0.0.0.0 --allow-lan, then check again.",
+  "remote.twingateResource":
+    "In the Twingate Admin Console, add a Resource for this computer with port {port}, using one of these addresses:",
+  "remote.twingateNoAddress":
+    "This computer has no network address right now. Connect it to a network, then check again.",
+  "remote.twingateLoopbackName":
+    "Not 127.0.0.1 or localhost: Twingate clients take those to mean their own device.",
+  "remote.twingateThen":
+    "Then open {url} on a device signed in to Twingate and pair it with a code from Pair a device.",
+  "remote.twingatePlain":
+    "Twingate encrypts the trip between your devices and the Connector; between the Connector and this computer, CodeForge speaks plain HTTP.",
+  "remote.twingateDocs": "Twingate's guide to Resources",
   "remote.ssh": "SSH tunnel",
   "remote.sshOff":
     "This computer is not accepting SSH connections. Turn on its SSH server first (on a Mac: Remote Login, in General → Sharing).",

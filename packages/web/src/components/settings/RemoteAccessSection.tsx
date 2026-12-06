@@ -78,6 +78,46 @@ function Tailscale(props: { access: RemoteAccess }) {
   );
 }
 
+/**
+ * Twingate (no detection): its Connector reaches this computer over the network, so the card says
+ * which addresses to give the Resource. Loopback names would point at each client's own device.
+ */
+function Twingate(props: { access: RemoteAccess }) {
+  const { access } = props;
+  const scheme = access.tls ? "https" : "http";
+  const addresses = [...access.lanAddresses, access.ssh.host];
+  return (
+    <section className="card-section">
+      <h3 className="section-title">{t("remote.twingate")}</h3>
+      <p className="small">{t("remote.twingateAbout")}</p>
+      {access.loopback ? (
+        <p className="notice notice-warning">{t("remote.twingateLoopback")}</p>
+      ) : access.lanAddresses.length === 0 ? (
+        <p className="notice notice-warning">{t("remote.twingateNoAddress")}</p>
+      ) : (
+        <>
+          <p className="small">{t("remote.twingateResource", { port: access.port })}</p>
+          {addresses.map((address) => (
+            <CommandLine key={address} command={address} />
+          ))}
+          <p className="small muted">{t("remote.twingateLoopbackName")}</p>
+          <p className="small">
+            {t("remote.twingateThen", {
+              url: `${scheme}://${access.lanAddresses[0]}:${access.port}`,
+            })}
+          </p>
+          {!access.tls && <p className="small muted">{t("remote.twingatePlain")}</p>}
+        </>
+      )}
+      <p className="small">
+        <a href="https://www.twingate.com/docs/resources" target="_blank" rel="noreferrer">
+          {t("remote.twingateDocs")}
+        </a>
+      </p>
+    </section>
+  );
+}
+
 function Ssh(props: { access: RemoteAccess }) {
   const { access } = props;
   const port = access.port;
@@ -97,7 +137,7 @@ function Ssh(props: { access: RemoteAccess }) {
 }
 
 /**
- * Tunnels to this server (M8): Tailscale Serve and an SSH tunnel. CodeForge reads their state and
+ * Tunnels to this server (M8): Tailscale Serve, Twingate and an SSH tunnel. CodeForge reads their state and
  * shows the commands; the user runs them, so it never changes their network on its own.
  */
 export function RemoteAccessSection() {
@@ -128,6 +168,7 @@ export function RemoteAccessSection() {
         {access.loopback ? t("remote.introLoopback") : t("remote.introNetwork")}
       </p>
       <Tailscale access={access} />
+      <Twingate access={access} />
       <Ssh access={access} />
     </div>
   );

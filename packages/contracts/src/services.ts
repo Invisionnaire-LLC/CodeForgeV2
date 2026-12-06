@@ -344,6 +344,8 @@ export const RemoteAccess = z.object({
   }),
   /** For an SSH tunnel from another computer: who and where to connect to. */
   ssh: z.object({ user: z.string(), host: z.string(), listening: z.boolean() }),
+  /** This computer's IPv4 addresses on its networks, for tunnels such as Twingate. */
+  lanAddresses: z.array(z.string()),
 });
 export type RemoteAccess = z.infer<typeof RemoteAccess>;
 

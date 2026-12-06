@@ -120,6 +120,12 @@ describe("Tailscale and SSH helpers (M8)", () => {
       ssh: { listening: true },
     });
     expect(access.ssh.user).not.toBe("");
+    // Addresses for a Twingate Resource: this computer's own, never loopback.
+    expect(Array.isArray(access.lanAddresses)).toBe(true);
+    for (const address of access.lanAddresses) {
+      expect(address).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+      expect(address.startsWith("127.")).toBe(false);
+    }
 
     const offer = (await client.call("device.createPairing", {})) as PairingOffer;
     expect(offer.urls[0]).toMatch(/^https:\/\/box\.tail1234\.ts\.net\/pair#code=/);

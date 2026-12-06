@@ -1,5 +1,5 @@
 import { connect } from "node:net";
-import { homedir, hostname, userInfo } from "node:os";
+import { homedir, hostname, networkInterfaces, userInfo } from "node:os";
 import type { RemoteAccess } from "@codeforge/contracts";
 import { runCli } from "./services/cli.ts";
 
@@ -83,6 +83,14 @@ function listening(host: string, port: number): Promise<boolean> {
   });
 }
 
+/** This computer's IPv4 addresses on its networks (not loopback). */
+function lanAddresses(): string[] {
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((a) => a !== undefined && a.family === "IPv4" && !a.internal)
+    .map((a) => (a as { address: string }).address);
+}
+
 /**
  * Helpers for reaching CodeForge from other devices (M8): Tailscale Serve, which puts the
  * loopback server on the user's tailnet with HTTPS, and an SSH tunnel. CodeForge only reads
@@ -141,6 +149,7 @@ export function createRemoteAccess(deps: RemoteAccessDeps): RemoteAccessHelpers 
         tls: deps.tls,
         tailscale: tailscaleState,
         ssh: { user: userInfo().username, host: hostname(), listening: sshOpen },
+        lanAddresses: lanAddresses(),
       };
     },
     async serveUrl() {

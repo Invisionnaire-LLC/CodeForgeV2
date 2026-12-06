@@ -893,3 +893,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        thread page, panels and a server notice. Going back to "Match this browser" returned it
        to English.
      - Unit tests cover language resolution, Spanish plurals and the catalog comparison.
+170. **Twingate next to Tailscale and SSH.**
+     - The Devices page offers Tailscale, Twingate and an SSH tunnel side by side, and the intro
+       says to use whichever the user already has.
+     - Twingate gets guidance only, no detection: its client and Connector have no local CLI that
+       says whether this computer is a Resource.
+     - Twingate's Connector reaches this computer over the network, so the card asks for network
+       listening first (remote access in the desktop app, or `--host 0.0.0.0 --allow-lan`). With
+       it on, the card lists this computer's IPv4 addresses (new `lanAddresses` in
+       `server.remoteAccess`) and host name for the Resource, and warns off 127.0.0.1 and
+       localhost, which Twingate clients take to mean their own device.
+     - No change to the origin check: a page is accepted when its origin matches the address it
+       was reached on, which holds through Twingate.
+171. **`pnpm i18n` on Windows.**
+     - The catalog check imported catalogs by file path; Node's ESM loader on Windows reads
+       `D:\…` as a URL scheme and refused it, failing CI's Windows job. It now imports by
+       `file://` URL.
+172. **Checked.**
+     - In the browser, the Devices page showed the Twingate card in both states: the network-off
+       warning on a loopback server, and the addresses, pairing link and plain-HTTP note with
+       `--host 0.0.0.0 --allow-lan`. The pairing page loaded on the LAN address.
+     - `e2e/src/remote.test.ts` checks that `lanAddresses` holds only non-loopback IPv4 addresses.
