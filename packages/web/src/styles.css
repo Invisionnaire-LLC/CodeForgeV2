@@ -2245,6 +2245,15 @@ h2 {
   z-index: 1;
   background: color-mix(in srgb, var(--card) 35%, transparent);
 }
+.board-add-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 200px;
+  margin: 0;
+}
+.board-add-menu-title {
+  padding: 4px 8px 6px;
+}
 /* The board holds the pointer while dragging, so its cursor is the one shown. */
 .board-dragging {
   cursor: grabbing;

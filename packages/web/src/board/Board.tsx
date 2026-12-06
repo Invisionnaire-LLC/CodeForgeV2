@@ -1,5 +1,5 @@
 import type { Board as BoardData, BoardTile } from "@codeforge/contracts";
-import { BOARD_COLUMNS, BOARD_ROWS } from "@codeforge/contracts";
+import { BOARD_COLUMNS, BOARD_ROWS, type ModuleKind } from "@codeforge/contracts";
 import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
@@ -10,10 +10,13 @@ import {
   useState,
 } from "react";
 import { t } from "../i18n/t.ts";
+import { AddMenu } from "./AddMenu.tsx";
 import {
+  addModuleAt,
   combine,
   fits,
   moveTile,
+  newId,
   readingOrder,
   removeModule,
   resizeTile,
@@ -99,6 +102,8 @@ export function Board(props: {
   /** A tile to highlight briefly, after something brought it forward. */
   flash: string | null;
   arranging: boolean;
+  /** This device may change the board: a double-click on empty space adds a module there. */
+  editable: boolean;
   onNarrow(narrow: boolean): void;
 }) {
   const { board, change } = props;
@@ -107,6 +112,25 @@ export function Board(props: {
   const arranging = props.arranging && !narrow;
   const [drag, setDrag] = useState<DragState | null>(null);
   const [said, setSaid] = useState("");
+  // A double-click on the board itself, not on a tile, is on empty space (decision 189). The
+  // palette's "Add a module" covers keyboard use.
+  const canAdd = props.editable && !narrow;
+  useEffect(() => {
+    const board = element.current;
+    if (!board || !canAdd) return;
+    const onDoubleClick = (e: MouseEvent) => {
+      if (e.target !== board) return;
+      const cell = cellAt({ x: e.clientX, y: e.clientY }, board.getBoundingClientRect());
+      setAdding({ cell, at: { x: e.clientX, y: e.clientY }, problem: null });
+    };
+    board.addEventListener("dblclick", onDoubleClick);
+    return () => board.removeEventListener("dblclick", onDoubleClick);
+  }, [canAdd]);
+  const [adding, setAdding] = useState<{
+    cell: { x: number; y: number };
+    at: { x: number; y: number };
+    problem: string | null;
+  } | null>(null);
   const tiles = narrow ? readingOrder(board) : board.tiles;
 
   /** Applies an edit, or says there is no room when the rules refuse it. */
@@ -231,6 +255,17 @@ export function Board(props: {
     ghostOk = drag.into !== null || drag.swap !== null || fits(board, ghost, drag.drag.tileId);
   }
   const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
+  const addHere = (kind: ModuleKind) => {
+    if (!adding) return;
+    const tile = newId("t");
+    const next = addModuleAt(board, kind, adding.cell, { tile, module: newId("m") });
+    if (!next) {
+      setAdding({ ...adding, problem: t("board.noRoom") });
+      return;
+    }
+    setAdding(null);
+    apply(next, (b) => placed(b, tile));
+  };
   return (
     <div
       ref={element}
@@ -269,6 +304,15 @@ export function Board(props: {
             gridRow: `${ghost.y + 1} / span ${ghost.h}`,
           }}
           aria-hidden="true"
+        />
+      )}
+      {adding && (
+        <AddMenu
+          board={board}
+          at={adding.at}
+          problem={adding.problem}
+          onPick={addHere}
+          onClose={() => setAdding(null)}
         />
       )}
       <div className="visually-hidden" aria-live="polite">

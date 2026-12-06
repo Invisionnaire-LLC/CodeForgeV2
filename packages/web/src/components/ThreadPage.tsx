@@ -661,7 +661,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const [flash, setFlash] = useState<string | null>(null);
   const [arranging, setArranging] = useState(false);
   const [narrow, setNarrow] = useState(false);
-  const canArrange = useCan("run") && !narrow;
+  const canRun = useCan("run");
+  const canArrange = canRun && !narrow;
   const stopArranging = useCallback(() => setArranging(false), []);
   const reveal = useCallback(
     (kind: RevealKind) => {
@@ -886,6 +887,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               ctx={moduleContext}
               flash={flash}
               arranging={arranging && canArrange}
+              editable={canRun}
               onNarrow={setNarrow}
             />
             {drawer && (

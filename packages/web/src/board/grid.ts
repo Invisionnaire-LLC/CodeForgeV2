@@ -114,6 +114,40 @@ export function addModule(
   return grown ? checked(replaceTile(board, host.id, grown)) : null;
 }
 
+/**
+ * A new tile covering `cell`, for a module added where the user pointed (decision 189): its
+ * default size if that fits there, else the largest size down to its minimum, preferring the tile
+ * that starts at the cell. Null when the module is already on the board or nothing fits.
+ */
+export function addModuleAt(
+  board: Board,
+  kind: ModuleKind,
+  cell: Cell,
+  ids: { tile: string; module: string },
+): Board | null {
+  const spec = MODULE_SPECS[kind];
+  const present = board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind));
+  if (present && !spec.repeatable) return null;
+  let best: Rect | null = null;
+  for (let w = spec.size.w; w >= spec.min.w; w--) {
+    for (let h = spec.size.h; h >= spec.min.h; h--) {
+      if (best && w * h <= best.w * best.h) continue;
+      // Start at the cell, then slide left and up so the tile still covers it.
+      search: for (let y = cell.y; y > cell.y - h; y--) {
+        for (let x = cell.x; x > cell.x - w; x--) {
+          if (fits(board, { x, y, w, h })) {
+            best = { x, y, w, h };
+            break search;
+          }
+        }
+      }
+    }
+  }
+  if (!best) return null;
+  const tile: BoardTile = { id: ids.tile, ...best, modules: [{ id: ids.module, kind }], active: 0 };
+  return checked({ ...board, tiles: [...board.tiles, tile] });
+}
+
 /** A tile grown in place to fit its modules' minimum, or null when there is no room. */
 function growToMinimum(board: Board, tile: BoardTile): BoardTile | null {
   const min = tileMinimum(tile);

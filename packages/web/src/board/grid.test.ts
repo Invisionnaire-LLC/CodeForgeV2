@@ -2,6 +2,7 @@ import { type Board, boardProblem } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import {
   addModule,
+  addModuleAt,
   boardOf,
   combine,
   firstFree,
@@ -73,6 +74,18 @@ describe("board grid", () => {
     const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "usage"));
     const added = addModule(tiles ?? PRESETS.tiles, "usage", ids);
     expect(tileOf(added, "usage")?.modules).toHaveLength(1);
+  });
+
+  it("adds a module where the user pointed, as large as fits there", () => {
+    const freed = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
+    if (!freed) throw new Error("expected a board");
+    // The bottom four rows are empty: usage starts at the pointed cell at its default size.
+    const usage = tileOf(addModuleAt(freed, "usage", { x: 2, y: 9 }, ids), "usage");
+    expect(usage).toMatchObject({ x: 2, y: 9 });
+    // Pointing at the last column slides the tile left so it still covers that cell.
+    const edge = tileOf(addModuleAt(freed, "terminal", { x: 11, y: 11 }, ids), "terminal");
+    expect(edge && edge.x <= 11 && edge.x + edge.w === 12 && edge.y + edge.h === 12).toBe(true);
+    expect(addModuleAt(DEFAULT_BOARD, "usage", { x: 0, y: 0 }, ids)).toBeNull();
   });
 
   it("refuses a second copy of a module", () => {

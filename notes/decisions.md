@@ -1074,3 +1074,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      their modules' minimum sizes (`swapTiles`, `swapTarget` in `web/src/board/grid.ts`). The
      ghost shows the spot it will take. Dropping on a tile's header still joins the two as tabs,
      and a drop on empty cells still moves the tile there.
+
+189. **Double-click empty board space to add a module there.** A double-click on the board's
+     empty cells, in or out of arrange mode, opens a menu at the pointer listing the modules this
+     device may still add (the same list as the arrange bar's Add buttons). The pick lands where
+     the user pointed: at its default size starting at that cell if it fits, otherwise the largest
+     size down to its minimum that still covers the cell (`addModuleAt` in
+     `web/src/board/grid.ts`). With no room there the menu says so and stays open. It needs the
+     `run` scope, like arranging; keyboard users have the palette's "Add a module to the board".

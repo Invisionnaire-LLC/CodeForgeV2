@@ -19,8 +19,21 @@ export function applyLayout(layout: Layout, change: (next: Board) => void) {
  * The bar under the thread header while arranging (decision 182): add a module, start from a
  * layout, finish. Escape finishes too.
  */
-export function ArrangeBar(props: { board: Board; change(next: Board): void; onDone(): void }) {
+/** The modules this device may still add to the board: each once, unless it repeats. */
+export function useAddable(board: Board): ModuleKind[] {
   const me = useWhoAmI();
+  const present = new Set(board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
+  const allowed = (kind: ModuleKind) => {
+    const scope = MODULES[kind].scope;
+    return !scope || me === null || me.scopes.includes(scope);
+  };
+  return MODULE_KINDS.filter(
+    (kind) =>
+      kind !== "chat" && allowed(kind) && (MODULE_SPECS[kind].repeatable || !present.has(kind)),
+  );
+}
+
+export function ArrangeBar(props: { board: Board; change(next: Board): void; onDone(): void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const { onDone } = props;
   useEffect(() => {
@@ -31,15 +44,7 @@ export function ArrangeBar(props: { board: Board; change(next: Board): void; onD
     return () => window.removeEventListener("keydown", onKey);
   }, [onDone]);
 
-  const present = new Set(props.board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
-  const allowed = (kind: ModuleKind) => {
-    const scope = MODULES[kind].scope;
-    return !scope || me === null || me.scopes.includes(scope);
-  };
-  const addable = MODULE_KINDS.filter(
-    (kind) =>
-      kind !== "chat" && allowed(kind) && (MODULE_SPECS[kind].repeatable || !present.has(kind)),
-  );
+  const addable = useAddable(props.board);
   const add = (kind: ModuleKind) => {
     const next = addModule(props.board, kind, { tile: newId("t"), module: newId("m") });
     setProblem(next ? null : t("board.noRoom"));
