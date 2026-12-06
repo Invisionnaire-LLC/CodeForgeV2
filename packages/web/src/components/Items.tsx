@@ -7,6 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
+import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { Markdown } from "./Markdown.tsx";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
@@ -257,7 +258,10 @@ function Notice(props: { item: ItemView }) {
     string | number
   >;
   const key = str(p.textKey);
-  const text = key in en ? t(key as MessageKey, params) : str(p.code);
+  // Built-in themes are named in the reader's language.
+  const builtin = BUILTIN_THEMES.find((id) => id === params.themeId);
+  const shown = builtin ? { ...params, theme: t(`theme.${builtin}`) } : params;
+  const text = key in en ? t(key as MessageKey, shown) : str(p.code);
   const level = str(p.level) || "info";
   return (
     <div className={`notice notice-${level}`} role={level === "error" ? "alert" : "status"}>
@@ -282,7 +286,25 @@ function Notice(props: { item: ItemView }) {
           {t("notice.reviewHooks")}
         </button>
       )}
+      {p.action === "apply-theme" && <ApplyTheme themeId={str(params.themeId)} />}
     </div>
+  );
+}
+
+/** An agent's theme suggestion (M8): this client's theme changes only when the user says so. */
+function ApplyTheme(props: { themeId: string }) {
+  const { selected, select } = useThemeState();
+  if (!props.themeId) return null;
+  const applied = selected === props.themeId;
+  return (
+    <button
+      type="button"
+      className="button button-small"
+      disabled={applied}
+      onClick={() => select(props.themeId)}
+    >
+      {applied ? t("notice.themeApplied") : t("notice.applyTheme")}
+    </button>
   );
 }
 

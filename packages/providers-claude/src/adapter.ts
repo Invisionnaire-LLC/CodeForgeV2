@@ -196,6 +196,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       runtimeMode,
       resumeRef,
       modelSelection,
+      toolServer,
     }): Promise<ProviderSession> {
       // A conversation the account no longer has starts fresh; the core sends a summary (05 rule 15).
       const resumeLost =
@@ -248,6 +249,19 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           includePartialMessages: true,
           // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
           settingSources: [],
+          // CodeForge's own tools act on this thread only, so they run without asking (M8).
+          ...(toolServer
+            ? {
+                mcpServers: {
+                  [toolServer.name]: {
+                    type: "http" as const,
+                    url: toolServer.url,
+                    headers: toolServer.headers,
+                  },
+                },
+                allowedTools: toolServer.tools.map((t) => `mcp__${toolServer.name}__${t}`),
+              }
+            : {}),
           permissionMode: permissionModes[runtimeMode],
           allowDangerouslySkipPermissions: runtimeMode === "full-access",
           stderr: (line) => {

@@ -234,7 +234,7 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         await stop(host, rpc, child);
       }
     },
-    async openSession({ sessionId, cwd, runtimeMode, resumeRef, modelSelection }) {
+    async openSession({ sessionId, cwd, runtimeMode, resumeRef, modelSelection, toolServer }) {
       const { rpc, child } = await start(host, cwd);
       const translator = createCodexTranslator();
       const listeners = new Set<(event: AdapterEvent) => void>();
@@ -267,6 +267,18 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         sandbox: policy.sandbox,
         approvalsReviewer: "user",
         ...(modelSelection?.model ? { model: modelSelection.model } : {}),
+        // CodeForge's own tools for this thread (M8), next to the user's configured servers.
+        ...(toolServer
+          ? {
+              config: {
+                [`mcp_servers.${toolServer.name}`]: {
+                  url: toolServer.url,
+                  http_headers: toolServer.headers,
+                  enabled_tools: [...toolServer.tools],
+                },
+              },
+            }
+          : {}),
       };
       let threadId: string;
       let resumeLost = false;

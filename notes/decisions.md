@@ -797,3 +797,44 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        Proxying dev servers through CodeForge is left for later.
 157. **Checked.** In the browser a local page loaded in the panel, Reload and the address bar
      worked, and CodeForge's own address showed the refusal note instead of a frame.
+158. **CodeForge's tools for agents (M8).**
+     - A small MCP server inside the CodeForge server: streamable HTTP, stateless, JSON responses
+       only (no event stream, no MCP session id). It answers `initialize`, `ping`, `tools/list`
+       and `tools/call`.
+     - It listens on `127.0.0.1` on a port of its own, apart from the app's server. That way it
+       works whether the app is served over TLS or on other addresses, and it is never reachable
+       from the network.
+     - The session manager asks the server for a thread's tool server when it opens a session
+       and passes it to the adapter (`OpenSessionOptions.toolServer`).
+     - Tools: `open_preview` (sets the thread's preview, decision 155), `rename_thread`, and
+       `set_theme`.
+159. **Theme changes from agents are suggestions.** The theme is each browser's own choice
+     (14, client settings). `set_theme` adds a notice to the thread naming the theme, with an
+     Apply theme button. Only built-in themes and installed themes are accepted; an unknown one
+     gets the list back as the tool's error.
+160. **Who can call them.**
+     - Each thread gets a random bearer token, held in memory for the server's life. The token
+       decides which thread a call acts on and grants nothing else.
+     - Requests must come from loopback, with a loopback `Host`, and with no `Origin` header, so
+       a web page cannot reach the server through DNS rebinding.
+     - The tools only change CodeForge's own view of the thread, so agents may call them without
+       asking: Claude gets them in `allowedTools`, and Codex gets them in `enabled_tools`.
+     - The token is in the agent's configuration (Claude passes it on its command line), so
+       another process of the same user can read it. That only lets it rename or preview that
+       thread, which is accepted.
+161. **How each provider gets them.**
+     - Claude: an `http` entry in `mcpServers`.
+     - Codex: a `mcp_servers.codeforge` override in `thread/start` and `thread/resume` `config`,
+       with `http_headers`. The user's own servers stay.
+     - ACP: an `http` entry in `session/new`, `session/resume` and `session/load`, only for
+       agents that advertise `mcpCapabilities.http`. Other agents get none, since CodeForge does
+       not run a stdio bridge.
+     - The replay provider does not use them.
+162. **Budget.** The injected text (instructions plus the tool list) is 817 bytes. A test holds
+     it at 1 KB (12); growing it needs a reviewed bump.
+163. **Checked.**
+     - Real Codex 0.173 (`mcpServerStatus/list`) connected with the bearer header, listed the
+       three tools and called `open_preview`.
+     - Real Claude Code (via the SDK) connected and listed them.
+     - In the app, a Claude Agent (ACP) thread called `open_preview` and the panel opened on the
+       page. It then called `rename_thread` and `set_theme`, and Apply switched the theme.

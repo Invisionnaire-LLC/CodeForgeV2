@@ -4,6 +4,7 @@ export type {
   ConversationRollback,
   ProviderAdapter,
   ProviderSession,
+  ToolServer,
   TurnAttachment,
   TurnFailure,
   TurnRef,

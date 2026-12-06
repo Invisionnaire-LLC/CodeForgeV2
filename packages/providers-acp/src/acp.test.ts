@@ -1,4 +1,4 @@
-import type { AdapterEvent, ProviderSession } from "@codeforge/core";
+import type { AdapterEvent, ProviderSession, ToolServer } from "@codeforge/core";
 import { noopLogger, type RpcChild } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
 import { type AcpHost, acpCapabilities, createAcpAdapter, probeAcp } from "./adapter.ts";
@@ -144,7 +144,7 @@ async function settled(events: AdapterEvent[]) {
 
 async function open(
   t: ReturnType<typeof setup>,
-  options: { resumeRef?: string } = {},
+  options: { resumeRef?: string; toolServer?: ToolServer } = {},
 ): Promise<{ session: ProviderSession; events: AdapterEvent[] }> {
   const probe = await probeAcp(t.host, "/w");
   const adapter = createAcpAdapter(t.host, probe);
@@ -154,6 +154,7 @@ async function open(
     cwd: "/work/app",
     runtimeMode: "supervised",
     resumeRef: options.resumeRef,
+    toolServer: options.toolServer,
   });
   const events: AdapterEvent[] = [];
   session.onEvent((e) => events.push(e));
@@ -762,5 +763,38 @@ describe("ACP sessions: resume and models", () => {
     const { session } = await open(t);
     await session.close();
     expect(t.agent().calls("session/close")).toEqual([{ sessionId: "sess_1" }]);
+  });
+});
+
+describe("CodeForge's tools (M8)", () => {
+  const toolServer: ToolServer = {
+    name: "codeforge",
+    url: "http://127.0.0.1:4555/mcp",
+    headers: { Authorization: "Bearer t0k" },
+    tools: ["open_preview"],
+  };
+
+  it("go to agents that take HTTP tool servers, and only to them", async () => {
+    const plain = setup();
+    await open(plain, { toolServer });
+    expect(plain.agent().calls("session/new")).toEqual([{ cwd: "/work/app", mcpServers: [] }]);
+
+    const http = setup((a) => {
+      a.initialize = { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } } };
+    });
+    await open(http, { toolServer });
+    expect(http.agent().calls("session/new")).toEqual([
+      {
+        cwd: "/work/app",
+        mcpServers: [
+          {
+            type: "http",
+            name: "codeforge",
+            url: "http://127.0.0.1:4555/mcp",
+            headers: [{ name: "Authorization", value: "Bearer t0k" }],
+          },
+        ],
+      },
+    ]);
   });
 });

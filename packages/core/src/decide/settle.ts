@@ -66,7 +66,7 @@ export function noticeEvent(
     code: string;
     textKey: string;
     params?: Record<string, string | number>;
-    action?: "force-stop" | "retry" | "review-hooks" | "sign-in-gh";
+    action?: "force-stop" | "retry" | "review-hooks" | "sign-in-gh" | "apply-theme";
   },
   nativeRef?: string,
 ): NewEvent {

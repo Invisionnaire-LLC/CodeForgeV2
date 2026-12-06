@@ -34,6 +34,7 @@ import {
 import { type Clock, createIdGenerator, type Logger, type Scheduler } from "@codeforge/shared";
 import pkg from "../package.json" with { type: "json" };
 import { createActionRunner } from "./actions.ts";
+import { createAgentTools } from "./agentTools.ts";
 import { createAttachments } from "./attachments.ts";
 import { type Auth, createAuth } from "./auth/auth.ts";
 import type { BuildKind } from "./buildInfo.ts";
@@ -197,8 +198,20 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       logger,
       windowMs: options.batchWindowMs ?? 100,
     });
+    // CodeForge's own tools for agents (M8), on loopback; sessions opened before it listens
+    // (none: jobs start after) or if it cannot listen go without them.
+    const agentTools = createAgentTools({
+      engine,
+      ids,
+      logger: logger.child({ part: "tools" }),
+      themes: () => store.read.themes(),
+    });
+    await agentTools.listen().catch((error) => {
+      logger.warn("agent tools unavailable", { error });
+    });
     const sessions = createSessionManager({
       adapterFor: providers.adapterFor,
+      toolServerFor: (threadId) => agentTools.forThread(threadId),
       committer,
       ids,
       now: () => clock.now(),
@@ -477,6 +490,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         }
         await runner.stop();
         await sessions.closeAll();
+        await agentTools.close();
         await terminals.closeAll();
         committer.flushAll();
         opened.close();

@@ -8,7 +8,7 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import type { IdGenerator, Logger, Scheduler } from "@codeforge/shared";
-import type { ProviderAdapter, ProviderSession } from "./adapter.ts";
+import type { ProviderAdapter, ProviderSession, ToolServer } from "./adapter.ts";
 import type { BatchCommitter } from "./batchCommitter.ts";
 import { threadDirectory } from "./decide/checkpoint.ts";
 import { effectiveMode } from "./decide/instance.ts";
@@ -24,6 +24,8 @@ export interface SessionManagerDeps {
   onSessionExit(threadId: ThreadId, reason: string): void;
   /** For idle tracking; the system clock when absent. */
   now?: () => number;
+  /** CodeForge's tools for a thread's sessions (M8), when the server offers them. */
+  toolServerFor?(threadId: ThreadId): ToolServer | null;
 }
 
 export interface SessionManager {
@@ -81,6 +83,7 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
       if (!adapter) {
         return Promise.reject(new JobError("instance_disabled", "This provider is not available."));
       }
+      const toolServer = deps.toolServerFor?.(threadId) ?? null;
       const entry: Entry = {
         session: adapter
           .openSession({
@@ -90,6 +93,7 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
             runtimeMode,
             ...(adapter.capabilities.resume && resumeRef ? { resumeRef } : {}),
             ...(modelSelection ? { modelSelection } : {}),
+            ...(toolServer ? { toolServer } : {}),
           })
           .then((session) => {
             entry.live = session;

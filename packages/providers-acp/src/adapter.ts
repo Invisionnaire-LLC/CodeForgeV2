@@ -74,6 +74,8 @@ export interface AcpProbe {
   resume: boolean;
   close: boolean;
   images: boolean;
+  /** Takes tool servers over streamable HTTP in `session/new` (CodeForge's own tools, M8). */
+  mcpHttp: boolean;
   /** Sign-in methods the client runs in a terminal: the agent's own command plus these. */
   terminalAuth: { id: string; name: string; args: string[]; env: Record<string, string> }[];
 }
@@ -117,6 +119,7 @@ function readProbe(init: Json): AcpProbe {
   const caps = isObject(init.agentCapabilities) ? init.agentCapabilities : {};
   const session = isObject(caps.sessionCapabilities) ? caps.sessionCapabilities : {};
   const prompt = isObject(caps.promptCapabilities) ? caps.promptCapabilities : {};
+  const mcp = isObject(caps.mcpCapabilities) ? caps.mcpCapabilities : {};
   const info = isObject(init.agentInfo) ? init.agentInfo : {};
   const methods = Array.isArray(init.authMethods) ? init.authMethods.filter(isObject) : [];
   // An omitted or null capability means unsupported (spec, initialization: capabilities).
@@ -127,6 +130,7 @@ function readProbe(init: Json): AcpProbe {
     resume: isObject(session.resume),
     close: isObject(session.close),
     images: prompt.image === true,
+    mcpHttp: mcp.http === true,
     terminalAuth: methods
       .filter((m) => m.type === "terminal")
       .map((m) => ({
@@ -296,7 +300,7 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
   return {
     kind: "acp",
     capabilities,
-    async openSession({ sessionId, cwd, resumeRef, modelSelection }) {
+    async openSession({ sessionId, cwd, resumeRef, modelSelection, toolServer }) {
       const { rpc, child, probe: live } = await start(host, cwd);
       const translator: AcpTranslator = createAcpTranslator();
       const listeners = new Set<(event: AdapterEvent) => void>();
@@ -339,8 +343,25 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
         }
       };
 
-      // Sessions belong to this connection; tool servers are the agent's own (none passed).
-      const setup = { cwd, mcpServers: [] };
+      // Sessions belong to this connection. The agent keeps its own tool servers; CodeForge adds
+      // its tools for the thread when the agent takes HTTP servers (M8).
+      const setup = {
+        cwd,
+        mcpServers:
+          toolServer && live.mcpHttp
+            ? [
+                {
+                  type: "http",
+                  name: toolServer.name,
+                  url: toolServer.url,
+                  headers: Object.entries(toolServer.headers).map(([name, value]) => ({
+                    name,
+                    value,
+                  })),
+                },
+              ]
+            : [],
+      };
       const openNew = async () => {
         const created = await rpc.request<Json>("session/new", setup);
         takeOptions(created.configOptions, created.modes);

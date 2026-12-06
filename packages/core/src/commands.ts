@@ -150,7 +150,7 @@ export type InternalCommand =
         code: string;
         textKey: string;
         params?: Record<string, string | number>;
-        action?: "review-hooks" | "sign-in-gh";
+        action?: "review-hooks" | "sign-in-gh" | "apply-theme";
       };
     };
 

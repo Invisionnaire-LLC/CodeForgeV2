@@ -1,0 +1,296 @@
+import { randomBytes } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  type ThemeView,
+  type ThreadId,
+  ThreadRename,
+  ThreadSetPreview,
+} from "@codeforge/contracts";
+import type { Engine, ToolServer } from "@codeforge/core";
+import type { IdGenerator, Logger } from "@codeforge/shared";
+
+/**
+ * CodeForge's own tools for agents (M8): a small MCP server over streamable HTTP, stateless and
+ * JSON only. It listens on this computer's loopback, apart from the app's own server, so it works
+ * whatever address or TLS the app uses. A bearer token per thread decides which thread a call acts
+ * on; a token grants nothing else.
+ */
+
+const SERVER_NAME = "codeforge";
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const BODY_LIMIT = 64 * 1024;
+const BUILTIN_THEMES = ["system", "light", "dark"];
+
+/** Sent once at `initialize`; kept short because agents pay for it on every turn (12). */
+export const INSTRUCTIONS = "Tools for the CodeForge thread this session works in.";
+
+const object = (properties: Record<string, unknown>, required: string[]) => ({
+  type: "object",
+  properties,
+  required,
+  additionalProperties: false,
+});
+
+/** The tool list agents see. Its size is budgeted (12): growth needs a reviewed bump. */
+export const TOOLS = [
+  {
+    name: "open_preview",
+    description:
+      "Show a web page in this thread's preview panel, such as a dev server you started.",
+    inputSchema: object({ url: { type: "string", description: "http:// or https:// address" } }, [
+      "url",
+    ]),
+  },
+  {
+    name: "rename_thread",
+    description: "Rename this thread.",
+    inputSchema: object({ title: { type: "string" } }, ["title"]),
+  },
+  {
+    name: "set_theme",
+    description:
+      "Suggest an app theme; the user applies it with one click. system, light, dark or an installed theme's id.",
+    inputSchema: object({ theme: { type: "string" } }, ["theme"]),
+  },
+] as const;
+
+type ToolName = (typeof TOOLS)[number]["name"];
+
+export interface AgentToolsDeps {
+  engine: Engine;
+  ids: IdGenerator;
+  logger: Logger;
+  themes(): ThemeView[];
+}
+
+export interface AgentTools {
+  /** Starts listening on loopback; until then (or if that fails) threads get no tools. */
+  listen(): Promise<void>;
+  forThread(threadId: ThreadId): ToolServer | null;
+  close(): Promise<void>;
+}
+
+type JsonRpcId = string | number;
+interface Outcome {
+  text: string;
+  error?: boolean;
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+export function createAgentTools(deps: AgentToolsDeps): AgentTools {
+  const tokens = new Map<string, ThreadId>();
+  const byThread = new Map<ThreadId, string>();
+  let port = 0;
+
+  const submit = (
+    schema: typeof ThreadSetPreview | typeof ThreadRename,
+    command: unknown,
+  ): Outcome | null => {
+    const parsed = schema.safeParse(command);
+    if (!parsed.success) {
+      return { text: parsed.error.issues[0]?.message ?? "That was not valid.", error: true };
+    }
+    const result = deps.engine.submit(deps.ids.next("command"), parsed.data);
+    return result.status === "rejected" ? { text: result.error.message, error: true } : null;
+  };
+
+  const call = (threadId: ThreadId, name: ToolName, args: Record<string, unknown>): Outcome => {
+    const text = (key: string) => (typeof args[key] === "string" ? args[key] : "");
+    switch (name) {
+      case "open_preview":
+        return (
+          submit(ThreadSetPreview, {
+            type: "thread.setPreview",
+            payload: { threadId, url: text("url") },
+          }) ?? {
+            text: "The preview panel shows it now.",
+          }
+        );
+      case "rename_thread":
+        return (
+          submit(ThreadRename, {
+            type: "thread.rename",
+            payload: { threadId, title: text("title") },
+          }) ?? {
+            text: "Renamed.",
+          }
+        );
+      case "set_theme": {
+        const id = text("theme").trim();
+        const installed = deps.themes();
+        const known = BUILTIN_THEMES.includes(id) || installed.some((t) => t.id === id);
+        if (!known) {
+          const all = [...BUILTIN_THEMES, ...installed.map((t) => t.id)].join(", ");
+          return { text: `No theme "${id}". Themes: ${all}.`, error: true };
+        }
+        const name = installed.find((t) => t.id === id)?.name ?? id;
+        const result = deps.engine.submit(deps.ids.next("command"), {
+          type: "thread.notice",
+          payload: {
+            threadId,
+            level: "info",
+            code: "theme_suggested",
+            textKey: "notice.themeSuggested",
+            params: { theme: name, themeId: id },
+            action: "apply-theme",
+          },
+        });
+        if (result.status === "rejected") return { text: result.error.message, error: true };
+        return { text: "Suggested; the user can apply it from the thread." };
+      }
+    }
+  };
+
+  /** One JSON-RPC message in, its response out (null for a notification). */
+  const answer = (threadId: ThreadId, message: Record<string, unknown>): unknown => {
+    const id = message.id as JsonRpcId | undefined;
+    if (id === undefined || id === null) return null;
+    const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
+    const fail = (code: number, text: string) => ({
+      jsonrpc: "2.0",
+      id,
+      error: { code, message: text },
+    });
+    const params = (
+      typeof message.params === "object" && message.params ? message.params : {}
+    ) as Record<string, unknown>;
+    switch (message.method) {
+      case "initialize": {
+        const asked = String(params.protocolVersion ?? "");
+        return reply({
+          protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+          capabilities: { tools: {} },
+          serverInfo: { name: SERVER_NAME, version: "1" },
+          instructions: INSTRUCTIONS,
+        });
+      }
+      case "ping":
+        return reply({});
+      case "tools/list":
+        return reply({ tools: TOOLS });
+      case "tools/call": {
+        const tool = TOOLS.find((t) => t.name === params.name);
+        if (!tool) return fail(-32602, `Unknown tool: ${String(params.name)}`);
+        const args = (
+          typeof params.arguments === "object" && params.arguments ? params.arguments : {}
+        ) as Record<string, unknown>;
+        const outcome = call(threadId, tool.name, args);
+        deps.logger.info("agent tool called", { threadId, tool: tool.name, ok: !outcome.error });
+        return reply({
+          content: [{ type: "text", text: outcome.text }],
+          ...(outcome.error ? { isError: true } : {}),
+        });
+      }
+      default:
+        return fail(-32601, `Method not found: ${String(message.method)}`);
+    }
+  };
+
+  const send = (res: ServerResponse, status: number, body?: unknown) => {
+    res.writeHead(status, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    });
+    res.end(body === undefined ? undefined : JSON.stringify(body));
+  };
+
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    // Loopback callers only, and never a web page: pages send Origin, agents do not (MCP,
+    // security: DNS rebinding).
+    const host = String(req.headers.host ?? "");
+    if (
+      !LOOPBACK.has(req.socket.remoteAddress ?? "") ||
+      req.headers.origin !== undefined ||
+      (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)
+    ) {
+      send(res, 403, { error: "forbidden" });
+      return;
+    }
+    if (new URL(req.url ?? "/", "http://localhost").pathname !== "/mcp") {
+      send(res, 404, { error: "not found" });
+      return;
+    }
+    const auth = String(req.headers.authorization ?? "");
+    const threadId = auth.startsWith("Bearer ") ? tokens.get(auth.slice(7).trim()) : undefined;
+    if (!threadId) {
+      send(res, 401, { error: "unauthorized" });
+      return;
+    }
+    // Stateless: no event stream to open and no session to end.
+    if (req.method !== "POST") {
+      res.writeHead(405, { allow: "POST" }).end();
+      return;
+    }
+    let size = 0;
+    const chunks: Buffer[] = [];
+    for await (const chunk of req as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > BODY_LIMIT) {
+        send(res, 413, { error: "too large" });
+        return;
+      }
+      chunks.push(chunk);
+    }
+    let message: unknown;
+    try {
+      message = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    if (typeof message !== "object" || message === null || Array.isArray(message)) {
+      send(res, 400, {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid request" },
+      });
+      return;
+    }
+    const response = answer(threadId, message as Record<string, unknown>);
+    if (response === null) res.writeHead(202).end();
+    else send(res, 200, response);
+  };
+
+  let server: Server | null = null;
+
+  return {
+    async listen() {
+      const created = createServer((req, res) => {
+        handle(req, res).catch((error) => {
+          deps.logger.error("agent tool request failed", { error });
+          if (!res.headersSent) send(res, 500, { error: "internal" });
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        created.once("error", reject);
+        created.listen(0, "127.0.0.1", () => resolve());
+      });
+      server = created;
+      port = (created.address() as AddressInfo).port;
+    },
+    forThread(threadId) {
+      if (!server) return null;
+      let token = byThread.get(threadId);
+      if (!token) {
+        token = randomBytes(24).toString("base64url");
+        byThread.set(threadId, token);
+        tokens.set(token, threadId);
+      }
+      return {
+        name: SERVER_NAME,
+        url: `http://127.0.0.1:${port}/mcp`,
+        headers: { Authorization: `Bearer ${token}` },
+        tools: TOOLS.map((t) => t.name),
+      };
+    },
+    async close() {
+      const open = server;
+      server = null;
+      if (!open) return;
+      open.closeAllConnections();
+      await new Promise<void>((resolve) => open.close(() => resolve()));
+    },
+  };
+}

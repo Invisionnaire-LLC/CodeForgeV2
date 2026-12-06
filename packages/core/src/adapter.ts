@@ -89,6 +89,19 @@ export interface Capabilities {
   rollbackPastCompaction?: boolean;
 }
 
+/**
+ * CodeForge's own tools for one thread (M8): an MCP server over streamable HTTP on this computer's
+ * loopback. The bearer token in `headers` names the thread, so a tool acts on that thread only.
+ */
+export interface ToolServer {
+  /** The server's name as agents see it (tools become `mcp__<name>__<tool>` in Claude). */
+  name: string;
+  url: string;
+  headers: Record<string, string>;
+  /** Its tool names, for providers that allow tools up front. */
+  tools: readonly string[];
+}
+
 interface OpenSessionOptions {
   sessionId: SessionId;
   threadId: ThreadId;
@@ -98,6 +111,8 @@ interface OpenSessionOptions {
   /** The provider's conversation to resume, when the adapter can resume. */
   resumeRef?: string | undefined;
   modelSelection?: ModelSelection | undefined;
+  /** CodeForge's tools for the thread; the adapter passes them on where the agent takes them. */
+  toolServer?: ToolServer | undefined;
 }
 
 export interface TurnAttachment {

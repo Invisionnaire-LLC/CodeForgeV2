@@ -308,6 +308,9 @@ export const en = {
   "notice.mrCreated": "Opened merge request !{number}: {url}",
   "notice.mrFailed": "The merge request was not created: {error}",
   "notice.reviewHooks": "Review hooks",
+  "notice.themeSuggested": "The agent suggests the {theme} theme.",
+  "notice.applyTheme": "Apply theme",
+  "notice.themeApplied": "Theme applied",
 
   "error.checkpoint_pending": "A checkpoint is still being saved. Try again in a moment.",
   "error.checkpoint_missing": "There is no saved checkpoint for that point.",
