@@ -144,13 +144,17 @@ export function git(args: readonly string[], options: GitCallOptions): Promise<G
 
 /**
  * Why git did not start. A missing working folder fails the spawn with ENOENT, the same code as
- * a missing git, so the folder is checked before git is blamed.
+ * a missing git, so the folder is checked before git is blamed. A file in the folder's place is
+ * ENOENT on Windows and ENOTDIR elsewhere.
  */
 function spawnFailure(error: NodeJS.ErrnoException, cwd: string): GitError {
-  if (error.code !== "ENOENT") return new GitError("git_failed", error.message);
+  if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+    return new GitError("git_failed", error.message);
+  }
   if (!isFolder(cwd)) {
     return new GitError("workspace_missing", `The project folder is missing: ${cwd}`);
   }
+  if (error.code === "ENOTDIR") return new GitError("git_failed", error.message);
   return new GitError("git_unavailable", "Git is not installed or not on the PATH.");
 }
 

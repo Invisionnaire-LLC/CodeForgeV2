@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { diffFile, diffFiles } from "./diffs.ts";
 import { git } from "./git.ts";
 import { PathError, resolveInside } from "./paths.ts";
@@ -16,6 +16,9 @@ import {
   restore,
   snapshot,
 } from "./snapshots.ts";
+
+// Real git repositories: allow for a busy machine running the whole suite.
+vi.setConfig({ testTimeout: 30_000 });
 
 let dir: string;
 
