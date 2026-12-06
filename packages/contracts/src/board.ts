@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * A project's module board: tiles on a fixed snap grid, each showing one module or several as tabs.
- * One board per project; every thread in it shows the same board (decision 182).
+ * The module board: tiles on a fixed snap grid, each showing one module or several as tabs
+ * (decision 182). One board for every thread (decision 190).
  */
 export const BOARD_COLUMNS = 12;
 export const BOARD_ROWS = 12;
@@ -18,6 +18,7 @@ export const MODULE_KINDS = [
   "context",
   "commands",
   "git",
+  "projects",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
 
@@ -39,6 +40,8 @@ export const MODULE_SPECS: Readonly<
   context: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
   commands: { min: { w: 2, h: 2 }, size: { w: 3, h: 4 }, repeatable: false },
   git: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
+  // The project and thread list, once the app's sidebar (decision 191).
+  projects: { min: { w: 2, h: 4 }, size: { w: 3, h: 12 }, repeatable: false },
 };
 
 export function isModuleKind(kind: string): kind is ModuleKind {

@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Bell, CalendarClock, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { boardOf } from "../board/grid.ts";
 import {
   desktop,
   useClient,
@@ -145,6 +146,12 @@ function ShellBody(props: {
   // Settings replace the project sidebar with their own list; Back returns to where you were.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const inSettings = pathname.startsWith("/settings");
+  // On a thread page the board may hold the projects list as a module; then the fixed sidebar
+  // steps aside, and comes back if the module is removed (decision 191).
+  const savedBoard = useShell((s) => s.board);
+  const docked =
+    pathname.startsWith("/thread/") &&
+    boardOf(savedBoard).tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
   const lastPage = useRef("/");
   if (!inSettings) lastPage.current = pathname;
   return (
@@ -166,7 +173,8 @@ function ShellBody(props: {
           </span>
         </header>
         <div className={`workspace${props.sidebarHidden ? " sidebar-hidden" : ""}`}>
-          {inSettings ? <SettingsNav back={lastPage.current} /> : <Sidebar />}
+          {inSettings && <SettingsNav back={lastPage.current} />}
+          {!inSettings && !docked && <Sidebar />}
           <main className="card chat-card">
             <Outlet />
           </main>

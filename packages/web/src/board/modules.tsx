@@ -15,12 +15,14 @@ import {
   Globe,
   type LucideIcon,
   MessageSquare,
+  PanelLeft,
   Play,
   SquareTerminal,
   Zap,
 } from "lucide-react";
 import { lazy, type ReactNode, Suspense } from "react";
 import { useCan } from "../client.tsx";
+import { Sidebar } from "../components/Sidebar.tsx";
 import { ContextMeter } from "../components/ThreadSettings.tsx";
 import { LimitMeters } from "../components/UsageLimits.tsx";
 import type { WorkspaceUi } from "../components/workspace/context.tsx";
@@ -142,6 +144,12 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
         <GitControls ui={ctx.ui} />
       </div>
     ),
+  }, // The app's sidebar as a tile (decision 191); the shell leaves its own out while this is here.
+  projects: {
+    titleKey: "module.projects",
+    icon: PanelLeft,
+    needsWorktree: false,
+    render: () => <Sidebar docked />,
   },
 };
 

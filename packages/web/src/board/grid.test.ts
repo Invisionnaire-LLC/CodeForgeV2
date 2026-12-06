@@ -44,7 +44,8 @@ describe("board grid", () => {
   it("moves a tile only to free cells", () => {
     const terminal = tileOf(DEFAULT_BOARD, "terminal");
     expect(moveTile(DEFAULT_BOARD, terminal?.id ?? "", { x: 0, y: 0 })).toBeNull();
-    const tiles = PRESETS.tiles;
+    const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "context"));
+    if (!tiles) throw new Error("expected a board");
     const usage = tileOf(tiles, "usage");
     const free = firstFree(
       { ...tiles, tiles: tiles.tiles.filter((t) => t !== usage) },
@@ -63,7 +64,7 @@ describe("board grid", () => {
     const small = resizeTile(DEFAULT_BOARD, terminal?.id ?? "", { w: 1, h: 1 });
     expect(tileOf(small, "terminal")).toMatchObject({ w: 3, h: 2 });
     const wide = resizeTile(DEFAULT_BOARD, terminal?.id ?? "", { w: 20, h: 4 });
-    expect(tileOf(wide, "terminal")).toMatchObject({ w: 12, h: 4 });
+    expect(tileOf(wide, "terminal")).toMatchObject({ w: 9, h: 4 });
   });
 
   it("adds a module in free space, or as a tab when the board is full", () => {
@@ -80,8 +81,8 @@ describe("board grid", () => {
     const freed = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
     if (!freed) throw new Error("expected a board");
     // The bottom four rows are empty: usage starts at the pointed cell at its default size.
-    const usage = tileOf(addModuleAt(freed, "usage", { x: 2, y: 9 }, ids), "usage");
-    expect(usage).toMatchObject({ x: 2, y: 9 });
+    const usage = tileOf(addModuleAt(freed, "usage", { x: 4, y: 9 }, ids), "usage");
+    expect(usage).toMatchObject({ x: 4, y: 9 });
     // Pointing at the last column slides the tile left so it still covers that cell.
     const edge = tileOf(addModuleAt(freed, "terminal", { x: 11, y: 11 }, ids), "terminal");
     expect(edge && edge.x <= 11 && edge.x + edge.w === 12 && edge.y + edge.h === 12).toBe(true);
@@ -123,11 +124,11 @@ describe("board grid", () => {
     const terminal = tileOf(DEFAULT_BOARD, "terminal");
     const target = swapTarget(DEFAULT_BOARD, terminal?.id ?? "", { x: 1, y: 1, w: 12, h: 4 });
     expect(target).toBeNull(); // covers the chat and the changes tile
-    const onChat = swapTarget(DEFAULT_BOARD, terminal?.id ?? "", { x: 0, y: 0, w: 4, h: 4 });
+    const onChat = swapTarget(DEFAULT_BOARD, terminal?.id ?? "", { x: 3, y: 0, w: 4, h: 4 });
     expect(onChat).toBe(chat?.id);
     const swapped = swapTiles(DEFAULT_BOARD, terminal?.id ?? "", chat?.id ?? "");
-    expect(tileOf(swapped, "terminal")).toMatchObject({ x: 0, y: 0, w: 7, h: 8 });
-    expect(tileOf(swapped, "chat")).toMatchObject({ x: 0, y: 8, w: 12, h: 4 });
+    expect(tileOf(swapped, "terminal")).toMatchObject({ x: 3, y: 0, w: 5, h: 8 });
+    expect(tileOf(swapped, "chat")).toMatchObject({ x: 3, y: 8, w: 9, h: 4 });
   });
 
   it("switches the tab a tile shows", () => {

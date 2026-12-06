@@ -776,6 +776,7 @@ export const en = {
   "module.contextNone": "The agent has not reported its context yet.",
   "module.commands": "Commands",
   "module.git": "Git",
+  "module.projects": "Projects",
   "module.notAvailable": "Not available on this device.",
   "module.waitingWorktree": "Waiting for the thread's worktree.",
   "board.saveFailed": "The board was not saved: {error}",

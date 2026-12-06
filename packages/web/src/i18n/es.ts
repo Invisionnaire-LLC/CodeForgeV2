@@ -798,6 +798,7 @@ export const es: Record<MessageKey, string> = {
   "module.contextNone": "El agente todavía no ha informado su contexto.",
   "module.commands": "Comandos",
   "module.git": "Git",
+  "module.projects": "Proyectos",
   "module.notAvailable": "No disponible en este dispositivo.",
   "module.waitingWorktree": "Esperando el worktree del hilo.",
   "board.saveFailed": "El tablero no se guardó: {error}",

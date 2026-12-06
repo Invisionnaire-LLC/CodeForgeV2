@@ -8,13 +8,17 @@ function tile(
   return { id, x, y, w, h, modules: kinds.map((kind) => ({ id: `m_${kind}`, kind })), active: 0 };
 }
 
-/** Today's layout: chat on the left, the workspace tabs on the right, the terminal below. */
+/**
+ * The projects list on the left, then the chat, the workspace tabs on the right and the terminal
+ * below (decisions 182, 191).
+ */
 export const DEFAULT_BOARD: Board = {
   version: 1,
   tiles: [
-    tile("t_chat", ["chat"], [0, 0, 7, 8]),
-    tile("t_work", ["changes", "files", "preview"], [7, 0, 5, 8]),
-    tile("t_terminal", ["terminal"], [0, 8, 12, 4]),
+    tile("t_projects", ["projects"], [0, 0, 3, 12]),
+    tile("t_chat", ["chat"], [3, 0, 5, 8]),
+    tile("t_work", ["changes", "files", "preview"], [8, 0, 4, 8]),
+    tile("t_terminal", ["terminal"], [3, 8, 9, 4]),
   ],
 };
 
@@ -24,11 +28,12 @@ export const PRESETS: Readonly<Record<"tiles" | "panes" | "columns", Board>> = {
   tiles: {
     version: 1,
     tiles: [
-      tile("t_chat", ["chat"], [0, 0, 6, 12]),
-      tile("t_work", ["changes", "files", "preview"], [6, 0, 6, 6]),
-      tile("t_usage", ["usage"], [6, 6, 2, 2]),
-      tile("t_context", ["context"], [8, 6, 2, 2]),
-      tile("t_terminal", ["terminal"], [6, 8, 6, 4]),
+      tile("t_projects", ["projects"], [0, 0, 3, 12]),
+      tile("t_chat", ["chat"], [3, 0, 5, 12]),
+      tile("t_work", ["changes", "files", "preview"], [8, 0, 4, 6]),
+      tile("t_usage", ["usage"], [8, 6, 2, 2]),
+      tile("t_context", ["context"], [10, 6, 2, 2]),
+      tile("t_terminal", ["terminal"], [8, 8, 4, 4]),
     ],
   },
   // Every cell covered, like an editor.
@@ -37,12 +42,13 @@ export const PRESETS: Readonly<Record<"tiles" | "panes" | "columns", Board>> = {
   columns: {
     version: 1,
     tiles: [
-      tile("t_commands", ["commands"], [0, 0, 3, 8]),
-      tile("t_usage", ["usage"], [0, 8, 3, 2]),
-      tile("t_context", ["context"], [0, 10, 3, 2]),
+      tile("t_projects", ["projects"], [0, 0, 3, 8]),
+      tile("t_commands", ["commands"], [0, 8, 3, 4]),
       tile("t_chat", ["chat"], [3, 0, 6, 12]),
-      tile("t_work", ["changes", "files", "preview"], [9, 0, 3, 7]),
-      tile("t_terminal", ["terminal"], [9, 7, 3, 5]),
+      tile("t_work", ["changes", "files", "preview"], [9, 0, 3, 6]),
+      tile("t_terminal", ["terminal"], [9, 6, 3, 4]),
+      tile("t_usage", ["usage"], [9, 10, 3, 1]),
+      tile("t_context", ["context"], [9, 11, 3, 1]),
     ],
   },
 };

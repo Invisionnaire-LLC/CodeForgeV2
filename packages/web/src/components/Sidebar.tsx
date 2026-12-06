@@ -317,7 +317,11 @@ function ProjectGroup(props: {
   );
 }
 
-export function Sidebar() {
+/**
+ * The projects and their threads. `docked` draws it inside a board tile (decision 191), which
+ * supplies the frame and the title.
+ */
+export function Sidebar(props: { docked?: boolean }) {
   const admin = useCan("admin");
   const projects = useShell((s) => s.projects);
   const threads = useShell((s) => s.threads);
@@ -397,9 +401,12 @@ export function Sidebar() {
     groups[0]?.project.id;
 
   return (
-    <nav className="card sidebar" aria-label={t("sidebar.projects")}>
+    <nav
+      className={props.docked ? "sidebar sidebar-docked" : "card sidebar"}
+      aria-label={t("sidebar.projects")}
+    >
       <div className="sidebar-header">
-        <h2 className="sidebar-title">{t("sidebar.projects")}</h2>
+        {!props.docked && <h2 className="sidebar-title">{t("sidebar.projects")}</h2>}
         {admin && (
           <button type="button" className="button button-small" onClick={() => setAdding(true)}>
             {t("sidebar.addProject")}

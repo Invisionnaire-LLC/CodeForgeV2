@@ -87,7 +87,7 @@ export function resizeTile(board: Board, tileId: string, size: Size): Board | nu
 
 /**
  * At its default size in the first free spot, else at its smallest; on a full board, as the last
- * tab of the largest tile that is not the chat.
+ * tab of the largest tile that is not the chat or the projects list.
  */
 export function addModule(
   board: Board,
@@ -106,7 +106,7 @@ export function addModule(
     }
   }
   const host = board.tiles
-    .filter((tile) => !holdsChat(tile))
+    .filter((tile) => !holdsChat(tile) && !tile.modules.some((m) => m.kind === "projects"))
     .sort((a, b) => b.w * b.h - a.w * a.h)[0];
   if (!host) return null;
   const modules = [...host.modules, module];

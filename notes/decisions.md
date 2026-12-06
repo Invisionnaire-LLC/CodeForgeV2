@@ -1092,3 +1092,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - `project.setBoard` is gone. `project.boardChanged` and `projects.board` stay so stored
        events and old databases still read, but nothing writes them.
      - "Start from" layouts now confirm that every thread will show the new board.
+
+191. **The projects list is a board module.** The sidebar of projects and threads can sit on the
+     board as the module "Projects" (`projects`, at least 2 × 4, default 3 × 12, once per board).
+     - While the board holds it, thread pages leave out the fixed sidebar, so the board takes the
+       full width. Remove the module and the fixed sidebar comes back. Home, Scheduled and Settings
+       always keep their own sidebar, since they show no board.
+     - The default board and the starting layouts (Tiles, Panes, Columns) put it in a left
+       column. A board the user already arranged is not changed: they add it from the Add bar or by
+       double-clicking empty space, or pick a starting layout.
+     - On a full board a new module joins a tile as a tab; that tile is never the chat or the
+       projects list, so the list stays a column of its own.
