@@ -1230,7 +1230,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      it back on. What was failing:
      - `workspace/git.test.ts` on Linux and macOS: a file in a folder's place fails the spawn
        with `ENOTDIR` there, `ENOENT` on Windows. `git()` now treats both as a missing folder
-       (decision 192). Checked on Windows only; CI was off by then.
+       (decision 192). The first fix handled `ENOTDIR` in the "error" event and still failed
+       there: Node throws `ENOTDIR` from `spawn` itself, and reports only a few failures
+       (`ENOENT` among them) through the event. `git()` now catches what `spawn` throws too; a
+       test with a NUL in the path covers that on every system.
      - `workspace/snapshots.test.ts` over the 5 s default on the Windows runner. It has the
        30 s limit the other tests that run real git have.
      - The packaged app's `--smoke` test on all three systems, "the window never connected",

@@ -32,4 +32,13 @@ describe("git", () => {
     const version = await git(["--version"], { cwd: dir });
     expect(version.stdout).toMatch(/^git version /);
   });
+
+  it("turns a failure spawn throws, not only one it reports, into a git error", async () => {
+    // Node throws some spawn failures from spawn itself: on Linux and macOS the file in a
+    // folder's place above is one (ENOTDIR). A path with a NUL in it is thrown on every system.
+    await expect(git(["status"], { cwd: `${dir}\0` })).rejects.toMatchObject({
+      name: "GitError",
+      code: "git_failed",
+    });
+  });
 });

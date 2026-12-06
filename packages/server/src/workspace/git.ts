@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { statSync } from "node:fs";
 import type { ErrorCode } from "@codeforge/contracts";
 
@@ -55,19 +55,28 @@ export function git(args: readonly string[], options: GitCallOptions): Promise<G
   const maxOutput = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
   const okCodes = options.okCodes ?? [0];
   return new Promise((resolve, reject) => {
-    const child = spawn("git", [...BASE_ARGS, ...args], {
-      cwd: options.cwd,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: "0",
-        GCM_INTERACTIVE: "never",
-        GIT_PAGER: "cat",
-        ...(options.readOnly ? { GIT_OPTIONAL_LOCKS: "0" } : {}),
-        ...options.env,
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    let child: ChildProcessWithoutNullStreams;
+    try {
+      child = spawn("git", [...BASE_ARGS, ...args], {
+        cwd: options.cwd,
+        windowsHide: true,
+        env: {
+          ...process.env,
+          GIT_TERMINAL_PROMPT: "0",
+          GCM_INTERACTIVE: "never",
+          GIT_PAGER: "cat",
+          ...(options.readOnly ? { GIT_OPTIONAL_LOCKS: "0" } : {}),
+          ...options.env,
+        },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (error) {
+      // Node reports only some spawn failures through the "error" event (ENOENT among them) and
+      // throws the rest from spawn itself: ENOTDIR, which Linux and macOS give for a file in the
+      // folder's place, is one it throws.
+      reject(spawnFailure(error as NodeJS.ErrnoException, options.cwd));
+      return;
+    }
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let outBytes = 0;
