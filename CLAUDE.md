@@ -1,0 +1,42 @@
+# CodeForge — notes for Claude
+
+A desktop and browser GUI for coding agents (Claude Code, Codex). The build spec is in
+`Specs For building/` (milestones in `13-milestones.md`, scenarios S01… in `15-scenarios.md`).
+The package layout and commands are in `README.md`.
+
+## Git workflow
+
+- Commit everything and push straight to `main` (`origin` = github.com/Invisionnaire-LLC/CodeForgeV2,
+  private). No feature branches, no pull requests, unless the user says otherwise.
+- Commit when the user asks, or when a piece of work is finished and verified.
+
+## Before calling work done
+
+- `pnpm verify` passes: Biome, typecheck, package boundaries plus the UI-string check, `pnpm i18n`
+  (catalog completeness), knip (no unused exports), and all tests.
+- Web changes: `pnpm --filter @codeforge/web build`, then `pnpm budgets:web`, and check the change in a
+  browser against the dev server (`packages/server/src/main.ts serve`, port 4319).
+- Record decisions and deviations from the spec in `notes/decisions.md` (numbered, newest last), and
+  add rule → test rows to `docs/rules-checklist.md`. Security items: `docs/security-checklist.md`.
+
+## Conventions that bite
+
+- User-facing text lives only in `packages/web/src/i18n/en.ts`. Use `t("key")`, with ICU-style plurals
+  (`{count, plural, one {…} other {…}}`). The boundary check refuses literal UI text, and `pnpm i18n`
+  refuses unused keys and server notice keys missing from the catalog.
+- Core is pure: deciders and reducers do no I/O. Every event type needs a reducer, and client-visible
+  changes need handling in `client-runtime/src/state.ts`. Shell-stream event prefixes are listed in
+  `server/src/net/connection.ts` (`isShellEvent`): add new ones there or clients never see them.
+- Schema changes are new numbered migrations in `server/src/db/migrations.ts`; never edit one that
+  has shipped.
+- New buttons register the same action in the command registry (`web/src/commands/registry.ts`,
+  `useAction`) so the palette matches the UI (S71).
+- When editing files from scripts, write `\n` and `\b` escapes carefully: earlier edits produced real
+  newlines and a backspace byte inside TypeScript strings and regexes.
+
+## Where things stand
+
+- Milestones M0–M7 are done (see `notes/decisions.md`). M8 (extensions) is next.
+- Open: code signing and auto-update; the macOS and Linux packaging jobs have not run yet
+  (`pnpm --filter @codeforge/desktop dist:mac` on a Mac); theme install from GitHub (needs a sandboxed
+  JS engine); `pendingBackgroundWork` and wake runs; hand walks of S31, S35, S40 and S50.
