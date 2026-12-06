@@ -383,6 +383,14 @@ CREATE INDEX schedules_project ON schedules(project_id);
 ALTER TABLE provider_instances ADD COLUMN launch_args TEXT;
 `,
   },
+  {
+    version: 17,
+    name: "thread preview",
+    sql: `
+-- The page a thread's built-in preview panel shows (M8).
+ALTER TABLE threads ADD COLUMN preview_url TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

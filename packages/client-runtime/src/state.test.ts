@@ -38,6 +38,7 @@ const thread: ThreadView = {
   modelSelection: { model: null, effort: null, agentMode: null },
   context: null,
   handoffPending: false,
+  previewUrl: null,
   titleSource: "default",
   attentionAt: null,
   lastReadAt: null,

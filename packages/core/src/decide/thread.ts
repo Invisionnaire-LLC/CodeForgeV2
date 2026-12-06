@@ -60,6 +60,7 @@ export function decideThreadCreate(
               modelSelection: { model: null, effort: null, agentMode: null },
               context: null,
               handoffPending: false,
+              previewUrl: null,
               attentionAt: null,
               lastReadAt: null,
               titleSource: payload.title ? "user" : "default",
@@ -138,6 +139,25 @@ export function decideThreadMarkRead(
       event: {
         type: "thread.read",
         payload: { threadId: thread.id, at: Math.max(ctx.now, thread.attentionAt) },
+      },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}
+
+export function decideThreadSetPreview(
+  payload: CommandPayload<"thread.setPreview">,
+  read: ReadModel,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (thread.previewUrl === payload.url) return accept([]);
+  return accept([
+    {
+      event: {
+        type: "thread.previewChanged",
+        payload: { threadId: thread.id, url: payload.url },
       },
       projectId: thread.projectId,
       threadId: thread.id,

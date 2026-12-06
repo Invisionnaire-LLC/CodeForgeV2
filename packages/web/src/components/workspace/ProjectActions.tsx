@@ -244,9 +244,7 @@ export function ProjectActionsMenu(props: { ui: WorkspaceUi; projectId: ProjectI
       })) as ProjectActionRunResult;
       setRunning((r) => ({ ...r, [action.id]: terminalId }));
       if (!action.background) ui.showTerminal(terminalId);
-      if (action.openPreviewOnRun && action.previewUrl) {
-        window.open(action.previewUrl, "_blank", "noopener,noreferrer");
-      }
+      if (action.openPreviewOnRun && action.previewUrl) ui.showPreview(action.previewUrl);
       setOpen(false);
     } catch (e) {
       fail(e);

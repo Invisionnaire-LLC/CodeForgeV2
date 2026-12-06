@@ -182,6 +182,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
   ),
   event("thread.read", z.object({ threadId: ThreadId, at: EpochMs })),
   event("thread.pinned", z.object({ threadId: ThreadId, pinned: z.boolean() })),
+  event("thread.previewChanged", z.object({ threadId: ThreadId, url: z.string().nullable() })),
   event(
     "thread.queuePaused",
     z.object({ threadId: ThreadId, reason: z.enum(["stop", "recovery"]) }),

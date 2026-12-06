@@ -119,7 +119,7 @@ async function serveStatic(webDir: string, urlPath: string, res: ServerResponse)
     ...(path.extname(file) === ".html"
       ? {
           "content-security-policy":
-            "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src http: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         }
       : {}),
   });

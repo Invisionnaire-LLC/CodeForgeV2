@@ -44,6 +44,7 @@ import {
 import { DiffView } from "./workspace/DiffView.tsx";
 import { FileBrowser } from "./workspace/FileBrowser.tsx";
 import { GitControls, HooksDialog } from "./workspace/GitControls.tsx";
+import { PreviewPanel } from "./workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "./workspace/ProjectActions.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
 
@@ -658,6 +659,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         setTerminalFocus((current) => ({ id, version: (current?.version ?? 0) + 1 }));
       },
       terminalFocus,
+      showPreview(url) {
+        setPanel("preview");
+        if (url) void client.command("thread.setPreview", { threadId: props.threadId, url });
+      },
       openRollback: setRollbackRun,
       openHooks: () => setHooksOpen(true),
       gitVersion,
@@ -666,6 +671,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text)),
     }),
     [
+      client,
       props.threadId,
       props.store,
       panel,
@@ -704,6 +710,15 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   useAction("terminal.toggle", toggleTerminal, { enabled: canTerminal && workspaceReady });
   useAction("panel.diff", () => setPanel("changes"), { enabled: workspaceReady });
   useAction("panel.files", () => setPanel("files"), { enabled: workspaceReady });
+  useAction("panel.preview", () => setPanel("preview"), { enabled: workspaceReady });
+  // A page set from elsewhere (an agent's tool, another device) brings the preview forward.
+  const previewUrl = thread?.previewUrl ?? null;
+  const seenPreview = useRef(previewUrl);
+  useEffect(() => {
+    if (previewUrl === seenPreview.current) return;
+    seenPreview.current = previewUrl;
+    if (previewUrl) setPanel("preview");
+  }, [previewUrl]);
   useAction("panel.right", () => setPanel((p) => (p ? null : "changes")), {
     enabled: workspaceReady,
   });
@@ -760,7 +775,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
             {worktreeReady && <GitControls ui={ui} />}
             <div className="panel-toggles">
-              {(["changes", "files"] as const).map((tab) => (
+              {(["changes", "files", "preview"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -813,7 +828,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             {panel && worktreeReady && (
               <aside className="side-panel" aria-label={t(`panel.${panel}`)}>
                 <div className="side-panel-tabs" role="tablist">
-                  {(["changes", "files"] as const).map((tab) => (
+                  {(["changes", "files", "preview"] as const).map((tab) => (
                     <button
                       key={tab}
                       type="button"
@@ -836,7 +851,13 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                   </button>
                 </div>
                 <div className="side-panel-body">
-                  {panel === "changes" ? <DiffView ui={ui} /> : <FileBrowser ui={ui} />}
+                  {panel === "changes" ? (
+                    <DiffView ui={ui} />
+                  ) : panel === "preview" ? (
+                    <PreviewPanel ui={ui} url={thread.previewUrl} />
+                  ) : (
+                    <FileBrowser ui={ui} />
+                  )}
                 </div>
               </aside>
             )}

@@ -216,6 +216,7 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
       case "thread.runtimeModeChanged":
       case "thread.instanceChanged":
       case "thread.handoffDone":
+      case "thread.previewChanged":
       case "thread.contextUpdated": {
         const thread = next.threads[event.payload.threadId];
         if (!thread) break;
@@ -302,6 +303,7 @@ type ThreadPatchEvent = Extract<
       | "thread.runtimeModeChanged"
       | "thread.instanceChanged"
       | "thread.handoffDone"
+      | "thread.previewChanged"
       | "thread.contextUpdated";
   }
 >;
@@ -324,6 +326,8 @@ function threadPatch(event: ThreadPatchEvent): Partial<ThreadView> {
       };
     case "thread.handoffDone":
       return { handoffPending: false };
+    case "thread.previewChanged":
+      return { previewUrl: event.payload.url };
     case "thread.contextUpdated":
       return { context: event.payload.context };
   }
@@ -519,6 +523,7 @@ export function applyThreadEvents(
       case "thread.runtimeModeChanged":
       case "thread.instanceChanged":
       case "thread.handoffDone":
+      case "thread.previewChanged":
       case "thread.contextUpdated":
         if (!next.thread) break;
         next = { ...next, thread: { ...next.thread, ...threadPatch(event) } };

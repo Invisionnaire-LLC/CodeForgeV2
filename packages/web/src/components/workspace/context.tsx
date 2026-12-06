@@ -3,7 +3,7 @@ import type { DiffTarget, RunView, TerminalId, ThreadId } from "@codeforge/contr
 import { createContext, useContext } from "react";
 import type { StoreApi } from "zustand/vanilla";
 
-export type PanelTab = "changes" | "files";
+export type PanelTab = "changes" | "files" | "preview";
 
 /** What the thread page shares with its panels, run footers and notices. */
 export interface WorkspaceUi {
@@ -19,6 +19,8 @@ export interface WorkspaceUi {
   showTerminal(terminalId: TerminalId): void;
   /** The terminal the drawer should bring forward, and a counter that changes each time. */
   terminalFocus: { id: TerminalId; version: number } | null;
+  /** Opens the preview panel, on this page when one is given (it becomes the thread's). */
+  showPreview(url?: string): void;
   openRollback(run: RunView): void;
   openHooks(): void;
   /** Adds text to the message box, below what is already there (review comments, 10). */

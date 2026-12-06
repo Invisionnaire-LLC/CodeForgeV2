@@ -239,6 +239,17 @@ export const ThreadRename = command(
 );
 /** The thread was on screen in a focused window (03, unread); never moves backwards. */
 export const ThreadMarkRead = command("thread.markRead", z.object({ threadId: ThreadId }));
+/** A page an http(s) URL names, for the built-in preview (M8). */
+export const PreviewUrl = z
+  .string()
+  .trim()
+  .max(2000)
+  .regex(/^https?:\/\/[^\s/?#]+[^\s]*$/i, "Use an http:// or https:// address.");
+/** Shows a page in the thread's preview panel; null clears it. */
+export const ThreadSetPreview = command(
+  "thread.setPreview",
+  z.object({ threadId: ThreadId, url: PreviewUrl.nullable() }),
+);
 export const ThreadSetPinned = command(
   "thread.setPinned",
   z.object({ threadId: ThreadId, pinned: z.boolean() }),
@@ -296,6 +307,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThreadRename,
   ThreadMarkRead,
   ThreadSetPinned,
+  ThreadSetPreview,
   ThreadDelete,
   ThreadSetModel,
   ThreadSetRuntimeMode,
@@ -348,6 +360,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.rename": "run",
   "thread.markRead": "read",
   "thread.setPinned": "run",
+  "thread.setPreview": "run",
   "thread.delete": "admin",
   "thread.setModel": "run",
   "thread.setRuntimeMode": "run",

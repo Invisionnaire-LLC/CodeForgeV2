@@ -199,6 +199,8 @@ export const ThreadView = z.object({
    * the account changed or the old conversation could not be resumed (05 rule 15).
    */
   handoffPending: z.boolean().default(false),
+  /** The page the thread's preview panel shows (M8, built-in preview); null for none. */
+  previewUrl: z.string().nullable().default(null),
   /** Where the title came from: the placeholder, generated from the conversation, or the user. */
   titleSource: z.enum(["default", "auto", "user"]).default("default"),
   /** When something last needed the user's eyes: a run settled or an ask opened (03, unread). */

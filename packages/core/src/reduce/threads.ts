@@ -7,6 +7,7 @@ export const threadReducers: {
   "thread.statusChanged": Reducer<"thread.statusChanged">;
   "thread.read": Reducer<"thread.read">;
   "thread.pinned": Reducer<"thread.pinned">;
+  "thread.previewChanged": Reducer<"thread.previewChanged">;
   "thread.queuePaused": Reducer<"thread.queuePaused">;
   "thread.queueResumed": Reducer<"thread.queueResumed">;
   "session.updated": Reducer<"session.updated">;
@@ -36,6 +37,9 @@ export const threadReducers: {
   },
   "thread.handoffDone": ({ threadId }, { write }) => {
     write.updateThread(threadId, { handoffPending: false });
+  },
+  "thread.previewChanged": ({ threadId, url }, { write }) => {
+    write.updateThread(threadId, { previewUrl: url });
   },
   "thread.contextUpdated": ({ threadId, context }, { write }) => {
     write.updateThread(threadId, { context });

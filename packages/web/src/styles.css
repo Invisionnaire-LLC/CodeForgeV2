@@ -897,6 +897,35 @@ h2 {
   overflow: auto;
   min-height: 0;
 }
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--card-border);
+}
+.preview-bar .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.preview-bar a.button {
+  text-decoration: none;
+}
+.preview-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.notice-bar {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--card-border);
+}
 .panel-subhead {
   display: flex;
   align-items: center;

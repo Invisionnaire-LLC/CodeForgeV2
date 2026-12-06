@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react";
+import { useClient } from "../../client.tsx";
+import { errorText, t } from "../../i18n/t.ts";
+import type { WorkspaceUi } from "./context.tsx";
+
+const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\])$/i;
+
+/** Why a page will not show here, if it will not. */
+function problemWith(url: string): "self" | "elsewhere" | null {
+  try {
+    const target = new URL(url);
+    // CodeForge's own pages would run with its permissions in the frame.
+    if (target.origin === window.location.origin) return "self";
+    // localhost means the machine the browser runs on, not the server, when they differ.
+    if (LOOPBACK.test(target.hostname) && !LOOPBACK.test(window.location.hostname)) {
+      return "elsewhere";
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The built-in preview (M8): the thread's preview page in a sandboxed frame, with its address,
+ * reload and a way out to the system browser. The thread stores the address, so a project action
+ * or an agent's tool can set it and every client shows the same page.
+ */
+export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
+  const client = useClient();
+  const [address, setAddress] = useState(props.url ?? "");
+  const [reloads, setReloads] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setAddress(props.url ?? ""), [props.url]);
+
+  const go = async (next: string | null) => {
+    const result = await client.command("thread.setPreview", {
+      threadId: props.ui.threadId,
+      url: next,
+    });
+    setError(result.status === "rejected" ? errorText(result.error.code) : null);
+    if (result.status === "accepted" && next === props.url) setReloads((n) => n + 1);
+  };
+  const problem = props.url ? problemWith(props.url) : null;
+
+  return (
+    <div className="preview-panel">
+      <form
+        className="preview-bar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const next = address.trim();
+          void go(next ? (/^[a-z][a-z0-9+.-]*:\/\//i.test(next) ? next : `http://${next}`) : null);
+        }}
+      >
+        <input
+          className="input input-small"
+          aria-label={t("preview.address")}
+          placeholder={t("preview.placeholder")}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+        <button type="submit" className="button button-small">
+          {t("preview.go")}
+        </button>
+        {props.url && (
+          <>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => setReloads((n) => n + 1)}
+            >
+              {t("preview.reload")}
+            </button>
+            <a className="button button-small" href={props.url} target="_blank" rel="noreferrer">
+              {t("preview.openBrowser")}
+            </a>
+          </>
+        )}
+      </form>
+      {error && (
+        <div className="field-error small" role="alert">
+          {error}
+        </div>
+      )}
+      {!props.url ? (
+        <div className="empty-state muted small">{t("preview.empty")}</div>
+      ) : problem === "self" ? (
+        <div className="empty-state muted small">{t("preview.self")}</div>
+      ) : (
+        <>
+          {problem === "elsewhere" && (
+            <div className="notice-bar small">{t("preview.elsewhere")}</div>
+          )}
+          <iframe
+            key={`${props.url}#${reloads}`}
+            className="preview-frame"
+            title={t("preview.frameTitle")}
+            src={props.url}
+            // The page keeps its own origin: it cannot read CodeForge or navigate its window.
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+            referrerPolicy="no-referrer"
+          />
+        </>
+      )}
+    </div>
+  );
+}

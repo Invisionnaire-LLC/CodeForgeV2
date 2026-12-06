@@ -150,6 +150,19 @@ export const en = {
 
   "panel.changes": "Changes",
   "panel.files": "Files",
+  "panel.preview": "Preview",
+  "preview.address": "Preview address",
+  "preview.placeholder": "http://localhost:3000",
+  "preview.go": "Open",
+  "preview.reload": "Reload",
+  "preview.openBrowser": "Open in browser",
+  "preview.frameTitle": "Preview",
+  "preview.empty":
+    "Type an address to preview a page here, or set a project action's preview URL. Agents can open one too.",
+  "preview.self":
+    "CodeForge's own pages are not shown in the preview. Open it in the browser instead.",
+  "preview.elsewhere":
+    "This address points at the device you are using, not the computer CodeForge runs on.",
   "panel.terminal": "Terminal",
   "panel.close": "Close panel",
   "panel.toggleChanges": "Show changes",
@@ -338,6 +351,7 @@ export const en = {
   "action.toggleTerminal": "Show or hide the terminal",
   "action.openDiff": "Open changes",
   "action.openFiles": "Open files",
+  "action.openPreview": "Open preview",
   "action.searchThreads": "Search threads",
   "action.previousThread": "Previous thread",
   "action.nextThread": "Next thread",
@@ -455,7 +469,7 @@ export const en = {
   "actions.stopOnSettle": "Stop when a thread's run settles",
   "actions.previewUrl": "Preview URL",
   "actions.previewUrlPlaceholder": "http://localhost:3000",
-  "actions.openPreviewOnRun": "Open the preview in the browser when it runs",
+  "actions.openPreviewOnRun": "Open the preview when it runs",
   "actions.delete": "Delete",
   "actions.deleteConfirm": "Delete the action {label}?",
   "actions.stop": "Stop",

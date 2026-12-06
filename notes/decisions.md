@@ -777,3 +777,23 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        sign-in check works against the real CLI.
      - `glab` is not installed on this machine, so a real merge request was not opened. Its
        commands follow glab's own documentation.
+155. **Built-in preview (M8).**
+     - A thread has one preview address (`previewUrl`, migration 17), set with `thread.setPreview`
+       and announced by `thread.previewChanged`. Every client of the thread shows the same page.
+     - It opens in a Preview tab of the side panel: address bar, Open, Reload, and Open in
+       browser. A project action's "open preview on run" sets it, and so will agents' tools.
+     - When the address changes the panel opens on it; the user can close it again.
+     - Only `http://` and `https://` addresses are accepted, at most 2000 characters. A typed
+       address without a scheme gets `http://`.
+156. **Preview safety.**
+     - The page runs in an iframe with `sandbox` (scripts, forms, popups, modals, downloads,
+       and its own origin) and `referrerPolicy="no-referrer"`. Without `allow-top-navigation`
+       it cannot move CodeForge's window.
+     - CodeForge's own origin is never framed: with `allow-same-origin` it would run with the
+       app's permissions. The panel says so and offers the system browser instead.
+     - The app's CSP gains `frame-src http: https:`. Everything else in it stays as it was.
+     - `localhost` means the machine the browser runs on. When CodeForge is opened from another
+       device, a loopback address gets a note that it points at that device, not the server.
+       Proxying dev servers through CodeForge is left for later.
+157. **Checked.** In the browser a local page loaded in the panel, Reload and the address bar
+     worked, and CodeForge's own address showed the refusal note instead of a frame.

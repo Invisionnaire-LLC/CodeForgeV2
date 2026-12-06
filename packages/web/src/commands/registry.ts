@@ -18,6 +18,7 @@ export const ACTIONS = {
   "terminal.toggle": { label: "action.toggleTerminal", shortcut: "Mod+`" },
   "panel.diff": { label: "action.openDiff", shortcut: "Mod+Shift+D" },
   "panel.files": { label: "action.openFiles", shortcut: "Mod+Shift+E" },
+  "panel.preview": { label: "action.openPreview", shortcut: null },
   "threads.search": { label: "action.searchThreads", shortcut: "Mod+Shift+F" },
   "thread.previous": { label: "action.previousThread", shortcut: "Mod+[" },
   "thread.next": { label: "action.nextThread", shortcut: "Mod+]" },
