@@ -1513,6 +1513,33 @@ h2 {
   gap: 10px;
   margin-top: 4px;
 }
+/* A control inside its label sits under the label's text with a little room, and a hint under
+   the control. */
+.field-label > :is(.input, .kind-select, .accent-row) {
+  margin-top: 6px;
+}
+.field-label > .accent-row {
+  display: flex;
+}
+.field-label > .small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+/* A form of stacked fields (the account, schedule and action dialogs): room between the fields,
+   a little less between checkboxes that follow one another. */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.account-form .field-label,
+.account-form > p {
+  margin: 0;
+}
+.account-form > .setting-toggle + .setting-toggle {
+  margin-top: -6px;
+}
 .accent-dot {
   display: inline-block;
   width: 10px;
