@@ -18,6 +18,7 @@ import {
   CornerDownRight,
   FileDiff,
   Paperclip,
+  RotateCcw,
   Square,
   Undo2,
   X,
@@ -61,6 +62,7 @@ import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
+import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
 import {
@@ -962,6 +964,13 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const hasProjects = board.tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
   useSideActions({ ...sides, left: sides.left || !hasProjects }, arranging && canArrange);
   useDeleteThread(thread);
+  const settle = useSettleThread();
+  useAction("thread.settle", () => thread && settle(thread), {
+    enabled: thread !== null && thread !== undefined,
+  });
+  useAction("thread.rename", () => thread && void renameThread(client, thread), {
+    enabled: thread !== null && thread !== undefined,
+  });
   useAction(
     "thread.pin",
     () =>
@@ -1042,6 +1051,22 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                   </span>
                 )}
                 <span className="thread-header-spacer" />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-pressed={thread.settledAt !== null}
+                  aria-label={
+                    thread.settledAt !== null ? t("sidebar.unsettle") : t("sidebar.settle")
+                  }
+                  title={thread.settledAt !== null ? t("sidebar.unsettle") : t("sidebar.settle")}
+                  onClick={() => settle(thread)}
+                >
+                  {thread.settledAt !== null ? (
+                    <RotateCcw size={16} aria-hidden="true" />
+                  ) : (
+                    <Check size={16} aria-hidden="true" />
+                  )}
+                </button>
                 {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
               </>,
               slot,
@@ -1125,22 +1150,7 @@ function useDeleteThread(thread: Thread | null | undefined) {
   const client = useClient();
   const navigate = useNavigate();
   async function remove() {
-    if (!thread) return;
-    if (!window.confirm(t("thread.deleteConfirm", { title: thread.title }))) return;
-    const path = thread.worktree?.path;
-    const removeWorktree = path ? window.confirm(t("thread.deleteWorktree", { path })) : false;
-    let result = await client.command("thread.delete", { threadId: thread.id, removeWorktree });
-    if (result.status === "rejected" && result.error.code === "dirty_worktree") {
-      const files = (result.error.details?.files as string[] | undefined) ?? [];
-      if (!window.confirm(t("thread.deleteDirty", { files: files.join("\n") }))) return;
-      result = await client.command("thread.delete", {
-        threadId: thread.id,
-        removeWorktree,
-        force: true,
-      });
-    }
-    if (result.status === "accepted") await navigate({ to: "/" });
-    else window.alert(errorText(result.error.code));
+    if (thread && (await deleteThread(client, thread))) await navigate({ to: "/" });
   }
   useAction("thread.delete", () => void remove(), {
     enabled: thread !== null && thread !== undefined,

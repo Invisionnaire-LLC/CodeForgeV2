@@ -186,6 +186,8 @@ export const DomainEvent = z.discriminatedUnion("type", [
   ),
   event("thread.read", z.object({ threadId: ThreadId, at: EpochMs })),
   event("thread.pinned", z.object({ threadId: ThreadId, pinned: z.boolean() })),
+  /** The thread was put away as done (a time) or brought back (null); decision 214. */
+  event("thread.settled", z.object({ threadId: ThreadId, settledAt: EpochMs.nullable() })),
   event("thread.previewChanged", z.object({ threadId: ThreadId, url: z.string().nullable() })),
   event(
     "thread.queuePaused",

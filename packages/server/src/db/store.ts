@@ -73,6 +73,7 @@ const toThread = (r: Row): ThreadView => ({
   status: str(r.status) as ThreadView["status"],
   archivedAt: numOrNull(r.archived_at),
   pinned: num(r.pinned) === 1,
+  settledAt: numOrNull(r.settled_at),
   queuePaused: num(r.queue_paused) === 1,
   worktree: r.worktree === null || r.worktree === undefined ? null : json(r.worktree),
   // Selections stored before agent modes (M8) have no agentMode.
@@ -278,6 +279,7 @@ const threadColumns: ColumnMap = {
   status: ["status", plain],
   archivedAt: ["archived_at", plain],
   pinned: ["pinned", asBool],
+  settledAt: ["settled_at", plain],
   queuePaused: ["queue_paused", asBool],
   worktree: ["worktree", asJson],
   modelSelection: ["model_selection", asJson],

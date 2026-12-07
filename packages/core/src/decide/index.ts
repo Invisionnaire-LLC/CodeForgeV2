@@ -71,6 +71,7 @@ import {
   decideThreadRename,
   decideThreadSetPinned,
   decideThreadSetPreview,
+  decideThreadSetSettled,
 } from "./thread.ts";
 
 /** Pure: no I/O, no clock, no id generation beyond `ctx`. */
@@ -118,6 +119,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideThreadMarkRead(command.payload, read, ctx);
     case "thread.setPinned":
       return decideThreadSetPinned(command.payload, read);
+    case "thread.setSettled":
+      return decideThreadSetSettled(command.payload, read, ctx);
     case "thread.setPreview":
       return decideThreadSetPreview(command.payload, read);
     case "thread.setModel":

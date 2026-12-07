@@ -33,6 +33,7 @@ const thread: ThreadView = {
   status: "idle",
   archivedAt: null,
   pinned: false,
+  settledAt: null,
   queuePaused: false,
   worktree: null,
   modelSelection: { model: null, effort: null, agentMode: null },
@@ -238,6 +239,16 @@ describe("workspace events", () => {
       env(3, "thread.deleted", { threadId, deletedAt: 1 }),
     ]);
     expect(deleted.threads[threadId]).toBeUndefined();
+  });
+
+  it("follows a thread being settled and brought back (decision 214)", () => {
+    const shell = applyShellEvents(emptyShell, [env(1, "thread.created", { thread })]);
+    const settled = applyShellEvents(shell, [env(2, "thread.settled", { threadId, settledAt: 7 })]);
+    expect(settled.threads[threadId]?.settledAt).toBe(7);
+    const back = applyShellEvents(settled, [
+      env(3, "thread.settled", { threadId, settledAt: null }),
+    ]);
+    expect(back.threads[threadId]?.settledAt).toBeNull();
   });
 });
 

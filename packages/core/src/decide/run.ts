@@ -188,6 +188,14 @@ export function decideRunSend(
       ...scope,
     });
   }
+  // The user's message brings a settled thread back to the main list; a scheduled run leaves it
+  // where the user put it (decision 214).
+  if (thread.settledAt !== null && author === "user") {
+    events.push({
+      event: { type: "thread.settled", payload: { threadId: thread.id, settledAt: null } },
+      ...scope,
+    });
+  }
   // The first message names the thread at once; a generated title may follow, off the thread's
   // lane so it never holds up a run (03, S10).
   const title = thread.titleSource === "default" ? titleFromMessage(payload.text) : null;

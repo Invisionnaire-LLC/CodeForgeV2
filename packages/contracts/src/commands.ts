@@ -257,6 +257,11 @@ export const ThreadSetPinned = command(
   "thread.setPinned",
   z.object({ threadId: ThreadId, pinned: z.boolean() }),
 );
+/** Puts a finished thread away under "Settled", or brings it back (decision 214). */
+export const ThreadSetSettled = command(
+  "thread.setSettled",
+  z.object({ threadId: ThreadId, settled: z.boolean() }),
+);
 export const RunSend = command(
   "run.send",
   z.object({
@@ -310,6 +315,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThreadRename,
   ThreadMarkRead,
   ThreadSetPinned,
+  ThreadSetSettled,
   ThreadSetPreview,
   ThreadDelete,
   ThreadSetModel,
@@ -364,6 +370,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.rename": "run",
   "thread.markRead": "read",
   "thread.setPinned": "run",
+  "thread.setSettled": "run",
   "thread.setPreview": "run",
   "thread.delete": "admin",
   "thread.setModel": "run",

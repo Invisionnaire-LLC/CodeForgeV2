@@ -2,49 +2,61 @@ import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   ChartNoAxesColumn,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Ellipsis,
   FolderPlus,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   SquarePen,
   Star,
+  Trash2,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { AddProjectDialog } from "./AddProject.tsx";
 import { shortAge, useNow } from "./age.ts";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
+import { copyText } from "./copyText.ts";
 import { Picker, Popover } from "./Picker.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { SETTLED_FIRST, SETTLED_STEP, shelfRows, splitSettled } from "./sidebarThreads.ts";
+import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { AccountsUsage } from "./UsageLimits.tsx";
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
-const COLLAPSED_KEY = "codeforge.collapsedProjects";
-
 /** The projects this browser has folded away; every project starts open (decision 185). */
-function useCollapsedProjects(): [ReadonlySet<string>, (projectId: string) => void] {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => {
+const COLLAPSED_KEY = "codeforge.collapsedProjects";
+/** The projects whose Settled shelf this browser has opened; each starts closed (decision 214). */
+const SETTLED_OPEN_KEY = "codeforge.settledOpen";
+
+/** A set of project ids this browser remembers, with a toggle for one of them. */
+function useProjectSet(key: string): [ReadonlySet<string>, (projectId: string) => void] {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => {
     try {
-      const stored: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
       return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : []);
     } catch {
       return new Set();
     }
   });
   const toggle = (projectId: string) =>
-    setCollapsed((current) => {
+    setIds((current) => {
       const next = new Set(current);
       if (!next.delete(projectId)) next.add(projectId);
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      localStorage.setItem(key, JSON.stringify([...next]));
       return next;
     });
-  return [collapsed, toggle];
+  return [ids, toggle];
 }
 
 /**
@@ -105,43 +117,157 @@ function AccountBadge(props: { instanceId: string }) {
 const isUnread = (thread: ThreadView) =>
   thread.attentionAt !== null && (thread.lastReadAt ?? 0) < thread.attentionAt;
 
-function ThreadRow(props: { thread: ThreadView; active: boolean; now: number }) {
+/**
+ * One thread in the list. Under the pointer it offers Settle and Pin; a right-click (or the menu
+ * key) opens the rest: rename, copy, delete (decisions 214 and 215).
+ */
+function ThreadRow(props: {
+  thread: ThreadView;
+  active: boolean;
+  now: number;
+  /** Makes a thread in this row's project; absent where the row is outside its project's list. */
+  onNewThread?: (() => void) | undefined;
+}) {
+  const { thread } = props;
   const client = useClient();
-  const unread = isUnread(props.thread) && !props.active;
+  const admin = useCan("admin");
+  const navigate = useNavigate();
+  const settle = useSettleThread();
+  const project = useShell((s) => s.projects[thread.projectId]);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenuAt(null), []);
+  const unread = isUnread(thread) && !props.active;
+  const settled = thread.settledAt !== null;
+  const pin = () =>
+    void client.command("thread.setPinned", { threadId: thread.id, pinned: !thread.pinned });
+  const settleLabel = settled ? t("sidebar.unsettle") : t("sidebar.settle");
+  const folder = thread.worktree?.state === "ready" ? thread.worktree.path : project?.rootPath;
+  const items: ContextMenuItem[] = [
+    ...(props.onNewThread && project
+      ? [
+          {
+            id: "new",
+            label: t("sidebar.newThread", { project: project.name }),
+            icon: <Plus size={14} />,
+            run: props.onNewThread,
+          },
+        ]
+      : []),
+    {
+      id: "pin",
+      label: thread.pinned ? t("thread.unpin") : t("thread.pin"),
+      icon: <Star size={14} />,
+      run: pin,
+    },
+    {
+      id: "settle",
+      label: settleLabel,
+      icon: settled ? <RotateCcw size={14} /> : <Check size={14} />,
+      run: () => settle(thread),
+    },
+    {
+      id: "rename",
+      label: t("thread.rename"),
+      icon: <Pencil size={14} />,
+      separated: true,
+      run: () => void renameThread(client, thread),
+    },
+    {
+      id: "copy-title",
+      label: t("thread.copyTitle"),
+      icon: <Copy size={14} />,
+      run: () => void copyText(thread.title),
+    },
+    ...(folder
+      ? [
+          {
+            id: "copy-path",
+            label: t("thread.copyPath"),
+            icon: <Copy size={14} />,
+            run: () => void copyText(folder),
+          },
+        ]
+      : []),
+    ...(admin
+      ? [
+          {
+            id: "delete",
+            label: t("thread.delete"),
+            icon: <Trash2 size={14} />,
+            danger: true,
+            separated: true,
+            run: () =>
+              void deleteThread(client, thread).then((gone) => {
+                if (gone && props.active) void navigate({ to: "/" });
+              }),
+          },
+        ]
+      : []),
+  ];
   return (
-    <li className="thread-item">
+    <li
+      className="thread-item"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        // The keyboard's menu key gives no pointer position: open under the row instead.
+        const box = e.currentTarget.getBoundingClientRect();
+        setMenuAt(
+          e.clientX || e.clientY
+            ? { x: e.clientX, y: e.clientY }
+            : { x: box.left + 24, y: box.bottom },
+        );
+      }}
+    >
       <Link
         to="/thread/$threadId"
-        params={{ threadId: props.thread.id }}
-        className={`thread-row${props.active ? " thread-row-active" : ""}${unread ? " thread-row-unread" : ""}`}
+        params={{ threadId: thread.id }}
+        className={`thread-row${props.active ? " thread-row-active" : ""}${unread ? " thread-row-unread" : ""}${settled ? " thread-row-settled" : ""}`}
         aria-current={props.active ? "page" : undefined}
       >
-        <StatusDot status={props.thread.status} />
-        <span className="thread-title">{props.thread.title}</span>
+        <StatusDot status={thread.status} />
+        <span className="thread-title">{thread.title}</span>
         {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
-        <AccountBadge instanceId={props.thread.instanceId} />
-        {props.thread.worktree && (
-          <span className="thread-branch small muted" title={props.thread.worktree.path}>
-            {props.thread.worktree.branch}
+        <AccountBadge instanceId={thread.instanceId} />
+        {thread.worktree && (
+          <span className="thread-branch small muted" title={thread.worktree.path}>
+            {thread.worktree.branch}
           </span>
         )}
-        <span className="thread-age">{shortAge(props.thread.lastActivityAt, props.now)}</span>
+        <span className="thread-age">{shortAge(thread.lastActivityAt, props.now)}</span>
       </Link>
-      <button
-        type="button"
-        className="icon-button icon-button-small thread-pin"
-        aria-pressed={props.thread.pinned}
-        aria-label={props.thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
-        title={props.thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
-        onClick={() =>
-          void client.command("thread.setPinned", {
-            threadId: props.thread.id,
-            pinned: !props.thread.pinned,
-          })
-        }
-      >
-        <Star size={13} aria-hidden="true" fill={props.thread.pinned ? "currentColor" : "none"} />
-      </button>
+      <span className="thread-actions">
+        <button
+          type="button"
+          className="icon-button icon-button-small thread-settle"
+          aria-label={settleLabel}
+          title={settleLabel}
+          onClick={() => settle(thread)}
+        >
+          {settled ? (
+            <RotateCcw size={13} aria-hidden="true" />
+          ) : (
+            <Check size={14} aria-hidden="true" />
+          )}
+        </button>
+        <button
+          type="button"
+          className="icon-button icon-button-small thread-pin"
+          aria-pressed={thread.pinned}
+          aria-label={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
+          title={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
+          onClick={pin}
+        >
+          <Star size={13} aria-hidden="true" fill={thread.pinned ? "currentColor" : "none"} />
+        </button>
+      </span>
+      {menuAt && (
+        <ContextMenu
+          at={menuAt}
+          label={t("sidebar.threadMenu", { title: thread.title })}
+          items={items}
+          onClose={closeMenu}
+        />
+      )}
     </li>
   );
 }
@@ -157,6 +283,11 @@ function ProjectGroup(props: {
   /** Folded away: only the open thread, if it is here, still shows. */
   collapsed: boolean;
   onToggle(): void;
+  /** The Settled shelf is open: by this browser's choice, or because a search is on. */
+  settledOpen: boolean;
+  /** A search lists every settled match, not only the first few. */
+  searching: boolean;
+  onToggleSettled(): void;
   now: number;
 }) {
   const admin = useCan("admin");
@@ -212,9 +343,23 @@ function ProjectGroup(props: {
     await client.command("project.remove", { projectId: project.id });
   }
 
+  // Threads in play, then the ones put away under Settled (decision 214).
+  const { open, settled } = useMemo(() => splitSettled(props.threads), [props.threads]);
+  const [settledLimit, setSettledLimit] = useState(SETTLED_FIRST);
   const shown = props.collapsed
     ? props.threads.filter((thread) => thread.id === props.activeThreadId)
-    : props.threads;
+    : open;
+  const shelf = props.collapsed
+    ? []
+    : shelfRows(settled, {
+        expanded: props.settledOpen,
+        limit: props.searching ? settled.length : settledLimit,
+        activeId: props.activeThreadId,
+      });
+  const settledUnread = settled.some(
+    (thread) => isUnread(thread) && thread.id !== props.activeThreadId,
+  );
+  const settledHidden = props.settledOpen && !props.searching ? settled.length - shelf.length : 0;
 
   return (
     <section className="project-group" aria-label={project.name} ref={group}>
@@ -232,9 +377,7 @@ function ProjectGroup(props: {
             <ChevronDown size={14} className="icon" aria-hidden="true" />
           )}
           <span className="project-label">{project.name}</span>
-          {props.threads.length > 0 && (
-            <span className="project-count">{props.threads.length}</span>
-          )}
+          {open.length > 0 && <span className="project-count">{open.length}</span>}
         </button>
         <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
           {/* Plus makes the thread straight away, on the account new threads use here; the
@@ -342,9 +485,51 @@ function ProjectGroup(props: {
               thread={thread}
               active={thread.id === props.activeThreadId}
               now={props.now}
+              onNewThread={() => void newThread(chosen?.id ?? null)}
             />
           ))}
         </ul>
+      )}
+      {!props.collapsed && settled.length > 0 && (
+        <button
+          type="button"
+          className="settled-toggle"
+          aria-expanded={props.settledOpen}
+          onClick={props.onToggleSettled}
+        >
+          {props.settledOpen ? (
+            <ChevronDown size={13} className="icon" aria-hidden="true" />
+          ) : (
+            <ChevronRight size={13} className="icon" aria-hidden="true" />
+          )}
+          <span>{t("sidebar.settled")}</span>
+          <span className="project-count">{settled.length}</span>
+          {settledUnread && (
+            <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />
+          )}
+        </button>
+      )}
+      {shelf.length > 0 && (
+        <ul className="thread-list project-threads settled-threads">
+          {shelf.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              thread={thread}
+              active={thread.id === props.activeThreadId}
+              now={props.now}
+              onNewThread={() => void newThread(chosen?.id ?? null)}
+            />
+          ))}
+        </ul>
+      )}
+      {settledHidden > 0 && (
+        <button
+          type="button"
+          className="link-button small settled-more"
+          onClick={() => setSettledLimit(settledLimit + SETTLED_STEP)}
+        >
+          {t("sidebar.settledMore", { count: settledHidden })}
+        </button>
       )}
     </section>
   );
@@ -376,11 +561,13 @@ export function Sidebar(props: { docked?: boolean }) {
   const now = useNow();
   // The palette's own action, so the button and Mod+N make the same thread (S71).
   const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
-  const [collapsed, toggleCollapsed] = useCollapsedProjects();
+  const [collapsed, toggleCollapsed] = useProjectSet(COLLAPSED_KEY);
+  const [settledOpen, toggleSettledOpen] = useProjectSet(SETTLED_OPEN_KEY);
+  // A settled thread leaves the Pinned list too; it is back there once it is brought back.
   const pinned = useMemo(
     () =>
       Object.values(threads)
-        .filter((t) => t.pinned)
+        .filter((t) => t.pinned && t.settledAt === null)
         .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
     [threads],
   );
@@ -413,7 +600,9 @@ export function Sidebar(props: { docked?: boolean }) {
   const navigate = useNavigate();
   const ordered = useMemo(() => {
     const seen = new Set<string>();
-    return [...(query ? [] : pinned), ...groups.flatMap((g) => g.threads)].filter((thread) => {
+    // Settled threads are out of the way: previous, next and Mod+1…9 step over them.
+    const inPlay = groups.flatMap((g) => g.threads.filter((thread) => thread.settledAt === null));
+    return [...(query ? [] : pinned), ...inPlay].filter((thread) => {
       if (seen.has(thread.id)) return false;
       seen.add(thread.id);
       return true;
@@ -512,6 +701,9 @@ export function Sidebar(props: { docked?: boolean }) {
             // Search shows every match, folded or not.
             collapsed={!query && collapsed.has(project.id)}
             onToggle={() => toggleCollapsed(project.id)}
+            settledOpen={query !== "" || settledOpen.has(project.id)}
+            searching={query !== ""}
+            onToggleSettled={() => toggleSettledOpen(project.id)}
             now={now}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />

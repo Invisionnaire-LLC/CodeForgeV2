@@ -1,0 +1,52 @@
+/** The parts of a thread the sidebar's lists are built from. */
+interface Listed {
+  id: string;
+  lastActivityAt: number;
+  settledAt: number | null;
+}
+
+/** How many settled threads a project's shelf lists at first, and how many more each step adds. */
+export const SETTLED_FIRST = 10;
+export const SETTLED_STEP = 25;
+
+/**
+ * A project's threads as the sidebar lists them: the ones in play, latest activity first, and
+ * the ones the user put away, latest settled first (decision 214).
+ */
+export function splitSettled<T extends Listed>(threads: readonly T[]): { open: T[]; settled: T[] } {
+  const open = threads
+    .filter((thread) => thread.settledAt === null)
+    .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  const settled = threads
+    .filter((thread) => thread.settledAt !== null)
+    .sort((a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0));
+  return { open, settled };
+}
+
+/**
+ * The settled threads a shelf shows: none while it is closed, except the open thread so the
+ * page on screen is never missing from the list; the first `limit` while it is open, and the
+ * open thread too if it lies further down.
+ */
+export function shelfRows<T extends Listed>(
+  settled: readonly T[],
+  options: { expanded: boolean; limit: number; activeId?: string | undefined },
+): T[] {
+  const active = settled.find((thread) => thread.id === options.activeId);
+  if (!options.expanded) return active ? [active] : [];
+  const rows = settled.slice(0, options.limit);
+  return active && !rows.includes(active) ? [...rows, active] : rows;
+}
+
+/**
+ * Where to go after settling the thread on screen: the next thread down the list, else the one
+ * above it; none when it was the only one.
+ */
+export function afterSettle<T extends { id: string }>(
+  ordered: readonly T[],
+  settledId: string,
+): T | undefined {
+  const at = ordered.findIndex((thread) => thread.id === settledId);
+  if (at === -1) return undefined;
+  return ordered[at + 1] ?? ordered[at - 1];
+}

@@ -1390,3 +1390,28 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      (account, what was asked for, times, run id) and says the model was not reported. The
      account row names the thread's account as it is now. Rules:
      `web/src/components/runDebug.ts`.
+
+214. **A finished thread can be settled.** At the user's word (T3 has it, and a finished thread
+     otherwise stays in the list for good), a thread has `settledAt`, set by `thread.setSettled`
+     and carried by `thread.settled` (migration 20). It lives on the server, so every device
+     shows the same list. A settled thread leaves its project's list and the Pinned list for a
+     "Settled" shelf under the project, closed by default and remembered per device like a
+     collapsed project: the latest settled first, ten at first and twenty-five more a step; the
+     thread on screen is listed even while the shelf is closed, and a search looks through all
+     of them. The project's count, previous and next, and Mod+1…9 cover only threads in play.
+     Settle is a checkmark on the sidebar row and in the thread's top bar, "Settle this thread
+     or bring it back" in the palette (S71) and Mod+Shift+S; the same control brings a thread
+     back. Settling the thread on screen moves on to the next thread of its project, so several
+     can be put away in a row; with none left it goes home. A message from the user brings the
+     thread back by itself; a scheduled run does not, so a settled scheduled thread stays put
+     away. Nothing else changes: runs, the worktree and the board are as they were. T3's
+     auto-settle and snooze are left out. Rules: `web/src/components/sidebarThreads.ts`.
+
+215. **Threads have a right-click menu.** At the user's word, a right-click on a sidebar row
+     opens a menu at the pointer: New thread in the project (not on Pinned rows), Pin or Unpin,
+     Settle or Bring back, Rename, Copy title, Copy folder path (the worktree, else the
+     project's folder), and Delete for an admin, which asks first as before (decision 203).
+     It is a `menu` with arrow keys, Home and End, Escape and a press outside to close, kept
+     inside the window (`web/src/components/ContextMenu.tsx`). Rename is also in the palette;
+     the other items already were. Left out of T3's list for now: snooze, regenerate title,
+     mark unread, filter, auto-settle, archive and project settings.

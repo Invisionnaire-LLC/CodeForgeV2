@@ -412,6 +412,14 @@ INSERT INTO board (id, data)
   ORDER BY updated_at DESC LIMIT 1;
 `,
   },
+  {
+    version: 20,
+    name: "settled threads",
+    sql: `
+-- When the user put a thread away as done; NULL while it is in the main list (decision 214).
+ALTER TABLE threads ADD COLUMN settled_at INTEGER;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

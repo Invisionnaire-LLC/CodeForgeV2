@@ -1,0 +1,123 @@
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+export interface ContextMenuItem {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  danger?: boolean;
+  /** Starts a new group: a line is drawn above this item. */
+  separated?: boolean;
+  run(): void;
+}
+
+/**
+ * A menu at the pointer, for a right-click (or the keyboard's menu key). Arrow keys move, Enter
+ * runs, and Escape, a press elsewhere, a scroll or a resize closes it; focus then goes back to
+ * where it was (decision 215).
+ */
+export function ContextMenu(props: {
+  at: { x: number; y: number };
+  label: string;
+  items: readonly ContextMenuItem[];
+  onClose(): void;
+}) {
+  const { onClose } = props;
+  const menu = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  const [place, setPlace] = useState(props.at);
+
+  // Keep the whole menu on screen: flip it to the other side of the pointer near an edge.
+  useLayoutEffect(() => {
+    const box = menu.current?.getBoundingClientRect();
+    if (!box) return;
+    const x = props.at.x + box.width > window.innerWidth - 8 ? props.at.x - box.width : props.at.x;
+    const y =
+      props.at.y + box.height > window.innerHeight - 8 ? props.at.y - box.height : props.at.y;
+    setPlace({ x: Math.max(8, x), y: Math.max(8, y) });
+  }, [props.at]);
+
+  useEffect(() => {
+    opener.current = document.activeElement;
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !menu.current?.contains(e.target)) onClose();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("blur", onClose);
+    window.addEventListener("scroll", onClose, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("blur", onClose);
+      window.removeEventListener("scroll", onClose, true);
+      if (opener.current instanceof HTMLElement && opener.current.isConnected) {
+        opener.current.focus();
+      }
+    };
+  }, [onClose]);
+
+  const move = (step: number | "first" | "last") => {
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      step === "first"
+        ? 0
+        : step === "last"
+          ? items.length - 1
+          : (at + step + items.length) % items.length;
+    items[next]?.focus();
+  };
+
+  return createPortal(
+    <div
+      ref={menu}
+      className="menu context-menu"
+      role="menu"
+      aria-label={props.label}
+      style={{ left: place.x, top: place.y }}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" || e.key === "Tab") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          move(1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          move(-1);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          move("first");
+        } else if (e.key === "End") {
+          e.preventDefault();
+          move("last");
+        }
+      }}
+    >
+      {props.items.map((item) => (
+        <Fragment key={item.id}>
+          {item.separated && <hr className="menu-separator" />}
+          <button
+            type="button"
+            role="menuitem"
+            className={`menu-item context-item${item.danger ? " menu-item-danger" : ""}`}
+            onClick={() => {
+              onClose();
+              item.run();
+            }}
+          >
+            <span className="context-icon" aria-hidden="true">
+              {item.icon}
+            </span>
+            {item.label}
+          </button>
+        </Fragment>
+      ))}
+    </div>,
+    document.body,
+  );
+}

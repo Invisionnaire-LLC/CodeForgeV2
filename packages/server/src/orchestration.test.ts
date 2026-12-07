@@ -524,4 +524,23 @@ describe("unread and pinned threads (03)", () => {
     h.client({ type: "thread.setPinned", payload: { threadId, pinned: false } });
     expect(h.engine.read.thread(threadId)?.pinned).toBe(false);
   });
+
+  it("settles a thread, and the user's next message brings it back", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    expect(h.engine.read.thread(threadId)?.settledAt).toBeNull();
+    const settled = h.client({ type: "thread.setSettled", payload: { threadId, settled: true } });
+    expect(settled.status).toBe("accepted");
+    expect(h.engine.read.thread(threadId)?.settledAt).toEqual(expect.any(Number));
+    // Idempotent: settling a settled thread adds nothing.
+    const before = h.count("events");
+    h.client({ type: "thread.setSettled", payload: { threadId, settled: true } });
+    expect(h.count("events")).toBe(before);
+    h.client({ type: "thread.setSettled", payload: { threadId, settled: false } });
+    expect(h.engine.read.thread(threadId)?.settledAt).toBeNull();
+    h.client({ type: "thread.setSettled", payload: { threadId, settled: true } });
+    h.send(threadId, "one more thing");
+    expect(h.engine.read.thread(threadId)?.settledAt).toBeNull();
+    await h.settle();
+  });
 });

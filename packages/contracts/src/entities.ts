@@ -192,6 +192,11 @@ export const ThreadView = z.object({
   status: ThreadStatus,
   archivedAt: EpochMs.nullable(),
   pinned: z.boolean(),
+  /**
+   * When the user put the thread away as done; null while it is in the main list. The user's next
+   * message brings it back (decision 214). This is the thread's own state, not a run's.
+   */
+  settledAt: EpochMs.nullable().default(null),
   /** After a Stop or a recovery, queued runs wait until the user resumes the queue. */
   queuePaused: z.boolean(),
   worktree: ThreadWorktree.nullable(),

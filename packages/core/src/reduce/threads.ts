@@ -7,6 +7,7 @@ export const threadReducers: {
   "thread.statusChanged": Reducer<"thread.statusChanged">;
   "thread.read": Reducer<"thread.read">;
   "thread.pinned": Reducer<"thread.pinned">;
+  "thread.settled": Reducer<"thread.settled">;
   "thread.previewChanged": Reducer<"thread.previewChanged">;
   "thread.queuePaused": Reducer<"thread.queuePaused">;
   "thread.queueResumed": Reducer<"thread.queueResumed">;
@@ -82,5 +83,8 @@ export const threadReducers: {
   },
   "thread.pinned": ({ threadId, pinned }, { write }) => {
     write.updateThread(threadId, { pinned });
+  },
+  "thread.settled": ({ threadId, settledAt }, { write }) => {
+    write.updateThread(threadId, { settledAt });
   },
 };

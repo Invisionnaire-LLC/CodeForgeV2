@@ -52,6 +52,7 @@ export function decideThreadCreate(
               status: "idle",
               archivedAt: null,
               pinned: false,
+              settledAt: null,
               queuePaused: false,
               worktree:
                 binding.kind === "new-worktree"
@@ -175,6 +176,27 @@ export function decideThreadSetPinned(
   return accept([
     {
       event: { type: "thread.pinned", payload: { threadId: thread.id, pinned: payload.pinned } },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}
+
+/** Putting a thread away as done, or bringing it back (decision 214). */
+export function decideThreadSetSettled(
+  payload: CommandPayload<"thread.setSettled">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if ((thread.settledAt !== null) === payload.settled) return accept([]);
+  return accept([
+    {
+      event: {
+        type: "thread.settled",
+        payload: { threadId: thread.id, settledAt: payload.settled ? ctx.now : null },
+      },
       projectId: thread.projectId,
       threadId: thread.id,
     },

@@ -283,6 +283,7 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
       case "thread.statusChanged":
       case "thread.read":
       case "thread.pinned":
+      case "thread.settled":
       case "thread.queuePaused":
       case "thread.queueResumed": {
         const thread = next.threads[event.payload.threadId];
@@ -304,7 +305,9 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
                 ? { lastReadAt: event.payload.at }
                 : event.type === "thread.pinned"
                   ? { pinned: event.payload.pinned }
-                  : { queuePaused: event.type === "thread.queuePaused" };
+                  : event.type === "thread.settled"
+                    ? { settledAt: event.payload.settledAt }
+                    : { queuePaused: event.type === "thread.queuePaused" };
         next = { ...next, threads: { ...next.threads, [thread.id]: { ...thread, ...patch } } };
         break;
       }
