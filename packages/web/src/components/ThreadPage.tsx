@@ -10,7 +10,7 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowDown, Paperclip, X } from "lucide-react";
+import { ArrowDown, FileDiff, Paperclip, Undo2, X } from "lucide-react";
 import {
   createContext,
   type FormEvent,
@@ -77,14 +77,22 @@ function RunWorkspace(props: { run: RunView }) {
     <span className="run-workspace">
       <button
         type="button"
-        className="link-button small"
+        className="icon-button"
+        aria-label={t("run.changes")}
+        title={t("run.changes")}
         onClick={() => ui.showDiff({ kind: "run", runId: run.id })}
       >
-        {t("run.changes")}
+        <FileDiff size={15} aria-hidden="true" />
       </button>
       {canRestore && (
-        <button type="button" className="link-button small" onClick={() => ui.openRollback(run)}>
-          {t("run.rollback")}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("run.rollback")}
+          title={t("run.rollback")}
+          onClick={() => ui.openRollback(run)}
+        >
+          <Undo2 size={15} aria-hidden="true" />
         </button>
       )}
     </span>

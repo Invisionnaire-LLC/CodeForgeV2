@@ -1302,3 +1302,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        upward when there is more room there, and closes on Escape, a press outside, a pick,
        scrolling or resizing. Arrow keys, Home and End move through the options.
      - What is offered and what each choice does are unchanged (S42, S43).
+
+207. **A run's Changes and Roll back are icons.** At the user's word the two text links under a
+     finished run are icon buttons: the Changes module's own icon for the run's diff, and an
+     undo arrow for rolling back. Each keeps its name as the tooltip and accessible name; what
+     they do is unchanged (S30, S31).

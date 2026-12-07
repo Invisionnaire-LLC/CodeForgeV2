@@ -1295,7 +1295,7 @@ h2 {
 }
 .run-workspace {
   display: inline-flex;
-  gap: 12px;
+  gap: 2px;
 }
 .run-rolled-back {
   opacity: 0.55;
