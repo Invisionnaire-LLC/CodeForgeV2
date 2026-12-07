@@ -528,6 +528,7 @@ function Tile(props: {
             ))}
           </div>
         )}
+        {chat && props.ctx.chatHead}
         {arranging && !chat && only && (
           <RemoveButton kind={only.kind} onClick={() => props.onRemove(only.id)} />
         )}

@@ -47,6 +47,8 @@ export interface ModuleContext {
   instance: InstanceView | undefined;
   /** The timeline and composer, which only the thread page can build. */
   chat: ReactNode;
+  /** What the chat tile's title bar says of the thread: its project and title (decision 217). */
+  chatHead: ReactNode;
   worktreeReady: boolean;
 }
 

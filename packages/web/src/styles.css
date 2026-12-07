@@ -152,6 +152,19 @@ h2 {
   align-items: center;
   gap: 8px;
 }
+/* A thread's project and title, in the chat tile's title bar after the module's name
+   (decision 217). A hairline sets them apart from it; a long title shortens. */
+.thread-crumb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--card-border);
+  font-size: 13px;
+}
 .crumb-project {
   color: var(--text-muted);
   white-space: nowrap;
@@ -664,6 +677,9 @@ h2 {
 }
 .thread-header .thread-heading {
   font-size: 16px;
+}
+.thread-crumb .thread-heading {
+  font-size: 13px;
 }
 
 .timeline {

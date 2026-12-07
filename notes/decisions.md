@@ -1428,3 +1428,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the gap is the same in both, tiles no longer shift sideways when Edit layout opens. Every
      container has a title bar with its icon and name: the chat tile shows its bar outside
      Edit layout too, and the fixed sidebar has one reading "Projects", as its tile does.
+
+217. **A thread's breadcrumb sits in the chat tile's title bar.** At the user's word, the
+     thread's status dot, project, title and worktree chip moved from the top bar (decision
+     208) into the chat tile's title bar, after the module's name and a hairline: "Chat |
+     project / title". The title is still the page's one `h1`, and it shortens when the tile
+     is narrow. The top bar keeps the thread's controls on the right: Settle, the usage meters
+     when no usage module is on the board, Edit layout. The thread page hands the breadcrumb to
+     the board as `chatHead` on the module context, so the board still knows nothing of
+     threads.

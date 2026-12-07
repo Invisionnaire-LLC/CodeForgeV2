@@ -1010,6 +1010,25 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     thread,
     instance,
     worktreeReady,
+    chatHead: (
+      <span className="thread-crumb">
+        <StatusDot status={thread.status} />
+        {projectName && (
+          <>
+            <span className="crumb-project">{projectName}</span>
+            <span className="crumb-sep" aria-hidden="true">
+              /
+            </span>
+          </>
+        )}
+        <h1 className="thread-heading">{thread.title}</h1>
+        {thread.worktree?.state === "ready" && (
+          <span className="chip" title={thread.worktree.path}>
+            {t("git.worktree", { branch: thread.worktree.branch })}
+          </span>
+        )}
+      </span>
+    ),
     chat: (
       <div className="thread-main">
         <Timeline store={props.store} threadId={props.threadId} />
@@ -1035,21 +1054,6 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           {slot &&
             createPortal(
               <>
-                <StatusDot status={thread.status} />
-                {projectName && (
-                  <>
-                    <span className="crumb-project">{projectName}</span>
-                    <span className="crumb-sep" aria-hidden="true">
-                      /
-                    </span>
-                  </>
-                )}
-                <h1 className="thread-heading">{thread.title}</h1>
-                {thread.worktree?.state === "ready" && (
-                  <span className="chip" title={thread.worktree.path}>
-                    {t("git.worktree", { branch: thread.worktree.branch })}
-                  </span>
-                )}
                 <span className="thread-header-spacer" />
                 <button
                   type="button"
