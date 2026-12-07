@@ -1416,11 +1416,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the other items already were. Left out of T3's list for now: snooze, regenerate title,
      mark unread, filter, auto-settle, archive and project settings.
 
-216. **Board modules are containers in every view.** At the user's word (in Edit layout the
-     modules stood apart as cards and read better than the flush panes outside it), a tile
-     always has the 6 px gap around it, rounded corners and its hairline, on the dot canvas.
-     This replaces the "no gaps or rounded cards" part of decision 208 for the board; the
-     sidebar and top bar stay flush. Edit layout now adds only what arranging needs: the dashed
+216. **Modules, the sidebar and pages are containers in every view.** At the user's word (in
+     Edit layout the modules stood apart as cards and read better than the flush panes outside
+     it), a board tile always has the 6 px gap around it, rounded corners and its hairline, on
+     the dot canvas. The fixed sidebar is a container of the same kind, on the card colour, and
+     so is a page that has no board (home, settings and its nav); the workspace behind them is
+     the canvas's colour. This replaces the "no gaps or rounded cards" part of decision 208;
+     the top bar stays flush on the page colour. A sidebar inside a board tile takes its
+     tile's edges, not its own. Edit layout now adds only what arranging needs: the dashed
      outline, the grips and handles, the title bars and the accent dots of the snap grid. Since
      the gap is the same in both, tiles no longer shift sideways when Edit layout opens. The
      chat tile still has no title bar outside Edit layout.

@@ -94,7 +94,8 @@ h2 {
   text-align: center;
 }
 
-/* Layout: a top bar over the sidebar and the page, divided by hairlines (decision 208). */
+/* Layout: a top bar over the workspace, where the sidebar and the page are containers on the
+   canvas (decisions 208 and 216). */
 
 .app {
   display: flex;
@@ -142,7 +143,7 @@ h2 {
 /* With the sidebar under it, the brand takes the sidebar's width, so what the page says of
    itself starts where the page does. */
 .topbar-over-sidebar .brand {
-  width: calc(var(--sidebar-width) + 4px - var(--topbar-pad));
+  width: calc(var(--sidebar-width) + 10px - var(--topbar-pad));
 }
 .topbar-context {
   flex: 1;
@@ -164,6 +165,10 @@ h2 {
   flex: 1;
   min-height: 0;
   border-top: 1px solid var(--card-border);
+  /* The canvas the containers sit on (decision 197): black in a dark theme, the page's own
+     colour in a light one. The board draws its dot grid over it. */
+  --board-canvas: light-dark(var(--bg), #000);
+  background: var(--board-canvas);
 }
 
 .card {
@@ -310,18 +315,28 @@ h2 {
 
 /* Sidebar */
 
+/* The fixed sidebar is a container like the board's tiles (decision 216). The gap to its right
+   is the board's own padding, or the page's margin. */
 .sidebar {
   width: var(--sidebar-width);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--card-border);
+  margin: 6px 0 6px 6px;
+  border-radius: var(--radius-small);
+  box-shadow: 0 0 0 1px var(--card-border);
+  background: var(--card);
+  overflow: hidden;
 }
+/* In a board tile the tile is the container. */
 .sidebar-docked {
   width: auto;
   flex: 1;
-  border-right: 0;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
 }
 .sidebar-header {
   display: flex;
@@ -595,12 +610,23 @@ h2 {
 
 /* Chat card */
 
+/* A page is one container; a thread's board fills the page and its tiles are the containers. */
 .chat-card {
   flex: 1;
   display: flex;
   min-width: 0;
   min-height: 0;
+  margin: 6px;
+  border-radius: var(--radius-small);
+  box-shadow: 0 0 0 1px var(--card-border);
   background: var(--card);
+  overflow: hidden;
+}
+.chat-card:has(.board) {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
 }
 .empty-state {
   margin: auto;
@@ -868,11 +894,11 @@ h2 {
   .workspace {
     flex-direction: column;
   }
-  .sidebar {
+  /* Only the fixed sidebar: one in a board tile takes its tile's size. */
+  .workspace > .sidebar {
     width: auto;
     max-height: 40vh;
-    border-right: 0;
-    border-bottom: 1px solid var(--card-border);
+    margin: 6px 6px 0;
   }
   .topbar-over-sidebar .brand {
     width: auto;
@@ -2582,7 +2608,6 @@ h2 {
   position: relative;
   /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
      page's own colour in a light one. */
-  --board-canvas: light-dark(var(--bg), #000);
   --board-dot: color-mix(in srgb, var(--text-muted) 40%, transparent);
   background-color: var(--board-canvas);
   background-image: radial-gradient(var(--board-dot) 1px, transparent 1.5px);
