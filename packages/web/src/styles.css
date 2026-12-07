@@ -2898,6 +2898,73 @@ h2 {
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
   border-bottom-right-radius: var(--radius-small);
 }
+/* Outside Edit layout the gaps around a tile are its resize handles (decision 218). Each handle
+   is laid over its tile's cells and pushed out into the gap: a strip along a side, a square
+   where two meet. Later ones lie over earlier ones, which is how a long side wins a gap. */
+.board-edge {
+  position: relative;
+  z-index: 3;
+  touch-action: none;
+  border-radius: 3px;
+  transition: background-color 0.12s 0.08s;
+}
+.board-edge:hover {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.board-edge-n,
+.board-edge-s {
+  height: 6px;
+  cursor: ns-resize;
+}
+.board-edge-e,
+.board-edge-w {
+  width: 6px;
+  cursor: ew-resize;
+}
+.board-edge-n {
+  align-self: start;
+  margin-top: -6px;
+}
+.board-edge-s {
+  align-self: end;
+  margin-bottom: -6px;
+}
+.board-edge-e {
+  justify-self: end;
+  margin-right: -6px;
+}
+.board-edge-w {
+  justify-self: start;
+  margin-left: -6px;
+}
+.board-edge-nw,
+.board-edge-ne,
+.board-edge-sw,
+.board-edge-se {
+  width: 10px;
+  height: 10px;
+  margin: -8px;
+}
+.board-edge-nw {
+  align-self: start;
+  justify-self: start;
+  cursor: nwse-resize;
+}
+.board-edge-ne {
+  align-self: start;
+  justify-self: end;
+  cursor: nesw-resize;
+}
+.board-edge-sw {
+  align-self: end;
+  justify-self: start;
+  cursor: nesw-resize;
+}
+.board-edge-se {
+  align-self: end;
+  justify-self: end;
+  cursor: nwse-resize;
+}
 /* Where a dragged tile will land. Placed in cells by hand, not by the grid, so it can glide from
    spot to spot (decision 196): a cell is a twelfth of the board less its 6 px padding and gaps. */
 .board-ghost {

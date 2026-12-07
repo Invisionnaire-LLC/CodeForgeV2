@@ -7,6 +7,7 @@ import {
   combine,
   firstFree,
   fits,
+  gapHandles,
   moveTile,
   readingOrder,
   removeModule,
@@ -89,6 +90,32 @@ describe("board grid", () => {
     expect(stretched(chat, "w", { x: 7, y: 0 })).toEqual({ x: 4, y: 0, w: 4, h: 8 });
     expect(stretched(chat, "n", { x: 0, y: 11 })).toEqual({ x: 3, y: 4, w: 5, h: 4 });
     expect(stretched(chat, "e", { x: 0, y: 0 })).toEqual({ x: 3, y: 0, w: 4, h: 8 });
+  });
+
+  it("lists the gap handles of a board, the longer side over the shorter (decision 218)", () => {
+    const names = (tiles: { id: string; x: number; y: number; w: number; h: number }[]) =>
+      gapHandles(tiles).map((grip) => `${grip.tileId}:${grip.handle}`);
+    // In the middle of the board every side and corner can move; at its edge, none.
+    expect(names([{ id: "a", x: 3, y: 2, w: 5, h: 6 }])).toEqual([
+      "a:n",
+      "a:s",
+      "a:e",
+      "a:w",
+      "a:nw",
+      "a:ne",
+      "a:sw",
+      "a:se",
+    ]);
+    expect(names([{ id: "a", x: 0, y: 0, w: 12, h: 12 }])).toEqual([]);
+    // A tall tile beside two stacked ones: its side comes after theirs, so a press in the gap
+    // moves the whole border; corners come last, over the ends of the sides.
+    expect(
+      names([
+        { id: "a", x: 0, y: 0, w: 6, h: 12 },
+        { id: "b", x: 6, y: 0, w: 6, h: 6 },
+        { id: "c", x: 6, y: 6, w: 6, h: 6 },
+      ]),
+    ).toEqual(["b:s", "b:w", "c:n", "c:w", "a:e", "b:sw", "c:nw"]);
   });
 
   it("moves the border a tile shares with its neighbours: they give way, or follow", () => {

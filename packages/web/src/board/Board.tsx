@@ -15,6 +15,7 @@ import {
   addModuleAt,
   combine,
   fits,
+  gapHandles,
   moveTile,
   newId,
   type ResizeHandle,
@@ -110,8 +111,8 @@ function placeText(tile: BoardTile): string {
  * The project's module board (decision 182): tiles placed on a 12 × 12 grid that fills the thread
  * page, each showing one module or several as tabs. In arrange mode a press anywhere on a tile
  * drags it (decision 187): it moves, or joins another tile as tabs; the corner resizes and ×
- * removes a module. Nothing inside a module responds while arranging. Outside arrange mode
- * nothing on the board can be dragged.
+ * removes a module. Nothing inside a module responds while arranging. Outside arrange mode a
+ * tile cannot be moved, but the gaps around it resize it (decision 218).
  */
 export function Board(props: {
   board: BoardData;
@@ -154,6 +155,9 @@ export function Board(props: {
   // What is drawn; every edit below still works on the saved board.
   const shown = arranging ? board : showBoard(board, props.hidden);
   const tiles = narrow ? readingOrder(shown) : shown.tiles;
+  // Outside Edit layout the gaps around a tile resize it (decision 218). Not with a side hidden:
+  // the tiles drawn then are not where the saved board has them.
+  const sizing = props.editable && !narrow && !arranging && shown === board;
   // Tiles glide when what is drawn changes, and when a drag ends (decision 196).
   const places = tiles.map((tile) => `${tile.id}:${tile.x},${tile.y},${tile.w},${tile.h}`);
   /** How far the dragged tile is drawn from its place. */
@@ -383,7 +387,9 @@ export function Board(props: {
       ref={element}
       className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}${dragging}`}
       style={style}
-      {...(arranging ? { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp } : {})}
+      {...(arranging || sizing
+        ? { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp }
+        : {})}
     >
       {tiles.map((tile) => (
         <Tile
@@ -409,6 +415,28 @@ export function Board(props: {
           onKey={(e) => onKey(e, tile)}
         />
       ))}
+      {sizing &&
+        gapHandles(tiles).map(({ tileId, handle }) => {
+          const tile = tiles.find((x) => x.id === tileId);
+          if (!tile) return null;
+          return (
+            <div
+              key={`${tileId}-${handle}`}
+              className={`board-edge board-edge-${handle}`}
+              // Placed over the tile's cells, then pushed out into the gap by the stylesheet.
+              style={{
+                gridColumn: `${tile.x + 1} / span ${tile.w}`,
+                gridRow: `${tile.y + 1} / span ${tile.h}`,
+              }}
+              aria-hidden="true"
+              onPointerDown={(e) => {
+                // No text is selected by a drag that starts in a gap.
+                e.preventDefault();
+                begin(e, { mode: "resize", tileId, handle });
+              }}
+            />
+          );
+        })}
       {ghost && (
         <div
           className={`board-ghost${ghostOk ? "" : " board-ghost-blocked"}`}

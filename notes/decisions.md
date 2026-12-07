@@ -1437,3 +1437,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      when no usage module is on the board, Edit layout. The thread page hands the breadcrumb to
      the board as `chatHead` on the module context, so the board still knows nothing of
      threads.
+
+218. **Modules resize from the gaps without Edit layout; moving still needs it.** At the user's
+     word, outside Edit layout the gap beside a tile is a resize handle: a strip along each side
+     that is not on the board's own edge, and a square where two meet. It lights up under the
+     pointer, and a drag shows the same preview and follows the same shared-border rules as in
+     Edit layout (decisions 198 and 199), so neighbours give way or follow. Two tiles share a
+     gap, so the longer side lies on top (`gapHandles` in `web/src/board/grid.ts`): a press
+     beside a tall tile moves the whole border with every tile along it. Finer changes, a single
+     short side under a long one, are for Edit layout, as are moving, joining tabs, removing
+     and the keyboard (Shift and arrows). There are no gap handles on a device without the
+     `run` scope, in the narrow stacked layout, or while a side of the board is hidden, since
+     the tiles drawn then are not where the saved board has them.

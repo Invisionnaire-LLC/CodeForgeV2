@@ -90,6 +90,44 @@ export function resizeTile(board: Board, tileId: string, size: Size): Board | nu
 /** The side or corner of a tile a resize holds, as compass points (decision 198). */
 export type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
+/** A resize handle in the gap beside a tile, outside Edit layout (decision 218). */
+export interface GapHandle {
+  tileId: string;
+  handle: ResizeHandle;
+}
+
+/**
+ * The resize handles in the gaps of a board, in the order they are drawn (decision 218): each
+ * tile's sides and corners that are not on the board's own edge. Two tiles share a gap, so the
+ * shorter sides come first and a longer one lies over them: a press in the gap beside a tall
+ * tile moves the whole border, with every tile along it. Corners come last, over the sides' ends.
+ */
+export function gapHandles(tiles: readonly (Rect & { id: string })[]): GapHandle[] {
+  const sides: (GapHandle & { cells: number })[] = [];
+  const corners: GapHandle[] = [];
+  for (const tile of tiles) {
+    const free = {
+      n: tile.y > 0,
+      e: tile.x + tile.w < BOARD_COLUMNS,
+      s: tile.y + tile.h < BOARD_ROWS,
+      w: tile.x > 0,
+    };
+    for (const side of ["n", "e", "s", "w"] as const) {
+      if (!free[side]) continue;
+      const cells = side === "n" || side === "s" ? tile.w : tile.h;
+      sides.push({ tileId: tile.id, handle: side, cells });
+    }
+    for (const upDown of ["n", "s"] as const) {
+      for (const leftRight of ["w", "e"] as const) {
+        if (!free[upDown] || !free[leftRight]) continue;
+        corners.push({ tileId: tile.id, handle: `${upDown}${leftRight}` });
+      }
+    }
+  }
+  sides.sort((a, b) => a.cells - b.cells);
+  return [...sides.map(({ tileId, handle }) => ({ tileId, handle })), ...corners];
+}
+
 /**
  * The tile's box with the edges a handle holds moved to the cell under the pointer: never smaller
  * than its modules need, never past the board's edge. The other edges stay where they are.
