@@ -1287,3 +1287,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      folder-with-a-plus icon at the right of the header, named in its tooltip and for screen
      readers. A project's own plus still starts a thread in it, which is why this one is not a
      bare plus. The dialog and the palette command are unchanged.
+
+206. **Account, model, effort and mode are pickers with icons.** The thread's settings above the
+     composer were native `<select>` boxes with a text label each. At the user's word they are
+     `Picker` buttons (`web/src/components/Picker.tsx`): an icon, the current value and a caret,
+     opening a menu of the options with an icon each and a tick on the current one.
+     - Icons: the account's provider logo; a chip for the model; a gauge for effort; a shield for
+       the agent's own modes; and for CodeForge's modes a checked shield (supervised), a pencil
+       (auto-edit) and a bolt (full access).
+     - The word "Account", "Model" or "Mode" left the row: it is the button's tooltip and
+       accessible name ("Mode: Plan") and the menu's heading. The hints that were tooltips still
+       are. A model's "default" mark and an agent mode's description show beside the option.
+     - The menu is drawn over the page (a portal, fixed position) so no tile clips it, opens
+       upward when there is more room there, and closes on Escape, a press outside, a pick,
+       scrolling or resizing. Arrow keys, Home and End move through the options.
+     - What is offered and what each choice does are unchanged (S42, S43).

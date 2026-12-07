@@ -1,9 +1,18 @@
 import type { InstanceView, ModelSelection, RuntimeMode, ThreadView } from "@codeforge/contracts";
+import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useState } from "react";
 import { useClient, useShell } from "../client.tsx";
 import { compactCount, errorText, t } from "../i18n/t.ts";
+import { ProviderIcon } from "../icons/ProviderIcon.tsx";
+import { Picker } from "./Picker.tsx";
 
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
+/** Asks first, edits on its own, does anything on its own. */
+const MODE_ICONS: Record<RuntimeMode, LucideIcon> = {
+  supervised: ShieldCheck,
+  "auto-edit": PencilLine,
+  "full-access": Zap,
+};
 
 /** How full the provider's context window is: amber from 80%, red from 90% (10). */
 export function ContextMeter(props: { thread: ThreadView }) {
@@ -81,111 +90,100 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
     void run(client.command("thread.setInstance", { threadId: thread.id, instanceId: target.id }));
   };
 
+  const modelIcon = <Cpu size={14} aria-hidden="true" />;
+  const effortIcon = <Gauge size={14} aria-hidden="true" />;
+  const agentIcon = <Shield size={14} aria-hidden="true" />;
   return (
     <div className="thread-settings">
-      <label className="setting">
-        <span className="small muted">{t("account.label")}</span>
-        <select
-          className="input input-small"
-          value={instance.id}
-          disabled={props.busy}
-          title={props.busy ? t("account.busy") : undefined}
-          onChange={(e) => {
-            const target = instances.find((i) => i.id === e.target.value);
-            if (target) switchTo(target);
-          }}
-        >
-          {instances
-            .filter((i) => i.id === instance.id || (i.enabled && i.available))
-            .map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.label}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label className="setting">
-        <span className="small muted">{t("model.label")}</span>
-        <select
-          className="input input-small"
-          value={thread.modelSelection.model ?? ""}
-          onChange={(e) => setModel(e.target.value || null, null)}
-        >
-          <option value="">{t("model.default")}</option>
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-              {m.isDefault ? ` (${t("model.isDefault")})` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Picker
+        label={t("account.label")}
+        value={instance.id}
+        disabled={props.busy}
+        hint={props.busy ? t("account.busy") : undefined}
+        options={instances
+          .filter((i) => i.id === instance.id || (i.enabled && i.available))
+          .map((i) => ({
+            value: i.id,
+            label: i.label,
+            icon: <ProviderIcon kind={i.kind} size={14} />,
+          }))}
+        onChange={(id) => {
+          const target = instances.find((i) => i.id === id);
+          if (target) switchTo(target);
+        }}
+      />
+      <Picker
+        label={t("model.label")}
+        value={thread.modelSelection.model ?? ""}
+        options={[
+          { value: "", label: t("model.default"), icon: modelIcon },
+          ...models.map((m) => ({
+            value: m.id,
+            label: m.label,
+            icon: modelIcon,
+            hint: m.isDefault ? t("model.isDefault") : undefined,
+          })),
+        ]}
+        onChange={(id) => setModel(id || null, null)}
+      />
       {model && model.efforts.length > 0 && (
-        <label className="setting">
-          <span className="small muted">{t("model.effort")}</span>
-          <select
-            className="input input-small"
-            value={thread.modelSelection.effort ?? ""}
-            onChange={(e) => setModel(model.id, e.target.value || null)}
-          >
-            <option value="">
-              {model.defaultEffort
+        <Picker
+          label={t("model.effort")}
+          value={thread.modelSelection.effort ?? ""}
+          options={[
+            {
+              value: "",
+              label: model.defaultEffort
                 ? t("model.effortDefault", { effort: model.defaultEffort })
-                : t("model.default")}
-            </option>
-            {model.efforts.map((effort) => (
-              <option key={effort} value={effort}>
-                {effort}
-              </option>
-            ))}
-          </select>
-        </label>
+                : t("model.default"),
+              icon: effortIcon,
+            },
+            ...model.efforts.map((effort) => ({ value: effort, label: effort, icon: effortIcon })),
+          ]}
+          onChange={(effort) => setModel(model.id, effort || null)}
+        />
       )}
       {agentModes.length > 0 && (
-        <label className="setting">
-          <span className="small muted">{t("mode.label")}</span>
-          <select
-            className="input input-small"
-            value={thread.modelSelection.agentMode ?? ""}
-            title={t("mode.hint.agent")}
-            onChange={(e) => select({ agentMode: e.target.value || null })}
-          >
-            <option value="">
-              {agentDefault
+        <Picker
+          label={t("mode.label")}
+          hint={t("mode.hint.agent")}
+          value={thread.modelSelection.agentMode ?? ""}
+          options={[
+            {
+              value: "",
+              label: agentDefault
                 ? t("mode.agentDefault", { mode: agentDefault.label })
-                : t("model.default")}
-            </option>
-            {agentModes.map((m) => (
-              <option key={m.id} value={m.id} title={m.description || undefined}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
+                : t("model.default"),
+              icon: agentIcon,
+            },
+            ...agentModes.map((m) => ({
+              value: m.id,
+              label: m.label,
+              icon: agentIcon,
+              hint: m.description || undefined,
+            })),
+          ]}
+          onChange={(id) => select({ agentMode: id || null })}
+        />
       )}
       {modes.length > 1 && (
-        <label className="setting">
-          <span className="small muted">{t("mode.label")}</span>
-          <select
-            className="input input-small"
-            value={mode}
-            title={t(`mode.hint.${instance.kind === "codex" ? "codex" : "default"}`)}
-            onChange={(e) =>
-              void run(
-                client.command("thread.setRuntimeMode", {
-                  threadId: thread.id,
-                  runtimeMode: e.target.value as RuntimeMode,
-                }),
-              )
-            }
-          >
-            {modes.map((m) => (
-              <option key={m} value={m}>
-                {t(`mode.${m}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Picker
+          label={t("mode.label")}
+          hint={t(`mode.hint.${instance.kind === "codex" ? "codex" : "default"}`)}
+          value={mode}
+          options={modes.map((m) => {
+            const Icon = MODE_ICONS[m];
+            return { value: m, label: t(`mode.${m}`), icon: <Icon size={14} aria-hidden="true" /> };
+          })}
+          onChange={(m) =>
+            void run(
+              client.command("thread.setRuntimeMode", {
+                threadId: thread.id,
+                runtimeMode: m as RuntimeMode,
+              }),
+            )
+          }
+        />
       )}
       {thread.handoffPending && <span className="chip">{t("account.handoffPending")}</span>}
       {error && <span className="field-error small">{error}</span>}

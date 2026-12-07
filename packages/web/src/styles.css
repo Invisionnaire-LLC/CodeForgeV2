@@ -1404,14 +1404,74 @@ h2 {
   margin: 0 auto;
   padding: 6px 20px 0;
 }
-.setting {
+/* A choice as a small button with an icon, and its menu of options (decision 206). */
+.picker {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 26px;
+  max-width: 260px;
+  padding: 0 8px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: none;
+  font-size: 12px;
+  cursor: pointer;
 }
-.setting .input-small {
-  width: auto;
-  max-width: 300px;
+.picker > svg {
+  flex: none;
+}
+.picker:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.picker:hover:not(:disabled),
+.picker[aria-expanded="true"] {
+  background: var(--hover);
+}
+.picker-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-caret {
+  color: var(--text-muted);
+}
+.picker-menu {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  max-width: 360px;
+  max-height: min(340px, calc(100vh - 16px));
+  overflow-y: auto;
+}
+.picker-heading {
+  padding: 4px 8px 6px;
+}
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picker-option > svg {
+  flex: none;
+}
+.picker-option-label {
+  white-space: nowrap;
+}
+.picker-option-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-check {
+  margin-left: auto;
+  visibility: hidden;
+}
+.picker-option[aria-checked="true"] .picker-check {
+  visibility: visible;
 }
 .limit-meters {
   display: inline-flex;
