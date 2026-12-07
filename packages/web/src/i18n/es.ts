@@ -821,7 +821,7 @@ export const es: Record<MessageKey, string> = {
   "board.remove": "Quitar {name} del tablero",
   "board.keysHint":
     "Las flechas mueven este mosaico; Mayúsculas y las flechas cambian su tamaño; Inicio, Fin, Re Pág y Av Pág lo acoplan a un borde.",
-  "action.arrangeBoard": "Organizar el tablero",
+  "action.arrangeBoard": "Editar el diseño",
   "action.addModule": "Añadir un módulo al tablero",
   "action.boardTiles": "Diseño del tablero: mosaicos",
   "action.boardPanes": "Diseño del tablero: paneles",

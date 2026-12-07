@@ -30,6 +30,7 @@ import { Board } from "../board/Board.tsx";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
 import { sideOf, sidesOf } from "../board/sides.ts";
+import { useArranging } from "../board/useArranging.ts";
 import { useBoard } from "../board/useBoard.ts";
 import { useSideActions } from "../board/useSideActions.ts";
 import { useSides } from "../board/useSides.ts";
@@ -661,11 +662,13 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   boardRef.current = board;
   const [drawer, setDrawer] = useState<RevealKind | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const [arranging, setArranging] = useState(false);
+  const arranging = useArranging((s) => s.on);
+  const setArranging = useArranging((s) => s.set);
+  useEffect(() => () => useArranging.getState().set(false), []);
   const [narrow, setNarrow] = useState(false);
   const canRun = useCan("run");
   const canArrange = canRun && !narrow;
-  const stopArranging = useCallback(() => setArranging(false), []);
+  const stopArranging = useCallback(() => setArranging(false), [setArranging]);
   const reveal = useCallback(
     (kind: RevealKind) => {
       const current = boardRef.current;
@@ -760,7 +763,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     seenPreview.current = previewUrl;
     if (previewUrl) reveal("preview");
   }, [previewUrl, reveal]);
-  useAction("board.arrange", () => setArranging((on) => !on), { enabled: canArrange });
+  useAction("board.arrange", () => setArranging(!useArranging.getState().on), {
+    enabled: canArrange,
+  });
   useAction("board.addModule", () => setArranging(true), { enabled: canArrange });
   useAction("board.layoutTiles", () => applyLayout("tiles", changeBoard), { enabled: canArrange });
   useAction("board.layoutPanes", () => applyLayout("panes", changeBoard), { enabled: canArrange });

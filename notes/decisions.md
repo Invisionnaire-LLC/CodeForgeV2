@@ -1270,3 +1270,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        direction. The usage meters still fall back to the header when Usage limits is not on the
        board.
      - `SideToggles.tsx` became the hook `useSideActions`.
+
+204. **The top bar has two icons: Edit layout and Settings.** At the user's word Settings is its
+     icon alone, in the text colour, and a second icon beside it turns arrange mode on and off.
+     Each has its name as a tooltip and for screen readers.
+     - Edit layout runs the palette's `board.arrange` action, so it shows exactly when that is
+       offered: on a thread page whose board can be arranged (not on Home, Scheduled or Settings,
+       and not when the board is stacked on a narrow window). It is lit while arrange mode is on.
+     - The palette command is named "Edit layout" too (it was "Arrange the board"), so the button
+       and the palette say the same thing (S71).
+     - Arrange mode moved from the thread page's own state to a small store (`useArranging`) so
+       the top bar can show it; leaving the thread still ends it. This amends decision 203, which
+       left arranging to the palette alone.

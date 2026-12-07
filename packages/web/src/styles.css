@@ -1381,7 +1381,14 @@ h2 {
 .topbar-actions {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 6px;
+}
+/* The top bar's buttons are icons alone, in the text colour (decision 204). */
+.topbar-icon {
+  color: var(--text);
+}
+.topbar-icon[aria-pressed="true"] {
+  background: var(--active);
 }
 .thread-settings {
   display: flex;

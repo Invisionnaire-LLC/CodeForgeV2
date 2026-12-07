@@ -1,7 +1,8 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, Settings } from "lucide-react";
+import { Bell, LayoutGrid, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { boardOf } from "../board/grid.ts";
+import { useArranging } from "../board/useArranging.ts";
 import { useSides } from "../board/useSides.ts";
 import {
   desktop,
@@ -33,6 +34,29 @@ function NotifyButton() {
     <button type="button" className="link-button small icon-label" onClick={ask}>
       <Bell size={14} aria-hidden="true" />
       {t("notify.enable")}
+    </button>
+  );
+}
+
+/**
+ * Arrange mode from the top bar (decision 204). It runs the palette's own action, so it is there
+ * exactly when that is: on a thread page whose board can be arranged.
+ */
+function EditLayoutButton() {
+  const arrange = useRegistry((s) => s.handlers["board.arrange"]?.at(-1));
+  const arranging = useArranging((s) => s.on);
+  if (!arrange) return null;
+  const label = t("action.arrangeBoard");
+  return (
+    <button
+      type="button"
+      className="icon-button topbar-icon"
+      aria-label={label}
+      title={label}
+      aria-pressed={arranging}
+      onClick={() => arrange.run()}
+    >
+      <LayoutGrid size={16} aria-hidden="true" />
     </button>
   );
 }
@@ -157,9 +181,14 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
           <span className="brand">{t("app.title")}</span>
           <span className="topbar-actions">
             <NotifyButton />
-            <Link to="/settings/general" className="link-button small icon-label">
-              <Settings size={14} aria-hidden="true" />
-              {t("settings.title")}
+            <EditLayoutButton />
+            <Link
+              to="/settings/general"
+              className="icon-button topbar-icon"
+              aria-label={t("settings.title")}
+              title={t("settings.title")}
+            >
+              <Settings size={16} aria-hidden="true" />
             </Link>
             <ConnectionBadge />
           </span>
