@@ -1,6 +1,15 @@
 import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Folder, FolderOpen, Plus, Star, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Plus,
+  Star,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
@@ -408,8 +417,14 @@ export function Sidebar(props: { docked?: boolean }) {
       <div className="sidebar-header">
         {!props.docked && <h2 className="sidebar-title">{t("sidebar.projects")}</h2>}
         {admin && (
-          <button type="button" className="button button-small" onClick={() => setAdding(true)}>
-            {t("sidebar.addProject")}
+          <button
+            type="button"
+            className="icon-button sidebar-add"
+            aria-label={t("sidebar.addProject")}
+            title={t("sidebar.addProject")}
+            onClick={() => setAdding(true)}
+          >
+            <FolderPlus size={16} aria-hidden="true" />
           </button>
         )}
       </div>

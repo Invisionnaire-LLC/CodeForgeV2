@@ -319,6 +319,10 @@ h2 {
   background: var(--active);
   font-weight: 600;
 }
+/* Add a project is an icon at the right of the header, with or without the title beside it. */
+.sidebar-add {
+  margin-left: auto;
+}
 .sidebar-title {
   font-size: 12px;
   text-transform: uppercase;

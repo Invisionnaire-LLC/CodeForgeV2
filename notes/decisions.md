@@ -1282,3 +1282,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Arrange mode moved from the thread page's own state to a small store (`useArranging`) so
        the top bar can show it; leaving the thread still ends it. This amends decision 203, which
        left arranging to the palette alone.
+
+205. **Add project is an icon.** At the user's word the sidebar's "Add project" button is a
+     folder-with-a-plus icon at the right of the header, named in its tooltip and for screen
+     readers. A project's own plus still starts a thread in it, which is why this one is not a
+     bare plus. The dialog and the palette command are unchanged.
