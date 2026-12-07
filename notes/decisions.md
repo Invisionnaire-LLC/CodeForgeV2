@@ -1363,3 +1363,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      diff, with the two file lines and hunk headers muted (`web/src/components/diffLine.ts`).
      The primary button is the text colour on the card colour, so the accent is left for
      links, focus and unread marks.
+
+212. **The tokens line is a choice, and a reply can be copied.** At the user's word the line
+     under a reply ("285.1k in · 1.8k out · ≈ $1.90 · 19.9s") sits behind a switch: Appearance
+     settings, "Show tokens, cost and time under each reply", also in the palette. It is this
+     device's choice, kept in the browser like the theme, and it starts on, as before. Each
+     finished run that has agent text gets a Copy button beside Changes and Roll back: it
+     copies everything the agent wrote in that run, in order, as the Markdown it was written
+     in, without tool rows, reasoning or a subagent's own messages
+     (`web/src/components/replyText.ts`). "Copy the last reply" in the palette does the same
+     for the newest run (S71). Where the page has no clipboard access (plain HTTP on a network
+     address) the copy goes through a text box that is on the page for that moment.

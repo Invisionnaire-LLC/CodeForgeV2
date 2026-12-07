@@ -1,4 +1,4 @@
-import type { ThreadState } from "@codeforge/client-runtime";
+import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type {
   AskView,
   AttachmentRef,
@@ -13,6 +13,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  Copy,
   CornerDownRight,
   FileDiff,
   Paperclip,
@@ -51,9 +53,11 @@ import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
+import { copyText } from "./copyText.ts";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
+import { replyText } from "./replyText.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -113,8 +117,47 @@ function RunWorkspace(props: { run: RunView }) {
   );
 }
 
-function RunFooter(props: { run: RunView; latest: boolean; userText: string | null }) {
+/** Copies everything the agent wrote in a run (decision 212). */
+function CopyReply(props: { store: Store; run: RunView; latest: boolean }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    const s = props.store.getState();
+    const items = Object.values(s.items).filter((item) => item.runId === props.run.id);
+    const done = await copyText(replyText(items, (id) => itemText(s, id)));
+    setState(done ? "copied" : "failed");
+    window.setTimeout(() => setState("idle"), 2000);
+  };
+  useAction("run.copyReply", () => void copy(), { enabled: props.latest });
+  const label =
+    state === "copied" ? t("run.copied") : state === "failed" ? t("run.copyFailed") : t("run.copy");
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      title={label}
+      onClick={() => void copy()}
+    >
+      {state === "copied" ? (
+        <Check size={15} aria-hidden="true" />
+      ) : (
+        <Copy size={15} aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
+function RunFooter(props: {
+  store: Store;
+  run: RunView;
+  latest: boolean;
+  userText: string | null;
+  hasReply: boolean;
+}) {
   const { run } = props;
+  const copyReply = props.hasReply && (
+    <CopyReply store={props.store} run={run} latest={props.latest} />
+  );
   const client = useClient();
   const setDraft = useContext(DraftContext);
   if (run.rolledBackAt !== null) {
@@ -125,8 +168,9 @@ function RunFooter(props: { run: RunView; latest: boolean; userText: string | nu
     );
   }
   if (run.status === "completed") {
-    return run.checkpointState === "none" ? null : (
+    return run.checkpointState === "none" && !props.hasReply ? null : (
       <div className="run-footer run-footer-quiet">
+        {copyReply}
         <RunWorkspace run={run} />
       </div>
     );
@@ -155,6 +199,7 @@ function RunFooter(props: { run: RunView; latest: boolean; userText: string | nu
           </button>
         )}
         {props.latest && !notStarted && <RetryControls run={run} resetAt={resetAt} />}
+        {copyReply}
         <RunWorkspace run={run} />
       </div>
     );
@@ -340,7 +385,15 @@ const RunBlock = memo(function RunBlock(props: {
           <SteerBubble key={entry.message.id} message={entry.message} />
         ),
       )}
-      <RunFooter run={props.run} latest={props.latest} userText={props.userText} />
+      <RunFooter
+        store={props.store}
+        run={props.run}
+        latest={props.latest}
+        userText={props.userText}
+        hasReply={props.entries.some(
+          (entry) => entry.type === "item" && entry.item.kind === "assistant-text",
+        )}
+      />
     </article>
   );
 });

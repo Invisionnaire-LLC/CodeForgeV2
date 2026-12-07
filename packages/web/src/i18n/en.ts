@@ -207,6 +207,9 @@ export const en = {
   "terminal.none": "No terminals yet.",
 
   "run.changes": "Changes",
+  "run.copy": "Copy reply",
+  "run.copied": "Copied",
+  "run.copyFailed": "Could not copy",
   "run.rollback": "Roll back…",
   "run.checkpointPending": "Saving checkpoint…",
   "run.checkpointFailed": "Checkpoint not saved",
@@ -378,6 +381,8 @@ export const en = {
   "action.jumpThread": "Go to thread {n} in the sidebar",
   "action.focusComposer": "Focus the message box",
   "action.mentionFile": "Mention a file in the message",
+  "action.copyReply": "Copy the last reply",
+  "action.toggleRunUsage": "Show or hide tokens and cost under replies",
   "action.settings": "Settings",
   "action.accounts": "Accounts",
   "action.devices": "Devices",
@@ -411,6 +416,9 @@ export const en = {
   "onboarding.paletteTipUnbound":
     "The command palette has every button; give it a shortcut in Keyboard shortcuts.",
   "theme.title": "Appearance",
+  "display.timeline": "Timeline",
+  "display.runUsage": "Show tokens, cost and time under each reply",
+  "display.runUsageHint": "Only on this device.",
   "language.label": "Language",
   "language.system": "Match this browser ({language})",
   "language.hint": "For this browser only. The page reloads to switch.",

@@ -14,6 +14,7 @@ import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
 import { DARK, LIGHT } from "../../theme/builtin.ts";
 import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/importer.ts";
 import { Dialog } from "../Dialog.tsx";
+import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 
 /** A theme's thumbnail: a swatch of its colors (10, themes). */
 export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
@@ -199,6 +200,29 @@ function LanguagePicker() {
   );
 }
 
+/** What the timeline shows on this device (decision 212). */
+function TimelineOptions() {
+  const runUsage = useDisplayPrefs((s) => s.runUsage);
+  const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
+  return (
+    <ul className="account-list" aria-label={t("display.timeline")}>
+      <li className="account-row">
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={runUsage}
+            onChange={(e) => setRunUsage(e.target.checked)}
+          />
+          <span>
+            <span className="account-title">{t("display.runUsage")}</span>
+            <span className="small muted setting-hint">{t("display.runUsageHint")}</span>
+          </span>
+        </label>
+      </li>
+    </ul>
+  );
+}
+
 export function AppearancePage() {
   const client = useClient();
   const admin = useCan("admin");
@@ -241,6 +265,7 @@ export function AppearancePage() {
       </header>
       <div className="settings-body">
         <LanguagePicker />
+        <TimelineOptions />
         <p className="small muted">{t("theme.scope")}</p>
         <ul className="account-list" aria-label={t("theme.title")}>
           {ids.map((id) => {

@@ -213,6 +213,9 @@ export const es: Record<MessageKey, string> = {
   "terminal.none": "Todavía no hay terminales.",
 
   "run.changes": "Cambios",
+  "run.copy": "Copiar respuesta",
+  "run.copied": "Copiado",
+  "run.copyFailed": "No se pudo copiar",
   "run.rollback": "Revertir…",
   "run.checkpointPending": "Guardando el punto de control…",
   "run.checkpointFailed": "Punto de control no guardado",
@@ -388,6 +391,8 @@ export const es: Record<MessageKey, string> = {
   "action.jumpThread": "Ir al hilo {n} de la barra lateral",
   "action.focusComposer": "Ir al cuadro de mensaje",
   "action.mentionFile": "Mencionar un archivo en el mensaje",
+  "action.copyReply": "Copiar la última respuesta",
+  "action.toggleRunUsage": "Mostrar u ocultar tokens y costo bajo las respuestas",
   "action.settings": "Configuración",
   "action.accounts": "Cuentas",
   "action.devices": "Dispositivos",
@@ -422,6 +427,9 @@ export const es: Record<MessageKey, string> = {
   "onboarding.paletteTipUnbound":
     "La paleta de comandos tiene cada botón; dale un atajo en Atajos de teclado.",
   "theme.title": "Apariencia",
+  "display.timeline": "Conversación",
+  "display.runUsage": "Mostrar tokens, costo y tiempo bajo cada respuesta",
+  "display.runUsageHint": "Solo en este dispositivo.",
   "language.label": "Idioma",
   "language.system": "El de este navegador ({language})",
   "language.hint": "Solo para este navegador. La página se recarga para cambiarlo.",

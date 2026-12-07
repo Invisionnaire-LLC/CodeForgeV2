@@ -20,6 +20,7 @@ import { ThemePicker } from "../theme/ThemePicker.tsx";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { SettingsNav } from "./settings/SettingsNav.tsx";
+import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
 
@@ -124,6 +125,10 @@ function useShellActions(admin: boolean) {
   useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
   useAction("schedules.open", () => void navigate({ to: "/schedules" }));
   useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));
+  useAction("view.runUsage", () => {
+    const prefs = useDisplayPrefs.getState();
+    prefs.setRunUsage(!prefs.runUsage);
+  });
   useAction("panel.left", () => toggleSide("left"), { enabled: !onThread });
   useAction("settings.open", () => void navigate({ to: "/settings/general" }));
   useAction("settings.keybindings", () => void navigate({ to: "/settings/keybindings" }));

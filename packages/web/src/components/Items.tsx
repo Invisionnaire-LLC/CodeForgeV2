@@ -20,6 +20,7 @@ import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
+import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
 type Store = StoreApi<ThreadState>;
@@ -329,11 +330,13 @@ function Subagent(props: { store: Store; item: ItemView }) {
 }
 
 function Usage(props: { item: ItemView }) {
+  const shown = useDisplayPrefs((s) => s.runUsage);
   const p = props.item.payload as Payload;
   const fmt = (n: number | null) =>
     n === null ? "–" : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
   const cost = num(p.costUsd);
   const ms = num(p.durationMs);
+  if (!shown) return null;
   if (!num(p.inputTokens) && !num(p.outputTokens) && !cost) return null;
   return (
     <p className="usage muted small">
