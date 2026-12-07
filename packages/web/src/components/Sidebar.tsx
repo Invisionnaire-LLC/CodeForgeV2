@@ -8,6 +8,7 @@ import {
   Copy,
   Ellipsis,
   FolderPlus,
+  PanelLeft,
   Pencil,
   Pin,
   PinOff,
@@ -631,6 +632,15 @@ export function Sidebar(props: { docked?: boolean }) {
       className={props.docked ? "sidebar sidebar-docked" : "sidebar"}
       aria-label={t("sidebar.projects")}
     >
+      {!props.docked && (
+        // The fixed sidebar names itself as a board tile does; in a tile, the tile's head does.
+        <div className="board-tile-head">
+          <span className="board-tile-title">
+            <PanelLeft size={14} className="icon" aria-hidden="true" />
+            {t("module.projects")}
+          </span>
+        </div>
+      )}
       <div className="sidebar-header">
         <label className="sidebar-search">
           <Search size={15} aria-hidden="true" />

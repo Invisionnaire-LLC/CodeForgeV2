@@ -489,51 +489,49 @@ function Tile(props: {
           }
         : {})}
     >
-      {(!chat || arranging) && (
-        <div className="board-tile-head" data-tile-head={tile.id}>
-          {arranging && (
-            <button
-              type="button"
-              className="board-handle"
-              aria-label={t("board.handle", { name })}
-              title={t("board.handle", { name })}
-              onPointerDown={props.onMoveStart}
-            >
-              <GripVertical size={14} aria-hidden="true" />
-            </button>
-          )}
-          {only ? (
-            <span className="board-tile-title">
-              <ModuleIcon kind={only.kind} />
-              {moduleTitle(only.kind)}
-            </span>
-          ) : (
-            <div className="board-tabs" role="tablist">
-              {tile.modules.map((module, index) => (
-                <span key={module.id} className="board-tab-wrap">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={module === active}
-                    className={`board-tab${module === active ? " board-tab-active" : ""}`}
-                    // While arranging a tab is part of the tile being moved, not a button.
-                    {...(arranging ? { tabIndex: -1 } : { onClick: () => props.onTab(index) })}
-                  >
-                    <ModuleIcon kind={module.kind} size={13} />
-                    {moduleTitle(module.kind)}
-                  </button>
-                  {arranging && (
-                    <RemoveButton kind={module.kind} onClick={() => props.onRemove(module.id)} />
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
-          {arranging && !chat && only && (
-            <RemoveButton kind={only.kind} onClick={() => props.onRemove(only.id)} />
-          )}
-        </div>
-      )}
+      <div className="board-tile-head" data-tile-head={tile.id}>
+        {arranging && (
+          <button
+            type="button"
+            className="board-handle"
+            aria-label={t("board.handle", { name })}
+            title={t("board.handle", { name })}
+            onPointerDown={props.onMoveStart}
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </button>
+        )}
+        {only ? (
+          <span className="board-tile-title">
+            <ModuleIcon kind={only.kind} />
+            {moduleTitle(only.kind)}
+          </span>
+        ) : (
+          <div className="board-tabs" role="tablist">
+            {tile.modules.map((module, index) => (
+              <span key={module.id} className="board-tab-wrap">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={module === active}
+                  className={`board-tab${module === active ? " board-tab-active" : ""}`}
+                  // While arranging a tab is part of the tile being moved, not a button.
+                  {...(arranging ? { tabIndex: -1 } : { onClick: () => props.onTab(index) })}
+                >
+                  <ModuleIcon kind={module.kind} size={13} />
+                  {moduleTitle(module.kind)}
+                </button>
+                {arranging && (
+                  <RemoveButton kind={module.kind} onClick={() => props.onRemove(module.id)} />
+                )}
+              </span>
+            ))}
+          </div>
+        )}
+        {arranging && !chat && only && (
+          <RemoveButton kind={only.kind} onClick={() => props.onRemove(only.id)} />
+        )}
+      </div>
       {active && (
         // Only the tab showing is mounted: a hidden preview or diff would load for nobody.
         <div key={active.id} className="board-tile-body">

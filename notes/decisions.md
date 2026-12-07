@@ -1425,5 +1425,6 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the top bar stays flush on the page colour. A sidebar inside a board tile takes its
      tile's edges, not its own. Edit layout now adds only what arranging needs: the dashed
      outline, the grips and handles, the title bars and the accent dots of the snap grid. Since
-     the gap is the same in both, tiles no longer shift sideways when Edit layout opens. The
-     chat tile still has no title bar outside Edit layout.
+     the gap is the same in both, tiles no longer shift sideways when Edit layout opens. Every
+     container has a title bar with its icon and name: the chat tile shows its bar outside
+     Edit layout too, and the fixed sidebar has one reading "Projects", as its tile does.
