@@ -1341,3 +1341,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      Mod+N makes. The rest moved under a More button beside it: a thread on another account, a
      thread on a new branch, the project's default account, and Remove project, which was a
      button of its own. The menu closes on Escape or a press elsewhere.
+
+210. **An @ word in the message box offers the thread's files.** At the user's word, typing `@`
+     at the start of a word opens a list over the composer: the top of the working folder when
+     nothing follows the `@`, and a name search (`files.search`, which already skips ignored
+     files) once letters do. Up and Down move, Enter or Tab picks, Escape closes the list and
+     does not stop a run. A pick writes `@path` into the message, in quotes when the path has a
+     space, and that text is what the agent receives: the agent sees the path and opens the file
+     itself (checked with the Claude ACP agent, which edited the file named), so nothing is
+     attached and no new message field exists. A folder pick ends in `/` and keeps the list open
+     on that folder. "Mention a file in the message" in the palette types the `@` (S71). The
+     rules are in `web/src/components/mention.ts`.
+
+211. **Tool rows are quiet lines and the approval card is neutral.** The restyle (208) dropped
+     the tool card's own background, which let the status dot's colour rule (`.status-running`)
+     paint whole cards in the accent colour. Status colours now apply to `.status-dot` only.
+     Tool calls, web searches, file changes and reasoning each read as one line with an icon,
+     like a command, and open to their detail where there is any; a file change names its
+     files ("Edited `todo.md`"). The approval card sits on the raised surface with a hairline
+     border, a small badge, the tool and path on one line, and a file preview coloured as a
+     diff, with the two file lines and hunk headers muted (`web/src/components/diffLine.ts`).
+     The primary button is the text colour on the card colour, so the accent is left for
+     links, focus and unread marks.

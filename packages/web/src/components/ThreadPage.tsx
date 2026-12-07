@@ -29,6 +29,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -51,6 +52,8 @@ import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
+import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
+import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -564,7 +567,64 @@ function Composer(props: {
   useAction("run.stop", stop, { enabled: activeRun !== null });
   useAction("composer.focus", () => input.current?.focus());
 
+  // Typing @ and part of a name offers the thread's files; a pick writes the path into the
+  // message, which the agent reads as a pointer to the file (decision 210).
+  const [caret, setCaret] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const found = mentionAt(text, caret);
+  const mention = found && found.start !== dismissed ? found : null;
+  const mentionFiles = useMentionFiles(props.threadId, mention ? mention.query : null);
+  const mentionOpen = mention !== null && mentionFiles.length > 0;
+  const chosen = Math.min(active, mentionFiles.length - 1);
+  // The caret a pick or the palette's command asks for, placed once the new text is drawn.
+  const nextCaret = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the text has been drawn
+  useLayoutEffect(() => {
+    const at = nextCaret.current;
+    if (at === null || !input.current) return;
+    nextCaret.current = null;
+    input.current.focus();
+    input.current.setSelectionRange(at, at);
+    setCaret(at);
+  }, [text]);
+  const pickMention = (file: MentionFile) => {
+    if (!mention) return;
+    const next = insertMention(text, mention, caret, file);
+    nextCaret.current = next.caret;
+    setActive(0);
+    setText(next.text);
+  };
+  useAction("composer.mention", () => {
+    const at = input.current?.selectionStart ?? text.length;
+    const before = text.slice(0, at);
+    const word = before === "" || /\s$/.test(before) ? "@" : " @";
+    setDismissed(null);
+    nextCaret.current = at + word.length;
+    setText(before + word + text.slice(at));
+  });
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionOpen && !event.nativeEvent.isComposing) {
+      const move = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+      if (move !== 0) {
+        event.preventDefault();
+        setActive((chosen + move + mentionFiles.length) % mentionFiles.length);
+        return;
+      }
+      const file = mentionFiles[chosen];
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && file) {
+        event.preventDefault();
+        pickMention(file);
+        return;
+      }
+    }
+    if (event.key === "Escape" && mention) {
+      // Escape closes the list for this word only; it does not stop the run.
+      event.preventDefault();
+      setDismissed(mention.start);
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if ((event.ctrlKey || event.metaKey) && steerable) steer();
@@ -592,6 +652,14 @@ function Composer(props: {
       }}
     >
       <div className="composer-card">
+        {mentionOpen && (
+          <MentionMenu
+            files={mentionFiles}
+            active={chosen}
+            onPick={pickMention}
+            onHover={setActive}
+          />
+        )}
         <AttachmentChips items={files.items} onRemove={files.remove} />
         <textarea
           ref={input}
@@ -606,7 +674,19 @@ function Composer(props: {
           placeholder={t("composer.placeholder")}
           value={text}
           rows={Math.min(8, Math.max(2, text.split("\n").length))}
-          onChange={(e) => setText(e.target.value)}
+          aria-autocomplete="list"
+          aria-controls={mentionOpen ? "mention-menu" : undefined}
+          aria-activedescendant={mentionOpen ? mentionOptionId(chosen) : undefined}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setActive(0);
+            // A word dismissed with Escape stays closed until another one is begun.
+            if (mentionAt(e.target.value, e.target.selectionStart)?.start !== dismissed) {
+              setDismissed(null);
+            }
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
         />
         <div className="composer-bar">

@@ -1,6 +1,15 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type { ItemView } from "@codeforge/contracts";
-import { Check, Circle, CircleDot } from "lucide-react";
+import {
+  Check,
+  Circle,
+  CircleDot,
+  FilePen,
+  Globe,
+  type LucideIcon,
+  Search,
+  Wrench,
+} from "lucide-react";
 import { memo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
@@ -9,6 +18,7 @@ import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
+import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
@@ -53,9 +63,10 @@ function Reasoning(props: { store: Store; item: ItemView }) {
   const text = useStore(props.store, (s) => itemText(s, props.item.id));
   if (!text.trim()) return null;
   return (
-    <details className="tool-card reasoning">
-      <summary className="tool-head">
-        <span className="tool-label">{t("item.reasoning")}</span>
+    <details className="work-row reasoning">
+      <summary className="work-head">
+        <span className="work-chevron" aria-hidden="true" />
+        <span className="work-label">{t("item.reasoning")}</span>
         <StatusBadge item={props.item} />
       </summary>
       <div className="tool-body muted">
@@ -164,17 +175,13 @@ interface Change {
   preview?: string;
 }
 
-function DiffPreview(props: { text: string }) {
-  const lines = props.text.split("\n").map((text, n) => ({ n, text }));
+export function DiffPreview(props: { text: string }) {
+  const kinds = diffLineKinds(props.text);
+  const lines = props.text.split("\n").map((text, n) => ({ n, text, kind: kinds[n] ?? "same" }));
   return (
     <pre className="diff">
       {lines.map((line) => (
-        <span
-          key={line.n}
-          className={
-            line.text.startsWith("+") ? "diff-add" : line.text.startsWith("-") ? "diff-del" : ""
-          }
-        >
+        <span key={line.n} className={line.kind === "same" ? "" : `diff-${line.kind}`}>
           {line.text}
           {"\n"}
         </span>
@@ -183,32 +190,52 @@ function DiffPreview(props: { text: string }) {
   );
 }
 
+/**
+ * Files the agent wrote or edited, as one quiet line like a command's: it names the files and
+ * opens to the change where the provider sent one (decision 211).
+ */
 function FileChange(props: { item: ItemView }) {
   const p = props.item.payload as Payload;
   const changes = (Array.isArray(p.changes) ? p.changes : []) as Change[];
   const [open, setOpen] = useState(false);
-  return (
-    <div className={`tool-card file-change status-${props.item.status}`}>
-      <div className="tool-head">
-        <span className="tool-label">{t("item.fileChange")}</span>
-        <span className="file-list">
-          {changes.map((c) => (
-            <span key={c.path} className="file-chip">
-              {c.kind === "written" ? t("item.fileWritten") : t("item.fileModified")}{" "}
-              <code className="file-chip-path">{c.path}</code>
-            </span>
-          ))}
+  const previews = changes.filter((c) => c.preview);
+  const line = (
+    <>
+      {changes.length === 0 && <span className="work-label">{t("item.fileChange")}</span>}
+      {changes.map((c) => (
+        <span key={c.path} className="work-label">
+          {c.kind === "written" ? t("item.fileWritten") : t("item.fileModified")}{" "}
+          <code className="file-chip-path">{c.path}</code>
         </span>
-        <StatusBadge item={props.item} />
-      </div>
-      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
-      {changes.some((c) => c.preview) && (
-        <>
-          <button type="button" className="link-button small" onClick={() => setOpen(!open)}>
-            {open ? t("item.hideOutput") : t("item.showOutput")}
-          </button>
-          {open && changes.map((c) => c.preview && <DiffPreview key={c.path} text={c.preview} />)}
-        </>
+      ))}
+      <StatusBadge item={props.item} />
+    </>
+  );
+  return (
+    <div className={`work-row file-change status-${props.item.status}`}>
+      {previews.length > 0 ? (
+        <button
+          type="button"
+          className="work-head"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="work-chevron" aria-hidden="true" />
+          {line}
+        </button>
+      ) : (
+        <div className="work-head work-line">
+          <FilePen size={14} className="work-icon" aria-hidden="true" />
+          {line}
+        </div>
+      )}
+      {str(p.error) && <p className="field-error small work-error">{str(p.error)}</p>}
+      {open && (
+        <div className="work-detail">
+          {previews.map((c) => (
+            <DiffPreview key={c.path} text={c.preview ?? ""} />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -237,16 +264,18 @@ function TodoList(props: { item: ItemView }) {
   );
 }
 
-function ToolCall(props: { item: ItemView; label: string; summary: string }) {
+/** A tool the agent used, as one quiet line: its icon, its name and what it was used on. */
+function ToolCall(props: { item: ItemView; label: string; summary: string; icon: LucideIcon }) {
   const p = props.item.payload as Payload;
   return (
-    <div className={`tool-card tool status-${props.item.status}`}>
-      <div className="tool-head">
-        <span className="tool-label">{props.label}</span>
-        <span className="tool-summary">{props.summary}</span>
+    <div className={`work-row status-${props.item.status}`}>
+      <div className="work-head work-line">
+        <props.icon size={14} className="work-icon" aria-hidden="true" />
+        <span className="work-label work-tool">{props.label}</span>
+        {props.summary && <span className="tool-summary">{props.summary}</span>}
         <StatusBadge item={props.item} />
       </div>
-      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
+      {str(p.error) && <p className="field-error small work-error">{str(p.error)}</p>}
     </div>
   );
 }
@@ -404,12 +433,19 @@ export function ItemBlock(props: { store: Store; item: ItemView }) {
       return <TodoList item={item} />;
     case "tool-call":
       return (
-        <ToolCall item={item} label={str(p.name) || t("item.tool")} summary={str(p.summary)} />
+        <ToolCall
+          item={item}
+          icon={Wrench}
+          label={str(p.name) || t("item.tool")}
+          summary={str(p.summary)}
+        />
       );
     case "web-search":
-      return <ToolCall item={item} label={t("item.webSearch")} summary={str(p.query)} />;
+      return (
+        <ToolCall item={item} icon={Search} label={t("item.webSearch")} summary={str(p.query)} />
+      );
     case "web-fetch":
-      return <ToolCall item={item} label={t("item.webFetch")} summary={str(p.url)} />;
+      return <ToolCall item={item} icon={Globe} label={t("item.webFetch")} summary={str(p.url)} />;
     case "subagent":
       return <Subagent store={props.store} item={item} />;
     case "usage":

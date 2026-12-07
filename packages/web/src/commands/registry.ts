@@ -24,6 +24,7 @@ export const ACTIONS = {
   "thread.previous": { label: "action.previousThread", shortcut: "Mod+[" },
   "thread.next": { label: "action.nextThread", shortcut: "Mod+]" },
   "composer.focus": { label: "action.focusComposer", shortcut: "Mod+L" },
+  "composer.mention": { label: "action.mentionFile", shortcut: null },
   "settings.open": { label: "action.settings", shortcut: "Mod+," },
   "settings.accounts": { label: "action.accounts", shortcut: null },
   "settings.devices": { label: "action.devices", shortcut: null },

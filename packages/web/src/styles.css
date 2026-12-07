@@ -223,15 +223,16 @@ h2 {
 .button:hover:not(:disabled) {
   background: var(--hover);
 }
+/* The main button is the text colour on the page's own, like the composer's send. */
 .button-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--card);
   font-weight: 600;
 }
 .button-primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
+  background: var(--text);
+  opacity: 0.88;
 }
 .button-quiet {
   border-color: transparent;
@@ -580,14 +581,15 @@ h2 {
   flex-shrink: 0;
   background: var(--idle);
 }
-.status-running {
+/* Only the dot takes these colours: tool rows carry `status-…` classes of their own. */
+.status-dot.status-running {
   background: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
-.status-needs-input {
+.status-dot.status-needs-input {
   background: var(--warning);
 }
-.status-error {
+.status-dot.status-error {
   background: var(--danger);
 }
 
@@ -772,6 +774,7 @@ h2 {
   padding: 8px 24px 16px;
 }
 .composer-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 4px;
@@ -904,8 +907,48 @@ h2 {
   color: var(--text-muted);
   cursor: default;
 }
+/* A menu sits on the raised surface, so its rows lighten from there, not to the page's hover. */
 .menu-item:hover:not(:disabled) {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+/* Files offered for an @ word, over the card's top edge (decision 210). */
+.mention-menu {
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% + 6px);
+  z-index: 6;
+  width: min(440px, 100%);
+  max-height: 264px;
+  margin: 0;
+  overflow-y: auto;
+}
+.mention-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.mention-option > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.mention-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+.mention-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 .provider-chip {
   margin-left: auto;
@@ -954,6 +997,34 @@ h2 {
   background: var(--hover);
   color: var(--text);
 }
+/* A tool's line is not a button: nothing opens. */
+.work-line {
+  cursor: default;
+}
+.work-line:hover {
+  background: transparent;
+  color: var(--text-muted);
+}
+.work-icon {
+  flex: none;
+}
+.work-tool {
+  flex: none;
+  color: var(--text);
+}
+.work-error {
+  margin: 0 0 4px 13px;
+}
+.reasoning > summary {
+  list-style: none;
+}
+.reasoning > summary::-webkit-details-marker {
+  display: none;
+}
+.reasoning .tool-body {
+  margin: 2px 0 8px 13px;
+  font-size: 13px;
+}
 .work-chevron {
   flex: none;
   width: 6px;
@@ -964,6 +1035,9 @@ h2 {
   transition: transform 0.12s;
 }
 .work-head[aria-expanded="true"] .work-chevron {
+  transform: rotate(45deg);
+}
+.reasoning[open] > summary .work-chevron {
   transform: rotate(45deg);
 }
 .work-label {
@@ -1015,11 +1089,11 @@ h2 {
   color: var(--text-muted);
 }
 .tool-summary {
+  min-width: 0;
   font: 12px var(--font-code);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 60ch;
 }
 .tool-note {
   margin: 4px 0 0;
@@ -1048,6 +1122,9 @@ h2 {
 .diff-del {
   color: var(--danger);
 }
+.diff-meta {
+  color: var(--text-muted);
+}
 .file-list {
   display: flex;
   flex-wrap: wrap;
@@ -1055,14 +1132,6 @@ h2 {
 }
 .file-chip-path {
   font: 12px var(--font-code);
-}
-.reasoning summary {
-  cursor: pointer;
-  list-style: none;
-}
-.reasoning .tool-body {
-  margin-top: 6px;
-  font-size: 13px;
 }
 .todo-list {
   list-style: none;
@@ -1086,20 +1155,38 @@ h2 {
 
 /* Asks */
 
+/* Something the agent waits on: a raised card, marked by its label alone (decision 211). */
 .ask-card {
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin: 10px 0;
-  background: color-mix(in srgb, var(--warning) 7%, var(--card));
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 12px 0;
+  background: var(--raised);
 }
 .ask-head {
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ask-facts {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin: 0 0 4px;
+}
+.ask-path {
+  font: 12px var(--font-code);
+  color: var(--text);
+}
+.ask-card :is(.diff, .ask-preview, .ask-command) {
+  background: var(--card);
 }
 .ask-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--warning);
@@ -1111,7 +1198,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .ask-question {
   border: 0;

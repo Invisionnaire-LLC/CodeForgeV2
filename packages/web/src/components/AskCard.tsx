@@ -1,7 +1,9 @@
 import type { AskAnswer, AskView } from "@codeforge/contracts";
+import { CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
+import { DiffPreview } from "./Items.tsx";
 
 function describeAnswer(ask: AskView): string {
   const answer = ask.answer;
@@ -71,20 +73,31 @@ function OpenAsk(props: { ask: AskView }) {
     >
       <header className="ask-head">
         <span className="ask-badge">
+          {ask.kind === "question" ? (
+            <CircleHelp size={14} aria-hidden="true" />
+          ) : (
+            <ShieldAlert size={14} aria-hidden="true" />
+          )}
           {ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
         </span>
         <span className="ask-prompt">{ask.prompt}</span>
       </header>
-      {ask.detail.toolName && ask.kind !== "question" && (
-        <p className="muted small">{t("ask.tool", { tool: ask.detail.toolName })}</p>
-      )}
-      {ask.detail.command && <pre className="ask-command">$ {ask.detail.command}</pre>}
-      {ask.detail.path && (
-        <p className="small">
-          <code>{ask.detail.path}</code>
+      {((ask.detail.toolName && ask.kind !== "question") || ask.detail.path) && (
+        <p className="ask-facts muted small">
+          {ask.detail.toolName && ask.kind !== "question" && (
+            <span>{t("ask.tool", { tool: ask.detail.toolName })}</span>
+          )}
+          {ask.detail.path && <code className="ask-path">{ask.detail.path}</code>}
         </p>
       )}
-      {ask.detail.preview && <pre className="ask-preview">{ask.detail.preview}</pre>}
+      {ask.detail.command && <pre className="ask-command">$ {ask.detail.command}</pre>}
+      {/* A file's change reads as a diff: added lines green, removed ones red. */}
+      {ask.detail.preview &&
+        (ask.detail.path ? (
+          <DiffPreview text={ask.detail.preview} />
+        ) : (
+          <pre className="ask-preview">{ask.detail.preview}</pre>
+        ))}
 
       {ask.questions.map((q) => (
         <fieldset key={q.question} className="ask-question">
