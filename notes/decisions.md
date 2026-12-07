@@ -1460,3 +1460,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      columns, because the sidebar sits outside the board. No handle at phone width, where the
      sidebar lies across the top, or while the sidebar is hidden. A sidebar on the board as a
      module resizes as any tile does.
+
+220. **The fixed sidebar folds to a rail of icons.** At the user's word, a button at the right
+     of the sidebar's title bar folds it to one column 48 px wide, and opens it again; the
+     palette has the same action (`view.sidebarRail`). In the rail each thread is the logo of
+     the agent its account runs, over the account's colour when it has one, with the thread's
+     title and project as its tooltip and its name for screen readers. A thread that is
+     running, waiting for an answer or failed carries its status dot on the logo's lower
+     corner, an unread one the unread dot on the upper; an idle thread carries none. The
+     right-click menu is the list's own. Pinned threads come first and show once, a hairline
+     parts one project from the next, a folded project shows only the open thread, and of the
+     settled threads only the open one shows. The rail keeps New thread and the foot's three
+     icons, stacked; search and Add project are in the open sidebar, and the search shortcut
+     opens it first. Folded is this device's choice, kept in the browser like the width
+     (decision 219); there is no edge to drag while folded, and the settings list keeps the
+     full width. At phone width the rail is one row across the top. A sidebar on the board as
+     a module does not fold: its tile sizes it.

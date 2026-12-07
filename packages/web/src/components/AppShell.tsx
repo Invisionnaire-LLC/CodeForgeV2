@@ -21,6 +21,7 @@ import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge } from "./SidebarEdge.tsx";
 import { SettingsNav } from "./settings/SettingsNav.tsx";
+import { SIDEBAR_RAIL } from "./sidebarWidth.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
@@ -190,7 +191,12 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   const fixedSidebar = !inSettings && !docked && !sidebarHidden;
   // The sidebar's width is this device's, set by dragging its edge (decision 219).
   const sidebarWidth = useDisplayPrefs((s) => s.sidebarWidth);
-  const widths = { "--sidebar-width": `${sidebarWidth}px` } as CSSProperties;
+  // Folded to a rail it is one icon wide and has no edge to drag (decision 220); the settings
+  // list keeps the full width.
+  const rail = useDisplayPrefs((s) => s.sidebarRail) && !inSettings && !docked;
+  const widths = {
+    "--sidebar-width": `${rail ? SIDEBAR_RAIL : sidebarWidth}px`,
+  } as CSSProperties;
   return (
     <WhoAmIProvider value={me}>
       <div className="app" style={widths}>
@@ -216,7 +222,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
         <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
           {inSettings && <SettingsNav back={lastPage.current} />}
           {!inSettings && !docked && <Sidebar />}
-          {(inSettings || !docked) && <SidebarEdge />}
+          {(inSettings || (!docked && !rail)) && <SidebarEdge />}
           <main className="chat-card">
             <Outlet />
           </main>

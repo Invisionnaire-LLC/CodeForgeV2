@@ -4,6 +4,7 @@ import { sidebarWidth } from "./sidebarWidth.ts";
 const RUN_USAGE = "codeforge.runUsageHidden";
 const DEBUG = "codeforge.debug";
 const SIDEBAR_WIDTH = "codeforge.sidebarWidth";
+const SIDEBAR_RAIL = "codeforge.sidebarRail";
 
 interface DisplayPrefs {
   /** Tokens, cost and time under each reply; this device's choice, shown unless turned off. */
@@ -15,6 +16,9 @@ interface DisplayPrefs {
   /** The fixed sidebar's width in pixels, set by dragging its edge (decision 219). */
   sidebarWidth: number;
   setSidebarWidth(px: number): void;
+  /** The fixed sidebar folded to a rail of icons (decision 220). Open unless folded. */
+  sidebarRail: boolean;
+  setSidebarRail(on: boolean): void;
 }
 
 /** What this device shows, and how: kept in the browser like the theme (decision 212). */
@@ -36,5 +40,10 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
     const width = sidebarWidth(px);
     localStorage.setItem(SIDEBAR_WIDTH, String(width));
     set({ sidebarWidth: width });
+  },
+  sidebarRail: typeof localStorage !== "undefined" && localStorage.getItem(SIDEBAR_RAIL) === "1",
+  setSidebarRail(on) {
+    localStorage.setItem(SIDEBAR_RAIL, on ? "1" : "0");
+    set({ sidebarRail: on });
   },
 }));

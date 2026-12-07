@@ -144,6 +144,8 @@ h2 {
    itself starts where the page does. */
 .topbar-over-sidebar .brand {
   width: calc(var(--sidebar-width) + 10px - var(--topbar-pad));
+  /* Over the rail the name is wider than the sidebar. */
+  min-width: max-content;
 }
 .topbar-context {
   flex: 1;
@@ -3032,4 +3034,113 @@ h2 {
 }
 .arrange-bar-gap {
   width: 12px;
+}
+
+/* The fixed sidebar folded to a rail (decision 220): one column, each thread as the logo of the
+   agent it runs on. The button in its title bar folds it and opens it again. */
+.sidebar > .board-tile-head > .board-tile-title {
+  flex: 1;
+}
+.sidebar-rail > .board-tile-head {
+  justify-content: center;
+  padding: 0;
+}
+.sidebar-rail > .sidebar-header {
+  justify-content: center;
+  padding: 6px 0 0;
+}
+.sidebar-rail > .sidebar-scroll {
+  padding: 0 0 8px;
+  scrollbar-width: none;
+}
+/* A hairline between one project's threads and the next. */
+.sidebar-rail .project-group {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.sidebar-rail .project-group + .project-group {
+  border-top: 1px solid var(--card-border);
+}
+.sidebar-rail .thread-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rail-thread {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-small);
+  color: var(--text-muted);
+}
+.rail-thread:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rail-thread-active {
+  background: var(--active);
+  color: var(--text);
+}
+.rail-badge {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.rail-thread-settled > .rail-badge {
+  opacity: 0.55;
+}
+/* What the thread is doing sits on the logo's lower corner, unread on its upper one. */
+.rail-thread > .status-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+}
+.rail-thread > .unread-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+.sidebar-rail > .sidebar-footer {
+  flex-direction: column;
+  padding: 6px 0;
+}
+@media (max-width: 720px) {
+  /* Across the top of a narrow window the rail is one row. */
+  .workspace > .sidebar-rail {
+    flex-direction: row;
+    align-items: center;
+  }
+  .sidebar-rail > .board-tile-head {
+    padding: 0 6px;
+    border-bottom: 0;
+  }
+  .sidebar-rail > .sidebar-header {
+    padding: 0;
+  }
+  .sidebar-rail > .sidebar-scroll {
+    display: flex;
+    align-items: center;
+    overflow: auto hidden;
+    padding: 4px 6px;
+  }
+  .sidebar-rail .project-group {
+    margin: 0;
+    padding: 0 6px;
+  }
+  .sidebar-rail .project-group + .project-group {
+    border-top: 0;
+    border-left: 1px solid var(--card-border);
+  }
+  .sidebar-rail .thread-list {
+    flex-direction: row;
+  }
+  .sidebar-rail > .sidebar-footer {
+    flex-direction: row;
+    padding: 0 6px;
+  }
 }

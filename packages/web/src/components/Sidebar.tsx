@@ -9,6 +9,8 @@ import {
   Ellipsis,
   FolderPlus,
   PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Pin,
   PinOff,
@@ -20,7 +22,9 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -34,6 +38,7 @@ import { StatusDot } from "./StatusDot.tsx";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, splitSettled } from "./sidebarThreads.ts";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { AccountsUsage } from "./UsageLimits.tsx";
+import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
 /** The projects this browser has folded away; every project starts open (decision 185). */
@@ -115,18 +120,46 @@ function AccountBadge(props: { instanceId: string }) {
   );
 }
 
+/**
+ * A thread in the rail: the logo of the agent it runs on, over the account's colour when it has
+ * one (decision 220). An agent without a logo, or an account that is gone, gets the plain one.
+ */
+function RailBadge(props: { instanceId: string }) {
+  const instance = useShell((s) => s.instances.find((i) => i.id === props.instanceId));
+  return (
+    <span
+      className="rail-badge"
+      style={
+        instance?.accentColor
+          ? { background: `color-mix(in srgb, ${instance.accentColor} 35%, transparent)` }
+          : undefined
+      }
+    >
+      <ProviderIcon kind={instance?.kind ?? ""} size={18} />
+    </span>
+  );
+}
+
+/** Folds the fixed sidebar to a rail of icons, or opens it again (decision 220). */
+function toggleRail() {
+  const prefs = useDisplayPrefs.getState();
+  prefs.setSidebarRail(!prefs.sidebarRail);
+}
+
 /** Something needed the user's eyes since a client last showed the thread (03, unread). */
 const isUnread = (thread: ThreadView) =>
   thread.attentionAt !== null && (thread.lastReadAt ?? 0) < thread.attentionAt;
 
 /**
  * One thread in the list. Under the pointer it offers Settle and Pin; a right-click (or the menu
- * key) opens the rest: rename, copy, delete (decisions 214 and 215).
+ * key) opens the rest: rename, copy, delete (decisions 214 and 215). In the rail it is only its
+ * agent's logo, with the same menu (decision 220).
  */
 function ThreadRow(props: {
   thread: ThreadView;
   active: boolean;
   now: number;
+  rail?: boolean;
   /** Makes a thread in this row's project; absent where the row is outside its project's list. */
   onNewThread?: (() => void) | undefined;
 }) {
@@ -206,20 +239,48 @@ function ThreadRow(props: {
         ]
       : []),
   ];
+  const openMenu = (e: MouseEvent<HTMLLIElement>) => {
+    e.preventDefault();
+    // The keyboard's menu key gives no pointer position: open under the row instead.
+    const box = e.currentTarget.getBoundingClientRect();
+    setMenuAt(
+      e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: box.left + 24, y: box.bottom },
+    );
+  };
+  const menu = menuAt && (
+    <ContextMenu
+      at={menuAt}
+      label={t("sidebar.threadMenu", { title: thread.title })}
+      items={items}
+      onClose={closeMenu}
+    />
+  );
+  if (props.rail) {
+    return (
+      <li className="rail-item" onContextMenu={openMenu}>
+        <Link
+          to="/thread/$threadId"
+          params={{ threadId: thread.id }}
+          className={`rail-thread${props.active ? " rail-thread-active" : ""}${settled ? " rail-thread-settled" : ""}`}
+          aria-current={props.active ? "page" : undefined}
+          title={
+            project
+              ? t("sidebar.railThread", { title: thread.title, project: project.name })
+              : thread.title
+          }
+        >
+          <RailBadge instanceId={thread.instanceId} />
+          <span className="visually-hidden">{thread.title}</span>
+          {/* Only a thread that is doing something, or wants something, carries a mark. */}
+          {thread.status !== "idle" && <StatusDot status={thread.status} />}
+          {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
+        </Link>
+        {menu}
+      </li>
+    );
+  }
   return (
-    <li
-      className="thread-item"
-      onContextMenu={(e) => {
-        e.preventDefault();
-        // The keyboard's menu key gives no pointer position: open under the row instead.
-        const box = e.currentTarget.getBoundingClientRect();
-        setMenuAt(
-          e.clientX || e.clientY
-            ? { x: e.clientX, y: e.clientY }
-            : { x: box.left + 24, y: box.bottom },
-        );
-      }}
-    >
+    <li className="thread-item" onContextMenu={openMenu}>
       <Link
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
@@ -262,14 +323,7 @@ function ThreadRow(props: {
           <Pin size={13} aria-hidden="true" fill={thread.pinned ? "currentColor" : "none"} />
         </button>
       </span>
-      {menuAt && (
-        <ContextMenu
-          at={menuAt}
-          label={t("sidebar.threadMenu", { title: thread.title })}
-          items={items}
-          onClose={closeMenu}
-        />
-      )}
+      {menu}
     </li>
   );
 }
@@ -290,6 +344,8 @@ function ProjectGroup(props: {
   /** A search lists every settled match, not only the first few. */
   searching: boolean;
   onToggleSettled(): void;
+  /** The sidebar is a rail: only the threads, each as its agent's logo (decision 220). */
+  rail: boolean;
   now: number;
 }) {
   const admin = useCan("admin");
@@ -362,6 +418,30 @@ function ProjectGroup(props: {
     (thread) => isUnread(thread) && thread.id !== props.activeThreadId,
   );
   const settledHidden = props.settledOpen && !props.searching ? settled.length - shelf.length : 0;
+
+  if (props.rail) {
+    // A pinned thread shows once in the rail, among the pinned ones at its top.
+    const rows = [...shown, ...shelf].filter(
+      (thread) => !thread.pinned || thread.settledAt !== null,
+    );
+    if (rows.length === 0) return null;
+    return (
+      <section className="project-group" aria-label={project.name}>
+        <ul className="thread-list">
+          {rows.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              rail
+              thread={thread}
+              active={thread.id === props.activeThreadId}
+              now={props.now}
+              onNewThread={() => void newThread(chosen?.id ?? null)}
+            />
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <section className="project-group" aria-label={project.name} ref={group}>
@@ -559,7 +639,14 @@ export function Sidebar(props: { docked?: boolean }) {
       : (openInstance ?? null)
   ) as InstanceId | null;
 
-  const [query, setQuery] = useState("");
+  // Folded to a rail (decision 220): this device's choice, for the fixed sidebar only. A tile
+  // on the board sizes the docked one.
+  const rail = useDisplayPrefs((s) => s.sidebarRail) && !props.docked;
+  const hidden = useSides((s) => s.hidden.left);
+  useAction("view.sidebarRail", toggleRail, { enabled: !props.docked && !hidden });
+  // The rail has no search field, so nothing typed before it folded filters it.
+  const [typed, setQuery] = useState("");
+  const query = rail ? "" : typed;
   const now = useNow();
   // The palette's own action, so the button and Mod+N make the same thread (S71).
   const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
@@ -621,7 +708,11 @@ export function Sidebar(props: { docked?: boolean }) {
     // biome-ignore lint/correctness/useHookAtTopLevel: a fixed count of calls, always in this order
     useAction(`thread.jump${n}`, () => open(ordered[n - 1]), { enabled: ordered.length >= n });
   }
-  useAction("threads.search", () => document.getElementById("thread-search")?.focus());
+  useAction("threads.search", () => {
+    // The rail has no search field: open the sidebar first.
+    if (rail) flushSync(() => useDisplayPrefs.getState().setSidebarRail(false));
+    document.getElementById("thread-search")?.focus();
+  });
   useAction("project.add", () => setAdding(true), { enabled: admin });
   const currentProject =
     (params.threadId ? threads[params.threadId as ThreadView["id"]]?.projectId : undefined) ??
@@ -629,35 +720,52 @@ export function Sidebar(props: { docked?: boolean }) {
 
   return (
     <nav
-      className={props.docked ? "sidebar sidebar-docked" : "sidebar"}
+      className={props.docked ? "sidebar sidebar-docked" : `sidebar${rail ? " sidebar-rail" : ""}`}
       aria-label={t("sidebar.projects")}
     >
       {!props.docked && (
         // The fixed sidebar names itself as a board tile does; in a tile, the tile's head does.
         <div className="board-tile-head">
-          <span className="board-tile-title">
-            <PanelLeft size={14} className="icon" aria-hidden="true" />
-            {t("module.projects")}
-          </span>
+          {!rail && (
+            <span className="board-tile-title">
+              <PanelLeft size={14} className="icon" aria-hidden="true" />
+              {t("module.projects")}
+            </span>
+          )}
+          <button
+            type="button"
+            className="icon-button icon-button-small"
+            aria-label={rail ? t("sidebar.expand") : t("sidebar.collapse")}
+            title={rail ? t("sidebar.expand") : t("sidebar.collapse")}
+            onClick={toggleRail}
+          >
+            {rail ? (
+              <PanelLeftOpen size={15} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={15} aria-hidden="true" />
+            )}
+          </button>
         </div>
       )}
       <div className="sidebar-header">
-        <label className="sidebar-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            id="thread-search"
-            type="search"
-            className="sidebar-search-input"
-            value={query}
-            placeholder={t("sidebar.searchPlaceholder")}
-            aria-label={t("sidebar.search")}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setQuery("");
-            }}
-          />
-        </label>
-        {admin && (
+        {!rail && (
+          <label className="sidebar-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              id="thread-search"
+              type="search"
+              className="sidebar-search-input"
+              value={query}
+              placeholder={t("sidebar.searchPlaceholder")}
+              aria-label={t("sidebar.search")}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setQuery("");
+              }}
+            />
+          </label>
+        )}
+        {admin && !rail && (
           <button
             type="button"
             className="icon-button"
@@ -683,13 +791,16 @@ export function Sidebar(props: { docked?: boolean }) {
       <div className="sidebar-scroll">
         {pinned.length > 0 && !query && (
           <section className="project-group" aria-label={t("sidebar.pinned")}>
-            <div className="project-header">
-              <span className="project-name">{t("sidebar.pinned")}</span>
-            </div>
+            {!rail && (
+              <div className="project-header">
+                <span className="project-name">{t("sidebar.pinned")}</span>
+              </div>
+            )}
             <ul className="thread-list">
               {pinned.map((thread) => (
                 <ThreadRow
                   key={thread.id}
+                  rail={rail}
                   thread={thread}
                   active={thread.id === params.threadId}
                   now={now}
@@ -699,7 +810,7 @@ export function Sidebar(props: { docked?: boolean }) {
           </section>
         )}
         {query && groups.length === 0 && <p className="muted small">{t("sidebar.noMatches")}</p>}
-        {loaded && groups.length === 0 && !adding && (
+        {loaded && groups.length === 0 && !adding && !rail && (
           <p className="muted small">{t("sidebar.empty")}</p>
         )}
         {groups.map(({ project, threads: list }) => (
@@ -712,9 +823,11 @@ export function Sidebar(props: { docked?: boolean }) {
             // Search shows every match, folded or not.
             collapsed={!query && collapsed.has(project.id)}
             onToggle={() => toggleCollapsed(project.id)}
-            settledOpen={query !== "" || settledOpen.has(project.id)}
+            // The rail has no shelf: of the settled threads only the open one shows.
+            settledOpen={!rail && (query !== "" || settledOpen.has(project.id))}
             searching={query !== ""}
             onToggleSettled={() => toggleSettledOpen(project.id)}
+            rail={rail}
             now={now}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />
