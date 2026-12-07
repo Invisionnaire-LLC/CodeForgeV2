@@ -2576,7 +2576,9 @@ h2 {
   display: grid;
   grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
   grid-template-rows: repeat(var(--board-rows), minmax(0, 1fr));
-  gap: 1px;
+  /* The tiles stand apart as containers on the canvas, arranging or not (decision 216). */
+  gap: 6px;
+  padding: 6px;
   position: relative;
   /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
      page's own colour in a light one. */
@@ -2599,8 +2601,9 @@ h2 {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  /* A hairline around each tile: neighbours' lines fall on the 1 px between them and read as one. */
+  /* Each tile is a card of its own, with a hairline around it. */
   box-shadow: 0 0 0 1px var(--card-border);
+  border-radius: var(--radius-small);
   background: var(--card);
   overflow: hidden;
   position: relative;
@@ -2685,11 +2688,9 @@ h2 {
 .actions-list-docked {
   padding: 4px;
 }
-/* While arranging, the tiles stand apart as cards, and brighter dots mark the snap grid's cells
-   over the canvas's fine ones. */
+/* While arranging, brighter dots mark the snap grid's cells over the canvas's fine ones, and a
+   dashed line marks each tile as something to move. */
 .board-arranging {
-  gap: 6px;
-  padding: 6px;
   background-image:
     radial-gradient(var(--accent) 1.5px, transparent 2px),
     radial-gradient(var(--board-dot) 1px, transparent 1.5px);
@@ -2701,7 +2702,6 @@ h2 {
   user-select: none;
 }
 .board-arranging .board-tile {
-  border-radius: var(--radius-small);
   outline: 1px dashed var(--accent);
   outline-offset: -1px;
 }

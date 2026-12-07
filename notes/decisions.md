@@ -1415,3 +1415,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      inside the window (`web/src/components/ContextMenu.tsx`). Rename is also in the palette;
      the other items already were. Left out of T3's list for now: snooze, regenerate title,
      mark unread, filter, auto-settle, archive and project settings.
+
+216. **Board modules are containers in every view.** At the user's word (in Edit layout the
+     modules stood apart as cards and read better than the flush panes outside it), a tile
+     always has the 6 px gap around it, rounded corners and its hairline, on the dot canvas.
+     This replaces the "no gaps or rounded cards" part of decision 208 for the board; the
+     sidebar and top bar stay flush. Edit layout now adds only what arranging needs: the dashed
+     outline, the grips and handles, the title bars and the accent dots of the snap grid. Since
+     the gap is the same in both, tiles no longer shift sideways when Edit layout opens. The
+     chat tile still has no title bar outside Edit layout.
