@@ -1528,6 +1528,31 @@ h2 {
   overflow: auto;
 }
 
+/* Debug mode: a run's details, as text that can be selected and pasted (decision 213). */
+.run-debug {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 4px 0 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--card-border);
+  border-radius: 8px;
+  font: 11.5px / 1.45 var(--font-code);
+  user-select: text;
+}
+.run-debug > div {
+  display: contents;
+}
+.run-debug dt {
+  color: var(--text-muted);
+}
+.run-debug dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.run-debug dd.run-debug-warn {
+  color: var(--warning);
+}
 .run-footer-quiet {
   min-height: 0;
 }

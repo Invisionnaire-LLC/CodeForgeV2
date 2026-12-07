@@ -15,6 +15,7 @@ export const ACTIONS = {
   "run.retry": { label: "action.retry", shortcut: null },
   "run.copyReply": { label: "action.copyReply", shortcut: null },
   "view.runUsage": { label: "action.toggleRunUsage", shortcut: null },
+  "view.debug": { label: "action.toggleDebug", shortcut: null },
   "panel.left": { label: "action.toggleSidebar", shortcut: "Mod+B" },
   "panel.right": { label: "action.togglePanel", shortcut: "Mod+Alt+B" },
   "panel.bottom": { label: "action.toggleBottom", shortcut: "Mod+J" },

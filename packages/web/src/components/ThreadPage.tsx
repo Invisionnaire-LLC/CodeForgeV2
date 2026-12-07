@@ -57,6 +57,7 @@ import { copyText } from "./copyText.ts";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
+import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
@@ -385,6 +386,15 @@ const RunBlock = memo(function RunBlock(props: {
           <SteerBubble key={entry.message.id} message={entry.message} />
         ),
       )}
+      <RunDebug
+        run={props.run}
+        usage={
+          props.entries.findLast(
+            (entry): entry is Extract<Entry, { type: "item" }> =>
+              entry.type === "item" && entry.item.kind === "usage",
+          )?.item ?? null
+        }
+      />
       <RunFooter
         store={props.store}
         run={props.run}

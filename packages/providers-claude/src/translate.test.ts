@@ -277,3 +277,97 @@ describe("subagents", () => {
     expect(end.at(-1)).toMatchObject({ phase: "ended" });
   });
 });
+
+describe("run details for debug mode", () => {
+  it("records which model answered, the credential, speed and timings on the usage item", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.setAccount({ email: "dev@example.test", subscriptionType: "max", extra: 7 });
+    t.beginTurn({ runId: "run_1" as RunId, attempt: 1 });
+    t.message({
+      type: "system",
+      subtype: "init",
+      session_id: "sess-1",
+      model: "claude-opus-4-7",
+      apiKeySource: "none",
+      claude_code_version: "2.1.0",
+      fast_mode_state: "on",
+      permissionMode: "default",
+    });
+    t.message({
+      type: "assistant",
+      uuid: "u1",
+      message: {
+        id: "m1",
+        model: "claude-opus-4-7",
+        content: [{ type: "text", text: "hello" }],
+        usage: { input_tokens: 3, output_tokens: 4, service_tier: "standard" },
+      },
+      parent_tool_use_id: null,
+    });
+    t.message({
+      type: "assistant",
+      uuid: "sub-1",
+      message: { id: "m2", model: "claude-haiku-4-5", content: [], usage: {} },
+      parent_tool_use_id: "task_1",
+    });
+    const end = t.message({
+      type: "result",
+      subtype: "success",
+      duration_ms: 1900,
+      duration_api_ms: 1700,
+      ttft_ms: 600,
+      num_turns: 1,
+      usage: {
+        input_tokens: 3,
+        cache_read_input_tokens: 18_000,
+        cache_creation_input_tokens: 100,
+        output_tokens: 4,
+      },
+    });
+    const usage = end.find((e) => e.type === "item-updated" && e.kind === "usage");
+    expect(usage).toMatchObject({
+      payload: {
+        inputTokens: 18_103,
+        debug: {
+          sessionModel: "claude-opus-4-7",
+          models: ["claude-opus-4-7"],
+          subagentModels: ["claude-haiku-4-5"],
+          apiKeySource: "none",
+          cliVersion: "2.1.0",
+          fastMode: "on",
+          permissionMode: "default",
+          serviceTier: "standard",
+          firstTokenMs: 600,
+          turns: 1,
+          newInputTokens: 3,
+          cacheReadTokens: 18_000,
+          cacheWriteTokens: 100,
+          sessionId: "sess-1",
+          account: { email: "dev@example.test", subscriptionType: "max" },
+        },
+      },
+    });
+  });
+
+  it("starts each turn's list of models afresh and leaves out what was not reported", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    const said = (model: string) => ({
+      type: "assistant",
+      uuid: `u-${model}`,
+      message: { id: `m-${model}`, model, content: [], usage: {} },
+      parent_tool_use_id: null,
+    });
+    t.beginTurn({ runId: "run_1" as RunId, attempt: 1 });
+    t.message(said("claude-opus-4-7"));
+    t.message({ type: "result", subtype: "success", usage: {} });
+    t.beginTurn({ runId: "run_2" as RunId, attempt: 1 });
+    t.message(said("claude-sonnet-4-6"));
+    const end = t.message({ type: "result", subtype: "success", usage: {} });
+    const usage = end.find((e) => e.type === "item-updated" && e.kind === "usage");
+    const debug = (usage as unknown as { payload: { debug: Record<string, unknown> } }).payload
+      .debug;
+    expect(debug.models).toEqual(["claude-sonnet-4-6"]);
+    expect(Object.keys(debug)).not.toContain("account");
+    expect(Object.keys(debug)).not.toContain("fastMode");
+  });
+});

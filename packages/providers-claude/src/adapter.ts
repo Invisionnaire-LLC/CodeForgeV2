@@ -301,6 +301,14 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         },
       });
 
+      // Who is signed in, for the run details of debug mode (decision 213); never needed to run.
+      if (typeof session.accountInfo === "function") {
+        void session.accountInfo().then(
+          (info) => translator.setAccount(info),
+          () => {},
+        );
+      }
+
       // Pump the SDK's message stream into normalized events until the process ends.
       void (async () => {
         let reason = "ended";

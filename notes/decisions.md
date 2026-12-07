@@ -1374,3 +1374,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      (`web/src/components/replyText.ts`). "Copy the last reply" in the palette does the same
      for the newest run (S71). Where the page has no clipboard access (plain HTTP on a network
      address) the copy goes through a text box that is on the page for that moment.
+
+213. **Debug mode shows what answered each run.** At the user's word (a reply came back faster
+     than expected and nothing on screen said which model or account had answered), Appearance
+     settings and the palette have a debug switch, per device and off by default. With it on,
+     each run that started shows a small panel of selectable text: the model that answered
+     beside the one the thread asks for (marked when a different family answered), the account
+     and how it is signed in, fast mode and service tier, timings, the token split and the ids.
+     The Claude adapter records these on the run's usage item under `debug`, from what the CLI
+     itself reports: `model` on each assistant message, the turn's `init` message, the result,
+     and `accountInfo()`. A detail the CLI did not report is absent, never guessed; the CLI's
+     API time is left out because it is a total for the session, not the turn. They are
+     recorded always, so turning the switch on explains runs already made (from this change
+     on). Codex and ACP agents report none of this yet: their panel shows what CodeForge knows
+     (account, what was asked for, times, run id) and says the model was not reported. The
+     account row names the thread's account as it is now. Rules:
+     `web/src/components/runDebug.ts`.

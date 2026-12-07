@@ -204,6 +204,8 @@ function LanguagePicker() {
 function TimelineOptions() {
   const runUsage = useDisplayPrefs((s) => s.runUsage);
   const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
+  const debug = useDisplayPrefs((s) => s.debug);
+  const setDebug = useDisplayPrefs((s) => s.setDebug);
   return (
     <ul className="account-list" aria-label={t("display.timeline")}>
       <li className="account-row">
@@ -216,6 +218,15 @@ function TimelineOptions() {
           <span>
             <span className="account-title">{t("display.runUsage")}</span>
             <span className="small muted setting-hint">{t("display.runUsageHint")}</span>
+          </span>
+        </label>
+      </li>
+      <li className="account-row">
+        <label className="setting-toggle">
+          <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
+          <span>
+            <span className="account-title">{t("display.debug")}</span>
+            <span className="small muted setting-hint">{t("display.debugHint")}</span>
           </span>
         </label>
       </li>

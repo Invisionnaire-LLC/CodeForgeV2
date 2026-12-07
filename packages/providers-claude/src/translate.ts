@@ -79,6 +79,8 @@ export interface Translator {
   permission(request: PermissionRequest): { nativeRef: string; events: AdapterEvent[] };
   /** The process ended: fail the turn that was running, if any. */
   exit(reason: string): AdapterEvent[];
+  /** Who the CLI says is signed in, for the run details of debug mode (decision 213). */
+  setAccount(info: unknown): void;
   readonly nativeSessionId: string | null;
   readonly activeTurn: TurnRef | null;
 }
@@ -94,6 +96,16 @@ interface OpenBlock {
 interface ToolItem {
   kind: ItemKind;
   payload: ItemPayload;
+}
+
+const numberOf = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+/** Only what was reported: a detail the CLI left out is absent, never a guess. */
+function reported(values: Json): Json {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined && value !== null),
+  );
 }
 
 export function createTranslator(options: TranslatorOptions): Translator {
@@ -117,6 +129,15 @@ export function createTranslator(options: TranslatorOptions): Translator {
       ? { nativeTurnRef: `${nativeSessionId}/${lastEntryUuid}` }
       : {};
   let rateLimitResetAt: number | null = null;
+  /**
+   * What the CLI reports about a turn beyond its totals: the model that answered, the credential,
+   * fast mode, timings. Kept on the usage item for debug mode (decision 213).
+   */
+  let sessionInfo: Json = {};
+  let account: Json | null = null;
+  let serviceTier: string | null = null;
+  const answeredBy = new Set<string>();
+  const subagentModels = new Set<string>();
   /** The account's usage windows by type, as the CLI last reported each (05 rule 17). */
   const windows = new Map<string, UsageLimit>();
   const blocks = new Map<number, OpenBlock>();
@@ -326,6 +347,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
     // A subagent's errors are its own; they never classify the turn.
     if (!parent && str(message.error)) lastAssistantError = str(message.error) ?? null;
     const nested = parent ? { parentNativeRef: parent } : {};
+    const model = str(body.model);
+    // "<synthetic>" marks a message the CLI wrote itself, not a model's answer.
+    if (model && model !== "<synthetic>") (parent ? subagentModels : answeredBy).add(model);
+    if (!parent && isObject(body.usage)) serviceTier = str(body.usage.service_tier) ?? serviceTier;
     const content = Array.isArray(body.content) ? body.content.filter(isObject) : [];
     content.forEach((block, n) => {
       if (block.type === "text" || block.type === "thinking") {
@@ -411,6 +436,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
         outputTokens: Number(usage.output_tokens ?? 0),
         costUsd: turnCost,
         durationMs: typeof message.duration_ms === "number" ? message.duration_ms : null,
+        debug: reported({
+          ...sessionInfo,
+          fastMode: str(message.fast_mode_state) ?? sessionInfo.fastMode,
+          models: [...answeredBy],
+          subagentModels: subagentModels.size > 0 ? [...subagentModels] : undefined,
+          serviceTier,
+          firstTokenMs: numberOf(message.ttft_ms),
+          turns: numberOf(message.num_turns),
+          newInputTokens: numberOf(usage.input_tokens),
+          cacheReadTokens: numberOf(usage.cache_read_input_tokens),
+          cacheWriteTokens: numberOf(usage.cache_creation_input_tokens),
+          sessionId: nativeSessionId,
+          account,
+        }),
       },
     });
     // The window size comes from the CLI's own report, never a table (05 rule 18).
@@ -454,6 +493,19 @@ export function createTranslator(options: TranslatorOptions): Translator {
       turn = next;
       interrupted = false;
       lastEntryUuid = null;
+      answeredBy.clear();
+      subagentModels.clear();
+      serviceTier = null;
+    },
+    setAccount(info) {
+      if (!isObject(info)) return;
+      account = reported({
+        email: str(info.email),
+        organization: str(info.organization),
+        subscriptionType: str(info.subscriptionType),
+        tokenSource: str(info.tokenSource),
+        apiProvider: str(info.apiProvider),
+      });
     },
     markInterrupted() {
       interrupted = true;
@@ -461,6 +513,14 @@ export function createTranslator(options: TranslatorOptions): Translator {
     message(raw) {
       if (!isObject(raw)) return [];
       if (raw.type === "system" && raw.subtype === "init") {
+        sessionInfo = reported({
+          sessionModel: str(raw.model),
+          apiKeySource: str(raw.apiKeySource),
+          cliVersion: str(raw.claude_code_version),
+          fastMode: str(raw.fast_mode_state),
+          permissionMode: str(raw.permissionMode),
+          effort: str(raw.effort),
+        });
         const id = str(raw.session_id);
         if (!id || id === nativeSessionId) return [];
         nativeSessionId = id;
