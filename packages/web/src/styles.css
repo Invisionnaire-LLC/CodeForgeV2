@@ -342,6 +342,26 @@ h2 {
   background: var(--card);
   overflow: hidden;
 }
+/* The gap right of the fixed sidebar resizes it (decision 219): a strip over the first pixels
+   of the page beside it, lit under the pointer like the board's own gaps. */
+.sidebar-edge {
+  flex: none;
+  width: 6px;
+  margin: 6px -6px 6px 0;
+  position: relative;
+  z-index: 4;
+  border-radius: 3px;
+  cursor: ew-resize;
+  touch-action: none;
+  transition: background-color 0.12s 0.08s;
+}
+.sidebar-edge:hover,
+.sidebar-edge:focus-visible {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.sidebar-hidden > .sidebar-edge {
+  display: none;
+}
 /* In a board tile the tile is the container. */
 .sidebar-docked {
   width: auto;
@@ -909,6 +929,10 @@ h2 {
 @media (max-width: 720px) {
   .workspace {
     flex-direction: column;
+  }
+  /* The sidebar lies across the top here, at full width. */
+  .sidebar-edge {
+    display: none;
   }
   /* Only the fixed sidebar: one in a board tile takes its tile's size. */
   .workspace > .sidebar {

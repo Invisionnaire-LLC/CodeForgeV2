@@ -300,6 +300,7 @@ export const es: Record<MessageKey, string> = {
   "sidebar.unsettle": "Recuperar de Terminados",
   "sidebar.settled": "Terminados",
   "sidebar.settledMore": "Mostrar {count} más",
+  "sidebar.resize": "Cambiar el ancho de la barra lateral",
   "sidebar.threadMenu": "Acciones para {title}",
   "thread.pin": "Fijar hilo",
   "thread.unpin": "Desfijar hilo",

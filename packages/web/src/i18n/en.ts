@@ -292,6 +292,7 @@ export const en = {
   "sidebar.unsettle": "Bring back from Settled",
   "sidebar.settled": "Settled",
   "sidebar.settledMore": "Show {count} more",
+  "sidebar.resize": "Resize the sidebar",
   "sidebar.threadMenu": "Actions for {title}",
   "thread.pin": "Pin thread",
   "thread.unpin": "Unpin thread",

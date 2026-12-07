@@ -1,7 +1,9 @@
 import { create } from "zustand";
+import { sidebarWidth } from "./sidebarWidth.ts";
 
 const RUN_USAGE = "codeforge.runUsageHidden";
 const DEBUG = "codeforge.debug";
+const SIDEBAR_WIDTH = "codeforge.sidebarWidth";
 
 interface DisplayPrefs {
   /** Tokens, cost and time under each reply; this device's choice, shown unless turned off. */
@@ -10,9 +12,12 @@ interface DisplayPrefs {
   /** Debug mode: each run's details under it (decision 213). Off unless turned on. */
   debug: boolean;
   setDebug(on: boolean): void;
+  /** The fixed sidebar's width in pixels, set by dragging its edge (decision 219). */
+  sidebarWidth: number;
+  setSidebarWidth(px: number): void;
 }
 
-/** What this device shows in the timeline (decision 212). */
+/** What this device shows, and how: kept in the browser like the theme (decision 212). */
 export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
   runUsage: typeof localStorage === "undefined" || localStorage.getItem(RUN_USAGE) !== "1",
   setRunUsage(shown) {
@@ -23,5 +28,13 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
   setDebug(on) {
     localStorage.setItem(DEBUG, on ? "1" : "0");
     set({ debug: on });
+  },
+  sidebarWidth: sidebarWidth(
+    typeof localStorage === "undefined" ? null : localStorage.getItem(SIDEBAR_WIDTH),
+  ),
+  setSidebarWidth(px) {
+    const width = sidebarWidth(px);
+    localStorage.setItem(SIDEBAR_WIDTH, String(width));
+    set({ sidebarWidth: width });
   },
 }));

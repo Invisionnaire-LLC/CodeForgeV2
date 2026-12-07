@@ -1449,3 +1449,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      and the keyboard (Shift and arrows). There are no gap handles on a device without the
      `run` scope, in the narrow stacked layout, or while a side of the board is hidden, since
      the tiles drawn then are not where the saved board has them.
+
+219. **The fixed sidebar resizes from its edge.** At the user's word (after decision 218 they
+     dragged the gap beside the sidebar and nothing moved: the fixed sidebar is not a board
+     tile), the gap right of the fixed sidebar is a handle like the board's: a drag moves the
+     edge, a double-click puts it back to 280 px, and with focus the arrow keys move it 16 px
+     and Home and End take it to its limits, 200 and 520 px
+     (`web/src/components/sidebarWidth.ts`). The width is this device's, kept in the browser
+     like the theme, and the settings nav takes the same width. It is in pixels, not grid
+     columns, because the sidebar sits outside the board. No handle at phone width, where the
+     sidebar lies across the top, or while the sidebar is hidden. A sidebar on the board as a
+     module resizes as any tile does.

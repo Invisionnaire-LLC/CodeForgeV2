@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Bell, LayoutGrid, Settings } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { boardOf } from "../board/grid.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useSides } from "../board/useSides.ts";
@@ -19,6 +19,7 @@ import { useApplyTheme } from "../theme/apply.ts";
 import { ThemePicker } from "../theme/ThemePicker.tsx";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { SidebarEdge } from "./SidebarEdge.tsx";
 import { SettingsNav } from "./settings/SettingsNav.tsx";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
@@ -187,9 +188,12 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   const setSlot = useTopbarSlot((s) => s.set);
   // The fixed sidebar carries Settings at its foot; without it on screen the top bar does.
   const fixedSidebar = !inSettings && !docked && !sidebarHidden;
+  // The sidebar's width is this device's, set by dragging its edge (decision 219).
+  const sidebarWidth = useDisplayPrefs((s) => s.sidebarWidth);
+  const widths = { "--sidebar-width": `${sidebarWidth}px` } as CSSProperties;
   return (
     <WhoAmIProvider value={me}>
-      <div className="app">
+      <div className="app" style={widths}>
         <header className={`topbar${fixedSidebar || inSettings ? " topbar-over-sidebar" : ""}`}>
           <span className="brand">{t("app.title")}</span>
           <div className="topbar-context" ref={setSlot} />
@@ -212,6 +216,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
         <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
           {inSettings && <SettingsNav back={lastPage.current} />}
           {!inSettings && !docked && <Sidebar />}
+          {(inSettings || !docked) && <SidebarEdge />}
           <main className="chat-card">
             <Outlet />
           </main>
