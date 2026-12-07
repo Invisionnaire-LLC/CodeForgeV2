@@ -9,12 +9,13 @@ import {
   Ellipsis,
   FolderPlus,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   RotateCcw,
   Search,
   Settings,
   SquarePen,
-  Star,
   Trash2,
   UsersRound,
 } from "lucide-react";
@@ -156,7 +157,7 @@ function ThreadRow(props: {
     {
       id: "pin",
       label: thread.pinned ? t("thread.unpin") : t("thread.pin"),
-      icon: <Star size={14} />,
+      icon: thread.pinned ? <PinOff size={14} /> : <Pin size={14} />,
       run: pin,
     },
     {
@@ -257,7 +258,7 @@ function ThreadRow(props: {
           title={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           onClick={pin}
         >
-          <Star size={13} aria-hidden="true" fill={thread.pinned ? "currentColor" : "none"} />
+          <Pin size={13} aria-hidden="true" fill={thread.pinned ? "currentColor" : "none"} />
         </button>
       </span>
       {menuAt && (
