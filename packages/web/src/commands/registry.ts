@@ -34,6 +34,7 @@ export const ACTIONS = {
   "schedules.new": { label: "action.newSchedule", shortcut: null },
   "project.add": { label: "action.addProject", shortcut: null },
   "thread.pin": { label: "action.pin", shortcut: null },
+  "thread.delete": { label: "thread.delete", shortcut: null },
   "git.commit": { label: "action.commit", shortcut: null },
   "git.push": { label: "action.push", shortcut: null },
   "git.pr": { label: "action.pullRequest", shortcut: null },

@@ -10,7 +10,7 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowDown, Ellipsis, LayoutGrid, Paperclip, X } from "lucide-react";
+import { ArrowDown, Paperclip, X } from "lucide-react";
 import {
   createContext,
   type FormEvent,
@@ -29,9 +29,9 @@ import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
-import { SideToggles } from "../board/SideToggles.tsx";
 import { sideOf, sidesOf } from "../board/sides.ts";
 import { useBoard } from "../board/useBoard.ts";
+import { useSideActions } from "../board/useSideActions.ts";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
@@ -41,7 +41,7 @@ import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { StatusDot } from "./StatusDot.tsx";
-import { ContextMeter, ThreadSettingsBar } from "./ThreadSettings.tsx";
+import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import {
   type RevealKind,
@@ -49,8 +49,7 @@ import {
   WorkspaceContext,
   type WorkspaceUi,
 } from "./workspace/context.tsx";
-import { GitControls, HooksDialog } from "./workspace/GitControls.tsx";
-import { ProjectActionsMenu } from "./workspace/ProjectActions.tsx";
+import { HooksDialog } from "./workspace/GitControls.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
 
 type Store = StoreApi<ThreadState>;
@@ -770,6 +769,11 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   });
   useAction("board.reset", () => applyLayout("reset", changeBoard), { enabled: canArrange });
   const hiddenSides = useSides((s) => s.hidden);
+  // Without the projects module the app's own sidebar is on the left, and hides with that side.
+  const sides = sidesOf(board);
+  const hasProjects = board.tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
+  useSideActions({ ...sides, left: sides.left || !hasProjects }, arranging && canArrange);
+  useDeleteThread(thread);
   useAction(
     "thread.pin",
     () =>
@@ -827,9 +831,6 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     ),
   };
   const onBoard = new Set(board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
-  // Without the projects module the app's own sidebar is on the left, and hides with that side.
-  const sides = sidesOf(board);
-  const present = { ...sides, left: sides.left || !onBoard.has("projects") };
   return (
     <WorkspaceContext.Provider value={ui}>
       <DraftContext.Provider value={setDraft}>
@@ -851,24 +852,6 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             )}
             <span className="thread-header-spacer" />
             {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
-            {!onBoard.has("context") && <ContextMeter thread={thread} />}
-            {worktreeReady && <ProjectActionsMenu ui={ui} projectId={thread.projectId} />}
-            {worktreeReady && !onBoard.has("git") && <GitControls ui={ui} />}
-            <div className="panel-toggles">
-              <SideToggles present={present} arranging={arranging && canArrange} />
-              {canArrange && (
-                <button
-                  type="button"
-                  className={`button button-small icon-label${arranging ? " button-active" : ""}`}
-                  aria-pressed={arranging}
-                  onClick={() => setArranging(!arranging)}
-                >
-                  <LayoutGrid size={13} aria-hidden="true" />
-                  {t("board.arrange")}
-                </button>
-              )}
-              <ThreadMenu thread={thread} />
-            </div>
           </header>
           {thread.worktree?.state === "creating" && (
             <div className="queue-bar" role="status">
@@ -941,14 +924,15 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   );
 }
 
-/** Thread actions: delete, with worktree cleanup that refuses uncommitted changes unless forced. */
-function ThreadMenu(props: { thread: Thread }) {
+/**
+ * Deleting the open thread, from the palette (decision 203): worktree cleanup refuses uncommitted
+ * changes unless forced.
+ */
+function useDeleteThread(thread: Thread | null | undefined) {
   const client = useClient();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const { thread } = props;
   async function remove() {
-    setOpen(false);
+    if (!thread) return;
     if (!window.confirm(t("thread.deleteConfirm", { title: thread.title }))) return;
     const path = thread.worktree?.path;
     const removeWorktree = path ? window.confirm(t("thread.deleteWorktree", { path })) : false;
@@ -965,28 +949,9 @@ function ThreadMenu(props: { thread: Thread }) {
     if (result.status === "accepted") await navigate({ to: "/" });
     else window.alert(errorText(result.error.code));
   }
-  return (
-    <span className="thread-menu">
-      <button
-        type="button"
-        className="icon-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("thread.menu")}
-        title={t("thread.menu")}
-        onClick={() => setOpen(!open)}
-      >
-        <Ellipsis size={16} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="menu menu-right" role="menu">
-          <button type="button" role="menuitem" className="menu-item" onClick={() => void remove()}>
-            {t("thread.delete")}
-          </button>
-        </div>
-      )}
-    </span>
-  );
+  useAction("thread.delete", () => void remove(), {
+    enabled: thread !== null && thread !== undefined,
+  });
 }
 
 export function ThreadPage() {

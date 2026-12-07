@@ -272,7 +272,6 @@ export const en = {
   "hooks.approved": "Approved. They run on the next commit; any change needs approval again.",
   "hooks.close": "Close",
 
-  "thread.menu": "Thread actions",
   "thread.delete": "Delete thread",
   "thread.deleteConfirm":
     "Delete “{title}”? Its history is removed from CodeForge. Files on disk stay.",

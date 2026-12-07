@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, CalendarClock, Settings } from "lucide-react";
+import { Bell, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { boardOf } from "../board/grid.ts";
 import { useSides } from "../board/useSides.ts";
@@ -92,7 +92,7 @@ function useConnectionProbe() {
 function useShellActions(admin: boolean) {
   const navigate = useNavigate();
   const toggleSide = useSides((s) => s.toggle);
-  // A thread page has its own buttons for the sides, with this action among them (decision 194).
+  // A thread page offers this action for all three sides of its board (decision 194).
   const onThread = useRouterState({ select: (s) => s.location.pathname.startsWith("/thread/") });
   useShortcuts();
   useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
@@ -157,10 +157,6 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
           <span className="brand">{t("app.title")}</span>
           <span className="topbar-actions">
             <NotifyButton />
-            <Link to="/schedules" className="link-button small icon-label">
-              <CalendarClock size={14} aria-hidden="true" />
-              {t("schedules.title")}
-            </Link>
             <Link to="/settings/general" className="link-button small icon-label">
               <Settings size={14} aria-hidden="true" />
               {t("settings.title")}

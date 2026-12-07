@@ -1256,3 +1256,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      its three failures had fixes (decisions 200, 201). The workflow can also be started by hand
      now (`workflow_dispatch`, `gh workflow run ci.yml`): while it was off, pushes started no
      run, so the fixes had none of their own.
+
+203. **The thread header and the top bar carry no controls.** At the user's word the thread
+     header lost the context meter, the Actions menu, the git controls (branch, changes, Commit),
+     the three side buttons (decision 194), Arrange and the thread menu; the top bar lost
+     Scheduled. The header is the thread's status, title, project and agent; the top bar keeps
+     Settings.
+     - Nothing became unreachable. Arranging, the starting layouts, the three sides (Mod+B, Mod+J,
+       Mod+Alt+B) and scheduled tasks are palette commands as before. Deleting the open thread
+       was only in the thread menu, so it is a palette command now (`thread.delete`).
+     - Context, project actions and git live in their modules (Context, Commands, Git): with the
+       module off the board, its palette commands are off too, which is S71 holding in the other
+       direction. The usage meters still fall back to the header when Usage limits is not on the
+       board.
+     - `SideToggles.tsx` became the hook `useSideActions`.

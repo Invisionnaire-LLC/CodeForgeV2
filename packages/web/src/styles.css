@@ -1056,33 +1056,11 @@ h2 {
   min-width: 0;
   min-height: 0;
 }
-.panel-toggles,
 .git-controls {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-.button-active {
-  background: var(--active);
-  border-color: var(--accent);
-}
-/* Show or hide the left, bottom and right of the board (decision 194). */
-.side-toggles {
-  display: inline-flex;
-  gap: 2px;
-}
-.side-toggle[aria-pressed="true"] {
-  background: var(--active);
-  color: var(--text);
-}
-.side-toggle:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.side-toggle:disabled:hover {
-  background: none;
-  color: var(--text-muted);
 }
 .chip-warning {
   color: var(--warning);
@@ -1091,13 +1069,6 @@ h2 {
 .chip-link {
   text-decoration: none;
   color: var(--accent);
-}
-.thread-menu {
-  position: relative;
-}
-.menu-right {
-  right: 0;
-  left: auto;
 }
 .thread-branch {
   margin-left: auto;

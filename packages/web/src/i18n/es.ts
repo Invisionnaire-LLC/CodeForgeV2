@@ -281,7 +281,6 @@ export const es: Record<MessageKey, string> = {
     "Aprobados. Se ejecutan en el próximo commit; cualquier cambio necesita aprobarse de nuevo.",
   "hooks.close": "Cerrar",
 
-  "thread.menu": "Acciones del hilo",
   "thread.delete": "Eliminar el hilo",
   "thread.deleteConfirm":
     "¿Eliminar «{title}»? Su historial se quita de CodeForge. Los archivos del disco se quedan.",
