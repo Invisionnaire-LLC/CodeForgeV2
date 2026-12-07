@@ -2,51 +2,57 @@
   color-scheme: light dark;
   --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-code: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-  --radius: 14px;
+  --radius: 12px;
   --radius-small: 8px;
-  --gap: 10px;
+  --sidebar-width: 280px;
+  --topbar-pad: 14px;
+  /* A surface a step above the page's own: menus, the composer. Follows the theme's tokens. */
+  --raised: color-mix(in srgb, var(--card) 94%, var(--text));
 
-  --bg: #eef0f3;
+  --bg: #f4f4f5;
   --card: #ffffff;
-  --card-border: #dfe3e8;
-  --text: #1c2129;
-  --text-muted: #636d81;
-  --hover: #f2f4f7;
-  --active: #e6ecfa;
-  --accent: #3b6fd9;
+  --card-border: #e4e4e7;
+  --text: #18181b;
+  --text-muted: #62626b;
+  --hover: #efeff1;
+  --active: #e4e4e8;
+  --accent: #2f62d6;
   --accent-text: #ffffff;
-  --user-bubble: #e8eefb;
+  --user-bubble: #ececef;
   --danger: #c4372f;
   --danger-soft: #fbeae9;
-  --warning: #c58712;
+  --warning: #b97a0a;
   --success: #2f9c5a;
-  --idle: #8c94a2;
-  --focus: #3b6fd9;
+  --idle: #8e8e96;
+  --focus: #2f62d6;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --card: #171a20;
-    --card-border: #262b34;
-    --text: #e6e8ec;
-    --text-muted: #8b93a3;
-    --hover: #1f232b;
-    --active: #222c40;
-    --accent: #6b95ec;
-    --accent-text: #0f1115;
-    --user-bubble: #1f2a40;
+    --bg: #0b0b0c;
+    --card: #101012;
+    --card-border: #232327;
+    --text: #ededef;
+    --text-muted: #8e8e97;
+    --hover: #19191c;
+    --active: #222226;
+    --accent: #7aa2f7;
+    --accent-text: #0b0b0c;
+    --user-bubble: #1d1d21;
     --danger: #f07167;
-    --danger-soft: #3a1f1e;
+    --danger-soft: #2e1716;
     --warning: #e6b450;
     --success: #5cc488;
-    --idle: #5f6774;
-    --focus: #6b95ec;
+    --idle: #6a6a73;
+    --focus: #7aa2f7;
   }
 }
 
 * {
   box-sizing: border-box;
+  /* Scrollbars are a thin thumb with no track, in every list and pane. */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent;
 }
 
 html,
@@ -60,6 +66,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 14px / 1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
@@ -87,7 +94,7 @@ h2 {
   text-align: center;
 }
 
-/* Layout: a thin top bar over a row of rounded cards. */
+/* Layout: a top bar over the sidebar and the page, divided by hairlines (decision 208). */
 
 .app {
   display: flex;
@@ -98,9 +105,10 @@ h2 {
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  height: 40px;
+  gap: 10px;
+  padding: 0 10px 0 var(--topbar-pad);
+  height: 44px;
+  flex: none;
 }
 
 /* The macOS desktop window has no title bar: the top bar moves the window, and its window
@@ -108,10 +116,10 @@ h2 {
 .inset-title-bar .topbar {
   -webkit-app-region: drag;
   user-select: none;
-  padding-left: 88px;
+  --topbar-pad: 88px;
 }
 .inset-title-bar.full-screen .topbar {
-  padding-left: 16px;
+  --topbar-pad: 14px;
 }
 .inset-title-bar .topbar :is(a, button, input, select, .chip) {
   -webkit-app-region: no-drag;
@@ -126,16 +134,36 @@ h2 {
 }
 
 .brand {
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* With the sidebar under it, the brand takes the sidebar's width, so what the page says of
+   itself starts where the page does. */
+.topbar-over-sidebar .brand {
+  width: calc(var(--sidebar-width) + 4px - var(--topbar-pad));
+}
+.topbar-context {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crumb-project {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.crumb-sep {
+  color: var(--idle);
 }
 
 .workspace {
   display: flex;
-  gap: var(--gap);
-  padding: 0 var(--gap) var(--gap);
   flex: 1;
   min-height: 0;
+  border-top: 1px solid var(--card-border);
 }
 
 .card {
@@ -182,7 +210,9 @@ h2 {
   border: 1px solid var(--card-border);
   background: var(--card);
   border-radius: var(--radius-small);
-  padding: 6px 12px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 120ms;
 }
@@ -222,29 +252,38 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: none;
   color: var(--text-muted);
   cursor: pointer;
   font-size: 16px;
   line-height: 1;
+  transition:
+    background-color 120ms,
+    color 120ms;
 }
-.icon-button:hover {
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-button:hover:not(:disabled),
+.icon-button[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
 }
 
 .input {
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
   background: var(--bg);
   color: var(--text);
-  font: 13px var(--font-code);
+  font: 13px var(--font-ui);
 }
 .field-label {
   display: block;
@@ -271,21 +310,23 @@ h2 {
 /* Sidebar */
 
 .sidebar {
-  width: 280px;
+  width: var(--sidebar-width);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--card-border);
 }
 .sidebar-docked {
   width: auto;
   flex: 1;
-  min-height: 0;
+  border-right: 0;
 }
 .sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 12px 8px 14px;
+  gap: 2px;
+  padding: 8px 8px 4px;
 }
 .settings-nav {
   padding: 10px 8px;
@@ -319,14 +360,46 @@ h2 {
   background: var(--active);
   font-weight: 600;
 }
-/* Add a project is an icon at the right of the header, with or without the title beside it. */
-.sidebar-add {
-  margin-left: auto;
+/* Search fills the header as plain text with its icon; the buttons sit to its right. */
+.sidebar-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-small);
+  color: var(--text-muted);
+  cursor: text;
+}
+.sidebar-search:hover,
+.sidebar-search:focus-within {
+  background: var(--hover);
+}
+.sidebar-search:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sidebar-search > svg {
+  flex: none;
+}
+.sidebar-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 13px var(--font-ui);
+}
+.sidebar-search-input::placeholder {
+  color: var(--text-muted);
 }
 .sidebar-title {
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 500;
   color: var(--text-muted);
 }
 /* Add a project: a folder browser in a dialog. */
@@ -392,25 +465,27 @@ h2 {
 }
 .sidebar-scroll {
   overflow-y: auto;
-  padding: 0 6px 10px;
+  padding: 0 8px 10px;
   flex: 1;
 }
 .sidebar-scroll > .muted {
   padding: 0 8px;
 }
 .project-group {
-  margin-top: 6px;
+  margin-top: 10px;
 }
 .project-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 4px 6px 4px 4px;
+  gap: 2px;
+  min-height: 28px;
 }
 .project-name {
-  font-weight: 600;
-  font-size: 13px;
+  padding: 0 8px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -418,41 +493,29 @@ h2 {
 .project-toggle {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
-  padding: 2px 4px;
+  height: 28px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--radius-small);
   background: none;
-  color: var(--text);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
 .project-toggle:hover {
-  background: var(--hover);
-}
-.project-toggle .icon {
-  color: var(--text-muted);
+  color: var(--text);
 }
 .project-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .project-count {
-  margin-left: auto;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--active);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-.project-threads {
-  margin-left: 16px;
-  padding-left: 6px;
-  border-left: 1px solid var(--card-border);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
 }
 .project-actions {
   display: flex;
@@ -468,7 +531,7 @@ h2 {
 }
 .project-empty {
   margin: 0;
-  padding: 2px 8px 6px 30px;
+  padding: 2px 8px 6px 26px;
 }
 .thread-list {
   list-style: none;
@@ -478,10 +541,12 @@ h2 {
 .thread-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 10px;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px 0 9px;
   border-radius: var(--radius-small);
   color: inherit;
+  font-size: 13px;
   text-decoration: none;
 }
 .thread-row:hover {
@@ -491,9 +556,21 @@ h2 {
   background: var(--active);
 }
 .thread-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* How long since the thread last moved, at the row's right edge; the pin takes its place under
+   the pointer and on a pinned thread. */
+.thread-age {
+  flex: none;
+  min-width: 22px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .status-dot {
@@ -520,6 +597,8 @@ h2 {
   flex: 1;
   display: flex;
   min-width: 0;
+  min-height: 0;
+  background: var(--card);
 }
 .empty-state {
   margin: auto;
@@ -537,16 +616,26 @@ h2 {
   width: 100%;
   min-height: 0;
 }
+/* A page's own header (settings, scheduled tasks): its title and the page's buttons. A thread's
+   title is in the top bar instead (decision 208). */
 .thread-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--card-border);
+  min-height: 52px;
+  padding: 10px 20px 0;
 }
 .thread-heading {
-  font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
   font-weight: 600;
+}
+.thread-header .thread-heading {
+  font-size: 16px;
 }
 
 .timeline {
@@ -556,28 +645,28 @@ h2 {
   overflow-anchor: none;
 }
 .timeline-content {
-  max-width: 768px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 20px 20px 8px;
+  padding: 24px 24px 8px;
 }
 .timeline-empty {
   margin-top: 30vh;
 }
 .run {
-  margin-bottom: 22px;
+  margin-bottom: 26px;
 }
 .bubble {
   white-space: pre-wrap;
   word-wrap: break-word;
-  padding: 10px 14px;
-  border-radius: var(--radius);
+  padding: 8px 14px;
+  border-radius: 18px;
 }
 .bubble-user {
   background: var(--user-bubble);
   margin-left: auto;
-  max-width: 85%;
+  max-width: 80%;
   width: fit-content;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 .bubble-pending {
   opacity: 0.7;
@@ -674,24 +763,95 @@ h2 {
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
 }
 
+/* The composer is one card: the text, and under it a row with attach, the thread's pickers and
+   the round send button (decision 208). */
 .composer {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  max-width: 768px;
+  max-width: 760px;
   width: 100%;
   margin: 0 auto;
-  padding: 10px 20px 16px;
+  padding: 8px 24px 16px;
+}
+.composer-card {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--raised);
+  transition: border-color 120ms;
+}
+.composer-card:focus-within {
+  border-color: color-mix(in srgb, var(--text-muted) 60%, var(--card-border));
+}
+.composer-drop .composer-card {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 .composer-input {
-  flex: 1;
+  display: block;
+  width: 100%;
   resize: none;
-  padding: 10px 12px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  padding: 10px 12px 6px;
+  border: 0;
+  outline: 0;
+  background: none;
   color: var(--text);
   font: inherit;
+}
+.composer-input::placeholder {
+  color: var(--text-muted);
+}
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 4px;
+}
+/* In a narrow tile the pickers shorten their text rather than wrap; send stays at the right. */
+.composer-settings {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 0 0 0 6px;
+}
+.composer-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: opacity 120ms;
+}
+.composer-round:disabled {
+  cursor: default;
+}
+.composer-send {
+  background: var(--text);
+  color: var(--card);
+}
+.composer-send:disabled {
+  background: var(--active);
+  color: var(--text-muted);
+}
+.composer-stop {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.composer-stop:disabled {
+  opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -708,6 +868,11 @@ h2 {
   .sidebar {
     width: auto;
     max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .topbar-over-sidebar .brand {
+    width: auto;
   }
 }
 
@@ -720,9 +885,9 @@ h2 {
   margin: 2px 8px 6px;
   padding: 4px;
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
-  background: var(--card);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
   display: flex;
   flex-direction: column;
 }
@@ -753,10 +918,9 @@ h2 {
 
 .tool-card {
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
-  padding: 8px 10px;
+  border-radius: 10px;
+  padding: 7px 10px;
   margin-bottom: 8px;
-  background: color-mix(in srgb, var(--bg) 55%, var(--card));
 }
 .subagent-items {
   margin: 8px 0 0 6px;
@@ -846,10 +1010,8 @@ h2 {
   font-size: 13px;
 }
 .tool-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-muted);
 }
 .tool-summary {
@@ -938,10 +1100,8 @@ h2 {
   margin-bottom: 4px;
 }
 .ask-badge {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--warning);
 }
 .ask-prompt {
@@ -983,10 +1143,6 @@ h2 {
 .button-danger:hover:not(:disabled) {
   background: var(--danger-soft);
 }
-.composer-actions {
-  display: flex;
-  gap: 6px;
-}
 
 /* Queue, steer and notices */
 
@@ -995,12 +1151,12 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  max-width: 768px;
-  width: calc(100% - 40px);
+  max-width: 712px;
+  width: calc(100% - 48px);
   margin: 0 auto;
   padding: 6px 12px;
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
+  border-radius: 10px;
   font-size: 13px;
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
 }
@@ -1038,9 +1194,6 @@ h2 {
 
 /* M4 — workspace: side panel, diffs, files, terminal drawer, dialogs */
 
-.thread-header {
-  flex-wrap: wrap;
-}
 .thread-header-spacer,
 .terminal-tabs-spacer {
   flex: 1;
@@ -1049,8 +1202,6 @@ h2 {
   display: flex;
   flex: 1;
   min-height: 0;
-  /* The board's canvas follows the card's rounded bottom corners. */
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
   overflow: hidden;
 }
 .thread-main {
@@ -1075,9 +1226,9 @@ h2 {
   color: var(--accent);
 }
 .thread-branch {
-  margin-left: auto;
+  flex: none;
   font-family: var(--font-code);
-  max-width: 40%;
+  max-width: 35%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1385,7 +1536,7 @@ h2 {
 .topbar-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
 /* The top bar's buttons are icons alone, in the text colour (decision 204). */
 .topbar-icon {
@@ -1394,32 +1545,31 @@ h2 {
 .topbar-icon[aria-pressed="true"] {
   background: var(--active);
 }
-.thread-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  max-width: 768px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 6px 20px 0;
-}
 /* A choice as a small button with an icon, and its menu of options (decision 206). */
 .picker {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  max-width: 260px;
+  height: 28px;
+  min-width: 0;
+  max-width: 240px;
   padding: 0 8px;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
   background: none;
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 .picker > svg {
   flex: none;
+}
+/* In the composer's row the pickers are plain text until the pointer is on them. */
+.composer-bar .picker {
+  flex: 0 1 auto;
+  min-width: 46px;
+  max-width: 210px;
+  border-color: transparent;
+  color: var(--text-muted);
 }
 .picker:disabled {
   opacity: 0.55;
@@ -1428,6 +1578,10 @@ h2 {
 .picker:hover:not(:disabled),
 .picker[aria-expanded="true"] {
   background: var(--hover);
+}
+.composer-bar .picker:hover:not(:disabled),
+.composer-bar .picker[aria-expanded="true"] {
+  color: var(--text);
 }
 .picker-value {
   overflow: hidden;
@@ -1472,6 +1626,32 @@ h2 {
 }
 .picker-option[aria-checked="true"] .picker-check {
   visibility: visible;
+}
+.popover {
+  min-width: 250px;
+  padding: 6px;
+}
+.usage-accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.usage-account {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+}
+.usage-account-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.usage-none {
+  margin: 0;
+  padding: 6px 8px;
 }
 .limit-meters {
   display: inline-flex;
@@ -1589,14 +1769,12 @@ h2 {
   border-radius: 50%;
   margin-right: 6px;
 }
+/* The sidebar's foot: Settings, usage and the account for new threads, as icons. */
 .sidebar-footer {
-  border-top: 1px solid var(--card-border);
-  padding: 8px 10px;
-}
-.sidebar-default {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
 }
 .menu-field {
   display: flex;
@@ -1745,12 +1923,20 @@ h2 {
   min-width: 0;
 }
 .thread-pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
   visibility: hidden;
 }
 .thread-item:hover .thread-pin,
 .thread-item:focus-within .thread-pin,
 .thread-pin[aria-pressed="true"] {
   visibility: visible;
+}
+.thread-item:hover .thread-age,
+.thread-item:focus-within .thread-age,
+.thread-item:has(.thread-pin[aria-pressed="true"]) .thread-age {
+  visibility: hidden;
 }
 .thread-row-unread .thread-title {
   font-weight: 700;
@@ -1761,12 +1947,6 @@ h2 {
   border-radius: 50%;
   background: var(--accent);
   flex: none;
-}
-.sidebar-search {
-  padding: 0 10px 6px;
-}
-.sidebar-search .input {
-  width: 100%;
 }
 .palette {
   width: min(560px, 92vw);
@@ -2104,6 +2284,9 @@ h2 {
   flex-wrap: wrap;
   gap: 6px;
 }
+.composer-card .attachment-chips {
+  margin: 6px 8px 0;
+}
 .attachment-sent {
   justify-content: flex-end;
   margin: -6px 0 12px;
@@ -2152,17 +2335,6 @@ h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.composer-drop {
-  outline: 2px dashed var(--accent);
-  outline-offset: 2px;
-}
-.composer-attach {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  padding: 2px 10px;
 }
 
 /* Scheduled tasks (M8) */
@@ -2215,8 +2387,7 @@ h2 {
   display: grid;
   grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
   grid-template-rows: repeat(var(--board-rows), minmax(0, 1fr));
-  gap: 6px;
-  padding: 6px;
+  gap: 1px;
   position: relative;
   /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
      page's own colour in a light one. */
@@ -2225,7 +2396,6 @@ h2 {
   background-color: var(--board-canvas);
   background-image: radial-gradient(var(--board-dot) 1px, transparent 1.5px);
   background-size: 22px 22px;
-  background-position: 6px 6px;
 }
 .board-stacked {
   display: flex;
@@ -2240,8 +2410,8 @@ h2 {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
+  /* A hairline around each tile: neighbours' lines fall on the 1 px between them and read as one. */
+  box-shadow: 0 0 0 1px var(--card-border);
   background: var(--card);
   overflow: hidden;
   position: relative;
@@ -2256,38 +2426,42 @@ h2 {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 30px;
-  padding: 2px 6px;
+  min-height: 34px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--card-border);
 }
 .board-tile-title {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-muted);
 }
 .board-tabs {
   display: flex;
   gap: 2px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .board-tab {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   background: none;
   border: 0;
-  padding: 3px 9px;
-  border-radius: var(--radius-small);
-  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
 .board-tab-active {
   background: var(--active);
+  color: var(--text);
 }
 .board-tile-body {
   flex: 1;
@@ -2322,8 +2496,11 @@ h2 {
 .actions-list-docked {
   padding: 4px;
 }
-/* While arranging, brighter dots mark the snap grid's cells over the canvas's fine ones. */
+/* While arranging, the tiles stand apart as cards, and brighter dots mark the snap grid's cells
+   over the canvas's fine ones. */
 .board-arranging {
+  gap: 6px;
+  padding: 6px;
   background-image:
     radial-gradient(var(--accent) 1.5px, transparent 2px),
     radial-gradient(var(--board-dot) 1px, transparent 1.5px);
@@ -2335,6 +2512,7 @@ h2 {
   user-select: none;
 }
 .board-arranging .board-tile {
+  border-radius: var(--radius-small);
   outline: 1px dashed var(--accent);
   outline-offset: -1px;
 }
@@ -2350,7 +2528,7 @@ h2 {
 }
 .board-tile-shield {
   position: absolute;
-  inset: 30px 0 0 0;
+  inset: 34px 0 0 0;
   z-index: 1;
   background: color-mix(in srgb, var(--card) 35%, transparent);
 }
@@ -2528,7 +2706,7 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 6px 20px;
+  padding: 6px 14px;
   border-bottom: 1px solid var(--card-border);
 }
 .arrange-bar-gap {

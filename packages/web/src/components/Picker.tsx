@@ -2,6 +2,7 @@ import { Check, ChevronDown } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,6 +19,57 @@ export interface PickerOption {
 }
 
 /**
+ * Places a floating panel by its button and closes it when the page moves on. The panel is drawn
+ * over the page, so no tile clips it: beside the button, above it when there is more room there,
+ * and always inside the window. A press outside, a scroll of the page or a resize closes it.
+ */
+function useFloating(
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  button: RefObject<HTMLButtonElement | null>,
+  panel: RefObject<HTMLDivElement | null>,
+  onPlaced?: (panel: HTMLDivElement) => void,
+) {
+  const placed = useRef(onPlaced);
+  placed.current = onPlaced;
+  useLayoutEffect(() => {
+    const from = button.current;
+    const list = panel.current;
+    if (!open || !from || !list) return;
+    const rect = from.getBoundingClientRect();
+    list.style.minWidth = `${rect.width}px`;
+    const below = window.innerHeight - rect.bottom - 8;
+    const up = below < list.offsetHeight && rect.top > below;
+    const top = up ? rect.top - list.offsetHeight - 4 : rect.bottom + 4;
+    const left = Math.min(rect.left, window.innerWidth - list.offsetWidth - 8);
+    list.style.top = `${Math.max(8, top)}px`;
+    list.style.left = `${Math.max(8, left)}px`;
+    placed.current?.(list);
+  }, [open, button, panel]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      const inside = (el: HTMLElement | null) => e.target instanceof Node && el?.contains(e.target);
+      if (!inside(panel.current) && !inside(button.current)) close();
+    };
+    // The page moving under the panel would leave it pointing at nothing.
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node) || !panel.current?.contains(e.target)) close();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, setOpen, button, panel]);
+}
+
+/**
  * One choice among a few, as a compact button with an icon that opens a menu of the options, each
  * with its own icon (decision 206). It stands where a `<select>` would: the name is the button's
  * tooltip and the menu's heading, the arrow keys move through the options, and Escape, a press
@@ -31,50 +83,18 @@ export function Picker(props: {
   disabled?: boolean | undefined;
   /** Said in the tooltip and under the menu's heading. */
   hint?: string | undefined;
+  /** Only the icon shows on the button; the name and the choice are its tooltip. */
+  iconOnly?: boolean | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const current = props.options.find((o) => o.value === props.value);
 
-  // The menu is drawn over the page, so no tile clips it: beside the button, above it when there
-  // is more room there, and always inside the window.
-  useLayoutEffect(() => {
-    const from = button.current;
-    const list = menu.current;
-    if (!open || !from || !list) return;
-    const rect = from.getBoundingClientRect();
-    list.style.minWidth = `${rect.width}px`;
-    const below = window.innerHeight - rect.bottom - 8;
-    const up = below < list.offsetHeight && rect.top > below;
-    const top = up ? rect.top - list.offsetHeight - 4 : rect.bottom + 4;
-    const left = Math.min(rect.left, window.innerWidth - list.offsetWidth - 8);
-    list.style.top = `${Math.max(8, top)}px`;
-    list.style.left = `${Math.max(8, left)}px`;
+  useFloating(open, setOpen, button, menu, (list) => {
     const chosen = list.querySelector<HTMLElement>('[aria-checked="true"]');
     (chosen ?? list.querySelector<HTMLElement>("button"))?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    const onDown = (e: PointerEvent) => {
-      const inside = (el: HTMLElement | null) => e.target instanceof Node && el?.contains(e.target);
-      if (!inside(menu.current) && !inside(button.current)) close();
-    };
-    // The page moving under the menu would leave it pointing at nothing.
-    const onScroll = (e: Event) => {
-      if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) close();
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
+  });
 
   const shut = () => {
     setOpen(false);
@@ -103,17 +123,21 @@ export function Picker(props: {
       <button
         ref={button}
         type="button"
-        className="picker"
+        className={props.iconOnly ? "icon-button picker-icon" : "picker"}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${props.label}: ${shown}`}
-        title={props.hint ?? props.label}
+        title={props.iconOnly ? `${props.label}: ${shown}` : (props.hint ?? props.label)}
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
         {current?.icon}
-        <span className="picker-value">{shown}</span>
-        <ChevronDown size={13} className="picker-caret" aria-hidden="true" />
+        {!props.iconOnly && (
+          <>
+            <span className="picker-value">{shown}</span>
+            <ChevronDown size={13} className="picker-caret" aria-hidden="true" />
+          </>
+        )}
       </button>
       {open &&
         createPortal(
@@ -145,6 +169,54 @@ export function Picker(props: {
                 <Check size={14} className="picker-check" aria-hidden="true" />
               </button>
             ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * An icon button that opens a small panel beside it: for something to read at a glance, like the
+ * accounts' usage. Escape or a press outside closes it.
+ */
+export function Popover(props: { label: string; icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFloating(open, setOpen, button, panel);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="icon-button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={props.label}
+        title={props.label}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
+      >
+        {props.icon}
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={panel}
+            className="menu picker-menu popover"
+            role="dialog"
+            aria-label={props.label}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setOpen(false);
+              button.current?.focus();
+            }}
+          >
+            <div className="picker-heading small muted">{props.label}</div>
+            {props.children}
           </div>,
           document.body,
         )}

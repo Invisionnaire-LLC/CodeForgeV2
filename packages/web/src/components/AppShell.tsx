@@ -21,6 +21,7 @@ import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { SettingsNav } from "./settings/SettingsNav.tsx";
 import { useNotifications } from "./useNotifications.ts";
+import { useTopbarSlot } from "./useTopbarSlot.ts";
 
 /** Browsers need a click to allow notifications; the desktop shell needs none. */
 function NotifyButton() {
@@ -174,29 +175,35 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
     boardOf(savedBoard).tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
   const lastPage = useRef("/");
   if (!inSettings) lastPage.current = pathname;
+  const setSlot = useTopbarSlot((s) => s.set);
+  // The fixed sidebar carries Settings at its foot; without it on screen the top bar does.
+  const fixedSidebar = !inSettings && !docked && !sidebarHidden;
   return (
     <WhoAmIProvider value={me}>
       <div className="app">
-        <header className="topbar">
+        <header className={`topbar${fixedSidebar || inSettings ? " topbar-over-sidebar" : ""}`}>
           <span className="brand">{t("app.title")}</span>
+          <div className="topbar-context" ref={setSlot} />
           <span className="topbar-actions">
+            <ConnectionBadge />
             <NotifyButton />
             <EditLayoutButton />
-            <Link
-              to="/settings/general"
-              className="icon-button topbar-icon"
-              aria-label={t("settings.title")}
-              title={t("settings.title")}
-            >
-              <Settings size={16} aria-hidden="true" />
-            </Link>
-            <ConnectionBadge />
+            {!fixedSidebar && !inSettings && (
+              <Link
+                to="/settings/general"
+                className="icon-button topbar-icon"
+                aria-label={t("settings.title")}
+                title={t("settings.title")}
+              >
+                <Settings size={16} aria-hidden="true" />
+              </Link>
+            )}
           </span>
         </header>
         <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
           {inSettings && <SettingsNav back={lastPage.current} />}
           {!inSettings && !docked && <Sidebar />}
-          <main className="card chat-card">
+          <main className="chat-card">
             <Outlet />
           </main>
         </div>

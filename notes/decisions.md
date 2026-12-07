@@ -1307,3 +1307,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      finished run are icon buttons: the Changes module's own icon for the run's diff, and an
      undo arrow for rolling back. Each keeps its name as the tooltip and accessible name; what
      they do is unchanged (S30, S31).
+
+208. **One visual language: flush panels, a breadcrumb top bar, a composer card, a sidebar foot of
+     icons.** At the user's word the app takes its look from T3 Code and the older CodeForge (the
+     user's fork of it, `../codeforge`), as far as a board of modules allows.
+     - Surfaces: neutral near-black and near-white palettes replace the blue-grey ones, in
+       `styles.css` and `theme/builtin.ts` alike (the contrast test covers both). The sidebar and
+       top bar sit on the page colour, tiles on the card colour, and menus and the composer on
+       `--raised`, mixed from the theme's own card and text so imported themes get it too.
+     - The sidebar, the page and the board's tiles are divided by hairlines, with no gaps or
+       rounded cards. Tiles stand apart as cards only in Edit layout, where the snap grid needs
+       the gaps; an empty cell still shows the dot canvas (decision 197).
+     - A thread's project and title are a breadcrumb in the top bar (a portal into
+       `useTopbarSlot`), with its worktree chip and the usage fallback. The thread header row is
+       gone; the account's chip left with it, since the composer's picker names the account.
+       Other pages keep their own header.
+     - The composer is one card: the text, and under it attach, the thread's pickers
+       (decision 206) as plain text until hovered, Steer, and round Stop and Send buttons with
+       icons. In a narrow tile the pickers shorten rather than wrap.
+     - The sidebar: search is plain text with its icon, beside Add project and a New thread button
+       that runs the palette's `thread.new`. A project is a quiet heading with its thread count;
+       a thread row ends in how long ago it last moved (`shortAge`), and the pin takes that place
+       under the pointer and on a pinned thread. The foot is a row of icons: Settings, Usage (a
+       popover of every account in use and its limits) and the account for new threads (the
+       picker, icon only). In a board tile the foot leaves Settings out; the top bar shows
+       Settings whenever the fixed sidebar is not on screen.
+     - Labels are sentence case in the UI font: no uppercase headings, and inputs no longer use
+       the code font. Scrollbars are thin.

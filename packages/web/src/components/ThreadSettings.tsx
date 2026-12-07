@@ -94,7 +94,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
   const effortIcon = <Gauge size={14} aria-hidden="true" />;
   const agentIcon = <Shield size={14} aria-hidden="true" />;
   return (
-    <div className="thread-settings">
+    <>
       <Picker
         label={t("account.label")}
         value={instance.id}
@@ -187,6 +187,6 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
       )}
       {thread.handoffPending && <span className="chip">{t("account.handoffPending")}</span>}
       {error && <span className="field-error small">{error}</span>}
-    </div>
+    </>
   );
 }

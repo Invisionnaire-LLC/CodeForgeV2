@@ -1,22 +1,28 @@
 import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
-  Folder,
-  FolderOpen,
   FolderPlus,
   Plus,
+  Search,
+  Settings,
+  SquarePen,
   Star,
+  UsersRound,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
-import { useAction } from "../commands/registry.ts";
+import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { AddProjectDialog } from "./AddProject.tsx";
+import { shortAge, useNow } from "./age.ts";
+import { Picker, Popover } from "./Picker.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { AccountsUsage } from "./UsageLimits.tsx";
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
 const COLLAPSED_KEY = "codeforge.collapsedProjects";
@@ -99,7 +105,7 @@ function AccountBadge(props: { instanceId: string }) {
 const isUnread = (thread: ThreadView) =>
   thread.attentionAt !== null && (thread.lastReadAt ?? 0) < thread.attentionAt;
 
-function ThreadRow(props: { thread: ThreadView; active: boolean }) {
+function ThreadRow(props: { thread: ThreadView; active: boolean; now: number }) {
   const client = useClient();
   const unread = isUnread(props.thread) && !props.active;
   return (
@@ -119,6 +125,7 @@ function ThreadRow(props: { thread: ThreadView; active: boolean }) {
             {props.thread.worktree.branch}
           </span>
         )}
+        <span className="thread-age">{shortAge(props.thread.lastActivityAt, props.now)}</span>
       </Link>
       <button
         type="button"
@@ -150,6 +157,7 @@ function ProjectGroup(props: {
   /** Folded away: only the open thread, if it is here, still shows. */
   collapsed: boolean;
   onToggle(): void;
+  now: number;
 }) {
   const admin = useCan("admin");
   const client = useClient();
@@ -206,13 +214,8 @@ function ProjectGroup(props: {
           ) : (
             <ChevronDown size={14} className="icon" aria-hidden="true" />
           )}
-          {props.collapsed ? (
-            <Folder size={14} className="icon" aria-hidden="true" />
-          ) : (
-            <FolderOpen size={14} className="icon" aria-hidden="true" />
-          )}
           <span className="project-label">{project.name}</span>
-          {props.collapsed && props.threads.length > 0 && (
+          {props.threads.length > 0 && (
             <span className="project-count">{props.threads.length}</span>
           )}
         </button>
@@ -318,6 +321,7 @@ function ProjectGroup(props: {
               key={thread.id}
               thread={thread}
               active={thread.id === props.activeThreadId}
+              now={props.now}
             />
           ))}
         </ul>
@@ -349,6 +353,9 @@ export function Sidebar(props: { docked?: boolean }) {
   ) as InstanceId | null;
 
   const [query, setQuery] = useState("");
+  const now = useNow();
+  // The palette's own action, so the button and Mod+N make the same thread (S71).
+  const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
   const [collapsed, toggleCollapsed] = useCollapsedProjects();
   const pinned = useMemo(
     () =>
@@ -411,15 +418,29 @@ export function Sidebar(props: { docked?: boolean }) {
 
   return (
     <nav
-      className={props.docked ? "sidebar sidebar-docked" : "card sidebar"}
+      className={props.docked ? "sidebar sidebar-docked" : "sidebar"}
       aria-label={t("sidebar.projects")}
     >
       <div className="sidebar-header">
-        {!props.docked && <h2 className="sidebar-title">{t("sidebar.projects")}</h2>}
+        <label className="sidebar-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            id="thread-search"
+            type="search"
+            className="sidebar-search-input"
+            value={query}
+            placeholder={t("sidebar.searchPlaceholder")}
+            aria-label={t("sidebar.search")}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+        </label>
         {admin && (
           <button
             type="button"
-            className="icon-button sidebar-add"
+            className="icon-button"
             aria-label={t("sidebar.addProject")}
             title={t("sidebar.addProject")}
             onClick={() => setAdding(true)}
@@ -427,22 +448,18 @@ export function Sidebar(props: { docked?: boolean }) {
             <FolderPlus size={16} aria-hidden="true" />
           </button>
         )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("action.newThread")}
+          title={t("action.newThread")}
+          disabled={!newThread}
+          onClick={() => newThread?.run()}
+        >
+          <SquarePen size={16} aria-hidden="true" />
+        </button>
       </div>
       {adding && <AddProjectDialog onClose={() => setAdding(false)} preferred={preferred} />}
-      <div className="sidebar-search">
-        <input
-          id="thread-search"
-          type="search"
-          className="input input-small"
-          value={query}
-          placeholder={t("sidebar.searchPlaceholder")}
-          aria-label={t("sidebar.search")}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setQuery("");
-          }}
-        />
-      </div>
       <div className="sidebar-scroll">
         {pinned.length > 0 && !query && (
           <section className="project-group" aria-label={t("sidebar.pinned")}>
@@ -451,7 +468,12 @@ export function Sidebar(props: { docked?: boolean }) {
             </div>
             <ul className="thread-list">
               {pinned.map((thread) => (
-                <ThreadRow key={thread.id} thread={thread} active={thread.id === params.threadId} />
+                <ThreadRow
+                  key={thread.id}
+                  thread={thread}
+                  active={thread.id === params.threadId}
+                  now={now}
+                />
               ))}
             </ul>
           </section>
@@ -470,28 +492,49 @@ export function Sidebar(props: { docked?: boolean }) {
             // Search shows every match, folded or not.
             collapsed={!query && collapsed.has(project.id)}
             onToggle={() => toggleCollapsed(project.id)}
+            now={now}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />
         ))}
       </div>
       <div className="sidebar-footer">
-        <label className="small muted sidebar-default">
-          {t("sidebar.newThreadsUse")}
-          <select
-            className="input input-small"
-            value={instances.some((i) => i.id === newThreadAccount) ? newThreadAccount : "same"}
-            onChange={(e) => setNewThreadAccount(e.target.value)}
+        {/* In a board tile the app's own Settings stays in the top bar. */}
+        {!props.docked && (
+          <Link
+            to="/settings/general"
+            className="icon-button"
+            aria-label={t("settings.title")}
+            title={t("settings.title")}
           >
-            <option value="same">{t("sidebar.sameAsOpen")}</option>
-            {instances
+            <Settings size={16} aria-hidden="true" />
+          </Link>
+        )}
+        <Popover
+          label={t("limits.label")}
+          icon={<ChartNoAxesColumn size={16} aria-hidden="true" />}
+        >
+          <AccountsUsage />
+        </Popover>
+        <Picker
+          iconOnly
+          label={t("sidebar.newThreadsUse")}
+          value={instances.some((i) => i.id === newThreadAccount) ? newThreadAccount : "same"}
+          options={[
+            {
+              value: "same",
+              label: t("sidebar.sameAsOpen"),
+              icon: <UsersRound size={16} aria-hidden="true" />,
+            },
+            ...instances
               .filter((i) => i.enabled)
-              .map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.label}
-                </option>
-              ))}
-          </select>
-        </label>
+              .map((i) => ({
+                value: i.id,
+                label: i.label,
+                icon: <ProviderIcon kind={i.kind} size={16} />,
+              })),
+          ]}
+          onChange={setNewThreadAccount}
+        />
       </div>
     </nav>
   );

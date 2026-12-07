@@ -40,7 +40,7 @@ export function SettingsNav(props: { back: string }) {
   const admin = useCan("admin");
   const navigate = useNavigate();
   return (
-    <nav className="card sidebar settings-nav" aria-label={t("settings.title")}>
+    <nav className="sidebar settings-nav" aria-label={t("settings.title")}>
       <button
         type="button"
         className="link-button small icon-label settings-back"

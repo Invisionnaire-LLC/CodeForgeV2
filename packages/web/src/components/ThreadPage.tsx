@@ -10,12 +10,22 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowDown, FileDiff, Paperclip, Undo2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CornerDownRight,
+  FileDiff,
+  Paperclip,
+  Square,
+  Undo2,
+  X,
+} from "lucide-react";
 import {
   createContext,
   type FormEvent,
   type KeyboardEvent,
   memo,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -23,6 +33,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
@@ -37,13 +48,13 @@ import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
-import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
+import { useTopbarSlot } from "./useTopbarSlot.ts";
 import {
   type RevealKind,
   useWorkspaceUi,
@@ -513,6 +524,8 @@ function Composer(props: {
   accepts: { images: boolean; files: boolean };
   draft: string;
   setDraft(text: string): void;
+  /** The thread's account, model and mode pickers, in the row under the text. */
+  settings: ReactNode;
 }) {
   const client = useClient();
   const { activeRun, draft: text, setDraft: setText } = props;
@@ -578,71 +591,89 @@ function Composer(props: {
         void files.add([...e.dataTransfer.files]);
       }}
     >
-      <AttachmentChips items={files.items} onRemove={files.remove} />
-      <textarea
-        ref={input}
-        onPaste={(e) => {
-          if (e.clipboardData.files.length > 0) {
-            e.preventDefault();
-            void files.add([...e.clipboardData.files]);
-          }
-        }}
-        className="composer-input"
-        aria-label={t("composer.label")}
-        placeholder={t("composer.placeholder")}
-        value={text}
-        rows={Math.min(8, Math.max(2, text.split("\n").length))}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <div className="composer-actions">
-        {(props.accepts.images || props.accepts.files) && (
-          <>
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) void files.add([...e.target.files]);
-                e.target.value = "";
-              }}
-            />
+      <div className="composer-card">
+        <AttachmentChips items={files.items} onRemove={files.remove} />
+        <textarea
+          ref={input}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length > 0) {
+              e.preventDefault();
+              void files.add([...e.clipboardData.files]);
+            }
+          }}
+          className="composer-input"
+          aria-label={t("composer.label")}
+          placeholder={t("composer.placeholder")}
+          value={text}
+          rows={Math.min(8, Math.max(2, text.split("\n").length))}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className="composer-bar">
+          {(props.accepts.images || props.accepts.files) && (
+            <>
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) void files.add([...e.target.files]);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                className="icon-button composer-attach"
+                aria-label={t("attach.add")}
+                title={t("attach.add")}
+                onClick={() => picker.current?.click()}
+              >
+                <Paperclip size={16} aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <div className="composer-settings">{props.settings}</div>
+          <span className="composer-actions">
+            {steerable && (
+              <button
+                type="button"
+                className="button button-small button-quiet icon-label"
+                disabled={!text.trim()}
+                onClick={steer}
+                title={t("composer.steerHint")}
+              >
+                <CornerDownRight size={14} aria-hidden="true" />
+                {t("composer.steer")}
+              </button>
+            )}
+            {activeRun && (
+              <button
+                type="button"
+                className="composer-round composer-stop"
+                onClick={stop}
+                disabled={activeRun.stopRequestedAt !== null}
+                aria-label={
+                  activeRun.stopRequestedAt !== null ? t("composer.stopping") : t("composer.stop")
+                }
+                title={
+                  activeRun.stopRequestedAt !== null ? t("composer.stopping") : t("composer.stop")
+                }
+              >
+                <Square size={12} aria-hidden="true" fill="currentColor" />
+              </button>
+            )}
             <button
-              type="button"
-              className="button button-quiet composer-attach"
-              aria-label={t("attach.add")}
-              title={t("attach.add")}
-              onClick={() => picker.current?.click()}
+              type="submit"
+              className="composer-round composer-send"
+              disabled={!canSend}
+              aria-label={props.busy ? t("composer.queue") : t("composer.send")}
+              title={props.busy ? t("composer.queue") : t("composer.send")}
             >
-              <Paperclip size={16} aria-hidden="true" />
+              <ArrowUp size={17} aria-hidden="true" />
             </button>
-          </>
-        )}
-        {activeRun && (
-          <button
-            type="button"
-            className="button button-danger"
-            onClick={stop}
-            disabled={activeRun.stopRequestedAt !== null}
-          >
-            {activeRun.stopRequestedAt !== null ? t("composer.stopping") : t("composer.stop")}
-          </button>
-        )}
-        {steerable && (
-          <button
-            type="button"
-            className="button"
-            disabled={!text.trim()}
-            onClick={steer}
-            title={t("composer.steerHint")}
-          >
-            {t("composer.steer")}
-          </button>
-        )}
-        <button type="submit" className="button button-primary" disabled={!canSend}>
-          {props.busy ? t("composer.queue") : t("composer.send")}
-        </button>
+          </span>
+        </div>
       </div>
     </form>
   );
@@ -663,6 +694,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   );
   const returned = useStore(props.store, (s) => s.returnedText);
   const client = useClient();
+  const slot = useTopbarSlot((s) => s.el);
   const [draft, setDraft] = useState("");
   // One board for every thread replaces fixed panels (decisions 182, 190).
   const { board, change: changeBoard, failed: boardFailed } = useBoard();
@@ -830,8 +862,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       <div className="thread-main">
         <Timeline store={props.store} threadId={props.threadId} />
         <QueueBar thread={thread} waiting={waiting} />
-        <ThreadSettingsBar thread={thread} busy={busy} />
         <Composer
+          settings={<ThreadSettingsBar thread={thread} busy={busy} />}
           threadId={props.threadId}
           busy={busy}
           activeRun={activeRun}
@@ -848,24 +880,29 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     <WorkspaceContext.Provider value={ui}>
       <DraftContext.Provider value={setDraft}>
         <div className="thread">
-          <header className="thread-header">
-            <StatusDot status={thread.status} />
-            <h1 className="thread-heading">{thread.title}</h1>
-            {projectName && <span className="muted small">{projectName}</span>}
-            {instance && (
-              <span className="chip provider-chip">
-                <ProviderIcon kind={instance.kind} size={13} />
-                {instance.label}
-              </span>
+          {slot &&
+            createPortal(
+              <>
+                <StatusDot status={thread.status} />
+                {projectName && (
+                  <>
+                    <span className="crumb-project">{projectName}</span>
+                    <span className="crumb-sep" aria-hidden="true">
+                      /
+                    </span>
+                  </>
+                )}
+                <h1 className="thread-heading">{thread.title}</h1>
+                {thread.worktree?.state === "ready" && (
+                  <span className="chip" title={thread.worktree.path}>
+                    {t("git.worktree", { branch: thread.worktree.branch })}
+                  </span>
+                )}
+                <span className="thread-header-spacer" />
+                {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
+              </>,
+              slot,
             )}
-            {thread.worktree?.state === "ready" && (
-              <span className="chip" title={thread.worktree.path}>
-                {t("git.worktree", { branch: thread.worktree.branch })}
-              </span>
-            )}
-            <span className="thread-header-spacer" />
-            {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
-          </header>
           {thread.worktree?.state === "creating" && (
             <div className="queue-bar" role="status">
               {t("thread.worktreeCreating")}

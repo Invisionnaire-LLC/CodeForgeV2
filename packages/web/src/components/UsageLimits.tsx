@@ -1,6 +1,8 @@
 import type { InstanceView, UsageLimit } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
+import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
+import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 
 /** A reset time in local time: "14:05" today, "Tue 14:05" within the week, else a date (S17). */
 export function formatReset(at: number, now = Date.now()): string {
@@ -81,5 +83,29 @@ export function LimitMeters(props: { instance: InstanceView | undefined; compact
         <LimitMeter key={limit.id} limit={limit} {...(props.compact ? { compact: true } : {})} />
       ))}
     </span>
+  );
+}
+
+/** Every account in use with its usage windows, for a glance from the sidebar (decision 208). */
+export function AccountsUsage() {
+  const instances = useShell((s) => s.instances).filter((i) => i.enabled);
+  if (instances.length === 0)
+    return <p className="small muted usage-none">{t("usage.noAccounts")}</p>;
+  return (
+    <ul className="usage-accounts">
+      {instances.map((instance) => (
+        <li key={instance.id} className="usage-account">
+          <span className="usage-account-name">
+            <ProviderIcon kind={instance.kind} size={14} />
+            {instance.label}
+          </span>
+          {current(instance.limits, Date.now()).length > 0 ? (
+            <LimitMeters instance={instance} compact />
+          ) : (
+            <span className="small muted">{t("usage.none")}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -138,7 +138,7 @@ export const en = {
   "sidebar.newThreadWith": "New {provider} thread",
   "sidebar.providerUnavailable": "{provider} — {reason}",
 
-  "composer.placeholder": "Message the agent… (Enter to send, Shift+Enter for a new line)",
+  "composer.placeholder": "Ask anything. Shift+Enter adds a line",
   "composer.send": "Send",
   "composer.queue": "Queue",
   "composer.label": "Message",
@@ -343,6 +343,14 @@ export const en = {
   "error.provider_not_installed": "The provider's CLI is not installed.",
 
   "limits.label": "Usage",
+  "usage.none": "No limits reported",
+  "usage.noAccounts": "No accounts are turned on.",
+  "age.now": "now",
+  "age.minutes": "{count}m",
+  "age.hours": "{count}h",
+  "age.days": "{count}d",
+  "age.months": "{count}mo",
+  "age.years": "{count}y",
   "limits.generic": "Limit",
   "limits.weekly": "Weekly",
   "limits.days": "{count}-day",

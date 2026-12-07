@@ -143,8 +143,7 @@ export const es: Record<MessageKey, string> = {
   "sidebar.newThreadWith": "Nuevo hilo de {provider}",
   "sidebar.providerUnavailable": "{provider} — {reason}",
 
-  "composer.placeholder":
-    "Escribe al agente… (Enter para enviar, Mayús+Enter para una línea nueva)",
+  "composer.placeholder": "Pregunta lo que quieras. Mayús+Enter añade una línea",
   "composer.send": "Enviar",
   "composer.queue": "A la cola",
   "composer.label": "Mensaje",
@@ -354,6 +353,14 @@ export const es: Record<MessageKey, string> = {
   "error.provider_not_installed": "La CLI del proveedor no está instalada.",
 
   "limits.label": "Uso",
+  "usage.none": "Sin límites informados",
+  "usage.noAccounts": "No hay cuentas activadas.",
+  "age.now": "ahora",
+  "age.minutes": "{count} min",
+  "age.hours": "{count} h",
+  "age.days": "{count} d",
+  "age.months": "{count} m",
+  "age.years": "{count} a",
   "limits.generic": "Límite",
   "limits.weekly": "Semanal",
   "limits.days": "{count} días",
