@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
+  Ellipsis,
   FolderPlus,
   Plus,
   Search,
@@ -11,9 +12,8 @@ import {
   SquarePen,
   Star,
   UsersRound,
-  X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -166,6 +166,23 @@ function ProjectGroup(props: {
 
   const instances = useShell((s) => s.instances);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The project's menu closes on Escape or a press anywhere else.
+  const group = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !group.current?.contains(e.target)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
   const usable = (id: string | null) =>
     instances.find((i) => i.id === id && i.enabled && i.available) ?? null;
   // The project's own default first, then this browser's choice (05).
@@ -200,7 +217,7 @@ function ProjectGroup(props: {
     : props.threads;
 
   return (
-    <section className="project-group" aria-label={project.name}>
+    <section className="project-group" aria-label={project.name} ref={group}>
       <div className="project-header">
         <button
           type="button"
@@ -220,42 +237,32 @@ function ProjectGroup(props: {
           )}
         </button>
         <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
+          {/* Plus makes the thread straight away, on the account new threads use here; the
+              other accounts, a new branch and the project's own settings are under More. */}
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => void newThread(chosen?.id ?? null)}
+            aria-label={t("sidebar.newThread", { project: project.name })}
+            title={t("sidebar.newThread", { project: project.name })}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className="icon-button"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label={t("sidebar.newThread", { project: project.name })}
-            title={t("sidebar.newThread", { project: project.name })}
+            aria-label={t("sidebar.projectMenu", { project: project.name })}
+            title={t("sidebar.projectMenu", { project: project.name })}
           >
-            <Plus size={15} aria-hidden="true" />
+            <Ellipsis size={15} aria-hidden="true" />
           </button>
-          {admin && (
-            <button
-              type="button"
-              className="icon-button"
-              onClick={remove}
-              aria-label={t("sidebar.removeProject", { project: project.name })}
-              title={t("sidebar.removeProject", { project: project.name })}
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          )}
         </span>
       </div>
       {menuOpen && (
         <div className="menu" role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item menu-item-primary"
-            onClick={() => void newThread(chosen?.id ?? null)}
-          >
-            {chosen
-              ? t("sidebar.newThreadWith", { provider: chosen.label })
-              : t("sidebar.newThreadDefault")}
-          </button>
           {instances.map((instance) => (
             <button
               key={instance.id}
@@ -308,6 +315,19 @@ function ProjectGroup(props: {
                 ))}
               </select>
             </label>
+          )}
+          {admin && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item menu-item-danger"
+              onClick={() => {
+                setMenuOpen(false);
+                void remove();
+              }}
+            >
+              {t("sidebar.removeProject", { project: project.name })}
+            </button>
           )}
         </div>
       )}

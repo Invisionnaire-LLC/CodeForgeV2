@@ -289,7 +289,7 @@ export const es: Record<MessageKey, string> = {
   "thread.worktreeCreating": "Creando el worktree…",
   "thread.worktreeFailed": "No se pudo crear el worktree: {error}",
   "sidebar.newThreadBranch": "Nuevo hilo de {provider} en una rama nueva…",
-  "sidebar.newThreadDefault": "Nuevo hilo",
+  "sidebar.projectMenu": "Más para {project}",
   "sidebar.unread": "Sin leer",
   "sidebar.pin": "Fijar",
   "sidebar.unpin": "Desfijar",

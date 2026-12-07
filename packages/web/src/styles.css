@@ -1783,8 +1783,8 @@ h2 {
   padding: 6px 10px;
   border-top: 1px solid var(--card-border);
 }
-.menu-item-primary {
-  font-weight: 600;
+.menu-item-danger {
+  color: var(--danger);
 }
 .diff-row {
   display: flex;

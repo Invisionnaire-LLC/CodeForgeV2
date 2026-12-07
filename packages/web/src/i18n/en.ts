@@ -281,7 +281,7 @@ export const en = {
   "thread.worktreeCreating": "Creating worktree…",
   "thread.worktreeFailed": "The worktree could not be created: {error}",
   "sidebar.newThreadBranch": "New {provider} thread on a new branch…",
-  "sidebar.newThreadDefault": "New thread",
+  "sidebar.projectMenu": "More for {project}",
   "sidebar.unread": "Unread",
   "sidebar.pin": "Pin",
   "sidebar.unpin": "Unpin",

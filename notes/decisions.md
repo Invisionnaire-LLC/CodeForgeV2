@@ -1334,3 +1334,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        Settings whenever the fixed sidebar is not on screen.
      - Labels are sentence case in the UI font: no uppercase headings, and inputs no longer use
        the code font. Scrollbars are thin.
+
+209. **A project's plus makes the thread at once.** At the user's word the plus beside a project
+     no longer opens a menu of questions: it creates the thread straight away, on the account new
+     threads use there (the project's default, else this browser's choice), the same thread
+     Mod+N makes. The rest moved under a More button beside it: a thread on another account, a
+     thread on a new branch, the project's default account, and Remove project, which was a
+     button of its own. The menu closes on Escape or a press elsewhere.
