@@ -1753,16 +1753,36 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      highlighted with highlight.js through lowlight, which gives a tree of spans, so the
      client still never sets HTML from an agent's text (`CodeBlock.tsx` reads only class
      names and text from the tree).
-     - **Loaded when used.** The highlighter (8.4 KB gzipped) and each grammar are separate
-       chunks fetched when a reply first uses that language. The block is drawn plain at once
-       and coloured when its grammar arrives; a failed fetch leaves it plain. lowlight's entry
-       exports every grammar it knows (290 KB gzipped), so it is imported through
-       `components/lowlight.ts`, which names only `createLowlight`.
+     - **Loaded when used.** The highlighter and its grammars are one lazy chunk
+       (`highlightEngine.ts`, 36.6 KB gzipped), fetched by the first block that names a known
+       language. The block is drawn plain at once and coloured when the chunk arrives; a
+       failed fetch leaves it plain. One file and not one per grammar, because the desktop
+       package's file budget counts the web client's files. lowlight's entry also exports
+       every grammar it knows (290 KB gzipped); importing `createLowlight` by name lets the
+       bundler drop them.
      - **Left plain:** a fence with no language or an unknown one (guessing costs a parse per
        grammar and is often wrong), inline code, and a block over 100,000 characters.
      - **Colours** are the theme's own tokens (`accent`, `success`, `warning`, `text-muted`,
        `danger`) mixed toward `text` in the stylesheet, so installed themes colour code
        without new tokens. On the built-in themes each is at least 4.8:1 on the block's
        background.
-     - **Budget.** The ceiling for all scripts went from 400 KB to 450 KB (`notes/budgets.md`);
-       the entry script grew 1.2 KB.
+     - **Budget.** The entry script grew 1.2 KB. The lazy chunk is counted in a new row,
+       `reply js`, apart from the app's own scripts (`scripts/check-web-budget.ts`,
+       `notes/budgets.md`).
+236. **A mermaid block in a reply is drawn as a diagram.** The renderer is pele (MIT, no
+     dependencies, the one T3 Code uses), which draws Mermaid's diagram types to SVG and takes
+     its colours from CSS variables, here set from the theme's tokens (`.diagram`).
+     - **Loaded when used.** The renderer with every diagram type, and DOMPurify, are one lazy
+       chunk (`diagramEngine.ts`, 267 KB gzipped) fetched by the first diagram. pele can load
+       each type as its own chunk; that is about fifty more files in the desktop package, so
+       it is one file.
+     - **Agent text is untrusted.** pele escapes labels; links and images are switched off;
+       and its SVG goes through DOMPurify into an inert fragment with `a`, `image`,
+       `foreignObject` and `style` elements and `href`, `src` and `srcset` attributes removed
+       before it reaches the page. The app's own policy (no inline script, no remote images)
+       stands behind that.
+     - **While a reply streams**, the block being written is shown as code: half a diagram
+       is an error. It is drawn once text follows it or the reply ends (`Markdown.tsx`,
+       `settled`). A diagram that cannot be drawn, or a renderer that cannot be fetched,
+       shows a line saying so and the source.
+     - Not built: zoom, expanding a diagram to full size, and math in labels.

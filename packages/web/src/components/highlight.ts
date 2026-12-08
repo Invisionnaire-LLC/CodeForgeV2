@@ -1,42 +1,42 @@
-import type { LanguageFn } from "highlight.js";
 import type { createLowlight } from "lowlight";
+import type { GRAMMARS } from "./highlightEngine.ts";
 
-type Grammar = () => Promise<{ default: LanguageFn }>;
 type Lowlight = ReturnType<typeof createLowlight>;
+type Language = keyof typeof GRAMMARS;
 /** A highlighted block: nested spans carrying `hljs-…` classes, and text. */
 export type CodeTree = ReturnType<Lowlight["highlight"]>;
 
 /**
- * The languages a code block can be drawn in. Each grammar is its own chunk, fetched when a
- * reply first uses it, so the entry script carries only this table (decision 235).
+ * The languages a code block can be drawn in. The highlighter and their grammars are one lazy
+ * chunk (`highlightEngine.ts`), so the entry script carries only these names (decision 235).
  */
-const GRAMMARS = new Map<string, Grammar>([
-  ["bash", () => import("highlight.js/lib/languages/bash")],
-  ["c", () => import("highlight.js/lib/languages/c")],
-  ["cpp", () => import("highlight.js/lib/languages/cpp")],
-  ["csharp", () => import("highlight.js/lib/languages/csharp")],
-  ["css", () => import("highlight.js/lib/languages/css")],
-  ["diff", () => import("highlight.js/lib/languages/diff")],
-  ["dockerfile", () => import("highlight.js/lib/languages/dockerfile")],
-  ["go", () => import("highlight.js/lib/languages/go")],
-  ["graphql", () => import("highlight.js/lib/languages/graphql")],
-  ["ini", () => import("highlight.js/lib/languages/ini")],
-  ["java", () => import("highlight.js/lib/languages/java")],
-  ["javascript", () => import("highlight.js/lib/languages/javascript")],
-  ["json", () => import("highlight.js/lib/languages/json")],
-  ["kotlin", () => import("highlight.js/lib/languages/kotlin")],
-  ["lua", () => import("highlight.js/lib/languages/lua")],
-  ["markdown", () => import("highlight.js/lib/languages/markdown")],
-  ["php", () => import("highlight.js/lib/languages/php")],
-  ["python", () => import("highlight.js/lib/languages/python")],
-  ["ruby", () => import("highlight.js/lib/languages/ruby")],
-  ["rust", () => import("highlight.js/lib/languages/rust")],
-  ["sql", () => import("highlight.js/lib/languages/sql")],
-  ["swift", () => import("highlight.js/lib/languages/swift")],
-  ["typescript", () => import("highlight.js/lib/languages/typescript")],
-  ["xml", () => import("highlight.js/lib/languages/xml")],
-  ["yaml", () => import("highlight.js/lib/languages/yaml")],
-]);
+const LANGUAGES: ReadonlySet<string> = new Set([
+  "bash",
+  "c",
+  "cpp",
+  "csharp",
+  "css",
+  "diff",
+  "dockerfile",
+  "go",
+  "graphql",
+  "ini",
+  "java",
+  "javascript",
+  "json",
+  "kotlin",
+  "lua",
+  "markdown",
+  "php",
+  "python",
+  "ruby",
+  "rust",
+  "sql",
+  "swift",
+  "typescript",
+  "xml",
+  "yaml",
+] satisfies Language[]);
 
 /** Other names agents write after a fence. */
 const ALIASES = new Map<string, string>([
@@ -84,44 +84,36 @@ const LONGEST = 100_000;
 export function languageFor(name: string): string | null {
   const key = name.toLowerCase();
   const language = ALIASES.get(key) ?? key;
-  return GRAMMARS.has(language) ? language : null;
+  return LANGUAGES.has(language) ? language : null;
 }
 
 let lowlight: Lowlight | null = null;
-const loading = new Map<string, Promise<void>>();
+let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
-let loaded = 0;
 
-/** How many grammars are loaded; changes when `highlight` can answer for one more. */
-export const languagesLoaded = () => loaded;
+/** Whether `highlight` can answer yet. */
+export const highlighterLoaded = () => lowlight !== null;
 
-/** Calls `listener` each time a grammar has loaded. Returns a stop. */
-export function onLanguage(listener: () => void) {
+/** Calls `listener` when the highlighter has loaded. Returns a stop. */
+export function onHighlighter(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
 
-/** Fetches the highlighter and one grammar, once. A failed fetch leaves the block plain. */
-export function loadLanguage(language: string): Promise<void> {
-  const known = loading.get(language);
-  if (known) return known;
-  const grammar = GRAMMARS.get(language);
-  if (!grammar) return Promise.resolve();
-  const load = Promise.all([import("./lowlight.ts"), grammar()])
-    .then(([core, module]) => {
-      lowlight ??= core.createLowlight();
-      lowlight.register(language, module.default);
-      loaded += 1;
+/** Fetches the highlighter, once. A failed fetch leaves code plain and is tried again later. */
+export function loadHighlighter(): Promise<void> {
+  loading ??= import("./highlightEngine.ts")
+    .then((engine) => {
+      lowlight = engine.createLowlight(engine.GRAMMARS);
       for (const listener of listeners) listener();
     })
     .catch(() => {
-      loading.delete(language);
+      loading = null;
     });
-  loading.set(language, load);
-  return load;
+  return loading;
 }
 
-/** The code as highlighted spans, or null while its grammar is not loaded or it is too long. */
+/** The code as highlighted spans, or null while the highlighter is not loaded or it is too long. */
 export function highlight(language: string, code: string): CodeTree | null {
   if (!lowlight?.registered(language) || code.length > LONGEST) return null;
   return lowlight.highlight(language, code);

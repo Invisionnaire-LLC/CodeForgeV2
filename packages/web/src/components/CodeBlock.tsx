@@ -2,10 +2,10 @@ import { type ReactNode, useEffect, useMemo, useSyncExternalStore } from "react"
 import {
   type CodeTree,
   highlight,
+  highlighterLoaded,
   languageFor,
-  languagesLoaded,
-  loadLanguage,
-  onLanguage,
+  loadHighlighter,
+  onHighlighter,
 } from "./highlight.ts";
 
 type TreeNode = CodeTree["children"][number];
@@ -27,15 +27,15 @@ function spans(nodes: readonly TreeNode[]): ReactNode[] {
 
 /**
  * A fenced code block. It is drawn plain at once and in its language's colours when the
- * grammar has loaded (decision 235).
+ * highlighter has loaded (decision 235).
  */
 export function CodeBlock(props: { language: string; text: string }) {
   const language = languageFor(props.language);
-  const loaded = useSyncExternalStore(onLanguage, languagesLoaded, languagesLoaded);
+  const loaded = useSyncExternalStore(onHighlighter, highlighterLoaded, highlighterLoaded);
   useEffect(() => {
-    if (language) void loadLanguage(language);
+    if (language) void loadHighlighter();
   }, [language]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `loaded` re-runs it when a grammar arrives
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `loaded` re-runs it when the highlighter arrives
   const tree = useMemo(
     () => (language ? highlight(language, props.text) : null),
     [language, props.text, loaded],

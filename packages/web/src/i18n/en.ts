@@ -69,6 +69,7 @@ export const en = {
   "run.failure": "{reason}",
 
   "item.unknown": "{kind}",
+  "diagram.failed": "This diagram could not be drawn.",
   "item.stopped": "Stopped before it finished.",
   "item.ranCommands": "{count, plural, one {Ran # command} other {Ran # commands}}",
   "item.commandRunning": "Running…",

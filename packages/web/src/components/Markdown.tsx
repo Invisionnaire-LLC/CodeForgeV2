@@ -3,6 +3,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./CodeBlock.tsx";
+import { Diagram } from "./Diagram.tsx";
 import { splitBlocks } from "./streamText.ts";
 
 // Agents write one item per line and expect line breaks to survive.
@@ -20,23 +21,33 @@ function fenced(node: Pre["node"]): { language: string; text: string } | null {
   return { language: language?.slice("language-".length) ?? "", text };
 }
 
-const components: Components = {
+// Agent output is untrusted: links leave the app in a new tab without opener access.
+const link: Components["a"] = ({ href, children }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer">
+    {children}
+  </a>
+);
+
+/**
+ * How markdown's elements are drawn. A block still being written is `settled: false`: its
+ * mermaid source is shown as code, since half a diagram is an error (decision 236).
+ */
+const componentsFor = (settled: boolean): Components => ({
+  a: link,
   pre: ({ node, children }) => {
     const code = fenced(node);
-    return code ? <CodeBlock language={code.language} text={code.text} /> : <pre>{children}</pre>;
+    if (!code) return <pre>{children}</pre>;
+    if (settled && code.language.toLowerCase() === "mermaid") return <Diagram source={code.text} />;
+    return <CodeBlock language={code.language} text={code.text} />;
   },
-  // Agent output is untrusted: links leave the app in a new tab without opener access.
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-};
+});
+const SETTLED = componentsFor(true);
+const WRITING = componentsFor(false);
 
 /** One parse of one piece of markdown; memoized so unchanged text skips parsing. */
-const Block = memo(function Block(props: { text: string }) {
+const Block = memo(function Block(props: { text: string; settled: boolean }) {
   return (
-    <ReactMarkdown remarkPlugins={plugins} components={components} skipHtml>
+    <ReactMarkdown remarkPlugins={plugins} components={props.settled ? SETTLED : WRITING} skipHtml>
       {props.text}
     </ReactMarkdown>
   );
@@ -50,6 +61,12 @@ const Block = memo(function Block(props: { text: string }) {
 export const Markdown = memo(function Markdown(props: { text: string; streaming?: boolean }) {
   const blocks = props.streaming ? splitBlocks(props.text) : [props.text];
   // Blocks only ever change at the end, so a block's place is its identity.
-  // biome-ignore lint/suspicious/noArrayIndexKey: a streamed block keeps its index for good
-  return blocks.map((block, index) => <Block key={index} text={block} />);
+  return blocks.map((block, index) => (
+    <Block
+      // biome-ignore lint/suspicious/noArrayIndexKey: a streamed block keeps its index for good
+      key={index}
+      text={block}
+      settled={!props.streaming || index < blocks.length - 1}
+    />
+  ));
 });

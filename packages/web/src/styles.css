@@ -778,6 +778,21 @@ h2 {
   background: none;
   padding: 0;
 }
+/* A mermaid diagram (decision 236), in the theme's colours. */
+.diagram {
+  margin: 0 0 10px;
+  overflow-x: auto;
+  --pele-bg: transparent;
+  --pele-fg: var(--text);
+  --pele-muted: var(--text-muted);
+  --pele-line: var(--text-muted);
+  --pele-surface: var(--card);
+  --pele-surface-alt: var(--hover);
+  --pele-border: var(--card-border);
+  --pele-accent: var(--accent);
+  --pele-critical: var(--danger);
+  --pele-font: var(--font-ui);
+}
 /* Code colours come from the theme's own tokens, mixed toward the text colour so they keep
    their contrast on any theme (decision 235). */
 .hljs-comment,

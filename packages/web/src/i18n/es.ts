@@ -74,6 +74,7 @@ export const es: Record<MessageKey, string> = {
   "run.failure": "{reason}",
 
   "item.unknown": "{kind}",
+  "diagram.failed": "No se pudo dibujar este diagrama.",
   "item.stopped": "Se detuvo antes de terminar.",
   "item.ranCommands": "{count, plural, one {Ejecutó # comando} other {Ejecutó # comandos}}",
   "item.commandRunning": "Ejecutando…",
