@@ -399,6 +399,7 @@ export const en = {
   "action.copyReply": "Copy the last reply",
   "action.toggleRunUsage": "Show or hide tokens and cost under replies",
   "action.toggleDebug": "Turn debug details under replies on or off",
+  "action.toggleToolCalls": "Keep tool calls expanded, or fold finished ones",
   "action.toggleSidebarRail": "Collapse the sidebar to icons, or expand it",
   "action.settings": "Settings",
   "action.accounts": "Accounts",
@@ -436,6 +437,9 @@ export const en = {
     "The command palette has every button; give it a shortcut in Keyboard shortcuts.",
   "theme.title": "Appearance",
   "display.timeline": "Timeline",
+  "display.toolCalls": "Keep tool calls expanded",
+  "display.toolCallsHint":
+    "Every command the agent ran stays listed. Turned off, finished ones fold into one line, such as “Ran 5 commands”. Only on this device.",
   "display.runUsage": "Show tokens, cost and time under each reply",
   "display.runUsageHint": "Only on this device.",
   "display.debug": "Debug mode: show each reply's details",

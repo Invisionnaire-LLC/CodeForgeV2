@@ -1513,3 +1513,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      when the new mode is below full access. This is the user's own act, not the server
      answering for them: recovery and process loss still never answer an ask. ACP agents have
      no full access of CodeForge's (their modes are their own), so their cards stay.
+
+223. **Tool calls stay expanded unless this device folds them.** A run of commands, file reads
+     and edits shares one line ("Ran 5 commands") over its rows. It used to fold into that line
+     as soon as the last one finished; the user wanted the rows left in view, and expects
+     others to want them folded. A per-device setting, Settings → Appearance → "Keep tool calls
+     expanded" (`codeforge.toolCallsFolded` in `localStorage`, on unless turned off), decides
+     what a finished group does; the palette has the same action (`view.toolCalls`). A group
+     with one still running is open either way, and a click on a group wins over both for as
+     long as the page is open (`components/toolCalls.ts`, `groupOpen`). The setting is about
+     the list of rows only: each row's output still opens on a click, as before.

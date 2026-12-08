@@ -206,8 +206,23 @@ function TimelineOptions() {
   const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
   const debug = useDisplayPrefs((s) => s.debug);
   const setDebug = useDisplayPrefs((s) => s.setDebug);
+  const toolCallsOpen = useDisplayPrefs((s) => s.toolCallsOpen);
+  const setToolCallsOpen = useDisplayPrefs((s) => s.setToolCallsOpen);
   return (
     <ul className="account-list" aria-label={t("display.timeline")}>
+      <li className="account-row">
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={toolCallsOpen}
+            onChange={(e) => setToolCallsOpen(e.target.checked)}
+          />
+          <span>
+            <span className="account-title">{t("display.toolCalls")}</span>
+            <span className="small muted setting-hint">{t("display.toolCallsHint")}</span>
+          </span>
+        </label>
+      </li>
       <li className="account-row">
         <label className="setting-toggle">
           <input

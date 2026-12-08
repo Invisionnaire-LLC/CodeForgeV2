@@ -409,6 +409,8 @@ export const es: Record<MessageKey, string> = {
   "action.copyReply": "Copiar la última respuesta",
   "action.toggleRunUsage": "Mostrar u ocultar tokens y costo bajo las respuestas",
   "action.toggleDebug": "Activar o desactivar los detalles de depuración bajo las respuestas",
+  "action.toggleToolCalls":
+    "Mantener expandidas las llamadas a herramientas o plegar las terminadas",
   "action.toggleSidebarRail": "Contraer la barra lateral a iconos o expandirla",
   "action.settings": "Configuración",
   "action.accounts": "Cuentas",
@@ -447,6 +449,9 @@ export const es: Record<MessageKey, string> = {
     "La paleta de comandos tiene cada botón; dale un atajo en Atajos de teclado.",
   "theme.title": "Apariencia",
   "display.timeline": "Conversación",
+  "display.toolCalls": "Mantener expandidas las llamadas a herramientas",
+  "display.toolCallsHint":
+    "Cada comando que ejecutó el agente queda a la vista. Si se desactiva, los terminados se pliegan en una línea, como «Ejecutó 5 comandos». Solo en este dispositivo.",
   "display.runUsage": "Mostrar tokens, costo y tiempo bajo cada respuesta",
   "display.runUsageHint": "Solo en este dispositivo.",
   "display.debug": "Modo de depuración: mostrar los detalles de cada respuesta",

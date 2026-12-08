@@ -135,6 +135,10 @@ function useShellActions(admin: boolean) {
     const prefs = useDisplayPrefs.getState();
     prefs.setDebug(!prefs.debug);
   });
+  useAction("view.toolCalls", () => {
+    const prefs = useDisplayPrefs.getState();
+    prefs.setToolCallsOpen(!prefs.toolCallsOpen);
+  });
   useAction("panel.left", () => toggleSide("left"), { enabled: !onThread });
   useAction("settings.open", () => void navigate({ to: "/settings/general" }));
   useAction("settings.keybindings", () => void navigate({ to: "/settings/keybindings" }));

@@ -16,6 +16,7 @@ export const ACTIONS = {
   "run.copyReply": { label: "action.copyReply", shortcut: null },
   "view.runUsage": { label: "action.toggleRunUsage", shortcut: null },
   "view.debug": { label: "action.toggleDebug", shortcut: null },
+  "view.toolCalls": { label: "action.toggleToolCalls", shortcut: null },
   "view.sidebarRail": { label: "action.toggleSidebarRail", shortcut: null },
   "panel.left": { label: "action.toggleSidebar", shortcut: "Mod+B" },
   "panel.right": { label: "action.togglePanel", shortcut: "Mod+Alt+B" },

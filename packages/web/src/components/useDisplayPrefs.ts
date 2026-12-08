@@ -3,6 +3,7 @@ import { sidebarWidth } from "./sidebarWidth.ts";
 
 const RUN_USAGE = "codeforge.runUsageHidden";
 const DEBUG = "codeforge.debug";
+const TOOL_CALLS = "codeforge.toolCallsFolded";
 const SIDEBAR_WIDTH = "codeforge.sidebarWidth";
 const SIDEBAR_RAIL = "codeforge.sidebarRail";
 
@@ -13,6 +14,12 @@ interface DisplayPrefs {
   /** Debug mode: each run's details under it (decision 213). Off unless turned on. */
   debug: boolean;
   setDebug(on: boolean): void;
+  /**
+   * Tool calls stay listed after they finish (decision 223). Turned off, a finished run of them
+   * folds into one line. Expanded unless turned off.
+   */
+  toolCallsOpen: boolean;
+  setToolCallsOpen(open: boolean): void;
   /** The fixed sidebar's width in pixels, set by dragging its edge (decision 219). */
   sidebarWidth: number;
   setSidebarWidth(px: number): void;
@@ -32,6 +39,11 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
   setDebug(on) {
     localStorage.setItem(DEBUG, on ? "1" : "0");
     set({ debug: on });
+  },
+  toolCallsOpen: typeof localStorage === "undefined" || localStorage.getItem(TOOL_CALLS) !== "1",
+  setToolCallsOpen(open) {
+    localStorage.setItem(TOOL_CALLS, open ? "0" : "1");
+    set({ toolCallsOpen: open });
   },
   sidebarWidth: sidebarWidth(
     typeof localStorage === "undefined" ? null : localStorage.getItem(SIDEBAR_WIDTH),

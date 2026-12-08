@@ -20,6 +20,7 @@ import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
+import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
@@ -132,8 +133,9 @@ function CommandItem(props: { item: ItemView }) {
 }
 
 /**
- * Commands run back to back fold into one line ("Ran 5 commands"), opening to their rows (and
- * the reasoning between them). While one of them runs the group stays open, in view.
+ * Commands run back to back share one line ("Ran 5 commands") over their rows (and the reasoning
+ * between them). While one of them runs the group is open, in view; once done it stays open or
+ * folds into that line, as this device chose (decision 223).
  */
 export function CommandGroup(props: { store: Store; items: ItemView[] }) {
   const commands = props.items.filter((i) => i.kind === "command");
@@ -142,7 +144,8 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
     (i) => i.status === "failed" || (num((i.payload as Payload).exitCode) ?? 0) !== 0,
   );
   const [choice, setChoice] = useState<boolean | null>(null);
-  const open = choice ?? running;
+  const keepOpen = useDisplayPrefs((s) => s.toolCallsOpen);
+  const open = groupOpen(choice, running, keepOpen);
   return (
     <div className="work-group">
       <button
