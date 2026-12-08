@@ -1589,3 +1589,48 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - on a tile's header it joins as a tab, the only way a new module becomes one;
      - on an edge or corner of the board it docks at its default size and the other tiles
        give up the room, as a dragged tile does (decisions 195, 196).
+
+229. **Usage reads the CLIs' own session history, and looks like the earlier CodeForge's.**
+     Decision 227 counted only the runs CodeForge made. The user wanted what the earlier app
+     showed: everything done with each CLI on this computer, in the same layout.
+     - Where the figures come from (`server/src/services/usage.ts`, `readUsage`): a Claude
+       Code account is read from `<its config home>/projects/**/*.jsonl`, a Codex account
+       from `<its home>/sessions/**/*.jsonl` (`server/src/usage/history.ts`,
+       `records.ts`). Those hold CodeForge's own runs too, so for such an account the usage
+       items CodeForge records are left out, and two accounts on one home are read once.
+       The ACP wrappers of the two (`acp:claude-acp`, `acp:codex-acp`) run the same agents
+       and are read from the CLI's default home. Any other account, and one whose history
+       folder is not there, still comes from CodeForge's own usage items. The breakdown is
+       therefore by provider, not by account: a history does not say which account wrote it.
+     - Counting once: Claude Code writes an assistant message once per content block, and a
+       resumed session copies its parent's lines, so a request is keyed by message and
+       request id and the largest figures seen are kept. An advisor's calls are requests of
+       their own model. A Codex request is counted from its `token_usage_record` (keyed by
+       response id); a rollout from before those records is read from the growth of its
+       running `token_count` totals, and a fork's copied history is left to its parent.
+       The earlier app's reader handled more of Codex's old formats (bridging requests a
+       snapshot skipped, service tiers resolved from another file); those are not brought
+       over.
+     - Reading 5 GB of history took 2.9 s cold and 14 ms warm on the user's machine: files
+       are streamed and only lines that can hold usage are parsed, a file is read again
+       only when its size or time of change differs, and files not changed in the last 92
+       days are skipped. The figures are kept in memory, not in the database.
+     - Cost: transcripts carry no cost, so requests are priced at published API rates from
+       LiteLLM's public table (`server/src/usage/pricing.ts`, `prices.ts`), as the earlier
+       app did: input, output, cache read, cache write (five minutes and one hour), fast
+       tiers and long-prompt tiers. This is the server's first request to the internet on
+       its own: one GET to raw.githubusercontent.com, at most once a day and only when the
+       Usage window is opened, sending nothing about the user; the answer is kept in
+       `model-prices.json` in the data folder and used when offline. A model with no
+       published price shows "No price" and its tokens are counted as unpriced. An agent's
+       own reported cost, when there is one, is kept.
+     - The window (`web/src/components/UsageDialog.tsx`, `usageView.ts`): the period's cost
+       or tokens and session count, each provider with its share, a chart with one line per
+       provider from the floor and a note under the pointer, the totals (processed, cached
+       input, uncached input, output, cache savings), the split by kind of token, and a
+       table by model or by day (hour for the past 24 hours), which is also the chart's
+       figures as text. Claude Code keeps its orange and Codex the text's ink; other agents
+       take blue, aqua, violet and magenta, which pass the colour-blind checks on both
+       cards (the earlier app's greys and teal did not).
+     - Still left out: model price overrides, reset credits, the environment and provider
+       filters, cost by speed, and a refresh button (changing the period reads again).

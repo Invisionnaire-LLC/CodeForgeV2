@@ -405,6 +405,7 @@ function encode(map: ColumnMap, record: Record<string, unknown>): [string[], SQL
 /** One run's usage as recorded: when, on which account, the thread's chosen model, the figures. */
 export interface UsageRow {
   at: number;
+  threadId: string;
   instanceId: string;
   threadModel: string | null;
   /** The usage item's payload, as stored JSON. */
@@ -1155,8 +1156,8 @@ export function createStore(
     usageRows: (since) =>
       all(
         reader,
-        `SELECT i.started_at AS at, t.instance_id AS instance_id, t.model_selection AS selection,
-                i.payload AS payload
+        `SELECT i.started_at AS at, t.id AS thread_id, t.instance_id AS instance_id,
+                t.model_selection AS selection, i.payload AS payload
            FROM items i JOIN threads t ON t.id = i.thread_id
           WHERE i.kind = 'usage' AND i.started_at >= ?
           ORDER BY i.started_at`,
@@ -1173,6 +1174,7 @@ export function createStore(
         }
         return {
           at: Number(row.at),
+          threadId: String(row.thread_id),
           instanceId: String(row.instance_id),
           threadModel,
           payload: String(row.payload),

@@ -432,7 +432,10 @@ export const SuggestedCommitMessage = z.object({
 });
 export type SuggestedCommitMessage = z.infer<typeof SuggestedCommitMessage>;
 
-/** What CodeForge's own runs used over a period, for the Usage window (decision 227). */
+/**
+ * What the accounts used over a period, for the Usage window (decisions 227, 230): read from the
+ * CLIs' own session histories, and from CodeForge's own runs for accounts that keep none.
+ */
 export const UsageSummaryParams = z.object({
   /** 1 covers the past 24 hours by the hour; a longer period, whole days of the user's calendar. */
   days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]),
@@ -442,24 +445,33 @@ export const UsageSummaryParams = z.object({
 const UsageBucket = z.object({
   /** When the hour or day begins. */
   at: z.number(),
-  instanceId: InstanceId,
-  /** The model the agent reported, else the one chosen on the thread; null when neither is known. */
+  /** The kind of account: "claude", "codex", an ACP agent's kind; empty for a removed account. */
+  provider: z.string(),
+  /** Null when no model is known. */
   model: z.string().nullable(),
-  runs: z.number(),
-  /** Everything read, cached input included. */
+  /** Input neither read from nor written to the provider's cache. */
   inputTokens: z.number(),
-  /** The part of the input read from the provider's cache. */
-  cachedTokens: z.number(),
+  cacheReadTokens: z.number(),
+  cacheWriteTokens: z.number(),
   outputTokens: z.number(),
-  /** The cost the agent reported, as an estimate at API rates. */
+  /** An estimate at the models' published API rates, or the cost an agent reported. */
   costUsd: z.number(),
-  /** Runs whose agent reported no cost. */
-  unpricedRuns: z.number(),
+  /** The cost by kind of token; together less than `costUsd` when a cost came as a total only. */
+  inputCostUsd: z.number(),
+  cacheReadCostUsd: z.number(),
+  cacheWriteCostUsd: z.number(),
+  outputCostUsd: z.number(),
+  /** What reading from the cache saved against sending that input again. */
+  savingsUsd: z.number(),
+  /** Tokens of requests no price is known for. */
+  unpricedTokens: z.number(),
 });
 export const UsageSummary = z.object({
   since: z.number(),
   bucketMs: z.number(),
   buckets: z.array(UsageBucket),
+  /** Sessions (or threads) with a request in the period, per provider. */
+  providers: z.array(z.object({ provider: z.string(), sessions: z.number() })),
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 

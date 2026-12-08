@@ -60,7 +60,7 @@ import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import type { TerminalManager } from "./terminals.ts";
-import { summarizeUsage, usageSince } from "./usage.ts";
+import { readUsage, type UsageSources } from "./usage.ts";
 
 export interface ServicesDeps {
   store: Store;
@@ -89,6 +89,8 @@ export interface ServicesDeps {
   openEditor?: (file: string, line: number | undefined) => Promise<void>;
   /** The account's adapter, for one-shot calls (05 rule 20). */
   adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
+  /** The CLIs' session histories and model prices, for the Usage window (decision 230). */
+  usage?: UsageSources;
   logger?: Logger;
 }
 
@@ -199,12 +201,12 @@ export function createServices(deps: ServicesDeps): Services {
       }
       return { urls };
     },
-    "usage.summary": (p) => {
-      const { days, tzOffsetMinutes } = parse(UsageSummaryParams, p);
-      const now = deps.now();
-      const { since } = usageSince(now, days, tzOffsetMinutes);
-      return summarizeUsage(store.usageRows(since), { now, days, tzOffsetMinutes });
-    },
+    "usage.summary": (p) =>
+      readUsage(
+        { instances: () => store.read.instances(), usageRows: store.usageRows },
+        deps.usage,
+        { now: deps.now(), ...parse(UsageSummaryParams, p) },
+      ),
     "history.page": (p) => {
       const { threadId, beforeOrdinal, limit } = parse(HistoryPageParams, p);
       return store.historyPage(threadId, beforeOrdinal, limit);

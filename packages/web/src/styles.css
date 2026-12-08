@@ -1827,84 +1827,205 @@ h2 {
   flex: none;
   width: 24px;
 }
-/* The Usage window (decision 227): the tabs and period, four figures, one bar per hour or
-   day, and the period split by model and by account. */
+/* The Usage window (decisions 227, 230): the period's figure and providers beside a chart of
+   them, the totals, the split by kind of token, and a table by model or by day. */
 .usage-bar {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
   margin-bottom: 12px;
 }
-.usage-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
+.usage-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
 }
-.usage-tile {
+.usage-lead {
+  flex: 1 1 250px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
 }
-.usage-tile > strong {
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
+.usage-figure {
+  font-size: 30px;
+  line-height: 1.1;
+}
+.usage-provider {
+  white-space: nowrap;
+}
+.usage-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.usage-provider,
+.usage-legend,
+.usage-legend > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.usage-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .usage-chart {
-  margin: 14px 0 0;
+  flex: 3 1 360px;
+  min-width: 0;
+  margin: 0;
 }
-.usage-bars {
+.usage-plot {
   display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 120px;
-  margin-top: 6px;
-  border-bottom: 1px solid var(--card-border);
+  gap: 8px;
+  height: 190px;
+  margin: 12px 0 6px;
 }
-.usage-col {
+.usage-ticks {
+  width: 40px;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  text-align: right;
+  line-height: 0;
+}
+.usage-area {
+  position: relative;
   flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
 }
-.usage-col.is-hover {
-  background: var(--hover);
-}
-.usage-fill {
+.usage-area > svg {
   width: 100%;
-  max-width: 28px;
-  border-radius: 4px 4px 0 0;
-  background: var(--accent);
+  height: 100%;
+  overflow: visible;
+}
+.usage-area path,
+.usage-area line {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.usage-area line {
+  stroke: var(--card-border);
+  stroke-width: 1;
+}
+.usage-area .usage-fill {
+  fill: currentColor;
+  fill-opacity: 0.14;
+  stroke: none;
+}
+.usage-cross {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-left: 1px solid var(--text-muted);
+  pointer-events: none;
+}
+.usage-tip {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.usage-tip-left {
+  left: auto;
+  right: 8px;
+}
+.usage-tip > :first-child {
+  grid-column: 1 / -1;
+}
+.usage-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.usage-list .usage-num {
+  margin-left: auto;
 }
 .usage-axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
+  margin-left: 48px;
+  text-transform: uppercase;
+  font-size: 11px;
 }
 .usage-heading {
   font-size: 14px;
-  margin: 16px 0 6px;
+  font-weight: 500;
+  margin: 0;
 }
-.usage-rows {
+.usage-section {
+  margin-top: 20px;
+}
+.usage-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.usage-totals dd {
+  margin: 0;
+  font-size: 15px;
+}
+.usage-share {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 10px 0 8px;
+  color: var(--text);
+}
+.usage-share > span,
+.usage-swatch {
+  min-width: 3px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.usage-legend {
   list-style: none;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   margin: 0;
   padding: 0;
 }
-.usage-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(180px, auto);
-  align-items: center;
-  gap: 12px;
-  padding: 3px 0;
-  font-size: 13px;
+.usage-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
 }
-.usage-row-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table :is(th, td) {
+  padding: 7px 8px;
+  text-align: right;
+  font-weight: 400;
+}
+.usage-table td {
+  border-top: 1px solid var(--card-border);
+}
+.usage-table .is-text {
+  text-align: left;
+}
+.usage-model-bar {
+  display: block;
+  height: 2px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: currentColor;
 }
 .usage-note {
   margin: 14px 0 0;
@@ -2530,7 +2651,7 @@ h2 {
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* One account's facts in its dialog (decision 228). */
+/* One account's facts in its dialog (decision 226). */
 .account-view {
   gap: 8px 16px;
   margin: 4px 0 14px;

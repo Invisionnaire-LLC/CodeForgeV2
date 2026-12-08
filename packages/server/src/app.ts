@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
-import { networkInterfaces } from "node:os";
+import { homedir, networkInterfaces } from "node:os";
 import path from "node:path";
 import {
   type InstanceId,
@@ -58,6 +58,8 @@ import { createRemoteAccess, type RemoteAccessDeps } from "./remoteAccess.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
+import { createUsageHistory } from "./usage/history.ts";
+import { createPriceSource } from "./usage/prices.ts";
 import { createWorkspacePort, replayFiles } from "./workspace/port.ts";
 
 export interface ServerOptions {
@@ -338,6 +340,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       actions,
       openEditor: createEditorOpener(process.env),
       adapterFor: providers.adapterFor,
+      usage: {
+        history: createUsageHistory(),
+        prices: createPriceSource({
+          file: path.join(options.dataDir, "model-prices.json"),
+          now: () => clock.now(),
+          onError: (error) => logger.warn("model prices not fetched", { error }),
+        }),
+        home: (kind, homeDir) => homeDir ?? path.join(homedir(), `.${kind}`),
+      },
       logger: logger.child({ part: "services" }),
     });
     const checkAccount = (id: InstanceId) => void providers.checkAuth(id);

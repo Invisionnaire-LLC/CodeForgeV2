@@ -1,22 +1,42 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { UsageSummary } from "@codeforge/contracts";
-import { useEffect, useState } from "react";
-import { useClient, useShell } from "../client.tsx";
-import { compactCount, errorText, t } from "../i18n/t.ts";
+import { type MouseEvent, useEffect, useState } from "react";
+import { useClient } from "../client.tsx";
+import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { Dialog } from "./Dialog.tsx";
+import { kindLabel } from "./settings/AccountsPage.tsx";
 import { AccountsUsage } from "./UsageLimits.tsx";
-import { type UsageMetric, usageBreakdown, usageSeries, usageTotals } from "./usageView.ts";
+import {
+  axisTicks,
+  chartAreas,
+  shortCount,
+  type UsageMetric,
+  usageColors,
+  usageModels,
+  usageProviders,
+  usageSeries,
+  usageTimes,
+  usageTotals,
+  usageTypes,
+} from "./usageView.ts";
 
 const TABS = ["cost", "tokens", "limits"] as const;
 const PERIODS = [1, 7, 30, 90] as const;
+const SPLITS = ["model", "time"] as const;
+const DAY = 86_400_000;
+/** The chart's drawing box; the picture stretches to the room it has. */
+const WIDTH = 600;
+const HEIGHT = 190;
+/** How strongly each kind of token is inked in the split bar, in the order they are listed. */
+const INK = { input: 0.28, cacheRead: 0.45, cacheWrite: 0.7, output: 1, other: 0.16 };
 
 const money = (usd: number) =>
-  usd.toLocaleString(undefined, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: usd >= 100 ? 0 : 2,
-  });
+  usd.toLocaleString(undefined, { style: "currency", currency: "USD" });
+const percent = (share: number) =>
+  share > 0 && share < 0.001 ? "<0.1%" : `${(share * 100).toFixed(1)}%`;
+const providerName = (provider: string) =>
+  provider ? kindLabel(provider) : t("usage.removedAccount");
 
 /** A few choices in a row, one of them pressed. */
 function Choice<T extends string | number>(props: {
@@ -44,170 +64,331 @@ function Choice<T extends string | number>(props: {
   );
 }
 
-function Tile(props: { label: string; value: string }) {
+function ProviderLabel(props: { provider: string; children?: string }) {
   return (
-    <div className="usage-tile">
-      <span className="small muted">{props.label}</span>
-      <strong>{props.value}</strong>
-    </div>
+    <span className="icon-label">
+      {props.provider && <ProviderIcon kind={props.provider} size={14} />}
+      {props.children ?? providerName(props.provider)}
+    </span>
   );
 }
 
 /**
- * One bar per hour or day. The whole column answers the pointer, and the caption above reads
- * out the bar under it.
+ * The providers' cost or tokens per hour or day, each as its own line from the floor, the
+ * largest behind. The pointer picks the nearest hour or day and a note lists each provider's
+ * figure for it; the table below holds the same figures for readers who cannot use the picture.
  */
 function Chart(props: {
-  series: { at: number; value: number }[];
-  hourly: boolean;
+  series: { at: number; values: number[] }[];
+  providers: readonly string[];
+  colors: Record<string, string>;
   caption: string;
+  when(at: number): string;
   format(value: number): string;
+  tick(value: number): string;
 }) {
+  const { series } = props;
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(0, ...props.series.map((point) => point.value));
-  const when = (at: number) =>
-    props.hourly
-      ? new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric" })
-      : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  const point = hover === null ? undefined : props.series[hover];
-  const first = props.series[0];
-  const last = props.series.at(-1);
+  const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+  const ticks = axisTicks(Math.max(0, ...series.flatMap((row) => row.values)));
+  const top = ticks.at(-1) ?? 0;
+  const areas = chartAreas(
+    series.map((row) => row.values),
+    top,
+    WIDTH,
+    HEIGHT,
+  );
+  const point = hover === null ? undefined : series[hover];
+  const pick = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const index = Math.round(((event.clientX - box.left) / box.width) * (series.length - 1));
+    setHover(Math.max(0, Math.min(series.length - 1, index)));
+  };
+  const marks = [series[0], series[Math.floor((series.length - 1) / 2)], series.at(-1)];
   return (
     <figure className="usage-chart">
-      <figcaption className="small muted">
-        {point
-          ? t("usage.point", { when: when(point.at), value: props.format(point.value) })
-          : props.caption}
-      </figcaption>
-      <div
-        className="usage-bars"
-        role="img"
-        aria-label={props.caption}
-        onMouseLeave={() => setHover(null)}
-      >
-        {props.series.map((p, index) => (
-          // biome-ignore lint/a11y/noStaticElementInteractions: the pointer's readout; the lists below carry the figures
-          <span
-            key={p.at}
-            className={`usage-col${index === hover ? " is-hover" : ""}`}
-            onMouseEnter={() => setHover(index)}
-          >
-            {p.value > 0 && (
+      <figcaption className="usage-heading">{props.caption}</figcaption>
+      <div className="usage-plot">
+        <div className="usage-ticks small muted" aria-hidden="true">
+          {ticks.map((tick) => (
+            <span key={tick}>{props.tick(tick)}</span>
+          ))}
+        </div>
+        <div
+          className="usage-area"
+          role="img"
+          aria-label={props.caption}
+          onMouseMove={pick}
+          onMouseLeave={() => setHover(null)}
+        >
+          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+            {ticks.map((tick) => {
+              const y = HEIGHT - (top > 0 ? tick / top : 0) * HEIGHT;
+              return <line key={tick} x1={0} x2={WIDTH} y1={y} y2={y} />;
+            })}
+            {areas.map((area, index) => {
+              const provider = props.providers[index] ?? "";
+              return (
+                <g key={provider} style={{ color: props.colors[provider] }}>
+                  <path className="usage-fill" d={area.area} />
+                  <path d={area.line} />
+                </g>
+              );
+            })}
+          </svg>
+          {point && hover !== null && (
+            <>
               <span
-                className="usage-fill"
-                style={{ height: `max(2px, ${(p.value / max) * 100}%)` }}
+                className="usage-cross"
+                style={{ left: `${(hover / (series.length - 1)) * 100}%` }}
               />
-            )}
-          </span>
+              <div className={`usage-tip${hover < series.length / 2 ? " usage-tip-left" : ""}`}>
+                <span className="muted">{props.when(point.at)}</span>
+                {props.providers.map((provider, index) => (
+                  <ProviderValue
+                    key={provider}
+                    color={props.colors[provider]}
+                    name={providerName(provider)}
+                    value={props.format(point.values[index] ?? 0)}
+                  />
+                ))}
+                {props.providers.length > 1 && (
+                  <ProviderValue
+                    name={t("usage.col.total")}
+                    value={props.format(sum(point.values))}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="usage-axis muted" aria-hidden="true">
+        {marks.map((mark, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the first, middle and last mark never reorder
+          <span key={index}>{mark ? props.when(mark.at) : ""}</span>
         ))}
       </div>
-      {first && last && (
-        <div className="usage-axis small muted">
-          <span>{when(first.at)}</span>
-          <span>{when(last.at)}</span>
-        </div>
-      )}
     </figure>
   );
 }
 
-/** The period split one way: each row's share of the metric as a bar, with its cost and tokens. */
-function Breakdown(props: {
-  title: string;
-  rows: ReturnType<typeof usageBreakdown>;
-  name(key: string | null): React.ReactNode;
-}) {
+/** One line of the chart's note: a provider's dot and name, then its figure. */
+function ProviderValue(props: { color?: string | undefined; name: string; value: string }) {
   return (
-    <section>
-      <h3 className="usage-heading">{props.title}</h3>
-      <ul className="usage-rows">
-        {props.rows.map((row) => (
-          <li key={row.key ?? ""} className="usage-row">
-            <span className="usage-row-name">{props.name(row.key)}</span>
-            <span className="meter" aria-hidden="true">
-              <span className="meter-fill" style={{ width: `${row.share * 100}%` }} />
-            </span>
-            <span className="small muted">
-              {t("usage.row", {
-                share: Math.round(row.share * 100),
-                cost: money(row.costUsd),
-                tokens: compactCount(row.tokens),
-              })}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <span className="usage-provider">
+        {props.color && <span className="usage-dot" style={{ color: props.color }} />}
+        {props.name}
+      </span>
+      <span className="usage-num">{props.value}</span>
+    </>
   );
 }
 
 function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
   const { summary, metric } = props;
-  const instances = useShell((s) => s.instances);
+  const [split, setSplit] = useState<(typeof SPLITS)[number]>("model");
+  if (summary.buckets.length === 0) return <p className="muted small">{t("usage.empty")}</p>;
+  const cost = metric === "cost";
+  const hourly = summary.bucketMs < DAY;
   const totals = usageTotals(summary.buckets);
-  const hourly = summary.bucketMs < 86_400_000;
-  const caption =
-    metric === "cost"
-      ? hourly
-        ? t("usage.hourlyCost")
-        : t("usage.dailyCost")
-      : hourly
-        ? t("usage.hourlyTokens")
-        : t("usage.dailyTokens");
-  if (totals.runs === 0) return <p className="muted small">{t("usage.empty")}</p>;
+  const providers = usageProviders(summary, metric);
+  const names = providers.map((p) => p.provider);
+  const colors = usageColors(names);
+  const sessions = providers.reduce((count, p) => count + p.sessions, 0);
+  const figure = (usd: number, tokens: number) => (cost ? money(usd) : shortCount(tokens));
+  const when = (at: number) =>
+    hourly
+      ? new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric" })
+      : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const types = usageTypes(totals, metric);
+  const models = usageModels(summary.buckets, metric);
+  const peak = Math.max(...models.map((m) => m.share), 0);
+  const timeLabel = hourly ? t("usage.by.hour") : t("usage.by.day");
   return (
     <>
-      <div className="usage-tiles">
-        <Tile label={t("usage.estimate")} value={money(totals.costUsd)} />
-        <Tile label={t("usage.runs")} value={String(totals.runs)} />
-        <Tile label={t("usage.processed")} value={compactCount(totals.tokens)} />
-        <Tile
-          label={t("usage.cached")}
-          value={`${totals.inputTokens > 0 ? Math.round((totals.cachedTokens / totals.inputTokens) * 100) : 0}%`}
+      <div className="usage-top">
+        <div className="usage-lead">
+          <strong className="usage-figure">{figure(totals.costUsd, totals.tokens)}</strong>
+          <span className="small muted">
+            {t(cost ? "usage.sessionsEstimate" : "usage.sessions", { count: sessions })}
+          </span>
+          <ul className="usage-list">
+            {providers.map((p) => (
+              <li key={p.provider}>
+                <span className="usage-provider">
+                  <span className="usage-dot" style={{ color: colors[p.provider] }} />
+                  <ProviderLabel provider={p.provider} />
+                  <span className="small muted">{t("usage.sessions", { count: p.sessions })}</span>
+                  <span className="usage-num">{figure(p.costUsd, p.tokens)}</span>
+                </span>
+                <span className="small muted">
+                  {cost
+                    ? t("usage.shareOfCost", {
+                        share: percent(p.share),
+                        tokens: shortCount(p.tokens),
+                      })
+                    : t("usage.shareOfTokens", { share: percent(p.share), cost: money(p.costUsd) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Chart
+          series={usageSeries(summary, Date.now(), metric, names)}
+          providers={names}
+          colors={colors}
+          caption={t(
+            cost
+              ? hourly
+                ? "usage.hourlyCost"
+                : "usage.dailyCost"
+              : hourly
+                ? "usage.hourlyTokens"
+                : "usage.dailyTokens",
+          )}
+          when={when}
+          format={(value) => (cost ? money(value) : shortCount(value))}
+          tick={(value) =>
+            cost
+              ? value.toLocaleString(undefined, {
+                  style: "currency",
+                  currency: "USD",
+                  maximumFractionDigits: value > 0 && value < 10 ? 2 : 0,
+                })
+              : shortCount(value)
+          }
         />
       </div>
-      <Chart
-        series={usageSeries(summary, Date.now(), metric)}
-        hourly={hourly}
-        caption={caption}
-        format={(value) => (metric === "cost" ? money(value) : compactCount(Math.round(value)))}
-      />
-      <Breakdown
-        title={t("usage.byModel")}
-        rows={usageBreakdown(summary.buckets, "model", metric)}
-        name={(model) => model ?? t("usage.unknownModel")}
-      />
-      <Breakdown
-        title={t("usage.byAccount")}
-        rows={usageBreakdown(summary.buckets, "instanceId", metric)}
-        name={(id) => {
-          const instance = instances.find((i) => i.id === id);
-          return instance ? (
-            <span className="icon-label">
-              <ProviderIcon kind={instance.kind} size={14} />
-              {instance.label}
-            </span>
-          ) : (
-            t("usage.removedAccount")
-          );
-        }}
-      />
+      <section className="usage-section">
+        <h3 className="usage-heading">{t("usage.totals")}</h3>
+        <dl className="usage-totals">
+          {(
+            [
+              ["usage.processed", shortCount(totals.tokens)],
+              ["usage.cached", shortCount(totals.cacheReadTokens)],
+              ["usage.uncached", shortCount(totals.inputTokens)],
+              ["usage.output", shortCount(totals.outputTokens)],
+              ["usage.savings", money(totals.savingsUsd)],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt className="small muted">{t(label)}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {types.length > 0 && (
+        <section className="usage-section">
+          <h3 className="usage-heading">{t(cost ? "usage.costByType" : "usage.tokensByType")}</h3>
+          <div className="usage-share" aria-hidden="true">
+            {types.map((part) => (
+              <span key={part.type} style={{ flexGrow: part.value, opacity: INK[part.type] }} />
+            ))}
+          </div>
+          <ul className="usage-legend small">
+            {types.map((part) => (
+              <li key={part.type}>
+                <span className="usage-swatch" style={{ opacity: INK[part.type] }} />
+                <span className="muted">{t(`usage.type.${part.type}`)}</span>
+                <span className="usage-num">
+                  {cost ? money(part.value) : shortCount(part.value)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="usage-section">
+        <div className="usage-bar">
+          <h3 className="usage-heading">{t("usage.breakdown")}</h3>
+          <Choice<(typeof SPLITS)[number]>
+            label={t("usage.by")}
+            value={split}
+            options={SPLITS}
+            text={(option) => (option === "model" ? t("usage.by.model") : timeLabel)}
+            onChange={setSplit}
+          />
+        </div>
+        {split === "model" ? (
+          <table className="usage-table">
+            <thead>
+              <tr className="small muted">
+                <th className="is-text">{t("usage.by.model")}</th>
+                <th>{t("usage.col.cost")}</th>
+                <th>{t("usage.col.share")}</th>
+                <th>{t("usage.col.tokens")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {models.map((model) => (
+                <tr key={`${model.provider}|${model.model ?? ""}`}>
+                  <td className="is-text">
+                    <ProviderLabel provider={model.provider}>
+                      {model.model ?? t("usage.unknownModel")}
+                    </ProviderLabel>
+                    <span
+                      className="usage-model-bar"
+                      style={{
+                        width: `${peak > 0 ? (model.share / peak) * 100 : 0}%`,
+                        color: colors[model.provider],
+                      }}
+                    />
+                  </td>
+                  <td>{model.priced ? money(model.costUsd) : t("usage.noPrice")}</td>
+                  <td>{percent(model.share)}</td>
+                  <td>{shortCount(model.tokens)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table className="usage-table">
+            <thead>
+              <tr className="small muted">
+                <th className="is-text">{timeLabel}</th>
+                {names.map((provider) => (
+                  <th key={provider}>{providerName(provider)}</th>
+                ))}
+                <th>{t("usage.col.total")}</th>
+                <th>{t("usage.col.tokens")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usageTimes(summary, names).map((row) => (
+                <tr key={row.at}>
+                  <td className="is-text">{when(row.at)}</td>
+                  {names.map((provider, index) => (
+                    <td key={provider}>{money(row.costs[index] ?? 0)}</td>
+                  ))}
+                  <td>{money(row.costUsd)}</td>
+                  <td>{shortCount(row.tokens)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
       <p className="small muted usage-note">
         {t("usage.note")}
-        {totals.unpricedRuns > 0 && ` ${t("usage.unpriced", { count: totals.unpricedRuns })}`}
+        {totals.unpricedTokens > 0 &&
+          ` ${t("usage.unpriced", { tokens: shortCount(totals.unpricedTokens) })}`}
       </p>
     </>
   );
 }
 
 /**
- * Usage (decision 227): what the work done in CodeForge cost and how many tokens it took, over
- * the past day, week, month or quarter, by model and by account, and each account's limits.
+ * Usage (decisions 227, 230): what the accounts' agents cost and how many tokens they took over
+ * the past day, week, month or quarter, by provider, by kind of token, by model and by day, and
+ * each account's limits.
  */
 export function UsageDialog(props: { onClose(): void }) {
   const client = useClient();
   const [tab, setTab] = useState<(typeof TABS)[number]>("cost");
-  const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
+  const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

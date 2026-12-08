@@ -47,6 +47,9 @@ The package layout and commands are in `README.md`.
   rules live in `contracts/src/board.ts` (`boardProblem`), edits in `web/src/board/grid.ts`, and
   the modules in `web/src/board/modules.tsx`: a new module is a new entry there plus its sizes in
   `MODULE_SPECS`.
+- The Usage window reads the CLIs' own session history (`server/src/usage/`, decision 230) and
+  prices it from LiteLLM's table, the server's only request to the internet on its own
+  (`usage/prices.ts`, kept in `model-prices.json` in the data folder).
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
   text it injects is budgeted at 1 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small

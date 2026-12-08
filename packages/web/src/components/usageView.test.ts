@@ -1,60 +1,206 @@
 import type { UsageSummary } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { usageBreakdown, usageSeries, usageTotals } from "./usageView.ts";
+import {
+  axisTicks,
+  chartAreas,
+  shortCount,
+  usageColors,
+  usageModels,
+  usageProviders,
+  usageSeries,
+  usageTimes,
+  usageTotals,
+  usageTypes,
+} from "./usageView.ts";
 
-const DAY = 86_400_000;
 type Bucket = UsageSummary["buckets"][number];
-const bucket = (over: Partial<Omit<Bucket, "instanceId">> & { instanceId?: string }) =>
-  ({
-    at: 0,
-    instanceId: "ins_a",
-    model: "opus",
-    runs: 1,
-    inputTokens: 0,
-    cachedTokens: 0,
-    outputTokens: 0,
-    costUsd: 0,
-    unpricedRuns: 0,
-    ...over,
-  }) as Bucket;
-
+const DAY = 86_400_000;
+const since = Date.UTC(2026, 11, 6);
+const bucket = (patch: Partial<Bucket>): Bucket => ({
+  at: since,
+  provider: "claude",
+  model: "opus",
+  inputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  outputTokens: 0,
+  costUsd: 0,
+  inputCostUsd: 0,
+  cacheReadCostUsd: 0,
+  cacheWriteCostUsd: 0,
+  outputCostUsd: 0,
+  savingsUsd: 0,
+  unpricedTokens: 0,
+  ...patch,
+});
 const buckets = [
-  bucket({ at: 0, inputTokens: 900, cachedTokens: 600, outputTokens: 100, costUsd: 3 }),
-  bucket({ at: 0, instanceId: "ins_b", model: "gpt", inputTokens: 90, outputTokens: 10, runs: 2 }),
-  bucket({ at: 2 * DAY, inputTokens: 400, outputTokens: 100, costUsd: 1, unpricedRuns: 1 }),
+  bucket({
+    inputTokens: 100,
+    cacheReadTokens: 800,
+    outputTokens: 100,
+    costUsd: 9,
+    inputCostUsd: 1,
+    cacheReadCostUsd: 2,
+    outputCostUsd: 6,
+    savingsUsd: 4,
+  }),
+  bucket({ at: since + 2 * DAY, cacheWriteTokens: 500, costUsd: 3, cacheWriteCostUsd: 3 }),
+  bucket({ provider: "codex", model: "gpt", inputTokens: 4000, costUsd: 2 }),
+  bucket({ provider: "codex", model: "review", outputTokens: 50, unpricedTokens: 50 }),
 ];
+const summary: UsageSummary = {
+  since,
+  bucketMs: DAY,
+  buckets,
+  providers: [
+    { provider: "claude", sessions: 3 },
+    { provider: "codex", sessions: 1 },
+  ],
+};
 
-describe("usage window figures (decision 227)", () => {
-  it("totals the period", () => {
-    expect(usageTotals(buckets)).toEqual({
-      runs: 4,
-      tokens: 1600,
-      inputTokens: 1390,
-      cachedTokens: 600,
-      costUsd: 4,
-      unpricedRuns: 1,
+describe("the Usage window's figures (decisions 227, 230)", () => {
+  it("writes counts to three figures", () => {
+    expect(
+      [0, 950, 1000, 88_849, 888_000, 999_800, 39_800_000, 182_000_000, 3_180_000_000].map(
+        shortCount,
+      ),
+    ).toEqual(["0", "950", "1.00K", "88.8K", "888K", "1.00M", "39.8M", "182M", "3.18B"]);
+  });
+
+  it("adds the period up", () => {
+    expect(usageTotals(buckets)).toMatchObject({
+      tokens: 5550,
+      inputTokens: 4100,
+      cacheReadTokens: 800,
+      cacheWriteTokens: 500,
+      outputTokens: 150,
+      costUsd: 14,
+      savingsUsd: 4,
+      unpricedTokens: 50,
     });
   });
 
-  it("gives the chart one value per day up to now, empty days included", () => {
-    const summary = { since: 0, bucketMs: DAY, buckets };
-    expect(usageSeries(summary, 2.5 * DAY, "cost")).toEqual([
-      { at: 0, value: 3 },
-      { at: DAY, value: 0 },
-      { at: 2 * DAY, value: 1 },
+  it("splits the period by kind of token, with an undivided cost as its own part", () => {
+    const totals = usageTotals(buckets);
+    expect(usageTypes(totals, "tokens")).toEqual([
+      { type: "input", value: 4100 },
+      { type: "cacheRead", value: 800 },
+      { type: "cacheWrite", value: 500 },
+      { type: "output", value: 150 },
     ]);
-    expect(usageSeries(summary, 2.5 * DAY, "tokens").map((p) => p.value)).toEqual([1100, 0, 500]);
+    expect(usageTypes(totals, "cost")).toEqual([
+      { type: "input", value: 1 },
+      { type: "cacheRead", value: 2 },
+      { type: "cacheWrite", value: 3 },
+      { type: "output", value: 6 },
+      // Codex's two dollars came with no division.
+      { type: "other", value: 2 },
+    ]);
+    expect(usageTypes(usageTotals([]), "cost")).toEqual([]);
   });
 
-  it("splits the period by model or account, largest share first", () => {
-    expect(usageBreakdown(buckets, "model", "cost")).toEqual([
-      { key: "opus", costUsd: 4, tokens: 1500, runs: 2, share: 1 },
-      { key: "gpt", costUsd: 0, tokens: 100, runs: 2, share: 0 },
+  it("ranks the providers by the metric shown", () => {
+    expect(
+      usageProviders(summary, "cost").map((p) => [
+        p.provider,
+        p.sessions,
+        p.costUsd,
+        +p.share.toFixed(3),
+      ]),
+    ).toEqual([
+      ["claude", 3, 12, 0.857],
+      ["codex", 1, 2, 0.143],
     ]);
-    expect(usageBreakdown(buckets, "instanceId", "tokens").map((r) => [r.key, r.share])).toEqual([
-      ["ins_a", 1500 / 1600],
-      ["ins_b", 100 / 1600],
+    expect(usageProviders(summary, "tokens").map((p) => [p.provider, p.tokens])).toEqual([
+      ["codex", 4050],
+      ["claude", 1500],
     ]);
-    expect(usageBreakdown([bucket({})], "model", "cost")[0]?.share).toBe(0);
+  });
+
+  it("gives each provider a colour that does not depend on its rank", () => {
+    const colors = usageColors(["codex", "acp:b", "claude", "acp:a", ""]);
+    expect(colors).toEqual({
+      "": "var(--text-muted)",
+      "acp:a": "#338ced",
+      "acp:b": "#00a888",
+      claude: "#d97757",
+      codex: "var(--text)",
+    });
+    expect(usageColors(["acp:b", "acp:a"])["acp:a"]).toBe(colors["acp:a"]);
+  });
+
+  it("lists every day up to now for the chart, empty ones included", () => {
+    const now = since + 2 * DAY + 3_600_000;
+    expect(usageSeries(summary, now, "cost", ["claude", "codex"])).toEqual([
+      { at: since, values: [9, 2] },
+      { at: since + DAY, values: [0, 0] },
+      { at: since + 2 * DAY, values: [3, 0] },
+    ]);
+    expect(usageSeries(summary, now, "tokens", ["codex"]).map((row) => row.values)).toEqual([
+      [4050],
+      [0],
+      [0],
+    ]);
+  });
+
+  it("ranks the models, and marks the ones no price is known for", () => {
+    expect(
+      usageModels(buckets, "cost").map((m) => [m.model, m.costUsd, m.tokens, m.priced]),
+    ).toEqual([
+      ["opus", 12, 1500, true],
+      ["gpt", 2, 4000, true],
+      ["review", 0, 50, false],
+    ]);
+    expect(usageModels(buckets, "tokens")[0]).toMatchObject({ model: "gpt", share: 4000 / 5550 });
+  });
+
+  it("lists the days with activity, the newest first", () => {
+    expect(usageTimes(summary, ["claude", "codex"])).toEqual([
+      { at: since + 2 * DAY, costs: [3, 0], costUsd: 3, tokens: 500 },
+      { at: since, costs: [9, 2], costUsd: 11, tokens: 5050 },
+    ]);
+  });
+});
+
+describe("the Usage chart's geometry", () => {
+  it("picks round values for the axis, up to at least the largest", () => {
+    expect(axisTicks(210)).toEqual([0, 100, 200, 300]);
+    expect(axisTicks(300)).toEqual([0, 100, 200, 300]);
+    expect(axisTicks(0.42)).toEqual([0, 0.2, 0.4, 0.6000000000000001]);
+    expect(axisTicks(770_000_000)).toEqual([0, 500_000_000, 1_000_000_000]);
+    expect(axisTicks(0)).toEqual([0]);
+  });
+
+  it("draws each series as a line across the whole width, with the area under it", () => {
+    const [first, second, ...rest] = chartAreas(
+      [
+        [10, 0],
+        [20, 20],
+        [0, 10],
+      ],
+      40,
+      300,
+      100,
+    );
+    expect(rest).toEqual([]);
+    // The first series starts a quarter up at the left edge and ends on the floor at the right.
+    expect(first?.line.startsWith("M0,75C")).toBe(true);
+    expect(first?.line.endsWith(" 300,100")).toBe(true);
+    expect(first?.area).toBe(`${first?.line}L300,100L0,100Z`);
+    // The second is drawn from the floor too, not on top of the first.
+    expect(second?.line.startsWith("M0,100C")).toBe(true);
+    expect(second?.line.endsWith(" 300,75")).toBe(true);
+  });
+
+  it("never swings past the values it joins", () => {
+    const shapes = chartAreas([[0], [0], [40], [0], [0]], 40, 400, 100);
+    const ys = [...(shapes[0]?.line.matchAll(/,(-?[\d.]+)/g) ?? [])].map((m) => Number(m[1]));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+  });
+
+  it("draws nothing without two points or a scale", () => {
+    expect(chartAreas([[1]], 10, 100, 100)).toEqual([]);
+    expect(chartAreas([[0], [0]], 0, 100, 100)).toEqual([]);
   });
 });
