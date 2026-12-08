@@ -352,6 +352,40 @@ export function decideThreadNotice(
   return accept([noticeEvent(run, ctx, read.maxItemSequence(run.threadId) + 1, notice)]);
 }
 
+/** A page item in the latest run's timeline; the client loads the stored page into a frame. */
+export function decideThreadPage(
+  payload: Extract<InternalCommand, { type: "thread.page" }>["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const run = noticeRun(read, payload.threadId);
+  if (!run) return { kind: "drop", reason: "no run to show the page in" };
+  const { threadId, ...page } = payload;
+  return accept([
+    {
+      event: {
+        type: "item.opened",
+        payload: {
+          item: {
+            id: ctx.newId("item"),
+            threadId,
+            runId: run.id,
+            sequence: read.maxItemSequence(threadId) + 1,
+            kind: "page",
+            status: "done",
+            startedAt: ctx.now,
+            endedAt: ctx.now,
+            payload: page,
+            parentItemId: null,
+          },
+        },
+      },
+      threadId,
+      runId: run.id,
+    },
+  ]);
+}
+
 /** Failed workspace jobs: recorded where the user will see them; none fails a run. */
 export function decideWorkspaceJobFailed(
   payload: Extract<InternalCommand, { type: "job.failed" }>["payload"],

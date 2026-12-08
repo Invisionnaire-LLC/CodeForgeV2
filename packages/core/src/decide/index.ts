@@ -8,6 +8,7 @@ import {
   decideRestoreFiles,
   decideRollbackComplete,
   decideThreadNotice,
+  decideThreadPage,
   decideWorktreeResult,
 } from "./checkpoint.ts";
 import {
@@ -158,6 +159,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideWorktreeResult(command.payload, read);
     case "thread.notice":
       return decideThreadNotice(command.payload, read, ctx);
+    case "thread.page":
+      return decideThreadPage(command.payload, read, ctx);
     case "run.send":
       return decideRunSend(command.payload, read, ctx);
     case "run.interrupt":

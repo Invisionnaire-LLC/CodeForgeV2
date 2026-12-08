@@ -1,0 +1,134 @@
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { createFakeClock } from "@codeforge/shared";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createPages, PAGE_LIMIT, pageDocument } from "./pages.ts";
+
+const DAY = 24 * 60 * 60_000;
+const HTML = "<!doctype html><title>Chart</title><h1>Sales</h1><script>draw()</script>";
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "codeforge-pages-"));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+function setup() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE items (kind TEXT NOT NULL, payload TEXT NOT NULL)");
+  // The sweep compares file times with the clock, so this one starts at the real time.
+  const clock = createFakeClock(Date.now());
+  return { db, clock, pages: createPages({ db, dataDir: dir, clock }) };
+}
+
+/** Fetches a page address through a real HTTP server, as the client's frame does. */
+async function fetchPage(pages: ReturnType<typeof setup>["pages"], address: string) {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const id = url.pathname.split("/").pop() ?? "";
+    void pages.serve(id, url.searchParams, res).then((served) => {
+      if (!served) res.writeHead(404).end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}${address}`);
+    return { status: response.status, headers: response.headers, body: await response.text() };
+  } finally {
+    server.close();
+  }
+}
+
+describe("pages an agent shows in a thread (decision 238)", () => {
+  it("stores a page once by its content", async () => {
+    const { pages } = setup();
+    const first = await pages.save(HTML);
+    const again = await pages.save(HTML);
+    expect(first.page).toMatch(/^[0-9a-f]{64}$/);
+    expect(again).toEqual(first);
+    expect(first.bytes).toBe(Buffer.byteLength(HTML));
+    expect(await readdir(path.join(dir, "pages"))).toEqual([`${first.page}.html`]);
+    expect((await pages.save(`${HTML}<p>more</p>`)).page).not.toBe(first.page);
+  });
+
+  it("refuses an empty page and one over the limit", async () => {
+    const { pages } = setup();
+    await expect(pages.save("   ")).rejects.toThrow(/empty/i);
+    await expect(pages.save("x".repeat(PAGE_LIMIT + 1))).rejects.toThrow(/too large/i);
+    expect(existsSync(path.join(dir, "pages"))).toBe(false);
+  });
+
+  it("serves a stored page through a signed address that expires", async () => {
+    const { pages, clock } = setup();
+    const { page } = await pages.save(HTML);
+    expect(pages.signedUrl("0".repeat(64))).toBeNull();
+    const address = pages.signedUrl(page);
+    expect(address).toMatch(new RegExp(`^/api/pages/${page}\\?exp=\\d+&sig=[\\w-]+$`));
+    const served = await fetchPage(pages, address ?? "");
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(served.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(served.body).toBe(pageDocument(HTML));
+    expect((await fetchPage(pages, `${address}x`)).status).toBe(404);
+    expect((await fetchPage(pages, `/api/pages/${page}`)).status).toBe(404);
+    clock.advance(11 * 60_000);
+    expect((await fetchPage(pages, address ?? "")).status).toBe(404);
+  });
+
+  it("serves a page that can run its own script and nothing of the app's", async () => {
+    const { pages } = setup();
+    const { page } = await pages.save(HTML);
+    const policy =
+      (await fetchPage(pages, pages.signedUrl(page) ?? "")).headers.get(
+        "content-security-policy",
+      ) ?? "";
+    const rule = (name: string) =>
+      policy
+        .split(";")
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${name} `) || part === name);
+    // Its own origin, apart from the app's: no storage, no credentials, no app address to call.
+    expect(rule("sandbox")).toBe("sandbox allow-scripts");
+    expect(policy).not.toContain("allow-same-origin");
+    expect(rule("default-src")).toBe("default-src 'none'");
+    // No requests from script, no forms, no frames, no base address to bend links with.
+    expect(rule("connect-src")).toBe("connect-src 'none'");
+    expect(rule("form-action")).toBe("form-action 'none'");
+    expect(rule("frame-src")).toBe("frame-src 'none'");
+    expect(rule("base-uri")).toBe("base-uri 'none'");
+    expect(rule("script-src")).toBe("script-src 'unsafe-inline' https:");
+  });
+
+  it("puts the app's bridge ahead of the agent's page, which stays as written", () => {
+    const document = pageDocument(HTML);
+    expect(document.startsWith("<!doctype html>")).toBe(true);
+    expect(document.endsWith(HTML)).toBe(true);
+    expect(document.indexOf("codeforgePage")).toBeLessThan(document.indexOf(HTML));
+  });
+
+  it("sweeps pages no item shows after a day, and keeps the ones a thread still has", async () => {
+    const { pages, db } = setup();
+    const kept = await pages.save(HTML);
+    const orphan = await pages.save("<p>orphan</p>");
+    const fresh = await pages.save("<p>fresh</p>");
+    db.prepare("INSERT INTO items (kind, payload) VALUES ('page', ?)").run(
+      JSON.stringify({ page: kept.page, title: "Chart", bytes: kept.bytes }),
+    );
+    const old = new Date(Date.now() - 2 * DAY);
+    for (const { page } of [kept, orphan]) {
+      await utimes(path.join(dir, "pages", `${page}.html`), old, old);
+    }
+    expect(await pages.sweep()).toBe(1);
+    expect((await readdir(path.join(dir, "pages"))).sort()).toEqual(
+      [`${kept.page}.html`, `${fresh.page}.html`].sort(),
+    );
+  });
+});

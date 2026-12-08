@@ -11,13 +11,25 @@ afterEach(async () => {
   tools = null;
 });
 
+/** Pages kept in memory, as the page store keeps them on disk. */
+const saved: string[] = [];
+const pages = {
+  async save(html: string) {
+    if (html.trim() === "") throw new Error("The page is empty.");
+    saved.push(html);
+    return { page: "a".repeat(64), bytes: Buffer.byteLength(html) };
+  },
+};
+
 async function setup() {
+  saved.length = 0;
   const h = await createHarness();
   tools = createAgentTools({
     engine: h.engine,
     ids: h.ids,
     logger: noopLogger,
     themes: () => h.store.read.themes(),
+    pages,
   });
   await tools.listen();
   const threadId = await h.thread(await h.project());
@@ -69,7 +81,7 @@ describe("CodeForge tools for agents (M8)", () => {
     const server = tools.forThread(threadId);
     if (!server) throw new Error("no tool server");
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-    expect(server.tools).toEqual(["open_preview", "rename_thread", "set_theme"]);
+    expect(server.tools).toEqual(["open_preview", "rename_thread", "set_theme", "show_page"]);
     // The same thread keeps its token; another thread gets its own.
     expect(tools.forThread(threadId)?.headers).toEqual(server.headers);
     const other = await h.thread(await h.project("/work/other"));
@@ -170,12 +182,66 @@ describe("CodeForge tools for agents (M8)", () => {
     });
   });
 
+  it("a page an agent shows becomes an item in the thread (decision 238)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = (args: Record<string, unknown>) =>
+      post(
+        server.url,
+        rpc(1, "tools/call", { name: "show_page", arguments: args }),
+        server.headers,
+      );
+    const html = "<h1>Sales</h1><script>draw()</script>";
+    // A page hangs on a run, as it does while an agent is working.
+    expect((await call({ html, title: "Sales" })).body).toMatchObject({
+      result: { isError: true },
+    });
+    h.send(threadId, "chart the sales");
+    expect((await call({ html, title: "  Sales by month  " })).body).toMatchObject({
+      result: { content: [{ type: "text" }] },
+    });
+    expect(saved.at(-1)).toBe(html);
+    const item = h.sqlite
+      .prepare("SELECT status, payload FROM items WHERE thread_id = ? AND kind = 'page'")
+      .get(threadId as ThreadId);
+    expect(item?.status).toBe("done");
+    expect(JSON.parse(String(item?.payload))).toEqual({
+      page: "a".repeat(64),
+      title: "Sales by month",
+      bytes: Buffer.byteLength(html),
+    });
+    // No title is a page without one; no HTML is an error the agent can read.
+    expect((await call({ html })).body).toMatchObject({ result: { content: [{ type: "text" }] } });
+    const empty = await call({ title: "Nothing" });
+    expect(empty.body).toMatchObject({ result: { isError: true } });
+    expect(JSON.stringify(empty.body)).toContain("empty");
+  });
+
+  it("takes a page of a few hundred kilobytes, and refuses a request far past that", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    h.send(threadId, "a big page");
+    const call = (html: string) =>
+      post(
+        server.url,
+        rpc(1, "tools/call", { name: "show_page", arguments: { html, title: "Big" } }),
+        server.headers,
+      );
+    expect((await call("x".repeat(300 * 1024))).body).toMatchObject({
+      result: { content: [{ type: "text" }] },
+    });
+    expect((await call("x".repeat(700 * 1024))).status).toBe(413);
+  });
+
   it("the text injected into every agent session stays within its budget (12)", () => {
     // Instructions, tool names, descriptions and schemas, as agents receive them. Growth needs a
     // reviewed bump here and in notes/budgets.md: agents pay for it on every turn.
     const injected = Buffer.byteLength(
       JSON.stringify({ instructions: INSTRUCTIONS, tools: TOOLS }),
     );
-    expect(injected).toBeLessThanOrEqual(1024);
+    // 1 KB until `show_page` (decision 238), which has to say what a page may do: 1,280 B now.
+    expect(injected).toBeLessThanOrEqual(1536);
   });
 });

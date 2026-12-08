@@ -778,6 +778,24 @@ h2 {
   background: none;
   padding: 0;
 }
+/* A page an agent shows (decision 238): the frame is as tall as the page says it is. */
+.page-item {
+  margin: 8px 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  overflow: hidden;
+}
+.page-item-title {
+  padding: 6px 12px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--card-border);
+}
+.page-item-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+}
 .reply-image {
   display: block;
   max-width: 100%;

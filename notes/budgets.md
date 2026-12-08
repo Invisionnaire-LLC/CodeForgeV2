@@ -10,14 +10,16 @@ above the ceilings. Measured on Windows 11 x64, Node 26.14, in-memory SQLite, 20
 | Thread snapshot, 5,000-item thread                        | 1.05 MB                    | 2.5 MB     | Bounded to 2,000 items; `hasOlder` set   |
 | Commit latency, heavy stream (1,000 growing text updates) | p50 0.09 ms, p95 0.20 ms   | p95 20 ms  | In-memory; file-backed WAL is slower     |
 | Real Claude turn (write a file)                           | 61.3k in / 223 out, 14.3 s | —          | Mostly the CLI's system prompt and cache |
-| Text injected into agents (tool list, instructions, M8)   | 817 B                      | 1 KB       | Paid on every turn; bumps are reviewed   |
+| Text injected into agents (tool list, instructions, M8)   | 1,280 B                    | 1.5 KB     | Paid on every turn; bumps are reviewed   |
 
 Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 251.6 KB (ceiling 280 KB),
 all scripts 346.8 KB (400 KB), all CSS 7.9 KB (12 KB), measured 2026-12-06 with the module board and icons (decision 183). Measured 2026-12-08 with
 code highlighting and diagrams (decisions 235, 236): entry script 271.9 KB, app scripts 375.8 KB
 (400 KB), all CSS 11.6 KB. What a reply may need to be drawn is budgeted on its own, 303.6 KB
 against 320 KB: the code highlighter with 25 grammars (36.6 KB) and the diagram renderer with
-every diagram type (267.0 KB), each one file a client fetches the first time a reply needs it.
+every diagram type (267.0 KB), each one file a client fetches the first time a reply needs it. With
+reply images and the page frame (decisions 237, 238): entry script 273.1 KB, app scripts 377.0 KB,
+reply scripts 303.7 KB, all CSS 11.6 KB.
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

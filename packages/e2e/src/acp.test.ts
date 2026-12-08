@@ -231,6 +231,27 @@ describe("generic ACP agents (M8)", () => {
       "fourth run",
     );
     expect(Object.values(state.items).some((i) => i.payload.text === "mode: auto")).toBe(true);
+
+    // The agent shows a page with CodeForge's own tool: it becomes an item in the thread, and
+    // the client loads it from a signed address, served sandboxed (decision 238).
+    expect((await client.sendMessage(threadId, "show a page")).status).toBe("accepted");
+    state = await waitFor(
+      h.store,
+      (s) => Object.values(s.runs).filter((r) => r.status === "completed").length === 5,
+      "fifth run",
+    );
+    const said = Object.values(state.items).map((i) => i.payload.text);
+    expect(said).toContain("The page is shown in the thread.");
+    const page = Object.values(state.items).find((i) => i.kind === "page");
+    expect(page).toMatchObject({ status: "done", payload: { title: "Sales by month" } });
+    const { url } = (await client.call("page.url", { page: page?.payload.page })) as {
+      url: string;
+    };
+    const served = await fetch(`${server.url}${url}`);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
+    expect(await served.text()).toContain("<h2>Sales by month</h2>");
+    expect((await fetch(`${server.url}${url.split("?")[0]}`)).status).toBe(404);
     h.release();
   });
 

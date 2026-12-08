@@ -45,6 +45,7 @@ import { createStore, type Store } from "./db/store.ts";
 import { createEditorOpener } from "./editor.ts";
 import { type Connection, createConnection } from "./net/connection.ts";
 import { createHttpServer } from "./net/http.ts";
+import { createPages } from "./pages.ts";
 import { createProcessHost } from "./processes.ts";
 import {
   builtinInstances,
@@ -207,11 +208,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     // CodeForge's own tools for agents (M8), on loopback; sessions opened before it listens
     // (none: jobs start after) or if it cannot listen go without them.
+    const pages = createPages({ db: db.writer, dataDir: options.dataDir, clock });
     const agentTools = createAgentTools({
       engine,
       ids,
       logger: logger.child({ part: "tools" }),
       themes: () => store.read.themes(),
+      pages,
     });
     await agentTools.listen().catch((error) => {
       logger.warn("agent tools unavailable", { error });
@@ -328,6 +331,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       auth,
       attachments,
       replyImages,
+      pages,
       network: () => networkInfo(options.host, listenPort, options.tls !== undefined),
       remote,
       store,
@@ -423,6 +427,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       auth,
       attachments,
       replyImages,
+      pages,
       tls: options.tls
         ? { cert: readFileSync(options.tls.certPath), key: readFileSync(options.tls.keyPath) }
         : undefined,
@@ -457,10 +462,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     auth.onRevoked((deviceId) => {
       for (const c of connections) if (c.deviceId === deviceId) c.revoke();
     });
-    // Attachments no message uses are removed after a day (08).
+    // Attachments no message uses, and pages no item shows, are removed after a day (08).
     void attachments.sweep().catch(() => {});
+    void pages.sweep().catch(() => {});
     let cancelAttachmentSweep = scheduler.setTimeout(function sweepAttachments() {
       void attachments.sweep().catch(() => {});
+      void pages.sweep().catch(() => {});
       cancelAttachmentSweep = scheduler.setTimeout(sweepAttachments, 60 * 60_000);
     }, 60 * 60_000);
     // Provider processes idle past the setting close; the conversation resumes on the next turn.

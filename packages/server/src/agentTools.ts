@@ -9,6 +9,7 @@ import {
 } from "@codeforge/contracts";
 import type { Engine, ToolServer } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
+import type { Pages } from "./pages.ts";
 
 /**
  * CodeForge's own tools for agents (M8): a small MCP server over streamable HTTP, stateless and
@@ -19,7 +20,8 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 
 const SERVER_NAME = "codeforge";
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const BODY_LIMIT = 64 * 1024;
+// A page is at most 384 KB of HTML (`PAGE_LIMIT`); JSON escaping adds to that.
+const BODY_LIMIT = 512 * 1024;
 const BUILTIN_THEMES = ["system", "light", "dark"];
 
 /** Sent once at `initialize`; kept short because agents pay for it on every turn (12). */
@@ -53,6 +55,12 @@ export const TOOLS = [
       "Suggest an app theme; the user applies it with one click. system, light, dark or an installed theme's id.",
     inputSchema: object({ theme: { type: "string" } }, ["theme"]),
   },
+  {
+    name: "show_page",
+    description:
+      "Show an HTML page inline in this thread: a chart, diagram, table or demo. One self-contained document; https scripts and styles load, fetch does not. Theme colours are CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent. Sized to its content: no vh units.",
+    inputSchema: object({ html: { type: "string" }, title: { type: "string" } }, ["html"]),
+  },
 ] as const;
 
 type ToolName = (typeof TOOLS)[number]["name"];
@@ -62,6 +70,8 @@ export interface AgentToolsDeps {
   ids: IdGenerator;
   logger: Logger;
   themes(): ThemeView[];
+  /** Where a page an agent shows is kept (decision 238). */
+  pages: Pick<Pages, "save">;
 }
 
 export interface AgentTools {
@@ -96,7 +106,11 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     return result.status === "rejected" ? { text: result.error.message, error: true } : null;
   };
 
-  const call = (threadId: ThreadId, name: ToolName, args: Record<string, unknown>): Outcome => {
+  const call = async (
+    threadId: ThreadId,
+    name: ToolName,
+    args: Record<string, unknown>,
+  ): Promise<Outcome> => {
     const text = (key: string) => (typeof args[key] === "string" ? args[key] : "");
     switch (name) {
       case "open_preview":
@@ -140,11 +154,32 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         if (result.status === "rejected") return { text: result.error.message, error: true };
         return { text: "Suggested; the user can apply it from the thread." };
       }
+      case "show_page": {
+        let saved: Awaited<ReturnType<Pages["save"]>>;
+        try {
+          saved = await deps.pages.save(text("html"));
+        } catch (error) {
+          return {
+            text: error instanceof Error ? error.message : "That page could not be kept.",
+            error: true,
+          };
+        }
+        const result = deps.engine.submit(deps.ids.next("command"), {
+          type: "thread.page",
+          payload: { threadId, ...saved, title: text("title").trim().slice(0, 120) },
+        });
+        if (result.status === "rejected") return { text: result.error.message, error: true };
+        // A command that recorded nothing was dropped: the thread has no run to show it in.
+        if (result.lastSequence === undefined) {
+          return { text: "There is no turn to show the page in.", error: true };
+        }
+        return { text: "The page is shown in the thread." };
+      }
     }
   };
 
   /** One JSON-RPC message in, its response out (null for a notification). */
-  const answer = (threadId: ThreadId, message: Record<string, unknown>): unknown => {
+  const answer = async (threadId: ThreadId, message: Record<string, unknown>): Promise<unknown> => {
     const id = message.id as JsonRpcId | undefined;
     if (id === undefined || id === null) return null;
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
@@ -176,7 +211,7 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         const args = (
           typeof params.arguments === "object" && params.arguments ? params.arguments : {}
         ) as Record<string, unknown>;
-        const outcome = call(threadId, tool.name, args);
+        const outcome = await call(threadId, tool.name, args);
         deps.logger.info("agent tool called", { threadId, tool: tool.name, ok: !outcome.error });
         return reply({
           content: [{ type: "text", text: outcome.text }],
@@ -248,7 +283,7 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
       });
       return;
     }
-    const response = answer(threadId, message as Record<string, unknown>);
+    const response = await answer(threadId, message as Record<string, unknown>);
     if (response === null) res.writeHead(202).end();
     else send(res, 200, response);
   };

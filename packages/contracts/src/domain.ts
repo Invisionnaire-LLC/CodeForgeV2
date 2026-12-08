@@ -55,6 +55,8 @@ export const ItemKind = z.enum([
   "compaction",
   "notice",
   "usage",
+  /** An HTML page the agent shows in the thread; its payload names the stored page. */
+  "page",
   "unknown",
 ]);
 export type ItemKind = z.infer<typeof ItemKind>;

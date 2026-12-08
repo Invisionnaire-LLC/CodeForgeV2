@@ -12,6 +12,7 @@ import type { Logger } from "@codeforge/shared";
 import { WebSocketServer } from "ws";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
+import type { Pages } from "../pages.ts";
 import type { ReplyImages } from "../replyImages.ts";
 import type { Socket } from "./connection.ts";
 
@@ -27,6 +28,7 @@ export interface HttpDeps {
   auth: Auth;
   attachments?: Attachments;
   replyImages?: Pick<ReplyImages, "serve">;
+  pages?: Pick<Pages, "serve">;
   /** Serve HTTPS (and WSS) with this certificate and key (08, transport security). */
   tls?: { cert: Buffer; key: Buffer } | undefined;
   /** Older runs of a thread, a bounded page at a time (08: history pages over HTTP). */
@@ -240,6 +242,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && download?.[1] && deps.attachments) {
         // Signed, short-lived and bound to this file's content: grants nothing else (07, 08).
         if (!(await deps.attachments.serve(download[1], url.searchParams, res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const page = url.pathname.match(/^\/api\/pages\/([0-9a-f]{64})$/);
+      if (req.method === "GET" && page?.[1] && deps.pages) {
+        // Signed and short-lived; the page is served sandboxed, apart from the app (decision 238).
+        if (!(await deps.pages.serve(page[1], url.searchParams, res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

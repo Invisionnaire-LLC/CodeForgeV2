@@ -24,6 +24,8 @@ import {
   InstanceSetupParams,
   type NetworkInfo,
   OpenInEditorParams,
+  PageUrlParams,
+  type PageUrlResult,
   PairingIdParams,
   type PairingOffer,
   ProjectActionImportParams,
@@ -51,6 +53,7 @@ import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
+import type { Pages } from "../pages.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
 import type { RemoteAccessHelpers } from "../remoteAccess.ts";
 import type { ReplyImages } from "../replyImages.ts";
@@ -87,6 +90,8 @@ export interface ServicesDeps {
   attachments?: Pick<Attachments, "signedUrl">;
   /** Images a reply names, shown from the thread's folder (decision 237). */
   replyImages?: Pick<ReplyImages, "link">;
+  /** Pages agents show in a thread (decision 238). */
+  pages?: Pick<Pages, "signedUrl">;
   settings?: Settings;
   /** Runs project actions in the thread's terminals (07). */
   actions?: ActionRunner;
@@ -228,6 +233,11 @@ export function createServices(deps: ServicesDeps): Services {
       const { threadId, path } = parse(FilesImageParams, p);
       if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
       return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
+    },
+    "page.url": (p): PageUrlResult => {
+      const url = deps.pages?.signedUrl(parse(PageUrlParams, p).page);
+      if (!url) throw new ServiceError("not_found", "That page is no longer kept.");
+      return { url };
     },
     "projectAction.run": (p) => {
       const { threadId, actionId } = parse(ProjectActionRunParams, p);

@@ -152,6 +152,11 @@ export type InternalCommand =
         params?: Record<string, string | number>;
         action?: "review-hooks" | "sign-in-gh" | "apply-theme";
       };
+    }
+  /** An HTML page an agent shows in the thread (`show_page`); the server stored it as `page`. */
+  | {
+      type: "thread.page";
+      payload: { threadId: ThreadId; page: string; title: string; bytes: number };
     };
 
 export type DecidableCommand =

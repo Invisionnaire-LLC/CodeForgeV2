@@ -20,6 +20,7 @@ import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
+import { PageFrame } from "./PageFrame.tsx";
 import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useRevealedText } from "./useRevealedText.ts";
@@ -464,6 +465,8 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
       return <Usage item={item} />;
     case "notice":
       return <Notice item={item} />;
+    case "page":
+      return <PageFrame item={item} />;
     default:
       return (
         <div className="item-unknown muted small">{t("item.unknown", { kind: item.kind })}</div>

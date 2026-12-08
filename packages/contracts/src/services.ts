@@ -64,6 +64,12 @@ export const FilesImageParams = z.object({
 export const FilesImageResult = z.object({ url: z.string() });
 export type FilesImageResult = z.infer<typeof FilesImageResult>;
 
+/** A page an agent showed in a thread, named by the `page` of its item. */
+export const PageUrlParams = z.object({ page: z.string().regex(/^[0-9a-f]{64}$/) });
+/** A short-lived address for a sandboxed frame to load the page from. */
+export const PageUrlResult = z.object({ url: z.string() });
+export type PageUrlResult = z.infer<typeof PageUrlResult>;
+
 export const FilesReadParams = z.object({
   threadId: ThreadId,
   path: RelPath.min(1),
@@ -491,6 +497,7 @@ export const serviceScopes = {
   "files.list": "read",
   "files.read": "read",
   "files.image": "read",
+  "page.url": "read",
   "files.search": "read",
   "git.status": "read",
   "git.diff": "read",

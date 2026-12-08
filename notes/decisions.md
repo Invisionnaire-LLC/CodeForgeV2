@@ -1809,3 +1809,41 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - `react-markdown` drops addresses it does not take for web addresses (a Windows path, a
        `file:` URL), so an image's address is passed through as written; `ReplyImage` never
        uses it as a source itself.
+238. **An agent can show an HTML page in the thread (`show_page`).** T3 Code and the old
+     CodeForge both let an agent answer with something drawn: a chart, a table, a small
+     demo. Here it is a tool, not markup in the reply, so reply text still never becomes
+     page markup (decisions 235, 236).
+     - **The tool** (`server/src/agentTools.ts`): `show_page` takes `html` and an optional
+       `title`. The page is stored by its content (`<data>/pages/<sha256>.html`, at most
+       384 KB; `server/src/pages.ts`) and the internal command `thread.page` opens an item
+       of the new kind `page` in the current run, with the page's hash, title and size.
+       With no run the command is dropped and the tool says so. The tools' request body
+       limit went from 64 KB to 512 KB to carry a page.
+     - **Shown in a frame that can do nothing to the app** (`web/src/components/PageFrame.tsx`).
+       The client asks `page.url` (scope `read`) for an address signed for ten minutes
+       (`/api/pages/<hash>?exp&sig`, HMAC with a key made at start), because a frame cannot
+       send the device's token. The frame is `sandbox="allow-scripts"` and the response
+       repeats it in its policy, so the page runs with an origin of its own: no cookies, no
+       storage, no reach into the app, no forms, no frames, no `fetch`.
+     - **Scripts, styles, fonts and images may come from `https`**, as in T3 Code, so an
+       agent can use a chart library from a CDN. `connect-src 'none'` keeps the page from
+       sending anything with `fetch`; a page can still ask for an `https` address of its
+       choosing and navigate itself away, which is what `open_preview` already allows an
+       agent. One line (`PAGE_CSP`) makes pages fully offline if that is wanted.
+     - **Theme and height cross by message** (`web/src/components/pageBridge.ts`). The
+       server puts a base style and a small script before the agent's HTML. The page says
+       when it is ready and how tall it is; the client answers with the theme's colours
+       (`--bg`, `--card`, `--card-border`, `--text`, `--text-muted`, `--accent`), again when
+       the theme changes, and sizes the frame to the page between 40 and 720 px. Nothing
+       but colours is sent, and only numbers are read back.
+     - **Kept while a thread names them**: pages no item names are removed after a day
+       (`sweep`, at start and hourly).
+     - **Budgets**: the text injected into agents is 1,280 B with the new tool, so its
+       ceiling went from 1 KB to 1.5 KB (`notes/budgets.md`).
+     - **Checked**: the store, the tool and the bridge by unit tests; the whole path by
+       the ACP test, whose fake agent now calls `show_page` (`e2e/src/acp.test.ts`). By
+       hand in the browser the item drew with its title, and with the `sandbox` attribute
+       taken off for the check the frame took the theme and grew to its page (260 px). The
+       pane used for hand checks never requests a frame that has the attribute, so the
+       shipped frame itself was not seen loaded there; opened directly, the page runs with
+       an origin of `null` under the response's own `sandbox`.

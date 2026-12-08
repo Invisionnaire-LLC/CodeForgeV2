@@ -52,7 +52,7 @@ The package layout and commands are in `README.md`.
   prices it from LiteLLM's table, the server's only request to the internet on its own
   (`usage/prices.ts`, kept in `model-prices.json` in the data folder).
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
-  text it injects is budgeted at 1 KB (`agentTools.test.ts`, `notes/budgets.md`).
+  text it injects is budgeted at 1.5 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).

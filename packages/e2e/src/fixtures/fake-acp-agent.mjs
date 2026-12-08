@@ -1,6 +1,7 @@
 // A minimal Agent Client Protocol agent over stdio, for tests and hand checks (M8). It echoes
-// prompts, asks permission when a prompt says "permission", offers two models and two modes, and
-// says its mode when a prompt asks "which mode".
+// prompts, asks permission when a prompt says "permission", offers two models and two modes,
+// says its mode when a prompt asks "which mode", and shows a page through CodeForge's own tool
+// when a prompt says "show a page".
 import { createInterface } from "node:readline";
 
 if (process.argv.includes("--login")) {
@@ -13,6 +14,41 @@ let nextId = 1000;
 const waiting = new Map();
 let model = "fast";
 let mode = "ask";
+/** The HTTP tool servers each session was given (CodeForge's own, for its thread). */
+const toolServers = new Map();
+
+const PAGE = `<h2>Sales by month</h2>
+<div id="bars" style="display:flex;align-items:flex-end;gap:8px;height:120px"></div>
+<p style="color:var(--text-muted)">Drawn by the page's own script, in the theme's colours.</p>
+<script>
+  for (const value of [3, 5, 4, 8, 6, 9]) {
+    const bar = document.createElement("div");
+    bar.style.cssText = "flex:1;border-radius:4px;background:var(--accent);height:" + value * 12 + "px";
+    document.getElementById("bars").append(bar);
+  }
+</script>`;
+
+/** One MCP call to the session's first tool server, as a real agent's client makes it. */
+async function callTool(sessionId, name, args) {
+  const server = toolServers.get(sessionId)?.[0];
+  if (!server) return "no tool server";
+  const response = await fetch(server.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...Object.fromEntries((server.headers ?? []).map((h) => [h.name, h.value])),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: nextId++,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+  });
+  const body = await response.json();
+  return body.result?.content?.[0]?.text ?? JSON.stringify(body);
+}
 
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
@@ -56,6 +92,14 @@ async function prompt({ sessionId, prompt: blocks }) {
     update(sessionId, {
       sessionUpdate: "agent_message_chunk",
       content: { type: "text", text: `mode: ${mode}` },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (/show a page/i.test(text)) {
+    const said = await callTool(sessionId, "show_page", { html: PAGE, title: "Sales by month" });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: said },
     });
     return { stopReason: "end_turn" };
   }
@@ -104,7 +148,11 @@ async function prompt({ sessionId, prompt: blocks }) {
 const methods = {
   initialize: () => ({
     protocolVersion: 1,
-    agentCapabilities: { loadSession: true, promptCapabilities: { image: false } },
+    agentCapabilities: {
+      loadSession: true,
+      promptCapabilities: { image: false },
+      mcpCapabilities: { http: true },
+    },
     agentInfo: { name: "fake-acp", title: "Fake ACP agent", version: "0.1.0" },
     authMethods: [
       {
@@ -116,11 +164,15 @@ const methods = {
       },
     ],
   }),
-  "session/new": () => {
+  "session/new": ({ mcpServers }) => {
     sessions += 1;
+    toolServers.set(`fake-${sessions}`, mcpServers ?? []);
     return { sessionId: `fake-${sessions}`, configOptions: configOptions() };
   },
-  "session/load": () => ({ configOptions: configOptions() }),
+  "session/load": ({ sessionId, mcpServers }) => {
+    toolServers.set(sessionId, mcpServers ?? []);
+    return { configOptions: configOptions() };
+  },
   "session/set_config_option": ({ configId, value }) => {
     if (configId === "mode") mode = value;
     else model = value;
