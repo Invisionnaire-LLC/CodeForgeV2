@@ -1,6 +1,6 @@
 import { createRpc, noopLogger, type RpcChild, RpcClosed } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
-import { capOutput, classifyError, createCodexTranslator } from "./translate.ts";
+import { capOutput, classifyError, createCodexTranslator, unaskedAnswer } from "./translate.ts";
 
 const ref = { runId: "run_1" as never, attempt: 1 };
 
@@ -70,6 +70,36 @@ describe("JSON-RPC client", () => {
       id: "r9",
       result: { decision: "accept" },
     });
+  });
+});
+
+describe("a mode chosen while a turn runs (decision 221)", () => {
+  const command = "item/commandExecution/requestApproval";
+  const change = "item/fileChange/requestApproval";
+
+  it("full access grants what a stricter turn still asks approval for", () => {
+    expect(unaskedAnswer("full-access", "supervised", command, {})).toEqual({
+      decision: "accept",
+    });
+    expect(unaskedAnswer("full-access", "auto-edit", change, {})).toEqual({ decision: "accept" });
+    expect(
+      unaskedAnswer("full-access", "supervised", "item/permissions/requestApproval", {
+        permissions: { network: { enabled: true }, fileSystem: null },
+      }),
+    ).toEqual({ permissions: { network: { enabled: true } }, scope: "turn" });
+  });
+
+  it("a question or a tool server's request still goes to the user", () => {
+    expect(unaskedAnswer("full-access", "supervised", "item/tool/requestUserInput", {})).toBeNull();
+    expect(
+      unaskedAnswer("full-access", "supervised", "mcpServer/elicitation/request", {}),
+    ).toBeNull();
+  });
+
+  it("below full access, and in the mode the turn started with, Codex's own asks stand", () => {
+    expect(unaskedAnswer("auto-edit", "supervised", change, {})).toBeNull();
+    expect(unaskedAnswer("supervised", "supervised", command, {})).toBeNull();
+    expect(unaskedAnswer("full-access", "full-access", command, {})).toBeNull();
   });
 });
 

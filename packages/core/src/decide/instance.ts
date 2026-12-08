@@ -62,9 +62,27 @@ const threadEvent = (thread: ThreadView, event: NewEvent["event"]): NewEvent => 
   threadId: thread.id,
 });
 
+/**
+ * A mode chosen while a run is going reaches the agent at once, not with the next message
+ * (decision 221): the job hands it to the live session. With nothing running, the next turn's
+ * start carries it, as it always did.
+ */
+function modeApplyJobs(thread: ThreadView, read: ReadModel, ctx: DecideContext) {
+  if (!read.activeRun(thread.id)) return [];
+  return [
+    {
+      id: ctx.newId("job"),
+      type: "mode-apply" as const,
+      threadId: thread.id,
+      payload: { threadId: thread.id },
+    },
+  ];
+}
+
 export function decideThreadSetModel(
   payload: CommandPayload<"thread.setModel">,
   read: ReadModel,
+  ctx: DecideContext,
 ): Decision {
   const thread = read.thread(payload.threadId);
   if (!thread) return reject("not_found", "No such thread.");
@@ -85,17 +103,22 @@ export function decideThreadSetModel(
   if (agentMode !== null && !instance?.catalog?.agentModes.some((m) => m.id === agentMode)) {
     return reject("model_unknown", "This agent does not offer that mode.");
   }
-  return accept([
-    threadEvent(thread, {
-      type: "thread.modelChanged",
-      payload: { threadId: thread.id, modelSelection: { model, effort, agentMode } },
-    }),
-  ]);
+  return accept(
+    [
+      threadEvent(thread, {
+        type: "thread.modelChanged",
+        payload: { threadId: thread.id, modelSelection: { model, effort, agentMode } },
+      }),
+    ],
+    // Only the agent's mode is taken mid-run; a model or effort waits for the next turn.
+    agentMode !== thread.modelSelection.agentMode ? modeApplyJobs(thread, read, ctx) : [],
+  );
 }
 
 export function decideThreadSetRuntimeMode(
   payload: CommandPayload<"thread.setRuntimeMode">,
   read: ReadModel,
+  ctx: DecideContext,
 ): Decision {
   const thread = read.thread(payload.threadId);
   if (!thread) return reject("not_found", "No such thread.");
@@ -103,12 +126,15 @@ export function decideThreadSetRuntimeMode(
   if (!instance?.capabilities.runtimeModes.includes(payload.runtimeMode)) {
     return reject("mode_unsupported", "This account cannot enforce that mode.");
   }
-  return accept([
-    threadEvent(thread, {
-      type: "thread.runtimeModeChanged",
-      payload: { threadId: thread.id, runtimeMode: payload.runtimeMode },
-    }),
-  ]);
+  return accept(
+    [
+      threadEvent(thread, {
+        type: "thread.runtimeModeChanged",
+        payload: { threadId: thread.id, runtimeMode: payload.runtimeMode },
+      }),
+    ],
+    payload.runtimeMode !== thread.runtimeMode ? modeApplyJobs(thread, read, ctx) : [],
+  );
 }
 
 /**

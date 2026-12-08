@@ -758,6 +758,41 @@ describe("ACP sessions: resume and models", () => {
     expect(events.some((e) => e.type === "turn-updated" && e.phase === "failed")).toBe(true);
   });
 
+  it("a mode chosen while a turn runs is set at once (decision 221)", async () => {
+    let finish = () => {};
+    const t = setup((a) => {
+      a.handlers["session/new"] = () => ({
+        sessionId: "sess_1",
+        modes: {
+          currentModeId: "ask",
+          availableModes: [
+            { id: "ask", name: "Ask" },
+            { id: "bypass", name: "Bypass permissions" },
+          ],
+        },
+      });
+      a.handlers["session/set_mode"] = () => ({});
+      a.handlers["session/prompt"] = () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ stopReason: "end_turn" });
+        });
+    });
+    const { session, events } = await open(t);
+    await session.startTurn({
+      ...ref,
+      text: "go",
+      modelSelection: { model: null, effort: null, agentMode: null },
+    });
+    await tick();
+    // The prompt is still unanswered: the turn is running.
+    await session.applyMode?.({ runtimeMode: "supervised", agentMode: "bypass" });
+    expect(t.agent().calls("session/set_mode")).toEqual([
+      { sessionId: "sess_1", modeId: "bypass" },
+    ]);
+    finish();
+    await settled(events);
+  });
+
   it("closes with session/close when the agent offers it", async () => {
     const t = setup();
     const { session } = await open(t);

@@ -162,6 +162,7 @@ export type JobType =
   | "turn-interrupt"
   | "turn-steer"
   | "ask-respond"
+  | "mode-apply"
   | "checkpoint-capture"
   | "rollback"
   | "worktree-create"
@@ -182,6 +183,8 @@ export interface JobPayloads {
   "turn-interrupt": { runId: RunId; force: boolean };
   "turn-steer": { runId: RunId; messageId: MessageId };
   "ask-respond": { askId: AskId; runId: RunId };
+  /** The thread's mode changed while a run was going: hand it to the live session (decision 221). */
+  "mode-apply": { threadId: ThreadId };
   "checkpoint-capture": { checkpointId: CheckpointId; threadId: ThreadId };
   /**
    * Rollback (conversation set) or restore files (conversation null): provider first, then files.

@@ -17,6 +17,7 @@ import {
 } from "@codeforge/core";
 import type { Logger } from "@codeforge/shared";
 import {
+  allowedUnasked,
   createTranslator,
   type PermissionRequest,
   type PermissionResult,
@@ -46,6 +47,8 @@ export interface ClaudeHost {
   readAttachment(path: string): Promise<string>;
   /** Tests replace the SDK's transcript fork. */
   forkSession?: typeof forkSession;
+  /** Tests replace the SDK's query, so no CLI starts. */
+  query?: typeof query;
   /**
    * Whether the account still has a stored conversation. False only when it is certainly gone;
    * a read error rejects, so the reference is kept for a later try (05 rule 15).
@@ -135,6 +138,7 @@ function withConfigDir<T>(dir: string | undefined, fn: () => Promise<T>): Promis
 }
 
 export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
+  const startQuery = host.query ?? query;
   return {
     kind: "claude",
     capabilities,
@@ -160,7 +164,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), timeoutMs);
       try {
-        const call = query({
+        const call = startQuery({
           prompt,
           options: {
             cwd,
@@ -206,7 +210,10 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       const resume = resumeLost ? undefined : resumeRef;
       let currentModel = modelSelection?.model ?? null;
       let currentEffort = modelSelection?.effort ?? null;
+      // The thread's mode now. The CLI's own mode can lag it in one case: bypass is granted when
+      // the process starts, so one started below full access cannot enter it (decision 87).
       let currentMode = runtimeMode;
+      const startedInFullAccess = runtimeMode === "full-access";
       const translator = createTranslator({ cwd });
       const listeners = new Set<(event: AdapterEvent) => void>();
       const exitListeners = new Set<(reason: string) => void>();
@@ -231,7 +238,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         pending.clear();
       };
 
-      const session = query({
+      const session = startQuery({
         prompt: input,
         options: {
           cwd,
@@ -270,6 +277,12 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           },
           canUseTool: (toolName, toolInput, opts) =>
             new Promise((resolve) => {
+              // Full access chosen mid-turn on a process that cannot bypass: until the next turn
+              // reopens it, the adapter allows what the CLI still asks about (decision 221).
+              if (allowedUnasked(currentMode, toolName)) {
+                resolve({ behavior: "allow", updatedInput: toolInput });
+                return;
+              }
               const request: PermissionRequest = {
                 toolName,
                 input: toolInput,
@@ -329,9 +342,21 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         exitListeners.clear();
       })();
 
+      /** Moves the CLI to the thread's mode, where the CLI can take it. */
+      const setMode = async (mode: RuntimeMode) => {
+        if (mode === currentMode) return;
+        if (mode !== "full-access" || startedInFullAccess) {
+          await session.setPermissionMode(permissionModes[mode]);
+        }
+        currentMode = mode;
+      };
+
       return {
         sessionId,
         resumeLost,
+        async applyMode({ runtimeMode: mode }) {
+          await setMode(mode);
+        },
         async startTurn({
           runId,
           attempt,
@@ -358,10 +383,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
               host.logger.warn("effort change refused", { effort, error });
             }
           }
-          if (mode && mode !== currentMode) {
-            await session.setPermissionMode(permissionModes[mode]);
-            currentMode = mode;
-          }
+          if (mode) await setMode(mode);
           translator.beginTurn({ runId, attempt });
           record({ t: "turn", text });
           const images = attachments.filter((a) => a.kind === "image");

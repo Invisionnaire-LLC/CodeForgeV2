@@ -513,6 +513,10 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
       const session: ProviderSession = {
         sessionId,
         resumeLost,
+        // An agent's mode is its own to enforce, and it takes one at any time (decision 221).
+        async applyMode({ agentMode }) {
+          await applyChoice("mode", agentMode);
+        },
         async startTurn(input) {
           const ref: TurnRef = { runId: input.runId, attempt: input.attempt };
           translator.beginTurn(ref);

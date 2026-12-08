@@ -1476,3 +1476,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      (decision 219); there is no edge to drag while folded, and the settings list keeps the
      full width. At phone width the rail is one row across the top. A sidebar on the board as
      a module does not fold: its tile sizes it.
+
+221. **A mode chosen while a run is going applies at once.** At the user's word (a thread started
+     supervised kept asking after they switched it to full access): the mode was only handed to
+     the agent when a message started a turn (decision 87), so a change made mid-run waited for
+     the next message. Now `thread.setRuntimeMode`, and `thread.setModel` when it changes the
+     agent's own mode, queue a `mode-apply` job while a run is active; it hands the thread's
+     mode to the live session (`ProviderSession.applyMode`), and the agent's next action follows
+     it. With nothing running, the next turn's start carries the mode as before, and entering or
+     leaving full access still reopens the process then (decision 87). What each adapter does:
+     - **Claude:** supervised and auto-edit are the CLI's own modes, set live
+       (`setPermissionMode`). Bypass is granted when the process starts, so for full access
+       chosen mid-run the adapter allows what the CLI still asks about, until the next turn
+       reopens the process in bypass. A process started in full access leaves and re-enters it
+       live. A question from the agent (`AskUserQuestion`) is never answered for the user.
+     - **Codex:** a policy changes only with a turn. For full access chosen mid-run the adapter
+       accepts the command, file-change and permission approvals Codex still raises; a question
+       or a tool server's request still goes to the user. Auto-edit chosen mid-run, and any
+       tighter mode, apply with the next turn: the running turn's sandbox cannot be changed, and
+       accepting file changes for it would also accept writes outside the project.
+     - **ACP:** the agent's mode is set at once (`session/set_mode` or its config option).
+       An approval already on screen when the mode changes stays for the user to answer: nothing
+       answers an ask already put to them. The job is bound to the live process: a restart retires
+       it. A model or effort chosen mid-run still waits for the next turn.

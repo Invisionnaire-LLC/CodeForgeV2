@@ -387,7 +387,26 @@ export function createTurnSteerHandler(deps: TurnJobDeps): JobHandler<"turn-stee
   };
 }
 
-/** ask-respond: deliver the recorded answer to the provider that asked. */
+/**
+ * mode-apply: the thread's mode changed while a run was going; the live session takes it, so the
+ * agent's next action follows it (decision 221). With no live session, or an adapter that takes a
+ * mode only with a turn, there is nothing to do: the next turn's start carries the mode.
+ */
+export function createModeApplyHandler(
+  deps: Pick<TurnJobDeps, "engine" | "sessions">,
+): JobHandler<"mode-apply"> {
+  return async ({ threadId }) => {
+    const thread = deps.engine.read.thread(threadId);
+    if (!thread) return;
+    const session = deps.sessions.get(thread.instanceId, thread.id);
+    if (!session?.applyMode) return;
+    await session.applyMode({
+      runtimeMode: effectiveMode(thread, deps.engine.read.instance(thread.instanceId)),
+      agentMode: thread.modelSelection.agentMode,
+    });
+  };
+}
+
 /** A usage-limited run's retry time came: the decider checks it still applies (05 rule 17). */
 export function createRetryDueHandler(
   deps: Pick<TurnJobDeps, "engine" | "ids">,
@@ -397,6 +416,7 @@ export function createRetryDueHandler(
   };
 }
 
+/** ask-respond: deliver the recorded answer to the provider that asked. */
 export function createAskRespondHandler(deps: TurnJobDeps): JobHandler<"ask-respond"> {
   return async ({ askId }: { askId: AskId }) => {
     const ask = deps.engine.read.ask(askId);

@@ -50,6 +50,7 @@ export { createScheduleDueHandler, nextRunAfter } from "./schedule.ts";
 export {
   CONTINUATION_TEXT,
   createAskRespondHandler,
+  createModeApplyHandler,
   createRetryDueHandler,
   createSessionManager,
   createTurnInterruptHandler,

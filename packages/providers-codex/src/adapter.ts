@@ -23,7 +23,7 @@ export type CodexChild = RpcChild;
 const rpcFor = (child: CodexChild, logger: Logger): Rpc =>
   createRpc(child, logger, { name: "codex", versionField: false });
 
-import { createCodexTranslator } from "./translate.ts";
+import { createCodexTranslator, unaskedAnswer } from "./translate.ts";
 
 /** Host abilities the server lends the adapter; the adapter never reaches the OS itself. */
 export interface CodexHost {
@@ -246,7 +246,9 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
       let exited = false;
       let reported = false;
       let interruptWanted = false;
+      // The thread's mode now, and the one Codex enforces: its policy changes only with a turn.
       let currentMode = runtimeMode;
+      let enforcedMode = runtimeMode;
 
       const emit = (events: AdapterEvent[]) => {
         if (exited) return;
@@ -353,6 +355,11 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         if ((typeof params.threadId === "string" && params.threadId !== threadId) || !ref) {
           // Not ours, or no turn to attach it to: refuse so the agent is never left waiting.
           rpc.respondError(id, -32603, "No active CodeForge turn for this request.");
+          return;
+        }
+        const own = unaskedAnswer(currentMode, enforcedMode, method, params);
+        if (own) {
+          rpc.respond(id, own);
           return;
         }
         const nativeRef = String(id);
@@ -465,8 +472,9 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
             emit([{ type: "session-updated", ...ref, nativeSessionId: threadId }]);
           }
           const mode = input.runtimeMode ?? currentMode;
-          const modeChanged = mode !== currentMode;
+          const modeChanged = mode !== enforcedMode;
           currentMode = mode;
+          enforcedMode = mode;
           const selection = input.modelSelection;
           try {
             const attached = input.attachments ?? [];
@@ -507,6 +515,9 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
               }),
             );
           }
+        },
+        async applyMode({ runtimeMode: mode }) {
+          currentMode = mode;
         },
         async interrupt() {
           interruptWanted = true;

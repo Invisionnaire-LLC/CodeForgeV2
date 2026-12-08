@@ -5,6 +5,7 @@ import type {
   AskQuestion,
   ItemKind,
   ItemPayload,
+  RuntimeMode,
   UsageLimit,
 } from "@codeforge/contracts";
 import type { AdapterEvent, TurnFailure, TurnRef } from "@codeforge/core";
@@ -711,6 +712,15 @@ export function createTranslator(options: TranslatorOptions): Translator {
       return turn;
     },
   };
+}
+
+/**
+ * Whether a tool the CLI asks about is allowed without asking the user: everything in full access
+ * except a question, which is the agent asking the user something, not for permission
+ * (decision 221).
+ */
+export function allowedUnasked(mode: RuntimeMode, toolName: string): boolean {
+  return mode === "full-access" && toolName !== "AskUserQuestion";
 }
 
 /**

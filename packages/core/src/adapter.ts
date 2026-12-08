@@ -143,6 +143,12 @@ export interface StartTurnInput extends TurnRef {
   runtimeMode?: RuntimeMode | undefined;
 }
 
+/** A thread's mode as a session takes it: CodeForge's own, and the agent's where it has modes. */
+interface SessionMode {
+  runtimeMode: RuntimeMode;
+  agentMode: string | null;
+}
+
 export interface ProviderSession {
   readonly sessionId: SessionId;
   /**
@@ -157,6 +163,11 @@ export interface ProviderSession {
   respond(nativeRef: string, answer: AskAnswer): Promise<void>;
   /** Delivers a message into the running turn (adapters declaring `steer` only). */
   steer(turn: TurnRef, message: { messageId: string; text: string }): Promise<void>;
+  /**
+   * Takes the thread's mode while a turn runs, so the agent's next action follows it and not the
+   * mode the turn started with (decision 221). Absent where a mode can only change with a turn.
+   */
+  applyMode?(mode: SessionMode): Promise<void>;
   /** Force stop: end the provider's whole process tree now. */
   kill(): Promise<void>;
   close(): Promise<void>;

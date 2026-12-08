@@ -1,4 +1,10 @@
-import type { ErrorCode, ItemKind, ItemStatus, UsageLimit } from "@codeforge/contracts";
+import type {
+  ErrorCode,
+  ItemKind,
+  ItemStatus,
+  RuntimeMode,
+  UsageLimit,
+} from "@codeforge/contracts";
 import type { AdapterEvent, TurnFailure, TurnRef } from "@codeforge/core";
 
 type Json = Record<string, unknown>;
@@ -6,6 +12,36 @@ type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/**
+ * What the adapter answers on its own when full access was chosen while a turn runs under a
+ * stricter mode (decision 221): Codex takes a policy only with a turn, so until the next one the
+ * adapter grants what Codex still asks approval for. Null means the user is asked: always for a
+ * question or a tool server's request, which are not approvals, and whenever the turn already
+ * runs in the thread's mode, which Codex enforces itself.
+ */
+export function unaskedAnswer(
+  mode: RuntimeMode,
+  enforced: RuntimeMode,
+  method: string,
+  params: Json,
+): Json | null {
+  if (mode !== "full-access" || enforced === "full-access") return null;
+  switch (method) {
+    case "item/commandExecution/requestApproval":
+    case "item/fileChange/requestApproval":
+      return { decision: "accept" };
+    case "item/permissions/requestApproval": {
+      const requested = isObject(params.permissions) ? params.permissions : {};
+      return {
+        permissions: Object.fromEntries(Object.entries(requested).filter(([, v]) => v !== null)),
+        scope: "turn",
+      };
+    }
+    default:
+      return null;
+  }
+}
 
 /** Command output kept per item: head and tail, cut on code-point boundaries (05 rule 19). */
 export function capOutput(text: string, max = 32_000): string {

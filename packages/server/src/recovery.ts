@@ -4,7 +4,7 @@ import type { IdGenerator } from "@codeforge/shared";
 import type { Store } from "./db/store.ts";
 
 /** Job types bound to a live provider process: after a crash they are retired, never replayed. */
-const PROCESS_BOUND_JOBS = ["turn-interrupt", "turn-steer", "ask-respond"] as const;
+const PROCESS_BOUND_JOBS = ["turn-interrupt", "turn-steer", "ask-respond", "mode-apply"] as const;
 
 /**
  * Recovery on boot (04), after survivors are reaped. Running jobs return to pending unless they

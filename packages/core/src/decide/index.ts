@@ -124,9 +124,9 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
     case "thread.setPreview":
       return decideThreadSetPreview(command.payload, read);
     case "thread.setModel":
-      return decideThreadSetModel(command.payload, read);
+      return decideThreadSetModel(command.payload, read, ctx);
     case "thread.setRuntimeMode":
-      return decideThreadSetRuntimeMode(command.payload, read);
+      return decideThreadSetRuntimeMode(command.payload, read, ctx);
     case "thread.setInstance":
       return decideThreadSetInstance(command.payload, read);
     case "instance.add":
