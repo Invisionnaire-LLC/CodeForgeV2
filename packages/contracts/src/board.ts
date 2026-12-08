@@ -17,7 +17,6 @@ export const MODULE_KINDS = [
   "usage",
   "context",
   "commands",
-  "git",
   "projects",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
@@ -39,7 +38,6 @@ export const MODULE_SPECS: Readonly<
   usage: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
   context: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
   commands: { min: { w: 2, h: 2 }, size: { w: 3, h: 4 }, repeatable: false },
-  git: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
   // The project and thread list, once the app's sidebar (decision 191).
   projects: { min: { w: 2, h: 4 }, size: { w: 3, h: 12 }, repeatable: false },
 };

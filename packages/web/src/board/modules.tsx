@@ -11,7 +11,6 @@ import {
   FileDiff,
   FolderTree,
   Gauge,
-  GitBranch,
   Globe,
   type LucideIcon,
   MessageSquare,
@@ -89,7 +88,16 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     titleKey: "module.changes",
     icon: FileDiff,
     needsWorktree: true,
-    render: (ctx) => <DiffView ui={ctx.ui} />,
+    // Reading the changes and committing them are one module (decision 231): the branch, commit
+    // and push sit over the diffs and stay put while those scroll.
+    render: (ctx) => (
+      <div className="changes-module">
+        <GitControls ui={ctx.ui} />
+        <div className="changes-scroll">
+          <DiffView ui={ctx.ui} />
+        </div>
+      </div>
+    ),
   },
   files: {
     titleKey: "module.files",
@@ -137,16 +145,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     needsWorktree: true,
     render: (ctx) => <ProjectActionsMenu ui={ctx.ui} projectId={ctx.thread.projectId} docked />,
   },
-  git: {
-    titleKey: "module.git",
-    icon: GitBranch,
-    needsWorktree: true,
-    render: (ctx) => (
-      <div className="module-pad">
-        <GitControls ui={ctx.ui} />
-      </div>
-    ),
-  }, // The app's sidebar as a tile (decision 191); the shell leaves its own out while this is here.
+  // The app's sidebar as a tile (decision 191); the shell leaves its own out while this is here.
   projects: {
     titleKey: "module.projects",
     icon: PanelLeft,

@@ -1395,6 +1395,21 @@ h2 {
   gap: 6px;
   flex-wrap: wrap;
 }
+/* The Changes module: git's strip stays put over the diffs, which scroll under it (decision 231). */
+.changes-module {
+  display: flex;
+  flex-direction: column;
+}
+.changes-module > .git-controls {
+  flex: none;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--card-border);
+}
+.changes-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
 .chip-warning {
   color: var(--warning);
   border-color: var(--warning);

@@ -247,7 +247,6 @@ export const es: Record<MessageKey, string> = {
 
   "git.branch": "Rama {branch}",
   "git.detached": "HEAD desacoplado",
-  "git.notRepo": "No es un repositorio git",
   "git.changes": "{count} con cambios",
   "git.ahead": "{count} por enviar",
   "git.behind": "{count} por detrás",
@@ -922,7 +921,6 @@ export const es: Record<MessageKey, string> = {
   "module.usageNone": "Esta cuenta no ha informado límites de uso.",
   "module.contextNone": "El agente todavía no ha informado su contexto.",
   "module.commands": "Comandos",
-  "module.git": "Git",
   "module.projects": "Proyectos",
   "module.notAvailable": "No disponible en este dispositivo.",
   "module.waitingWorktree": "Esperando el worktree del hilo.",

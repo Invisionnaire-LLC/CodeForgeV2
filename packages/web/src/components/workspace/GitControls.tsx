@@ -133,7 +133,10 @@ function TextPrompt(props: {
   );
 }
 
-/** Branch, change counts and git actions in the thread header (S35). */
+/**
+ * Branch, change counts and git actions (S35), over the diffs in the Changes module (decision
+ * 231). Nothing in a folder that is not a repository: the diffs below say so themselves.
+ */
 export function GitControls(props: { ui: WorkspaceUi }) {
   const client = useClient();
   const { ui } = props;
@@ -166,8 +169,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
   const mr = pr?.kind === "gitlab";
   const pushRef = useRef(async () => {});
 
-  if (!status) return null;
-  if (!status.repo) return <span className="muted small">{t("git.notRepo")}</span>;
+  if (!status?.repo) return null;
   const changed = status.staged + status.unstaged + status.untracked;
   const run = async (method: string, params: object) => {
     try {

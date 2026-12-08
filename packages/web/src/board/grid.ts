@@ -4,6 +4,7 @@ import {
   type Board,
   type BoardTile,
   boardProblem,
+  isModuleKind,
   MODULE_SPECS,
   type ModuleKind,
   tileMinimum,
@@ -27,9 +28,37 @@ type Rect = Cell & Size;
 
 const checked = (board: Board): Board | null => (boardProblem(board) ? null : board);
 
+/**
+ * A board without the modules this client does not have: a newer client's, or one since removed,
+ * as Git was when it joined Changes (decision 231). A tile left with none goes too; the rest of
+ * the layout stays as it was saved.
+ */
+function known(board: Board): Board {
+  const has = (tile: BoardTile) => tile.modules.every((m) => isModuleKind(m.kind));
+  if (board.tiles.every(has)) return board;
+  const tiles = board.tiles.flatMap((tile) => {
+    if (has(tile)) return [tile];
+    const modules = tile.modules.filter((m) => isModuleKind(m.kind));
+    const shown = tile.modules[tile.active];
+    const active = Math.max(0, shown ? modules.indexOf(shown) : 0);
+    return modules.length > 0 ? [{ ...tile, modules, active }] : [];
+  });
+  return { ...board, tiles };
+}
+
+/** One answer per saved board, so the board shown is the same object from render to render. */
+const resolved = new WeakMap<Board, Board>();
+
 /** The board to show: the saved one, or the default when none is saved or it is unusable here. */
 export function boardOf(saved: Board | null | undefined): Board {
-  return saved && !boardProblem(saved) ? saved : DEFAULT_BOARD;
+  if (!saved) return DEFAULT_BOARD;
+  let board = resolved.get(saved);
+  if (!board) {
+    const kept = known(saved);
+    board = boardProblem(kept) ? DEFAULT_BOARD : kept;
+    resolved.set(saved, board);
+  }
+  return board;
 }
 
 export function newId(prefix: "t" | "m"): string {

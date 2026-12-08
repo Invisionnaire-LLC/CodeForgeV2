@@ -1668,3 +1668,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        after, and went 8 ms or longer without yielding 40 times before and twice after.
      - Not done: a setting to draw every token as before, and applying updates on animation
        frames (the client still uses a 16 ms timer).
+
+231. **Git joins Changes: one module to read the changes and commit them.** The board had a
+     Changes module (the diffs, with review comments) and a Git module (branch, counts,
+     Commit, Push and the pull request), and the user asked whether they were the same thing.
+     They were two halves of one job, so the Git module is gone and its strip sits at the top
+     of Changes, staying put while the diffs scroll under it (`board/modules.tsx`,
+     `GitControls`). In a folder that is not a repository the strip shows nothing; the diffs
+     already say so. The palette's Commit, Push and Create PR are on while Changes is the tab
+     showing, as they were for Git (decision 203). `git` is no longer a module kind, so a
+     saved board that holds it would be refused by the board rules: `boardOf` now leaves out
+     the modules a client does not have, and a tile left empty, and keeps the rest of the
+     layout, where before any unknown module brought back the default board. The space a Git
+     tile had is left empty for the user to fill.

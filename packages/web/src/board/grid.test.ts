@@ -46,6 +46,33 @@ describe("board layouts", () => {
     };
     expect(boardOf(broken)).toBe(DEFAULT_BOARD);
   });
+
+  it("keeps a saved board that holds a module this client does not have, without it", () => {
+    // Git was a module of its own until it joined Changes (decision 231).
+    const saved: Board = {
+      ...DEFAULT_BOARD,
+      tiles: [
+        ...DEFAULT_BOARD.tiles.map((t) =>
+          t.id === "t_work"
+            ? { ...t, h: 6, modules: [{ id: "m_git", kind: "git" }, ...t.modules], active: 2 }
+            : t.id === "t_terminal"
+              ? { ...t, w: 6 }
+              : t,
+        ),
+        { id: "t_old", x: 9, y: 8, w: 3, h: 4, modules: [{ id: "m_old", kind: "git" }], active: 0 },
+      ],
+    };
+    const board = boardOf(saved);
+    expect(boardProblem(board)).toBeNull();
+    expect(board.tiles.map((t) => t.id)).toEqual(DEFAULT_BOARD.tiles.map((t) => t.id));
+    // The tab that was showing still is.
+    const work = tileOf(board, "changes");
+    expect(work?.modules.map((m) => m.kind)).toEqual(["changes", "files", "preview"]);
+    expect(work?.modules[work.active]?.kind).toBe("files");
+    expect(tileOf(board, "terminal")).toMatchObject({ x: 3, y: 8, w: 6, h: 4 });
+    // The same saved board gives the same object, so nothing redraws for it.
+    expect(boardOf(saved)).toBe(board);
+  });
 });
 
 describe("board grid", () => {
@@ -236,16 +263,16 @@ describe("board grid", () => {
       tiles: [tile("p", "projects", 0, 3), tile("c", "chat", 3, 9)],
     };
     // The chat is taller than wide in cells, so it gives up its lower half.
-    const added = addModule(board, "git", ids);
-    expect(tileOf(added, "git")).toMatchObject({ x: 3, y: 6, w: 9, h: 6 });
+    const added = addModule(board, "commands", ids);
+    expect(tileOf(added, "commands")).toMatchObject({ x: 3, y: 6, w: 9, h: 6 });
     expect(tileOf(added, "chat")).toMatchObject({ x: 3, y: 0, w: 9, h: 6 });
     // With another tile on the board, that one is split and the chat keeps its size.
     const more: Board = {
       version: 1,
       tiles: [tile("p", "projects", 0, 3), tile("c", "chat", 3, 6), tile("u", "usage", 9, 3)],
     };
-    const beside = addModule(more, "git", ids);
-    expect(tileOf(beside, "git")).toMatchObject({ x: 9, y: 6, w: 3, h: 6 });
+    const beside = addModule(more, "commands", ids);
+    expect(tileOf(beside, "commands")).toMatchObject({ x: 9, y: 6, w: 3, h: 6 });
     expect(tileOf(beside, "chat")).toMatchObject({ x: 3, y: 0, w: 6, h: 12 });
   });
 

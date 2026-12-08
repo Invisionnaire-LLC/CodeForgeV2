@@ -240,7 +240,6 @@ export const en = {
 
   "git.branch": "Branch {branch}",
   "git.detached": "Detached HEAD",
-  "git.notRepo": "Not a git repository",
   "git.changes": "{count} changed",
   "git.ahead": "{count} to push",
   "git.behind": "{count} behind",
@@ -899,7 +898,6 @@ export const en = {
   "module.usageNone": "This account has not reported usage limits.",
   "module.contextNone": "The agent has not reported its context yet.",
   "module.commands": "Commands",
-  "module.git": "Git",
   "module.projects": "Projects",
   "module.notAvailable": "Not available on this device.",
   "module.waitingWorktree": "Waiting for the thread's worktree.",
