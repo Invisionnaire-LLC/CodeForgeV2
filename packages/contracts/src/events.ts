@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Board } from "./board.ts";
-import { EpochMs, ItemStatus, RuntimeMode, ThreadStatus } from "./domain.ts";
+import { EpochMs, ItemStatus, RunStartup, RuntimeMode, ThreadStatus } from "./domain.ts";
 import {
   AskAnswer,
   AskView,
@@ -277,6 +277,10 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({ runId: RunId, threadId: ThreadId, attempt: z.number().int().positive() }),
   ),
   event("run.started", z.object({ runId: RunId, threadId: ThreadId, startedAt: EpochMs })),
+  event(
+    "run.startupChanged",
+    z.object({ runId: RunId, threadId: ThreadId, startup: RunStartup.nullable() }),
+  ),
   event("run.waiting", z.object({ runId: RunId, threadId: ThreadId, reason: z.enum(["ask"]) })),
   event("run.resumed", z.object({ runId: RunId, threadId: ThreadId })),
   event(

@@ -130,6 +130,33 @@ describe("S20 — the server dies mid-turn", () => {
   });
 });
 
+describe("S20 — a startup step does not outlive its attempt", () => {
+  it("a run that was connecting when the server died starts its next attempt without the step", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/slow");
+    await streaming(h, threadId);
+    const run = h.store.read.lastRun(threadId);
+    if (!run) throw new Error("no run");
+    h.submit({
+      type: "adapter.report",
+      payload: {
+        runId: run.id,
+        attempt: run.attempt,
+        events: [
+          { type: "startup-updated", startup: "connecting", runId: run.id, attempt: run.attempt },
+        ],
+      },
+    });
+    expect(h.store.read.run(run.id)?.startup).toBe("connecting");
+
+    await h.crashAndRestart();
+    await h.settle();
+
+    expect(h.store.read.run(run.id)).toMatchObject({ attempt: 2, startup: null });
+  });
+});
+
 describe("S20b — crash loop", () => {
   it("stops continuing after the cap; the run fails and the thread stays usable", async () => {
     const h = await createHarness();

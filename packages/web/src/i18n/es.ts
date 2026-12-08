@@ -60,6 +60,10 @@ export const es: Record<MessageKey, string> = {
 
   "run.queued": "En cola",
   "run.starting": "Iniciando",
+  "run.startingProvider": "Iniciando {provider}",
+  "run.connecting": "Conectando",
+  "run.connectingProvider": "Conectando con {provider}",
+  "run.thinking": "Pensando",
   "run.running": "En curso",
   "run.waiting": "Esperando",
   "run.completed": "Completada",

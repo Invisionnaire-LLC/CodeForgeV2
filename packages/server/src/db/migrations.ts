@@ -420,6 +420,14 @@ INSERT INTO board (id, data)
 ALTER TABLE threads ADD COLUMN settled_at INTEGER;
 `,
   },
+  {
+    version: 21,
+    name: "run startup step",
+    sql: `
+-- What the provider reported before a running turn's first output ('connecting'); NULL otherwise.
+ALTER TABLE runs ADD COLUMN startup TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

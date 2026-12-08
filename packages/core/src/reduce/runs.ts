@@ -4,6 +4,7 @@ export const runReducers: {
   "run.queued": Reducer<"run.queued">;
   "run.attemptStarted": Reducer<"run.attemptStarted">;
   "run.started": Reducer<"run.started">;
+  "run.startupChanged": Reducer<"run.startupChanged">;
   "run.waiting": Reducer<"run.waiting">;
   "run.resumed": Reducer<"run.resumed">;
   "run.stopRequested": Reducer<"run.stopRequested">;
@@ -56,7 +57,11 @@ export const runReducers: {
     write.updateThread(run.threadId, { lastActivityAt: run.createdAt, updatedAt: run.createdAt });
   },
   "run.attemptStarted": ({ runId, attempt }, { write }) => {
-    write.updateRun(runId, { status: "starting", attempt });
+    // A step the last attempt reported is not this attempt's.
+    write.updateRun(runId, { status: "starting", attempt, startup: null });
+  },
+  "run.startupChanged": ({ runId, startup }, { write }) => {
+    write.updateRun(runId, { startup });
   },
   "run.started": ({ runId, startedAt }, { write }) => {
     write.updateRun(runId, { status: "running", startedAt });

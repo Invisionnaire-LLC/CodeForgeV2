@@ -112,6 +112,7 @@ const toRun = (r: Row): RunView => ({
   checkpointState: str(r.checkpoint_state ?? "none") as RunView["checkpointState"],
   rolledBackAt: numOrNull(r.rolled_back_at),
   retryAt: numOrNull(r.retry_at),
+  startup: (r.startup ?? null) as RunView["startup"],
   createdAt: num(r.created_at),
 });
 
@@ -308,6 +309,7 @@ const runColumns: ColumnMap = {
   checkpointState: ["checkpoint_state", plain],
   rolledBackAt: ["rolled_back_at", plain],
   retryAt: ["retry_at", plain],
+  startup: ["startup", plain],
   createdAt: ["created_at", plain],
 };
 const actionColumns: ColumnMap = {

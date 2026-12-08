@@ -267,6 +267,7 @@ export function settleRun(
               checkpointState: "none",
               rolledBackAt: null,
               retryAt: null,
+              startup: null,
               // Its original position: the queue runs in creation order.
               createdAt: steer.createdAt,
             },

@@ -55,6 +55,10 @@ export const en = {
 
   "run.queued": "Queued",
   "run.starting": "Starting",
+  "run.startingProvider": "Starting {provider}",
+  "run.connecting": "Connecting",
+  "run.connectingProvider": "Connecting to {provider}",
+  "run.thinking": "Thinking",
   "run.running": "Running",
   "run.waiting": "Waiting",
   "run.completed": "Completed",

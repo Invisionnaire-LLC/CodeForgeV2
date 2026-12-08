@@ -10,6 +10,7 @@ import type {
   ItemStatus,
   ModelSelection,
   RunId,
+  RunStartup,
   RuntimeMode,
   SessionId,
   ThreadId,
@@ -31,6 +32,8 @@ export interface TurnFailure {
 /** The closed set of normalized events adapters emit (05, 14). */
 export type AdapterEvent =
   | ({ type: "turn-updated"; phase: "started" } & TurnRef)
+  /** What the provider is doing before the started turn's first output; null once it answered. */
+  | ({ type: "startup-updated"; startup: RunStartup | null } & TurnRef)
   /**
    * `nativeTurnRef`: the provider's identity for the end of this turn in its conversation, so a
    * rollback can address it absolutely (07), never as "N turns back".

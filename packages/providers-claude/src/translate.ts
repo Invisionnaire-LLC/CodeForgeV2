@@ -113,6 +113,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
   const cwd = options.cwd.replace(/\\/g, "/").replace(/\/$/, "");
   let turn: TurnRef | null = null;
   let interrupted = false;
+  /** The turn's start has been reported. */
+  let started = false;
+  /** The turn's first request is out and the model has not answered it. */
+  let connecting = false;
   let nativeSessionId: string | null = null;
   let messageId = "";
   let lastTotalCost = 0;
@@ -493,6 +497,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     beginTurn(next) {
       turn = next;
       interrupted = false;
+      started = false;
+      connecting = false;
       lastEntryUuid = null;
       answeredBy.clear();
       subagentModels.clear();
@@ -574,6 +580,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
       }
       const ref = turn;
       if (!ref) return [];
+      if (raw.type === "system") {
+        // The CLI is sending a request to the model. A turn's first one proves the turn started
+        // and is its startup; later ones are the model at work.
+        if (raw.subtype !== "status" || raw.status !== "requesting" || started) return [];
+        started = true;
+        connecting = true;
+        return [
+          { type: "turn-updated", phase: "started", ...ref },
+          { type: "startup-updated", startup: "connecting", ...ref },
+        ];
+      }
       const parent = str(raw.parent_tool_use_id);
       if (parent) {
         // A subagent's own work, nested under the call that ran it. It never ends the turn, moves
@@ -612,9 +629,16 @@ export function createTranslator(options: TranslatorOptions): Translator {
         default:
           break;
       }
-      if (out.length > 0 && !out.some((e) => e.type === "turn-updated")) {
-        // Any traffic for the turn proves it started.
+      // Any traffic for the turn proves it started: output, or the model's first answer.
+      const answered = !started && raw.type === "stream_event";
+      if ((out.length > 0 || answered) && !out.some((e) => e.type === "turn-updated")) {
         out.unshift({ type: "turn-updated", phase: "started", ...ref });
+      }
+      started = true;
+      if (connecting) {
+        // The model answered: what follows is thinking or output, not startup.
+        connecting = false;
+        out.unshift({ type: "startup-updated", startup: null, ...ref });
       }
       return out;
     },

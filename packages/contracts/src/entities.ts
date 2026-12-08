@@ -8,6 +8,7 @@ import {
   ItemKind,
   ItemStatus,
   RunAuthor,
+  RunStartup,
   RunStatus,
   RuntimeMode,
   ThreadStatus,
@@ -249,6 +250,8 @@ export const RunView = z.object({
   rolledBackAt: EpochMs.nullable(),
   /** A usage-limited run the user chose to retry once the limit resets (05 rule 17). */
   retryAt: EpochMs.nullable().default(null),
+  /** The step the provider reported before its first output; read only while the run is running. */
+  startup: RunStartup.nullable().default(null),
   createdAt: EpochMs,
 });
 export type RunView = z.infer<typeof RunView>;

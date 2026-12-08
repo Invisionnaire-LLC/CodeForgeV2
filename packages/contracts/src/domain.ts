@@ -24,6 +24,13 @@ export const RunStatus = z.enum([
 ]);
 export type RunStatus = z.infer<typeof RunStatus>;
 
+/**
+ * What a provider says it is doing before a running turn's first output. `connecting`: the turn's
+ * first request is out and the model has not answered yet.
+ */
+export const RunStartup = z.enum(["connecting"]);
+export type RunStartup = z.infer<typeof RunStartup>;
+
 export const terminalRunStatuses = [
   "completed",
   "failed",

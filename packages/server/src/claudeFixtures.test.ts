@@ -107,3 +107,33 @@ describe("fixture: approve-write-then-interrupt (real Claude Code)", () => {
     expect(h.store.read.thread(threadId)?.status).toBe("idle");
   });
 });
+
+describe("fixture: how a real Claude Code turn starts", () => {
+  it("is running once the CLI sends its request, and connecting until the model answers", async () => {
+    const h = await createHarness({
+      adapter: createFixtureAdapter(fixture("approve-write-then-interrupt.jsonl")),
+    });
+    const threadId: ThreadId = await h.thread(await h.project("/workspace"));
+    h.send(threadId, "Create a file named hello.txt containing exactly one line");
+    await h.settle();
+
+    const steps = h.events
+      .filter((e) => e.type.startsWith("run.") || e.type === "item.opened")
+      .map((e) =>
+        e.type === "run.startupChanged"
+          ? `startup:${String((e.payload as { startup: string | null }).startup)}`
+          : e.type,
+      );
+    expect(steps.slice(0, 6)).toEqual([
+      "run.queued",
+      "run.attemptStarted",
+      "run.started",
+      "startup:connecting",
+      "startup:null",
+      "item.opened",
+    ]);
+    // The second request of the turn, after the approval, is the model at work.
+    expect(steps.filter((s) => s.startsWith("startup:"))).toHaveLength(2);
+    expect(h.store.read.lastRun(threadId)?.startup).toBeNull();
+  });
+});

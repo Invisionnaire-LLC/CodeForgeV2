@@ -1708,3 +1708,28 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        and red at 10% (10), which the earlier app did not do.
      - Left out: the earlier app's dialog for one model (a click on a model's row), its
        split of cost by speed, and its open and close animation.
+233. **A run is running once Claude sends its first request, and says what it is waiting for, as
+     the earlier CodeForge did.** The user saw "Starting" for up to a minute after sending. Their
+     own 30 Claude runs spent 10.4 s in `starting` on average and 29 to 62 s in the slowest
+     four, all on a process that was already open: the Claude adapter counted a turn as started
+     only at its first text or thinking delta, so the model's whole time to its first word read
+     as "Starting". The earlier app marked a run running before it sent the turn and derived the
+     label from what the provider reported (`threadExecution.ts`, `ClaudeAdapterV2.ts`).
+     - The Claude adapter reports the turn started at the CLI's `system` / `status: requesting`
+       message for the turn's first request, or at the model's first stream event from a CLI
+       that sends no such message (`providers-claude/src/translate.ts`). Stop is sent only after
+       a turn started, so it no longer waits out the model's thinking.
+     - A run has a `startup` step, `connecting` or none (`RunStartup`, migration 21, event
+       `run.startupChanged`, adapter event `startup-updated`). Claude sets it with that first
+       request and clears it at the model's first answer; a new attempt starts without it. Only
+       a turn's first request counts: later ones are the model at work.
+     - The live run's chip (`web/src/components/runActivity.ts`) reads "Starting Claude Code",
+       then "Connecting to Claude Code", then "Thinking" while nothing but reasoning is in
+       progress, and "Running" while text or a tool is. It read "Starting", then "Running".
+     - Differs from the earlier app: a run is running at the first request, not before the turn
+       is sent, so Stop's wait still means the provider has the turn. Other `system` messages do
+       not end `connecting`; there any message did. Its steps for a launching process (MCP
+       servers, plugins, hooks, skills, resuming) are not reported here, nor is its timer that
+       failed a request left unanswered: the watchdog's 90 s of silence covers that (04).
+     - Codex and ACP agents report no step: they read "Starting Codex", then "Thinking" or
+       "Running".

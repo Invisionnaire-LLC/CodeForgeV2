@@ -371,3 +371,57 @@ describe("run details for debug mode", () => {
     expect(Object.keys(debug)).not.toContain("fastMode");
   });
 });
+
+describe("starting a turn", () => {
+  const ref = { runId: "run_1" as RunId, attempt: 1 };
+  const requesting = { type: "system", subtype: "status", status: "requesting" };
+  const answered = {
+    type: "stream_event",
+    event: { type: "message_start", message: { id: "m1" } },
+  };
+
+  it("counts the turn as started, and connecting, once the CLI sends its first request", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    expect(t.message(requesting)).toEqual([
+      { type: "turn-updated", phase: "started", ...ref },
+      { type: "startup-updated", startup: "connecting", ...ref },
+    ]);
+  });
+
+  it("leaves the connecting step when the model answers, before any text", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    // Other system traffic is not an answer.
+    expect(t.message({ type: "system", subtype: "commands_changed" })).toEqual([]);
+    expect(t.message(answered)).toEqual([{ type: "startup-updated", startup: null, ...ref }]);
+    expect(t.message(answered)).toEqual([]);
+  });
+
+  it("treats only a turn's first request as startup: later ones are the model at work", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    t.message(answered);
+    expect(t.message(requesting)).toEqual([]);
+    // The next turn starts over.
+    const next = { runId: "run_2" as RunId, attempt: 1 };
+    t.beginTurn(next);
+    expect(t.message(requesting)).toEqual([
+      { type: "turn-updated", phase: "started", ...next },
+      { type: "startup-updated", startup: "connecting", ...next },
+    ]);
+  });
+
+  it("counts the turn as started when the model answers, for a CLI that reports no request", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    expect(t.message(answered)).toEqual([{ type: "turn-updated", phase: "started", ...ref }]);
+  });
+
+  it("ignores a request outside a turn", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    expect(t.message(requesting)).toEqual([]);
+  });
+});

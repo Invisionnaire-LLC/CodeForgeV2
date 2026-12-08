@@ -467,6 +467,41 @@ describe("subagents (05 rule 14)", () => {
   });
 });
 
+describe("startup steps", () => {
+  it("keeps the step a provider reports before its first output, once per change", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/ask");
+    await h.settle();
+    const run = h.store.read.lastRun(threadId);
+    if (!run) throw new Error("no run");
+    const report = (startup: "connecting" | null) =>
+      h.submit({
+        type: "adapter.report",
+        payload: {
+          runId: run.id,
+          attempt: run.attempt,
+          events: [{ type: "startup-updated", startup, runId: run.id, attempt: run.attempt }],
+        },
+      });
+    expect(run.startup).toBeNull();
+
+    report("connecting");
+    expect(h.store.read.run(run.id)?.startup).toBe("connecting");
+    const before = h.count("events");
+    report("connecting");
+    expect(h.count("events")).toBe(before);
+
+    report(null);
+    expect(h.store.read.run(run.id)?.startup).toBeNull();
+    expect(
+      h.events
+        .filter((e) => e.type === "run.startupChanged")
+        .map((e) => (e.payload as { startup: string | null }).startup),
+    ).toEqual(["connecting", null]);
+  });
+});
+
 describe("idle sessions (04, session manager)", () => {
   it("closes a provider session left idle, never a busy one, and resumes on the next turn", async () => {
     const h = await createHarness();

@@ -162,6 +162,7 @@ describe("pending sends", () => {
           checkpointState: "none",
           rolledBackAt: null,
           retryAt: null,
+          startup: null,
           createdAt: 0,
         },
         message: null,
@@ -189,6 +190,7 @@ describe("workspace events", () => {
     checkpointState: "none" as const,
     rolledBackAt: null,
     retryAt: null,
+    startup: null,
     createdAt: 0,
   };
   const checkpointId = `chk_${u(6)}`;
@@ -313,5 +315,47 @@ describe("scheduled tasks in the shell (M8)", () => {
     expect(removed.schedules).toEqual({});
     const deleted = applyShellEvents(shell, [env(5, "schedule.deleted", { scheduleId })]);
     expect(deleted.schedules).toEqual({});
+  });
+});
+
+describe("a run's startup step", () => {
+  const run = {
+    id: runId,
+    threadId,
+    ordinal: 1,
+    author: "user" as const,
+    userMessageId: null,
+    status: "running" as const,
+    attempt: 1,
+    startedAt: 0,
+    endedAt: null,
+    failure: null,
+    stopRequestedAt: null,
+    recoveries: 0,
+    checkpointState: "none" as const,
+    rolledBackAt: null,
+    retryAt: null,
+    startup: null,
+    createdAt: 0,
+  };
+  const start: ThreadState = { ...withItem(), runs: { [runId]: run } };
+
+  it("follows what the provider reports until it answers", () => {
+    const connecting = applyThreadEvents(start, [
+      env(1, "run.startupChanged", { runId, threadId, startup: "connecting" }),
+    ]);
+    expect(connecting.runs[runId]?.startup).toBe("connecting");
+    const answered = applyThreadEvents(connecting, [
+      env(2, "run.startupChanged", { runId, threadId, startup: null }),
+    ]);
+    expect(answered.runs[runId]?.startup).toBeNull();
+  });
+
+  it("does not carry over to the run's next attempt", () => {
+    const next = applyThreadEvents(
+      { ...start, runs: { [runId]: { ...run, startup: "connecting" } } },
+      [env(1, "run.attemptStarted", { runId, threadId, attempt: 2 })],
+    );
+    expect(next.runs[runId]).toMatchObject({ status: "starting", attempt: 2, startup: null });
   });
 });

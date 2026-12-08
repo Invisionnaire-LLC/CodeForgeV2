@@ -476,6 +476,7 @@ type RunEvent = Extract<
       | "run.recovering"
       | "run.attemptStarted"
       | "run.started"
+      | "run.startupChanged"
       | "run.waiting"
       | "run.resumed"
       | "run.stopRequested"
@@ -503,9 +504,11 @@ function runPatch(event: RunEvent): Partial<RunView> {
     case "run.recovering":
       return { status: "queued", recoveries: event.payload.recoveries };
     case "run.attemptStarted":
-      return { status: "starting", attempt: event.payload.attempt };
+      return { status: "starting", attempt: event.payload.attempt, startup: null };
     case "run.started":
       return { status: "running", startedAt: event.payload.startedAt };
+    case "run.startupChanged":
+      return { startup: event.payload.startup };
     case "run.waiting":
       return { status: "waiting" };
     case "run.resumed":
@@ -672,6 +675,7 @@ export function applyThreadEvents(
       case "run.recovering":
       case "run.attemptStarted":
       case "run.started":
+      case "run.startupChanged":
       case "run.waiting":
       case "run.resumed":
       case "run.stopRequested":

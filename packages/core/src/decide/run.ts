@@ -155,6 +155,7 @@ export function decideRunSend(
     checkpointState: "none",
     rolledBackAt: null,
     retryAt: null,
+    startup: null,
     createdAt: ctx.now,
   };
   const scope = { projectId: thread.projectId, threadId: thread.id };
@@ -524,6 +525,7 @@ export function decideAdapterReport(
     failure: TurnFailure | null;
     nativeTurnRef: string | undefined;
   } | null = null;
+  let startup = run.startup;
   for (const e of payload.events) {
     if (ended) break;
     switch (e.type) {
@@ -540,6 +542,15 @@ export function decideAdapterReport(
           ended = { status: "failed", failure: e.failure, nativeTurnRef: e.nativeTurnRef };
         } else {
           ended = { status: "completed", failure: null, nativeTurnRef: e.nativeTurnRef };
+        }
+        break;
+      case "startup-updated":
+        if (e.startup !== startup) {
+          startup = e.startup;
+          events.push({
+            event: { type: "run.startupChanged", payload: { ...scope, startup } },
+            ...scope,
+          });
         }
         break;
       case "item-updated":

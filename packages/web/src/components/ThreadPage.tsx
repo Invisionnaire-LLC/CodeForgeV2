@@ -61,7 +61,9 @@ import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
+import { runActivity } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
+import { kindLabel } from "./settings/AccountsPage.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -151,12 +153,28 @@ function CopyReply(props: { store: Store; run: RunView; latest: boolean }) {
   );
 }
 
+/** What the live run is doing, naming the thread's provider while it starts and connects. */
+function RunActivity(props: { store: Store; run: RunView; working: boolean }) {
+  const instanceId = useStore(props.store, (s) => s.thread?.instanceId);
+  const kind = useShell((s) => s.instances.find((i) => i.id === instanceId)?.kind);
+  return (
+    <span className="chip">
+      {runActivity(props.run, {
+        provider: kind ? kindLabel(kind) : null,
+        working: props.working,
+      })}
+    </span>
+  );
+}
+
 function RunFooter(props: {
   store: Store;
   run: RunView;
   latest: boolean;
   userText: string | null;
   hasReply: boolean;
+  /** Something other than reasoning is in progress in this run. */
+  working: boolean;
 }) {
   const { run } = props;
   const copyReply = props.hasReply && (
@@ -226,9 +244,7 @@ function RunFooter(props: {
   }
   return (
     <div className="run-footer" role="status" aria-live="polite">
-      <span className="chip">
-        {run.stopRequestedAt !== null ? t("run.stopRequested") : t(`run.${run.status}`)}
-      </span>
+      <RunActivity store={props.store} run={run} working={props.working} />
     </div>
   );
 }
@@ -405,6 +421,12 @@ const RunBlock = memo(function RunBlock(props: {
         userText={props.userText}
         hasReply={props.entries.some(
           (entry) => entry.type === "item" && entry.item.kind === "assistant-text",
+        )}
+        working={props.entries.some(
+          (entry) =>
+            entry.type === "item" &&
+            entry.item.status === "running" &&
+            entry.item.kind !== "reasoning-summary",
         )}
       />
     </article>
