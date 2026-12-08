@@ -35,7 +35,7 @@ import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
 import { Picker, Popover } from "./Picker.tsx";
 import { StatusDot } from "./StatusDot.tsx";
-import { SETTLED_FIRST, SETTLED_STEP, shelfRows, splitSettled } from "./sidebarThreads.ts";
+import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { AccountsUsage } from "./UsageLimits.tsx";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
@@ -43,8 +43,6 @@ import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
 /** The projects this browser has folded away; every project starts open (decision 185). */
 const COLLAPSED_KEY = "codeforge.collapsedProjects";
-/** The projects whose Settled shelf this browser has opened; each starts closed (decision 214). */
-const SETTLED_OPEN_KEY = "codeforge.settledOpen";
 
 /** A set of project ids this browser remembers, with a toggle for one of them. */
 function useProjectSet(key: string): [ReadonlySet<string>, (projectId: string) => void] {
@@ -160,6 +158,8 @@ function ThreadRow(props: {
   active: boolean;
   now: number;
   rail?: boolean;
+  /** Outside its project's list the row names its project in its tooltip. */
+  showProject?: boolean;
   /** Makes a thread in this row's project; absent where the row is outside its project's list. */
   onNewThread?: (() => void) | undefined;
 }) {
@@ -286,6 +286,11 @@ function ThreadRow(props: {
         params={{ threadId: thread.id }}
         className={`thread-row${props.active ? " thread-row-active" : ""}${unread ? " thread-row-unread" : ""}${settled ? " thread-row-settled" : ""}`}
         aria-current={props.active ? "page" : undefined}
+        title={
+          props.showProject && project
+            ? t("sidebar.railThread", { title: thread.title, project: project.name })
+            : undefined
+        }
       >
         <StatusDot status={thread.status} />
         <span className="thread-title">{thread.title}</span>
@@ -328,8 +333,82 @@ function ThreadRow(props: {
   );
 }
 
+/**
+ * The threads the user put away, from every project, as one shelf at the sidebar's foot
+ * (decision 224): closed until this device opens it, the latest settled first. The thread on
+ * screen is listed even while it is closed, and a search lists every match. The rail has no
+ * shelf: of the settled threads only the open one shows there.
+ */
+function SettledShelf(props: {
+  threads: ThreadView[];
+  activeThreadId?: string;
+  searching: boolean;
+  rail: boolean;
+  now: number;
+}) {
+  const open = useDisplayPrefs((s) => s.settledOpen);
+  const setOpen = useDisplayPrefs((s) => s.setSettledOpen);
+  const [limit, setLimit] = useState(SETTLED_FIRST);
+  const expanded = !props.rail && (props.searching || open);
+  const rows = shelfRows(props.threads, {
+    expanded,
+    limit: props.searching ? props.threads.length : limit,
+    activeId: props.activeThreadId,
+  });
+  if (props.threads.length === 0 || (props.rail && rows.length === 0)) return null;
+  const unread = props.threads.some(
+    (thread) => isUnread(thread) && thread.id !== props.activeThreadId,
+  );
+  const hidden = expanded && !props.searching ? props.threads.length - rows.length : 0;
+  return (
+    <section className="settled-shelf" aria-label={t("sidebar.settled")}>
+      {!props.rail && (
+        <button
+          type="button"
+          className="settled-toggle"
+          aria-expanded={expanded}
+          onClick={() => setOpen(!open)}
+        >
+          {expanded ? (
+            <ChevronDown size={13} className="icon" aria-hidden="true" />
+          ) : (
+            <ChevronRight size={13} className="icon" aria-hidden="true" />
+          )}
+          <span>{t("sidebar.settled")}</span>
+          <span className="project-count">{props.threads.length}</span>
+          {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
+        </button>
+      )}
+      {rows.length > 0 && (
+        <ul className="thread-list project-threads settled-threads">
+          {rows.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              rail={props.rail}
+              showProject
+              thread={thread}
+              active={thread.id === props.activeThreadId}
+              now={props.now}
+            />
+          ))}
+        </ul>
+      )}
+      {hidden > 0 && (
+        <button
+          type="button"
+          className="link-button small settled-more"
+          onClick={() => setLimit(limit + SETTLED_STEP)}
+        >
+          {t("sidebar.settledMore", { count: hidden })}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function ProjectGroup(props: {
   project: ProjectView;
+  /** The project's threads in play, latest activity first. */
   threads: ThreadView[];
   activeThreadId?: string;
   /** The account a plain "New thread" uses here, when one applies. */
@@ -339,11 +418,6 @@ function ProjectGroup(props: {
   /** Folded away: only the open thread, if it is here, still shows. */
   collapsed: boolean;
   onToggle(): void;
-  /** The Settled shelf is open: by this browser's choice, or because a search is on. */
-  settledOpen: boolean;
-  /** A search lists every settled match, not only the first few. */
-  searching: boolean;
-  onToggleSettled(): void;
   /** The sidebar is a rail: only the threads, each as its agent's logo (decision 220). */
   rail: boolean;
   now: number;
@@ -401,29 +475,15 @@ function ProjectGroup(props: {
     await client.command("project.remove", { projectId: project.id });
   }
 
-  // Threads in play, then the ones put away under Settled (decision 214).
-  const { open, settled } = useMemo(() => splitSettled(props.threads), [props.threads]);
-  const [settledLimit, setSettledLimit] = useState(SETTLED_FIRST);
+  // Only threads in play are listed here: the settled ones share a shelf at the sidebar's foot
+  // (decision 224).
   const shown = props.collapsed
     ? props.threads.filter((thread) => thread.id === props.activeThreadId)
-    : open;
-  const shelf = props.collapsed
-    ? []
-    : shelfRows(settled, {
-        expanded: props.settledOpen,
-        limit: props.searching ? settled.length : settledLimit,
-        activeId: props.activeThreadId,
-      });
-  const settledUnread = settled.some(
-    (thread) => isUnread(thread) && thread.id !== props.activeThreadId,
-  );
-  const settledHidden = props.settledOpen && !props.searching ? settled.length - shelf.length : 0;
+    : props.threads;
 
   if (props.rail) {
     // A pinned thread shows once in the rail, among the pinned ones at its top.
-    const rows = [...shown, ...shelf].filter(
-      (thread) => !thread.pinned || thread.settledAt !== null,
-    );
+    const rows = shown.filter((thread) => !thread.pinned);
     if (rows.length === 0) return null;
     return (
       <section className="project-group" aria-label={project.name}>
@@ -459,7 +519,9 @@ function ProjectGroup(props: {
             <ChevronDown size={14} className="icon" aria-hidden="true" />
           )}
           <span className="project-label">{project.name}</span>
-          {open.length > 0 && <span className="project-count">{open.length}</span>}
+          {props.threads.length > 0 && (
+            <span className="project-count">{props.threads.length}</span>
+          )}
         </button>
         <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
           {/* Plus makes the thread straight away, on the account new threads use here; the
@@ -572,47 +634,6 @@ function ProjectGroup(props: {
           ))}
         </ul>
       )}
-      {!props.collapsed && settled.length > 0 && (
-        <button
-          type="button"
-          className="settled-toggle"
-          aria-expanded={props.settledOpen}
-          onClick={props.onToggleSettled}
-        >
-          {props.settledOpen ? (
-            <ChevronDown size={13} className="icon" aria-hidden="true" />
-          ) : (
-            <ChevronRight size={13} className="icon" aria-hidden="true" />
-          )}
-          <span>{t("sidebar.settled")}</span>
-          <span className="project-count">{settled.length}</span>
-          {settledUnread && (
-            <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />
-          )}
-        </button>
-      )}
-      {shelf.length > 0 && (
-        <ul className="thread-list project-threads settled-threads">
-          {shelf.map((thread) => (
-            <ThreadRow
-              key={thread.id}
-              thread={thread}
-              active={thread.id === props.activeThreadId}
-              now={props.now}
-              onNewThread={() => void newThread(chosen?.id ?? null)}
-            />
-          ))}
-        </ul>
-      )}
-      {settledHidden > 0 && (
-        <button
-          type="button"
-          className="link-button small settled-more"
-          onClick={() => setSettledLimit(settledLimit + SETTLED_STEP)}
-        >
-          {t("sidebar.settledMore", { count: settledHidden })}
-        </button>
-      )}
     </section>
   );
 }
@@ -651,7 +672,6 @@ export function Sidebar(props: { docked?: boolean }) {
   // The palette's own action, so the button and Mod+N make the same thread (S71).
   const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
   const [collapsed, toggleCollapsed] = useProjectSet(COLLAPSED_KEY);
-  const [settledOpen, toggleSettledOpen] = useProjectSet(SETTLED_OPEN_KEY);
   // A settled thread leaves the Pinned list too; it is back there once it is brought back.
   const pinned = useMemo(
     () =>
@@ -660,29 +680,23 @@ export function Sidebar(props: { docked?: boolean }) {
         .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
     [threads],
   );
-  const groups = useMemo(() => {
-    const byProject = new Map<string, ThreadView[]>();
+  // Each project's threads in play, and every project's settled ones for the shelf at the
+  // sidebar's foot (decision 224).
+  const { groups, settled } = useMemo(() => {
     const needle = query.trim().toLowerCase();
     // Search matches a thread's title or its project's name (10, search threads).
     const matches = (thread: ThreadView) =>
       !needle ||
       thread.title.toLowerCase().includes(needle) ||
       (projects[thread.projectId]?.name.toLowerCase().includes(needle) ?? false);
-    for (const thread of Object.values(threads)) {
-      if (!matches(thread)) continue;
-      const list = byProject.get(thread.projectId) ?? [];
-      list.push(thread);
-      byProject.set(thread.projectId, list);
-    }
-    return Object.values(projects)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((project) => ({
-        project,
-        threads: (byProject.get(project.id) ?? []).sort(
-          (a, b) => b.lastActivityAt - a.lastActivityAt,
-        ),
-      }))
-      .filter((g) => !needle || g.threads.length > 0);
+    const lists = sidebarLists(Object.values(threads).filter(matches));
+    return {
+      groups: Object.values(projects)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((project) => ({ project, threads: lists.inPlay.get(project.id) ?? [] }))
+        .filter((g) => !needle || g.threads.length > 0),
+      settled: lists.settled,
+    };
   }, [projects, threads, query]);
 
   // Thread order as the sidebar shows it, for previous/next and Mod+1…9 (14).
@@ -690,7 +704,7 @@ export function Sidebar(props: { docked?: boolean }) {
   const ordered = useMemo(() => {
     const seen = new Set<string>();
     // Settled threads are out of the way: previous, next and Mod+1…9 step over them.
-    const inPlay = groups.flatMap((g) => g.threads.filter((thread) => thread.settledAt === null));
+    const inPlay = groups.flatMap((g) => g.threads);
     return [...(query ? [] : pinned), ...inPlay].filter((thread) => {
       if (seen.has(thread.id)) return false;
       seen.add(thread.id);
@@ -809,8 +823,10 @@ export function Sidebar(props: { docked?: boolean }) {
             </ul>
           </section>
         )}
-        {query && groups.length === 0 && <p className="muted small">{t("sidebar.noMatches")}</p>}
-        {loaded && groups.length === 0 && !adding && !rail && (
+        {query && groups.length === 0 && settled.length === 0 && (
+          <p className="muted small">{t("sidebar.noMatches")}</p>
+        )}
+        {loaded && groups.length === 0 && !query && !adding && !rail && (
           <p className="muted small">{t("sidebar.empty")}</p>
         )}
         {groups.map(({ project, threads: list }) => (
@@ -823,16 +839,19 @@ export function Sidebar(props: { docked?: boolean }) {
             // Search shows every match, folded or not.
             collapsed={!query && collapsed.has(project.id)}
             onToggle={() => toggleCollapsed(project.id)}
-            // The rail has no shelf: of the settled threads only the open one shows.
-            settledOpen={!rail && (query !== "" || settledOpen.has(project.id))}
-            searching={query !== ""}
-            onToggleSettled={() => toggleSettledOpen(project.id)}
             rail={rail}
             now={now}
             {...(params.threadId ? { activeThreadId: params.threadId } : {})}
           />
         ))}
       </div>
+      <SettledShelf
+        threads={settled}
+        searching={query !== ""}
+        rail={rail}
+        now={now}
+        {...(params.threadId ? { activeThreadId: params.threadId } : {})}
+      />
       <div className="sidebar-footer">
         {/* In a board tile the app's own Settings stays in the top bar. */}
         {!props.docked && (

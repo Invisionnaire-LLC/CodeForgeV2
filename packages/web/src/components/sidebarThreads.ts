@@ -5,7 +5,7 @@ interface Listed {
   settledAt: number | null;
 }
 
-/** How many settled threads a project's shelf lists at first, and how many more each step adds. */
+/** How many settled threads the shelf lists at first, and how many more each step adds. */
 export const SETTLED_FIRST = 10;
 export const SETTLED_STEP = 25;
 
@@ -21,6 +21,23 @@ export function splitSettled<T extends Listed>(threads: readonly T[]): { open: T
     .filter((thread) => thread.settledAt !== null)
     .sort((a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0));
   return { open, settled };
+}
+
+/**
+ * The sidebar's lists (decision 224): each project's threads in play, latest activity first,
+ * and one shelf for the settled threads of every project, latest settled first.
+ */
+export function sidebarLists<T extends Listed & { projectId: string }>(
+  threads: readonly T[],
+): { inPlay: Map<string, T[]>; settled: T[] } {
+  const { open, settled } = splitSettled(threads);
+  const inPlay = new Map<string, T[]>();
+  for (const thread of open) {
+    const list = inPlay.get(thread.projectId) ?? [];
+    list.push(thread);
+    inPlay.set(thread.projectId, list);
+  }
+  return { inPlay, settled };
 }
 
 /**

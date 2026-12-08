@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSettle, shelfRows, splitSettled } from "./sidebarThreads.ts";
+import { afterSettle, shelfRows, sidebarLists, splitSettled } from "./sidebarThreads.ts";
 
 const thread = (id: string, lastActivityAt: number, settledAt: number | null = null) => ({
   id,
@@ -54,5 +54,38 @@ describe("afterSettle", () => {
   it("goes nowhere when it was the only thread or is not listed", () => {
     expect(afterSettle([{ id: "a" }], "a")).toBeUndefined();
     expect(afterSettle(ordered, "x")).toBeUndefined();
+  });
+});
+
+describe("sidebarLists (decision 224)", () => {
+  const inProject = (
+    id: string,
+    projectId: string,
+    at: number,
+    settledAt: number | null = null,
+  ) => ({
+    ...thread(id, at, settledAt),
+    projectId,
+  });
+
+  it("puts the settled threads of every project on one shelf, latest settled first", () => {
+    const { settled } = sidebarLists([
+      inProject("a", "one", 9, 3),
+      inProject("b", "two", 1, 8),
+      inProject("c", "one", 5),
+      inProject("d", "two", 2, 5),
+    ]);
+    expect(settled.map((t) => t.id)).toEqual(["b", "d", "a"]);
+  });
+
+  it("leaves each project only its threads in play, latest activity first", () => {
+    const { inPlay } = sidebarLists([
+      inProject("a", "one", 1),
+      inProject("b", "one", 7),
+      inProject("c", "one", 9, 4),
+      inProject("d", "two", 3, 2),
+    ]);
+    expect(inPlay.get("one")?.map((t) => t.id)).toEqual(["b", "a"]);
+    expect(inPlay.has("two")).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { sidebarWidth } from "./sidebarWidth.ts";
 const RUN_USAGE = "codeforge.runUsageHidden";
 const DEBUG = "codeforge.debug";
 const TOOL_CALLS = "codeforge.toolCallsFolded";
+const SETTLED_SHELF = "codeforge.settledShelf";
 const SIDEBAR_WIDTH = "codeforge.sidebarWidth";
 const SIDEBAR_RAIL = "codeforge.sidebarRail";
 
@@ -20,6 +21,9 @@ interface DisplayPrefs {
    */
   toolCallsOpen: boolean;
   setToolCallsOpen(open: boolean): void;
+  /** The Settled shelf at the sidebar's foot is open (decision 224); it starts closed. */
+  settledOpen: boolean;
+  setSettledOpen(open: boolean): void;
   /** The fixed sidebar's width in pixels, set by dragging its edge (decision 219). */
   sidebarWidth: number;
   setSidebarWidth(px: number): void;
@@ -44,6 +48,11 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
   setToolCallsOpen(open) {
     localStorage.setItem(TOOL_CALLS, open ? "0" : "1");
     set({ toolCallsOpen: open });
+  },
+  settledOpen: typeof localStorage !== "undefined" && localStorage.getItem(SETTLED_SHELF) === "1",
+  setSettledOpen(open) {
+    localStorage.setItem(SETTLED_SHELF, open ? "1" : "0");
+    set({ settledOpen: open });
   },
   sidebarWidth: sidebarWidth(
     typeof localStorage === "undefined" ? null : localStorage.getItem(SIDEBAR_WIDTH),

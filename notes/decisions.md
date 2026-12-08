@@ -1523,3 +1523,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      with one still running is open either way, and a click on a group wins over both for as
      long as the page is open (`components/toolCalls.ts`, `groupOpen`). The setting is about
      the list of rows only: each row's output still opens on a click, as before.
+
+224. **Settled threads share one shelf at the sidebar's foot.** Decision 214 put a "Settled"
+     shelf under each project. The user wanted them all the way at the end, in a place of
+     their own, so the shelf is now one section between the projects' list and the sidebar's
+     icons, holding the settled threads of every project, the latest settled first
+     (`sidebarLists`). It is closed until this device opens it (`codeforge.settledShelf`; the
+     per-project `codeforge.settledOpen` is no longer read), lists ten and then twenty-five
+     more a step, takes at most 45% of the sidebar's height and scrolls by itself under its
+     heading. As before, the thread on screen is listed while the shelf is closed, a search
+     lists every match, and the rail shows only the open one. A row there names its project in
+     its tooltip, and its right-click menu has no "New thread in the project", like a Pinned
+     row. A project lists only its threads in play, and one with none says so. Everything
+     else in decision 214 stands.
+
+225. **A command's text keeps its lines.** An open command row showed its command as one
+     wrapped paragraph, so an inline script (a `python3 - <<'EOF'` heredoc) filled the page as
+     a wall of text while it ran. The command line now keeps the line breaks it was typed with
+     and is at most about eight lines tall, scrolling in place beyond that.
