@@ -1,4 +1,4 @@
-import type { InstanceView, RuntimeMode } from "@codeforge/contracts";
+import type { InstanceView, RunId, RuntimeMode } from "@codeforge/contracts";
 import { createReplayAdapter, type ProviderAdapter, REPLAY_INSTANCE_ID } from "@codeforge/core";
 import type { ManualScheduler } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
@@ -9,8 +9,11 @@ interface Applied {
   agentMode: string | null;
 }
 
-/** The replay account offering every mode, with sessions that take a mode while a turn runs. */
-function takingModes(applied: Applied[]) {
+/**
+ * The replay account offering every mode, with sessions that take a mode while a turn runs.
+ * `order` notes what reached the session, in the order it did.
+ */
+function takingModes(applied: Applied[], order: string[] = []) {
   return (scheduler: ManualScheduler): ProviderAdapter => {
     const replay = createReplayAdapter({
       scheduler,
@@ -23,9 +26,15 @@ function takingModes(applied: Applied[]) {
       ...replay,
       async openSession(options) {
         const session = await replay.openSession(options);
+        const respond = session.respond.bind(session);
         return Object.assign(session, {
           applyMode: async (mode: Applied) => {
             applied.push(mode);
+            order.push("mode");
+          },
+          respond: async (...args: Parameters<typeof respond>) => {
+            order.push("answer");
+            await respond(...args);
           },
         });
       },
@@ -100,5 +109,66 @@ describe("a mode chosen while a run is going (decision 221)", () => {
     await h.advance(40);
     expect(applied).toHaveLength(1);
     await h.settle();
+  });
+});
+
+describe("entering full access with an approval on screen (decision 222)", () => {
+  async function waitingOnAsk() {
+    const applied: Applied[] = [];
+    const order: string[] = [];
+    const h = await createHarness({ adapter: takingModes(applied, order) });
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/ask");
+    await h.settle();
+    const run = h.store.read.lastRun(threadId);
+    const [ask] = h.store.read.openAsks(run?.id as RunId);
+    if (!ask || run?.status !== "waiting") throw new Error("no open ask");
+    const setMode = (runtimeMode: RuntimeMode) =>
+      h.client({ type: "thread.setRuntimeMode", payload: { threadId, runtimeMode } });
+    return { h, threadId, ask, order, setMode };
+  }
+
+  it("approves it with the agent's one-time approval, after the session has the mode", async () => {
+    const { h, threadId, ask, order, setMode } = await waitingOnAsk();
+    expect(setMode("full-access").status).toBe("accepted");
+    await h.settle();
+    expect(h.store.read.ask(ask.id)).toMatchObject({
+      status: "answered",
+      answer: { optionId: "allow" },
+    });
+    expect(h.store.read.lastRun(threadId)?.status).toBe("completed");
+    // The mode first: the agent's next action must not ask again.
+    expect(order).toEqual(["mode", "answer"]);
+  });
+
+  it("a mode below full access leaves it for the user", async () => {
+    const { h, threadId, ask, setMode } = await waitingOnAsk();
+    setMode("auto-edit");
+    await h.settle();
+    expect(h.store.read.ask(ask.id)?.status).toBe("open");
+    expect(h.store.read.lastRun(threadId)?.status).toBe("waiting");
+  });
+
+  it("a question is not an approval: it stays", async () => {
+    const { h, threadId, ask, setMode } = await waitingOnAsk();
+    h.sqlite.prepare("UPDATE asks SET kind = 'question' WHERE id = ?").run(ask.id);
+    setMode("full-access");
+    await h.settle();
+    expect(h.store.read.ask(ask.id)?.status).toBe("open");
+    expect(h.store.read.lastRun(threadId)?.status).toBe("waiting");
+  });
+
+  it("an ask whose agent offers no one-time approval stays", async () => {
+    const { h, ask, setMode } = await waitingOnAsk();
+    const options = [
+      { id: "decline", label: "Decline", tone: "deny" },
+      { id: "cancel", label: "Cancel", tone: "neutral" },
+    ];
+    h.sqlite
+      .prepare("UPDATE asks SET options = ? WHERE id = ?")
+      .run(JSON.stringify(options), ask.id);
+    setMode("full-access");
+    await h.settle();
+    expect(h.store.read.ask(ask.id)?.status).toBe("open");
   });
 });

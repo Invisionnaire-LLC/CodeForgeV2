@@ -1496,6 +1496,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        tighter mode, apply with the next turn: the running turn's sandbox cannot be changed, and
        accepting file changes for it would also accept writes outside the project.
      - **ACP:** the agent's mode is set at once (`session/set_mode` or its config option).
-       An approval already on screen when the mode changes stays for the user to answer: nothing
-       answers an ask already put to them. The job is bound to the live process: a restart retires
-       it. A model or effort chosen mid-run still waits for the next turn.
+
+     The job is bound to the live process: a restart retires it. A model or effort chosen
+     mid-run still waits for the next turn. An approval already on screen: decision 222.
+
+222. **Entering full access approves the approval on screen.** Asked whether a card already
+     waiting should stay when the thread goes to full access, the user said to approve it:
+     choosing "everything is allowed" with the request in front of them is the answer to it.
+     `thread.setRuntimeMode` to full access during a run answers each open approval with the
+     option its agent offers for approving once (tone `approve`: Claude's `allow`, Codex's
+     `accept` or `grant`, the replay account's `allow`), in the same decision as the mode
+     change, and the run resumes when none is left open. The `mode-apply` job is queued before
+     the answers' delivery jobs, so the session has the mode before the agent goes on and its
+     next action does not ask again. Left for the user: a question (it is not an approval), an
+     ask with no one-time approval among its options (a tool server's request), and everything
+     when the new mode is below full access. This is the user's own act, not the server
+     answering for them: recovery and process loss still never answer an ask. ACP agents have
+     no full access of CodeForge's (their modes are their own), so their cards stay.

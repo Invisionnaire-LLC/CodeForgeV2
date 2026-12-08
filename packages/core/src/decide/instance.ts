@@ -17,6 +17,7 @@ import {
   reject,
 } from "../commands.ts";
 import type { ReadModel } from "../ports.ts";
+import { approveOpenAsks } from "./ask.ts";
 
 /**
  * Kinds a user can add accounts for: the two first-party providers, and any ACP agent the registry
@@ -126,14 +127,23 @@ export function decideThreadSetRuntimeMode(
   if (!instance?.capabilities.runtimeModes.includes(payload.runtimeMode)) {
     return reject("mode_unsupported", "This account cannot enforce that mode.");
   }
+  const changed = payload.runtimeMode !== thread.runtimeMode;
+  const run = read.activeRun(thread.id);
+  // The session takes the mode before any answer reaches it, so the agent's next action does
+  // not ask again.
+  const approved =
+    changed && run && payload.runtimeMode === "full-access"
+      ? approveOpenAsks(run, read, ctx)
+      : { events: [], jobs: [] };
   return accept(
     [
       threadEvent(thread, {
         type: "thread.runtimeModeChanged",
         payload: { threadId: thread.id, runtimeMode: payload.runtimeMode },
       }),
+      ...approved.events,
     ],
-    payload.runtimeMode !== thread.runtimeMode ? modeApplyJobs(thread, read, ctx) : [],
+    [...(changed ? modeApplyJobs(thread, read, ctx) : []), ...approved.jobs],
   );
 }
 
