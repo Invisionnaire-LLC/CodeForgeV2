@@ -14,8 +14,9 @@ The package layout and commands are in `README.md`.
 
 - `pnpm verify` passes: Biome, typecheck, package boundaries plus the UI-string check, `pnpm i18n`
   (catalog completeness), knip (no unused exports), and all tests.
-- Web changes: `pnpm --filter @codeforge/web build`, then `pnpm budgets:web`, and check the change in a
-  browser against the dev server (`packages/server/src/main.ts serve`, port 4319).
+- Web changes: `pnpm --filter @codeforge/web build`, then `pnpm budgets:web`. The user looks at the
+  app themselves, so check in a browser (dev server: `packages/server/src/main.ts serve`, port 4319)
+  only when tests, the typecheck and the build cannot show that the change works.
 - Record decisions and deviations from the spec in `notes/decisions.md` (numbered, newest last), and
   add rule → test rows to `docs/rules-checklist.md`. Security items: `docs/security-checklist.md`.
 
