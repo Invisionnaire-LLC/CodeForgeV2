@@ -39,6 +39,7 @@ import {
   TerminalRenameParams,
   TerminalResizeParams,
   ThreadParams,
+  UsageSummaryParams,
   type WhoAmI,
 } from "@codeforge/contracts";
 import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
@@ -59,6 +60,7 @@ import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import type { TerminalManager } from "./terminals.ts";
+import { summarizeUsage, usageSince } from "./usage.ts";
 
 export interface ServicesDeps {
   store: Store;
@@ -196,6 +198,12 @@ export function createServices(deps: ServicesDeps): Services {
         if (url) urls[id] = url;
       }
       return { urls };
+    },
+    "usage.summary": (p) => {
+      const { days, tzOffsetMinutes } = parse(UsageSummaryParams, p);
+      const now = deps.now();
+      const { since } = usageSince(now, days, tzOffsetMinutes);
+      return summarizeUsage(store.usageRows(since), { now, days, tzOffsetMinutes });
     },
     "history.page": (p) => {
       const { threadId, beforeOrdinal, limit } = parse(HistoryPageParams, p);

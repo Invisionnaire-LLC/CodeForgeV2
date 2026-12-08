@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Ellipsis,
+  Eye,
   FolderPlus,
   PanelLeft,
   PanelLeftClose,
@@ -22,7 +23,16 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  type MouseEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
@@ -33,12 +43,16 @@ import { AddProjectDialog } from "./AddProject.tsx";
 import { shortAge, useNow } from "./age.ts";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
-import { Picker, Popover } from "./Picker.tsx";
+import { Picker } from "./Picker.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
-import { AccountsUsage } from "./UsageLimits.tsx";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
+
+// Opened from the account menu's eye; it brings the account form with it, so it loads on demand.
+const AccountDialog = lazy(() =>
+  import("./settings/AccountDialog.tsx").then((m) => ({ default: m.AccountDialog })),
+);
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
 /** The projects this browser has folded away; every project starts open (decision 185). */
@@ -649,6 +663,8 @@ export function Sidebar(props: { docked?: boolean }) {
   const loaded = useShell((s) => s.loaded);
   const params = useParams({ strict: false }) as { threadId?: string };
   const [adding, setAdding] = useState(false);
+  // The account whose dialog is open (decision 226).
+  const [viewing, setViewing] = useState<string | null>(null);
   const instances = useShell((s) => s.instances);
   const [newThreadAccount, setNewThreadAccount] = useNewThreadAccount();
   const openInstance = params.threadId
@@ -671,6 +687,7 @@ export function Sidebar(props: { docked?: boolean }) {
   const now = useNow();
   // The palette's own action, so the button and Mod+N make the same thread (S71).
   const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
+  const openUsage = useRegistry((s) => s.handlers["usage.open"]?.at(-1));
   const [collapsed, toggleCollapsed] = useProjectSet(COLLAPSED_KEY);
   // A settled thread leaves the Pinned list too; it is back there once it is brought back.
   const pinned = useMemo(
@@ -728,6 +745,9 @@ export function Sidebar(props: { docked?: boolean }) {
     document.getElementById("thread-search")?.focus();
   });
   useAction("project.add", () => setAdding(true), { enabled: admin });
+  useAction("account.view", () => setViewing(openInstance ?? null), {
+    enabled: openInstance !== undefined,
+  });
   const currentProject =
     (params.threadId ? threads[params.threadId as ThreadView["id"]]?.projectId : undefined) ??
     groups[0]?.project.id;
@@ -802,6 +822,11 @@ export function Sidebar(props: { docked?: boolean }) {
         </button>
       </div>
       {adding && <AddProjectDialog onClose={() => setAdding(false)} preferred={preferred} />}
+      {viewing && (
+        <Suspense fallback={null}>
+          <AccountDialog instanceId={viewing} onClose={() => setViewing(null)} />
+        </Suspense>
+      )}
       <div className="sidebar-scroll">
         {pinned.length > 0 && !query && (
           <section className="project-group" aria-label={t("sidebar.pinned")}>
@@ -864,12 +889,16 @@ export function Sidebar(props: { docked?: boolean }) {
             <Settings size={16} aria-hidden="true" />
           </Link>
         )}
-        <Popover
-          label={t("limits.label")}
-          icon={<ChartNoAxesColumn size={16} aria-hidden="true" />}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("limits.label")}
+          title={t("limits.label")}
+          disabled={!openUsage}
+          onClick={() => openUsage?.run()}
         >
-          <AccountsUsage />
-        </Popover>
+          <ChartNoAxesColumn size={16} aria-hidden="true" />
+        </button>
         <Picker
           iconOnly
           label={t("sidebar.newThreadsUse")}
@@ -886,6 +915,11 @@ export function Sidebar(props: { docked?: boolean }) {
                 value: i.id,
                 label: i.label,
                 icon: <ProviderIcon kind={i.kind} size={16} />,
+                action: {
+                  label: t("accounts.view", { account: i.label }),
+                  icon: <Eye size={14} aria-hidden="true" />,
+                  run: () => setViewing(i.id),
+                },
               })),
           ]}
           onChange={setNewThreadAccount}

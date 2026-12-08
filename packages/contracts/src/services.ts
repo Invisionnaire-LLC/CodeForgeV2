@@ -432,9 +432,41 @@ export const SuggestedCommitMessage = z.object({
 });
 export type SuggestedCommitMessage = z.infer<typeof SuggestedCommitMessage>;
 
+/** What CodeForge's own runs used over a period, for the Usage window (decision 227). */
+export const UsageSummaryParams = z.object({
+  /** 1 covers the past 24 hours by the hour; a longer period, whole days of the user's calendar. */
+  days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]),
+  /** The client's `Date.getTimezoneOffset()`, so a day is the user's own day. */
+  tzOffsetMinutes: z.number().int().min(-900).max(900).default(0),
+});
+const UsageBucket = z.object({
+  /** When the hour or day begins. */
+  at: z.number(),
+  instanceId: InstanceId,
+  /** The model the agent reported, else the one chosen on the thread; null when neither is known. */
+  model: z.string().nullable(),
+  runs: z.number(),
+  /** Everything read, cached input included. */
+  inputTokens: z.number(),
+  /** The part of the input read from the provider's cache. */
+  cachedTokens: z.number(),
+  outputTokens: z.number(),
+  /** The cost the agent reported, as an estimate at API rates. */
+  costUsd: z.number(),
+  /** Runs whose agent reported no cost. */
+  unpricedRuns: z.number(),
+});
+export const UsageSummary = z.object({
+  since: z.number(),
+  bucketMs: z.number(),
+  buckets: z.array(UsageBucket),
+});
+export type UsageSummary = z.infer<typeof UsageSummary>;
+
 /** Methods and their scopes (08). */
 export const serviceScopes = {
   "history.page": "read",
+  "usage.summary": "read",
   "files.list": "read",
   "files.read": "read",
   "files.search": "read",

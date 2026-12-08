@@ -16,6 +16,8 @@ export interface PickerOption {
   icon: ReactNode;
   /** A few words after the label: what the option is or does. */
   hint?: string | undefined;
+  /** A small button at the row's end for something about the option itself, like viewing it. */
+  action?: { label: string; icon: ReactNode; run(): void } | undefined;
 }
 
 /**
@@ -73,7 +75,8 @@ function useFloating(
  * One choice among a few, as a compact button with an icon that opens a menu of the options, each
  * with its own icon (decision 206). It stands where a `<select>` would: the name is the button's
  * tooltip and the menu's heading, the arrow keys move through the options, and Escape, a press
- * outside or a pick closes it.
+ * outside or a pick closes it. An option's own action sits at its row's end: Right reaches it
+ * from the option, Left goes back.
  */
 export function Picker(props: {
   label: string;
@@ -101,8 +104,11 @@ export function Picker(props: {
     button.current?.focus();
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>("button") ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
+    const items = [
+      ...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []),
+    ];
+    const row = document.activeElement?.closest(".picker-row");
+    const at = items.findIndex((item) => item === document.activeElement || row?.contains(item));
     const go = (index: number) => {
       e.preventDefault();
       items[(index + items.length) % items.length]?.focus();
@@ -115,7 +121,10 @@ export function Picker(props: {
     else if (e.key === "ArrowUp") go(at - 1);
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "ArrowRight") row?.querySelector<HTMLElement>(".picker-action")?.focus();
+    else if (e.key === "ArrowLeft") items[at]?.focus();
   };
+  const actions = props.options.some((o) => o.action);
 
   const shown = current?.label ?? props.value;
   return (
@@ -149,74 +158,53 @@ export function Picker(props: {
             onKeyDown={onKey}
           >
             <div className="picker-heading small muted">{props.label}</div>
-            {props.options.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="menuitemradio"
-                aria-checked={option.value === props.value}
-                className="menu-item picker-option"
-                onClick={() => {
-                  shut();
-                  if (option.value !== props.value) props.onChange(option.value);
-                }}
-              >
-                {option.icon}
-                <span className="picker-option-label">{option.label}</span>
-                {option.hint && (
-                  <span className="picker-option-hint small muted">{option.hint}</span>
-                )}
-                <Check size={14} className="picker-check" aria-hidden="true" />
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-/**
- * An icon button that opens a small panel beside it: for something to read at a glance, like the
- * accounts' usage. Escape or a press outside closes it.
- */
-export function Popover(props: { label: string; icon: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  useFloating(open, setOpen, button, panel);
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="icon-button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={props.label}
-        title={props.label}
-        onClick={() => setOpen(!open)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
-        }}
-      >
-        {props.icon}
-      </button>
-      {open &&
-        createPortal(
-          <div
-            ref={panel}
-            className="menu picker-menu popover"
-            role="dialog"
-            aria-label={props.label}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              setOpen(false);
-              button.current?.focus();
-            }}
-          >
-            <div className="picker-heading small muted">{props.label}</div>
-            {props.children}
+            {props.options.map((option) => {
+              const item = (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={option.value === props.value}
+                  className="menu-item picker-option"
+                  onClick={() => {
+                    shut();
+                    if (option.value !== props.value) props.onChange(option.value);
+                  }}
+                >
+                  {option.icon}
+                  <span className="picker-option-label">{option.label}</span>
+                  {option.hint && (
+                    <span className="picker-option-hint small muted">{option.hint}</span>
+                  )}
+                  <Check size={14} className="picker-check" aria-hidden="true" />
+                </button>
+              );
+              // Where any option has an action, every row keeps its place for one, so the
+              // checkmarks line up.
+              if (!actions) return item;
+              const { action } = option;
+              return (
+                <div key={option.value} className="picker-row">
+                  {item}
+                  {action ? (
+                    <button
+                      type="button"
+                      className="icon-button icon-button-small picker-action"
+                      aria-label={action.label}
+                      title={action.label}
+                      onClick={() => {
+                        setOpen(false);
+                        action.run();
+                      }}
+                    >
+                      {action.icon}
+                    </button>
+                  ) : (
+                    <span className="picker-action" aria-hidden="true" />
+                  )}
+                </div>
+              );
+            })}
           </div>,
           document.body,
         )}

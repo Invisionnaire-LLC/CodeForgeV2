@@ -32,6 +32,8 @@ export const ACTIONS = {
   "composer.mention": { label: "action.mentionFile", shortcut: null },
   "settings.open": { label: "action.settings", shortcut: "Mod+," },
   "settings.accounts": { label: "action.accounts", shortcut: null },
+  "account.view": { label: "action.viewAccount", shortcut: null },
+  "usage.open": { label: "limits.label", shortcut: "Mod+U" },
   "settings.devices": { label: "action.devices", shortcut: null },
   "settings.keybindings": { label: "action.keybindings", shortcut: null },
   "settings.appearance": { label: "action.appearance", shortcut: null },

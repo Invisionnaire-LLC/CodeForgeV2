@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Bell, LayoutGrid, Settings } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { boardOf } from "../board/grid.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useSides } from "../board/useSides.ts";
@@ -117,6 +117,11 @@ function useConnectionProbe() {
 }
 
 /** App-wide actions for the palette and shortcuts (10, S71). */
+// The Usage window is opened now and then; it loads when first asked for.
+const UsageDialog = lazy(() =>
+  import("./UsageDialog.tsx").then((m) => ({ default: m.UsageDialog })),
+);
+
 function useShellActions(admin: boolean) {
   const navigate = useNavigate();
   const toggleSide = useSides((s) => s.toggle);
@@ -177,6 +182,9 @@ export function AppShell() {
 function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI> }) {
   const { admin, me } = props;
   useShellActions(admin);
+  // Usage opens over any page: from the sidebar's foot, the palette or its shortcut (decision 227).
+  const [usageOpen, setUsageOpen] = useState(false);
+  useAction("usage.open", () => setUsageOpen(true));
   // The left side this device hides is this sidebar, and on a thread page the board's too.
   const sidebarHidden = useSides((s) => s.hidden.left);
   // Settings replace the project sidebar with their own list; Back returns to where you were.
@@ -233,6 +241,11 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
         </div>
         <Palette />
         <ThemePicker />
+        {usageOpen && (
+          <Suspense fallback={null}>
+            <UsageDialog onClose={() => setUsageOpen(false)} />
+          </Suspense>
+        )}
       </div>
     </WhoAmIProvider>
   );

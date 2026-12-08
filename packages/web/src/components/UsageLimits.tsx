@@ -41,7 +41,7 @@ function windowName(limit: UsageLimit): string {
 }
 
 /** Windows worth showing: the provider gave a share or says it is reached, and it has not reset. */
-function current(limits: readonly UsageLimit[], now: number) {
+export function currentLimits(limits: readonly UsageLimit[], now: number) {
   return limits.filter(
     (l) => (l.usedPercent !== null || l.exceeded) && (l.resetAt === null || l.resetAt > now),
   );
@@ -75,7 +75,7 @@ function LimitMeter(props: { limit: UsageLimit; compact?: boolean }) {
 
 /** The account's usage windows, where the provider reports them (05 rule 17, 10). */
 export function LimitMeters(props: { instance: InstanceView | undefined; compact?: boolean }) {
-  const shown = current(props.instance?.limits ?? [], Date.now());
+  const shown = currentLimits(props.instance?.limits ?? [], Date.now());
   if (shown.length === 0) return null;
   return (
     <span className="limit-meters">
@@ -86,8 +86,11 @@ export function LimitMeters(props: { instance: InstanceView | undefined; compact
   );
 }
 
-/** Every account in use with its usage windows, for a glance from the sidebar (decision 208). */
-export function AccountsUsage() {
+/**
+ * Every account in use with its usage windows (decision 208): the Limits tab of the Usage
+ * window. `full` spells each window out; without it only the share used shows.
+ */
+export function AccountsUsage(props: { full?: boolean }) {
   const instances = useShell((s) => s.instances).filter((i) => i.enabled);
   if (instances.length === 0)
     return <p className="small muted usage-none">{t("usage.noAccounts")}</p>;
@@ -99,8 +102,8 @@ export function AccountsUsage() {
             <ProviderIcon kind={instance.kind} size={14} />
             {instance.label}
           </span>
-          {current(instance.limits, Date.now()).length > 0 ? (
-            <LimitMeters instance={instance} compact />
+          {currentLimits(instance.limits, Date.now()).length > 0 ? (
+            <LimitMeters instance={instance} {...(props.full ? {} : { compact: true })} />
           ) : (
             <span className="small muted">{t("usage.none")}</span>
           )}

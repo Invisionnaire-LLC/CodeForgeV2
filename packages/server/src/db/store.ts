@@ -402,6 +402,15 @@ function encode(map: ColumnMap, record: Record<string, unknown>): [string[], SQL
   return [columns, values];
 }
 
+/** One run's usage as recorded: when, on which account, the thread's chosen model, the figures. */
+export interface UsageRow {
+  at: number;
+  instanceId: string;
+  threadModel: string | null;
+  /** The usage item's payload, as stored JSON. */
+  payload: string;
+}
+
 export interface Store extends EngineDb, JobStore {
   shellSnapshot(): {
     sequence: number;
@@ -424,6 +433,8 @@ export interface Store extends EngineDb, JobStore {
   unsettledStartedRuns(): RunView[];
   /** Runs older than `beforeOrdinal`, newest page first, with their messages, items and asks. */
   historyPage(threadId: ThreadId, beforeOrdinal: number, limit: number): HistoryPage;
+  /** The usage each run reported since `since`, oldest first (decision 227). */
+  usageRows(since: number): UsageRow[];
   /** Running jobs back to pending, except those tied to a lost provider process: retired. */
   recoverJobs(retireTypes: readonly string[]): { pending: number; retired: number };
   recordProcess(pid: number, spawnedAt: number, kind: string): void;
@@ -1141,6 +1152,32 @@ export function createStore(
         at,
       );
     },
+    usageRows: (since) =>
+      all(
+        reader,
+        `SELECT i.started_at AS at, t.instance_id AS instance_id, t.model_selection AS selection,
+                i.payload AS payload
+           FROM items i JOIN threads t ON t.id = i.thread_id
+          WHERE i.kind = 'usage' AND i.started_at >= ?
+          ORDER BY i.started_at`,
+        since,
+      ).map((row) => {
+        let threadModel: string | null = null;
+        try {
+          const selection = JSON.parse(String(row.selection ?? "null")) as {
+            model?: unknown;
+          } | null;
+          if (typeof selection?.model === "string") threadModel = selection.model;
+        } catch {
+          // A selection that cannot be read leaves the model unknown.
+        }
+        return {
+          at: Number(row.at),
+          instanceId: String(row.instance_id),
+          threadModel,
+          payload: String(row.payload),
+        };
+      }),
     unsettledStartedRuns: () =>
       all(writer, "SELECT * FROM runs WHERE status IN ('starting', 'running', 'waiting')").map(
         toRun,

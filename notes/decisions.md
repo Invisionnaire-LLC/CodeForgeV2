@@ -1541,3 +1541,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      wrapped paragraph, so an inline script (a `python3 - <<'EOF'` heredoc) filled the page as
      a wall of text while it ran. The command line now keeps the line breaks it was typed with
      and is at most about eight lines tall, scrolling in place beyond that.
+
+226. **An eye beside each account opens that account.** Taken from the earlier CodeForge at
+     the user's word: in the sidebar's "New threads use" menu every account has an eye at its
+     row's end (Right reaches it from the keyboard, Left goes back). It opens a dialog with
+     the account at a glance: provider, status, who is signed in (masked until asked), config
+     folder or launch command, CLI version, models and current usage limits. For an admin,
+     Edit swaps in the same form the Accounts page uses, and All settings goes to that page.
+     The palette has "Show the open thread's account" (`account.view`). The menu's `Picker`
+     takes an optional action per option; the status rule the chip follows is
+     `settings/accountStatus.ts`. The dialog loads on demand, so the entry bundle does not
+     carry the account form. Left out of the old menu: "Add Claude account" (Settings →
+     Accounts adds any kind).
+
+227. **Usage is a window.** Also from the earlier CodeForge, in place of the small popover of
+     decision 208: the sidebar's usage button, "Usage" in the palette and Mod+U open a window
+     with Cost, Tokens and Limits. Cost and Tokens cover the past 24 hours (by the hour), 7,
+     30 or 90 days (by the user's calendar day): four figures (API estimate, runs, processed
+     tokens, share of input read from cache), one bar per hour or day with the bar under the
+     pointer read out above the chart, and the period split by model and by account. Limits
+     lists each account's windows in full. The figures come from the usage item every run
+     already records (`usage.summary`, scope `read`; `server/src/services/usage.ts`), so they
+     cover work done in CodeForge on this server and nothing run in a CLI outside it; the
+     earlier app scanned the CLIs' own session history, which is not brought over. The model
+     is the one the agent reported for the run, else the one chosen on the thread; the account
+     is the thread's. Cost is what the agent reported, an estimate at API rates and not a
+     subscription bill; runs with no reported cost are counted and said so. Also left out:
+     model price overrides, reset credits, and the environment and provider filters.

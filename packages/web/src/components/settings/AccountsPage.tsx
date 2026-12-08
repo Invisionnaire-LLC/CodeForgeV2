@@ -14,6 +14,7 @@ import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
+import { accountStatus } from "./accountStatus.ts";
 
 const TerminalPane = lazy(() =>
   import("../workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalPane })),
@@ -25,7 +26,7 @@ const KINDS = [
 ] as const;
 
 /** How an account kind is named: a first-party provider, a known ACP agent, or a custom one. */
-function kindLabel(kind: string): string {
+export function kindLabel(kind: string): string {
   const provider = KINDS.find((k) => k.kind === kind);
   if (provider) return provider.label;
   if (acpAgentId(kind) === ACP_CUSTOM) return t("accounts.acpCustom");
@@ -40,7 +41,9 @@ const argLines = (text: string) =>
     .filter(Boolean);
 
 /** The command an ACP account runs, as one line for reading. */
-function launchLine(instance: Pick<InstanceView, "kind" | "binaryPath" | "launchArgs">): string {
+export function launchLine(
+  instance: Pick<InstanceView, "kind" | "binaryPath" | "launchArgs">,
+): string {
   const agent = acpAgent(instance.kind);
   const command = instance.binaryPath ?? agent?.command ?? "";
   const args = instance.launchArgs ?? agent?.args ?? [];
@@ -66,7 +69,7 @@ function InstallHint(props: { kind: string }) {
 }
 
 /** The identity stays masked until clicked (05, set up). */
-function Identity(props: { value: string | null }) {
+export function Identity(props: { value: string | null }) {
   const [shown, setShown] = useState(false);
   if (!props.value) return <span className="muted">—</span>;
   return shown ? (
@@ -274,11 +277,21 @@ function AddAccount(props: { onDone(): void }) {
   );
 }
 
+/** The account's state in words: off, why it is unavailable, ready, or how its sign-in stands. */
+export function statusText(instance: InstanceView): string {
+  const { state } = accountStatus(instance);
+  if (state === "off") return t("accounts.disabled");
+  if (state === "unavailable") return instance.detail ?? t("accounts.unavailable");
+  if (state === "ready") return t("accounts.ready");
+  return t(`accounts.auth.${state}`);
+}
+
 /**
  * An account's own settings (05): clearing a field removes the setting, so the account goes back
  * to the CLI's default home, the CLI on the PATH, the server's whole environment, or no color.
+ * `onDone` is called once they are saved, and on Cancel.
  */
-function EditAccountDialog(props: { instance: InstanceView; onClose(): void }) {
+export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   const client = useClient();
   const { instance } = props;
   const cli = instance.kind !== "replay";
@@ -310,89 +323,87 @@ function EditAccountDialog(props: { instance: InstanceView; onClose(): void }) {
     });
     if (result.status === "rejected")
       setError(result.error.message || errorText(result.error.code));
-    else props.onClose();
+    else props.onDone();
   };
   return (
-    <Dialog title={t("accounts.editTitle", { account: instance.label })} onClose={props.onClose}>
-      <form className="account-form" onSubmit={(e) => void submit(e)}>
-        <label className="field-label">
-          {t("accounts.name")}
-          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </label>
-        {cli && (
-          <>
-            {!acp && (
-              <label className="field-label">
-                {t("accounts.home")}
-                <input
-                  className="input"
-                  value={home}
-                  placeholder={t("accounts.defaultHome")}
-                  onChange={(e) => setHome(e.target.value)}
-                />
-              </label>
-            )}
+    <form className="account-form" onSubmit={(e) => void submit(e)}>
+      <label className="field-label">
+        {t("accounts.name")}
+        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      {cli && (
+        <>
+          {!acp && (
             <label className="field-label">
-              {acp ? t("accounts.agentCommand") : t("accounts.binaryPath")}
+              {t("accounts.home")}
               <input
                 className="input"
-                value={binary}
-                placeholder={acpAgent(instance.kind)?.command ?? t("accounts.binaryPathDefault")}
-                onChange={(e) => setBinary(e.target.value)}
+                value={home}
+                placeholder={t("accounts.defaultHome")}
+                onChange={(e) => setHome(e.target.value)}
               />
             </label>
-            {acp && (
-              <label className="field-label">
-                {t("accounts.agentArgs")}
-                <textarea
-                  className="input"
-                  rows={2}
-                  value={args}
-                  placeholder={acpAgent(instance.kind)?.args.join("\n")}
-                  onChange={(e) => setArgs(e.target.value)}
-                />
-                <span className="small muted">{t("accounts.agentArgsHint")}</span>
-              </label>
-            )}
+          )}
+          <label className="field-label">
+            {acp ? t("accounts.agentCommand") : t("accounts.binaryPath")}
+            <input
+              className="input"
+              value={binary}
+              placeholder={acpAgent(instance.kind)?.command ?? t("accounts.binaryPathDefault")}
+              onChange={(e) => setBinary(e.target.value)}
+            />
+          </label>
+          {acp && (
             <label className="field-label">
-              {t("accounts.envAllowlist")}
+              {t("accounts.agentArgs")}
               <textarea
                 className="input"
-                rows={3}
-                value={allowlist}
-                placeholder={t("accounts.envAllowlistPlaceholder")}
-                onChange={(e) => setAllowlist(e.target.value)}
+                rows={2}
+                value={args}
+                placeholder={acpAgent(instance.kind)?.args.join("\n")}
+                onChange={(e) => setArgs(e.target.value)}
               />
-              <span className="small muted">{t("accounts.envAllowlistHint")}</span>
+              <span className="small muted">{t("accounts.agentArgsHint")}</span>
             </label>
-          </>
-        )}
-        <div className="field-label">
-          {t("accounts.accent")}
-          <span className="accent-row">
-            <input
-              type="color"
-              aria-label={t("accounts.accent")}
-              value={accent ?? "#7c8cff"}
-              onChange={(e) => setAccent(e.target.value)}
+          )}
+          <label className="field-label">
+            {t("accounts.envAllowlist")}
+            <textarea
+              className="input"
+              rows={3}
+              value={allowlist}
+              placeholder={t("accounts.envAllowlistPlaceholder")}
+              onChange={(e) => setAllowlist(e.target.value)}
             />
-            <button type="button" className="link-button small" onClick={() => setAccent(null)}>
-              {t("accounts.noAccent")}
-            </button>
-            <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
-          </span>
-        </div>
-        {error && <p className="field-error small">{error}</p>}
-        <div className="form-actions">
-          <button type="button" className="button button-quiet" onClick={props.onClose}>
-            {t("rollback.cancel")}
+            <span className="small muted">{t("accounts.envAllowlistHint")}</span>
+          </label>
+        </>
+      )}
+      <div className="field-label">
+        {t("accounts.accent")}
+        <span className="accent-row">
+          <input
+            type="color"
+            aria-label={t("accounts.accent")}
+            value={accent ?? "#7c8cff"}
+            onChange={(e) => setAccent(e.target.value)}
+          />
+          <button type="button" className="link-button small" onClick={() => setAccent(null)}>
+            {t("accounts.noAccent")}
           </button>
-          <button type="submit" className="button button-primary">
-            {t("accounts.save")}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+          <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
+        </span>
+      </div>
+      {error && <p className="field-error small">{error}</p>}
+      <div className="form-actions">
+        <button type="button" className="button button-quiet" onClick={props.onDone}>
+          {t("rollback.cancel")}
+        </button>
+        <button type="submit" className="button button-primary">
+          {t("accounts.save")}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -419,23 +430,8 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
     }
   };
   const acp = acpAgentId(instance.kind) !== null;
-  // ACP has no passive sign-in check: an agent is ready until it asks for sign-in.
-  const ready = instance.kind === "replay" || (acp && instance.authState === "unknown");
-  const status = !instance.enabled
-    ? t("accounts.disabled")
-    : !instance.available
-      ? (instance.detail ?? t("accounts.unavailable"))
-      : ready
-        ? t("accounts.ready")
-        : t(`accounts.auth.${instance.authState}`);
-  const tone =
-    !instance.enabled || !instance.available
-      ? "muted"
-      : instance.authState === "ok" || ready
-        ? "ok"
-        : instance.authState === "needs-login"
-          ? "warn"
-          : "muted";
+  const status = statusText(instance);
+  const { tone } = accountStatus(instance);
   const signIn = instance.kind !== "replay";
   return (
     <li className="account-row">
@@ -590,7 +586,14 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           </button>
         )}
       </div>
-      {editing && <EditAccountDialog instance={instance} onClose={() => setEditing(false)} />}
+      {editing && (
+        <Dialog
+          title={t("accounts.editTitle", { account: instance.label })}
+          onClose={() => setEditing(false)}
+        >
+          <AccountForm instance={instance} onDone={() => setEditing(false)} />
+        </Dialog>
+      )}
     </li>
   );
 }
