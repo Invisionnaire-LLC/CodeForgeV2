@@ -202,8 +202,14 @@ function connect(transport?: TransportFactory): CodeForgeClient {
   const wsUrl = `${server?.url.replace("http", "ws")}/ws`;
   client = createClient({
     transport: transport ?? webSocketTransport(wsUrl),
-    // A restarted server issues a new local token: always ask the current one.
-    getTicket: () => httpTicketSource(server?.url ?? "", () => server?.token ?? null)(),
+    // A restarted server issues a new local token: always ask the current one. While no server
+    // is on record the request fails, so the client retries: the old token would be refused by
+    // the new server, and a refused token is not retried.
+    getTicket: () => {
+      const current = server;
+      if (!current) return Promise.reject(new Error("the server is down"));
+      return httpTicketSource(current.url, () => current.token)();
+    },
     appVersion: "e2e",
     frameMs: 1,
   });
@@ -239,6 +245,8 @@ describe("S20 — kill the server mid-turn", () => {
     expect(countTagged(tag)).toBeGreaterThan(0);
 
     await crashServer(server as ServerProcess);
+    // Its token died with it: the next one is known only once the new server says it is ready.
+    server = null;
     await waitFor(c.connection, (s) => s.status !== "live", "offline");
     // The agents notice their server is gone and take their children with them.
     await eventually(() => countTagged(tag) === 0, "agents exit with the server");
