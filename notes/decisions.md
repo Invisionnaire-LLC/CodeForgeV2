@@ -1748,3 +1748,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        frames and its threads must still keep up for titles and notifications. Other hosts
        and the tests keep the timer.
      - Not measured in a browser: the tests show the lists are kept and the frame is used.
+235. **Code blocks in replies are drawn in their language's colours.** A fenced block that names
+     a language (25 grammars and their usual short names, `components/highlight.ts`) is
+     highlighted with highlight.js through lowlight, which gives a tree of spans, so the
+     client still never sets HTML from an agent's text (`CodeBlock.tsx` reads only class
+     names and text from the tree).
+     - **Loaded when used.** The highlighter (8.4 KB gzipped) and each grammar are separate
+       chunks fetched when a reply first uses that language. The block is drawn plain at once
+       and coloured when its grammar arrives; a failed fetch leaves it plain. lowlight's entry
+       exports every grammar it knows (290 KB gzipped), so it is imported through
+       `components/lowlight.ts`, which names only `createLowlight`.
+     - **Left plain:** a fence with no language or an unknown one (guessing costs a parse per
+       grammar and is often wrong), inline code, and a block over 100,000 characters.
+     - **Colours** are the theme's own tokens (`accent`, `success`, `warning`, `text-muted`,
+       `danger`) mixed toward `text` in the stylesheet, so installed themes colour code
+       without new tokens. On the built-in themes each is at least 4.8:1 on the block's
+       background.
+     - **Budget.** The ceiling for all scripts went from 400 KB to 450 KB (`notes/budgets.md`);
+       the entry script grew 1.2 KB.

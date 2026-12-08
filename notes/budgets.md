@@ -13,7 +13,11 @@ above the ceilings. Measured on Windows 11 x64, Node 26.14, in-memory SQLite, 20
 | Text injected into agents (tool list, instructions, M8)   | 817 B                      | 1 KB       | Paid on every turn; bumps are reviewed   |
 
 Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 251.6 KB (ceiling 280 KB),
-all scripts 346.8 KB (400 KB), all CSS 7.9 KB (12 KB), measured 2026-12-06 with the module board and icons (decision 183). Desktop payloads per platform are in
+all scripts 346.8 KB (400 KB), all CSS 7.9 KB (12 KB), measured 2026-12-06 with the module board and icons (decision 183). Measured 2026-12-08 with
+code highlighting (decision 235): entry script 272.1 KB, all scripts 422.6 KB, all CSS 11.5 KB. The
+ceiling for all scripts went from 400 KB to 450 KB then: 46.7 KB of it is the highlighter and 25
+language grammars, each its own chunk that a client fetches only when a reply uses that language.
+The entry script, which every visit pays for, grew 1.2 KB and keeps its ceiling. Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 
 | Platform             | Installer | Unpacked | Files | Ceilings (installer / unpacked / files) |

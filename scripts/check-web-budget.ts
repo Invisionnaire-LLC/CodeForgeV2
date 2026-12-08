@@ -10,7 +10,8 @@ import { gzipSync } from "node:zlib";
 
 const BUDGET = {
   entryJs: 280 * 1024,
-  totalJs: 400 * 1024,
+  // Raised from 400 KB for code highlighting: 26 chunks a reply fetches by language (decision 235).
+  totalJs: 450 * 1024,
   totalCss: 12 * 1024,
 };
 
