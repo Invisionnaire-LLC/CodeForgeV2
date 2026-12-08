@@ -415,7 +415,8 @@ function ApplyTheme(props: { themeId: string }) {
 }
 
 /** One renderer per item kind; every kind has a plain fallback so a newer server never breaks it. */
-export function ItemBlock(props: { store: Store; item: ItemView }) {
+/** Memoized: an item that did not change is not drawn again when its run is (decision 234). */
+export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: ItemView }) {
   const { item } = props;
   const p = item.payload as Payload;
   switch (item.kind) {
@@ -468,4 +469,4 @@ export function ItemBlock(props: { store: Store; item: ItemView }) {
         <div className="item-unknown muted small">{t("item.unknown", { kind: item.kind })}</div>
       );
   }
-}
+});

@@ -1,3 +1,4 @@
+import type { ThreadId } from "@codeforge/contracts";
 import { createManualScheduler } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
 import { createClient } from "./client.ts";
@@ -81,5 +82,53 @@ describe("probe", () => {
     expect(opened[0]?.closed).toBe(true);
     scheduler.advance(1000);
     expect(opened.length).toBe(2);
+  });
+});
+
+const THREAD = "thr_01890000-0000-7000-8000-000000000001" as ThreadId;
+const ITEM = "itm_01890000-0000-7000-8000-000000000002";
+
+describe("frame batching", () => {
+  it("applies stream messages when the host's frame comes, not on its own timer", () => {
+    const { factory, opened } = fakeTransport();
+    const scheduler = createManualScheduler();
+    const frames: (() => void)[] = [];
+    let cancelled = 0;
+    const client = createClient({
+      transport: factory,
+      appVersion: "t",
+      scheduler,
+      requestFrame: (flush) => {
+        frames.push(flush);
+        return () => {
+          cancelled += 1;
+        };
+      },
+    });
+    opened[0]?.handlers.onOpen();
+    opened[0]?.handlers.onMessage(welcome(1));
+    const threadId = THREAD;
+    const thread = client.openThread(threadId);
+    const live = (offset: number, text: string) =>
+      opened[0]?.handlers.onMessage(
+        JSON.stringify({
+          type: "live",
+          subscriptionId: `thread:${threadId}`,
+          itemId: ITEM,
+          offset,
+          text,
+        }),
+      );
+    live(0, "Hello ");
+    live(6, "world");
+    scheduler.advance(1000);
+    // One frame asked for, however many messages wait, and nothing applied before it.
+    expect(frames).toHaveLength(1);
+    expect(thread.store.getState().liveText).toEqual({});
+    frames[0]?.();
+    expect(thread.store.getState().liveText).toEqual({ [ITEM]: "Hello world" });
+    live(11, "!");
+    expect(frames).toHaveLength(2);
+    expect(cancelled).toBe(0);
   });
 });

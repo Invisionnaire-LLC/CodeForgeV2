@@ -13,6 +13,7 @@ import type { ThreadId, WhoAmI } from "@codeforge/contracts";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { frameOrTimer } from "./frame.ts";
 
 const ClientContext = createContext<CodeForgeClient | null>(null);
 
@@ -52,6 +53,7 @@ export function createAppClient(): CodeForgeClient {
       desktop ? await desktop.getToken() : deviceToken.get(),
     ),
     appVersion: "0.0.0",
+    requestFrame: frameOrTimer(),
   });
 }
 

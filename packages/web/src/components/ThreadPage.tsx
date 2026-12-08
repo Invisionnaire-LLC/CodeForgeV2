@@ -57,6 +57,7 @@ import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { copyText } from "./copyText.ts";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
+import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
 import { RunDebug } from "./RunDebug.tsx";
@@ -342,6 +343,17 @@ type Entry =
   | { type: "ask"; at: number; ask: AskView }
   | { type: "steer"; at: number; message: MessageView };
 
+/** Whether two entries show the same thing: an item, ask or message is replaced when it changes. */
+const sameEntry = (a: Entry, b: Entry) =>
+  a.at === b.at &&
+  (a.type === "item"
+    ? b.type === "item" && a.item === b.item
+    : a.type === "ask"
+      ? b.type === "ask" && a.ask === b.ask
+      : b.type === "steer" && a.message === b.message);
+
+const NO_ATTACHMENTS: readonly AttachmentRef[] = [];
+
 /** What a run shows: its entries, with commands run back to back folded into one group. */
 type Shown = Entry | { type: "commands"; at: number; items: ItemView[] };
 
@@ -451,6 +463,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
   const loadingOlder = useStore(store, (s) => s.loadingOlder);
   const [showRolledBack, setShowRolledBack] = useState(false);
 
+  const shown = useRef(new Map<string, Entry[]>());
   const blocks = useMemo(() => {
     const itemsByRun = new Map<string, ItemView[]>();
     for (const item of Object.values(items)) {
@@ -484,11 +497,21 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
     const latestDone = [...ordered]
       .reverse()
       .find((r) => r.status !== "queued" && r.rolledBackAt === null);
+    // A streaming reply replaces one item ten times a second. Every other run keeps the list it
+    // had, so its memoized block is not drawn again (decision 234).
+    const entries = new Map(
+      ordered.map((run) => [
+        run.id,
+        keepSame(shown.current.get(run.id), entriesFor(run), sameEntry),
+      ]),
+    );
+    shown.current = entries;
     return ordered.map((run) => ({
       run,
       userText: run.userMessageId ? (textByMessage.get(run.userMessageId) ?? null) : null,
-      userAttachments: run.userMessageId ? (filesByMessage.get(run.userMessageId) ?? []) : [],
-      entries: entriesFor(run),
+      userAttachments:
+        (run.userMessageId ? filesByMessage.get(run.userMessageId) : undefined) ?? NO_ATTACHMENTS,
+      entries: entries.get(run.id) ?? [],
       latest: run.id === latestDone?.id,
     }));
   }, [runs, messages, items, asks, showRolledBack]);

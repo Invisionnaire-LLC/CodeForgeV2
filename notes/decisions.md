@@ -1733,3 +1733,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        failed a request left unanswered: the watchdog's 90 s of silence covers that (04).
      - Codex and ACP agents report no step: they read "Starting Codex", then "Thinking" or
        "Running".
+234. **A streaming reply redraws only its own turn, and the client applies stream updates on the
+     screen's frame.** Two leftovers of decision 230, both in the client:
+     - **Turns.** Every commit (ten a second while a reply streams) replaces the thread's items,
+       and the timeline built a new entry list for every run from them, so each memoized run
+       block was drawn again, in a long thread hundreds of them. The timeline now keeps the
+       list a run had when its entries are the same objects (`components/keepSame.ts`,
+       `sameEntry` in `ThreadPage.tsx`), and `ItemBlock` is memoized, so within the streaming
+       run only the item that changed is drawn.
+     - **Frames.** The client applied queued stream messages on its own 16 ms timer, which
+       drifts against the display and can land two updates in one frame or none. It now takes
+       a `requestFrame` option; the web client passes `frameOrTimer` (`web/src/frame.ts`): the
+       next animation frame, with a 250 ms timer behind it, because a hidden tab gets no
+       frames and its threads must still keep up for titles and notifications. Other hosts
+       and the tests keep the timer.
+     - Not measured in a browser: the tests show the lists are kept and the frame is used.

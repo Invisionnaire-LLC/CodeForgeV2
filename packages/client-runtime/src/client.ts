@@ -123,6 +123,11 @@ export interface ClientOptions {
   random?: () => number;
   /** Batching window for stream messages (one frame by default). */
   frameMs?: number;
+  /**
+   * Asks for one call when queued stream messages should be applied, and returns a cancel. A
+   * browser passes its animation frame; without it a `frameMs` timer is used.
+   */
+  requestFrame?: (flush: () => void) => Cancel;
   /** How long a closed thread keeps its subscription in case it is reopened. */
   threadGraceMs?: number;
   /** How long a probe waits for `pong` before replacing the socket. */
@@ -150,6 +155,8 @@ export function createClient(options: ClientOptions): CodeForgeClient {
   const scheduler = options.scheduler ?? systemScheduler;
   const random = options.random ?? Math.random;
   const frameMs = options.frameMs ?? 16;
+  const requestFrame =
+    options.requestFrame ?? ((flush: () => void) => scheduler.setTimeout(flush, frameMs));
   const graceMs = options.threadGraceMs ?? 30_000;
   const ids = createIdGenerator(clock);
 
@@ -183,7 +190,7 @@ export function createClient(options: ClientOptions): CodeForgeClient {
     const list = queued.get(threadId) ?? [];
     list.push(update);
     queued.set(threadId, list);
-    cancelFrame ??= scheduler.setTimeout(flushFrame, frameMs);
+    cancelFrame ??= requestFrame(flushFrame);
   };
 
   const send = (message: ClientMessage) => {
