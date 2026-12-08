@@ -116,7 +116,7 @@ export const es: Record<MessageKey, string> = {
   "composer.steerHint": "Enviar al turno en curso (Ctrl+Enter)",
   "composer.stop": "Detener",
   "composer.stopping": "Deteniendo…",
-  "run.stopRequested": "Deteniendo…",
+  "run.stopRequested": "Deteniendo",
   "run.cancel": "Cancelar",
   "run.retry": "Reintentar",
   "run.limitResets": "Se alcanzó el límite de uso. Se restablece a las {time}.",

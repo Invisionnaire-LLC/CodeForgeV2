@@ -918,6 +918,60 @@ h2 {
   border-color: var(--danger);
   color: var(--danger);
 }
+/* A busy run's chip (Starting, Thinking, Running): a highlight crosses its text and three dots
+   after it light up in turn (decision 239). The dots are drawn, so they are in no language's
+   text; with reduced motion the chip is its text and three still dots. */
+.chip-busy {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.chip-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+.chip-dots > span {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The gradient is three chips wide with its highlight in the middle, so each pass starts and
+     ends with the highlight off the text and the loop has no jump. */
+  .chip-shine {
+    background:
+      linear-gradient(100deg, var(--text-muted) 42%, var(--text) 50%, var(--text-muted) 58%) 100% 0
+      / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: chip-shine 2.4s linear infinite;
+  }
+  .chip-dots > span {
+    animation: chip-dot 1.4s ease-in-out infinite;
+  }
+  .chip-dots > span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .chip-dots > span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+}
+@keyframes chip-shine {
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes chip-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
 .jump-pill {
   position: sticky;
   bottom: 12px;

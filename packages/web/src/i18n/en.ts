@@ -111,7 +111,7 @@ export const en = {
   "composer.steerHint": "Send into the running turn (Ctrl+Enter)",
   "composer.stop": "Stop",
   "composer.stopping": "Stopping…",
-  "run.stopRequested": "Stopping…",
+  "run.stopRequested": "Stopping",
   "run.cancel": "Cancel",
   "run.retry": "Retry",
   "run.limitResets": "Usage limit reached. It resets at {time}.",

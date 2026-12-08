@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runActivity } from "./runActivity.ts";
+import { runActivity, runBusy } from "./runActivity.ts";
 
 const run = { status: "running", startup: null, stopRequestedAt: null } as const;
 const claude = { provider: "Claude", working: false };
@@ -35,7 +35,14 @@ describe("what a live run says it is doing", () => {
 
   it("says a stop was asked for, whatever the run was doing", () => {
     expect(runActivity({ ...run, startup: "connecting", stopRequestedAt: 5 }, claude)).toBe(
-      "Stopping…",
+      "Stopping",
     );
+  });
+
+  it("moves while the run works, and is still while it waits for the user", () => {
+    expect(runBusy(run)).toBe(true);
+    expect(runBusy({ ...run, status: "starting" })).toBe(true);
+    expect(runBusy({ ...run, status: "waiting" })).toBe(false);
+    expect(runBusy({ ...run, status: "waiting", stopRequestedAt: 5 })).toBe(true);
   });
 });

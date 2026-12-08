@@ -21,3 +21,11 @@ export function runActivity(
   }
   return now.working ? t("run.running") : t("run.thinking");
 }
+
+/**
+ * Whether a live run is doing something on its own, so its chip moves. A run waiting for the
+ * user's answer is still, unless a stop was asked for.
+ */
+export function runBusy(run: Pick<RunView, "status" | "stopRequestedAt">): boolean {
+  return run.status !== "waiting" || run.stopRequestedAt !== null;
+}

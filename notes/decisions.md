@@ -1847,3 +1847,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        pane used for hand checks never requests a frame that has the attribute, so the
        shipped frame itself was not seen loaded there; opened directly, the page runs with
        an origin of `null` under the response's own `sandbox`.
+
+239. **A busy run's chip moves.** The chip under a live run (Starting, Connecting, Thinking,
+     Running, Stopping) has a highlight that crosses its text every 2.4 s and three drawn dots
+     after it that light up in turn (`.chip-busy` in `web/src/styles.css`). The dots are
+     elements, not text, so no catalog carries an ellipsis for them and `run.stopRequested`
+     lost its own ("Stopping"). A run waiting for the user's answer keeps a still chip
+     (`runBusy` in `web/src/components/runActivity.ts`), because nothing is happening until
+     they answer. With reduced motion the chip is its text and three still dots.

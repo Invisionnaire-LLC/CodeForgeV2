@@ -64,7 +64,7 @@ import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
 import { ImageLinks } from "./ReplyImage.tsx";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
-import { runActivity } from "./runActivity.ts";
+import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/AccountsPage.tsx";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
@@ -160,12 +160,19 @@ function CopyReply(props: { store: Store; run: RunView; latest: boolean }) {
 function RunActivity(props: { store: Store; run: RunView; working: boolean }) {
   const instanceId = useStore(props.store, (s) => s.thread?.instanceId);
   const kind = useShell((s) => s.instances.find((i) => i.id === instanceId)?.kind);
+  const text = runActivity(props.run, {
+    provider: kind ? kindLabel(kind) : null,
+    working: props.working,
+  });
+  if (!runBusy(props.run)) return <span className="chip">{text}</span>;
   return (
-    <span className="chip">
-      {runActivity(props.run, {
-        provider: kind ? kindLabel(kind) : null,
-        working: props.working,
-      })}
+    <span className="chip chip-busy">
+      <span className="chip-shine">{text}</span>
+      <span className="chip-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
     </span>
   );
 }
