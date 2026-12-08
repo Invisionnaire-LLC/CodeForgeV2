@@ -89,7 +89,7 @@ export interface ServicesDeps {
   openEditor?: (file: string, line: number | undefined) => Promise<void>;
   /** The account's adapter, for one-shot calls (05 rule 20). */
   adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
-  /** The CLIs' session histories and model prices, for the Usage window (decision 230). */
+  /** The CLIs' session histories and model prices, for the Usage window (decision 229). */
   usage?: UsageSources;
   logger?: Logger;
 }

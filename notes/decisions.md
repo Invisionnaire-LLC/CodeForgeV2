@@ -1681,3 +1681,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the modules a client does not have, and a tile left empty, and keeps the rest of the
      layout, where before any unknown module brought back the default board. The space a Git
      tile had is left empty for the user to fill.
+232. **Usage is a large window with its controls in the header, as the earlier CodeForge had
+     it.** Decision 229 copied the earlier app's figures and sections into a 760 px dialog
+     with a dimmed page behind, the tabs in its body and a Close button at its foot. The user
+     said the earlier app did not show it like that. It showed a window: up to 1280 by 960 px
+     inside a 24 px margin, nothing dimmed behind it, a 48 px header that drags it and holds
+     the title, the dates covered, the period, Cost, Tokens and Limits, a refresh button and
+     the close button, and under it a scrolling page 1024 px wide (the earlier app's
+     `AppRouteModal.tsx` and `UsagePage.tsx`).
+     - `web/src/components/Window.tsx` is that window, on the native `<dialog>` so focus stays
+       in it and Esc closes it. Its backdrop is clear and covers the page, so a press on the
+       page lands on the dialog itself and closes it. A drag that starts on a button does
+       nothing; a dragged window keeps 120 px on screen and its header never leaves the top.
+       It is not saved where the window was left: it opens centred each time.
+     - The page follows the earlier one's sizes: the figure at 36 px, the chart 224 px tall,
+       the split by kind of token at half the width, a rank column in the model table and a
+       hover on its rows. The period reads Past 24h, 7 days, 30 days, 90 days.
+     - Refresh asks the server again, which reads only the session files that changed. It is
+       the palette's "Refresh usage" while the window shows Cost or Tokens (`usage.refresh`).
+       Limits arrive with the accounts' own events, so that tab has no refresh.
+     - Limits (`UsageAccounts.tsx`) follows the earlier app's rows: accounts under their
+       provider, each a bordered card; each window a line with its name, the share used and
+       left, a pace icon and "Resets in 3 hours", over a 12 px bar in the account's colour
+       with a mark where the window's time stands (`limitPace` in `usageView.ts`: five points
+       either side of the time gone count as on pace). The bar still turns amber at 20% left
+       and red at 10% (10), which the earlier app did not do.
+     - Left out: the earlier app's dialog for one model (a click on a model's row), its
+       split of cost by speed, and its open and close animation.

@@ -10,7 +10,7 @@ const assistant = (usage: object, patch: object = {}) => ({
   ...patch,
 });
 
-describe("Claude Code transcript lines (decision 230)", () => {
+describe("Claude Code transcript lines (decision 229)", () => {
   it("reads an assistant message's tokens, with the hour-long cache writes apart", () => {
     const [record, ...rest] = parseClaudeLine(
       assistant({
@@ -111,7 +111,7 @@ const read = (lines: object[]) => {
   return lines.flatMap((line) => parseCodexLine(line, state));
 };
 
-describe("Codex rollout lines (decision 230)", () => {
+describe("Codex rollout lines (decision 229)", () => {
   it("counts each request from its own record, and not again from the running totals", () => {
     const records = read([
       meta(),

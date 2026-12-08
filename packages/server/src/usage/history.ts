@@ -115,7 +115,7 @@ export interface UsageHistory {
 }
 
 /**
- * Reads the CLIs' own session histories (decision 230). A transcript is read again only when its
+ * Reads the CLIs' own session histories (decision 229). A transcript is read again only when its
  * size or time of change differs from the last read, and one not changed within the period holds
  * nothing from it. Requests are counted once however many lines and files repeat them: Claude
  * Code writes a message once per content block, and a resumed or forked session copies its

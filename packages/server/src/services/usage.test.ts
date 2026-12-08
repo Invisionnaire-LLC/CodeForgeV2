@@ -45,7 +45,7 @@ const table = parseRateTable({
   },
 });
 
-describe("usage summary (decisions 227, 230)", () => {
+describe("usage summary (decisions 227, 229)", () => {
   it("covers the past 24 hours by the hour, and longer periods from local midnight", () => {
     expect(usageSince(now, 1, 0)).toEqual({ since: Date.UTC(2026, 11, 7, 16), bucketMs: HOUR });
     expect(usageSince(now, 7, 0)).toEqual({ since: Date.UTC(2026, 11, 2), bucketMs: DAY });
@@ -129,7 +129,7 @@ describe("usage summary (decisions 227, 230)", () => {
   });
 });
 
-describe("CodeForge's own runs as requests (decision 230)", () => {
+describe("CodeForge's own runs as requests (decision 229)", () => {
   const at = Date.UTC(2026, 11, 8, 9);
 
   it("takes the cached input out of a run's input figure", () => {
@@ -174,7 +174,7 @@ describe("CodeForge's own runs as requests (decision 230)", () => {
   });
 });
 
-describe("where the Usage window's figures come from (decision 230)", () => {
+describe("where the Usage window's figures come from (decision 229)", () => {
   const at = Date.UTC(2026, 11, 8, 9);
   const instance = (id: string, kind: string, homeDir: string | null = null) => ({
     id,

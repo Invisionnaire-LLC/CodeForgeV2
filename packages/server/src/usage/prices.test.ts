@@ -27,7 +27,7 @@ function setup(fetched: () => Promise<Response>) {
   return { file, state, source };
 }
 
-describe("model prices (decision 230)", () => {
+describe("model prices (decision 229)", () => {
   it("fetches the table once a day and keeps a copy on disk", async () => {
     let price = 1;
     const { file, state, source } = setup(async () => answer(document(price)));

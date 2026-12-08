@@ -1,5 +1,5 @@
 /**
- * What one request to a model used, read from a CLI's own session history (decision 230). The
+ * What one request to a model used, read from a CLI's own session history (decision 229). The
  * parsers here are pure: a line's parsed JSON in, records out.
  */
 export type UsageSpeed = "standard" | "fast" | "ultrafast";

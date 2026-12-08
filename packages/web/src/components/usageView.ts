@@ -1,4 +1,4 @@
-import type { UsageSummary } from "@codeforge/contracts";
+import type { UsageLimit, UsageSummary } from "@codeforge/contracts";
 
 type Bucket = UsageSummary["buckets"][number];
 export type UsageMetric = "cost" | "tokens";
@@ -17,7 +17,7 @@ export function shortCount(n: number): string {
   return `${value.toFixed(value >= 99.95 ? 0 : value >= 9.995 ? 1 : 2)}${letter}`;
 }
 
-/** The period added up (decisions 227, 230). */
+/** The period added up (decisions 227, 229). */
 export function usageTotals(buckets: readonly Bucket[]) {
   const totals = {
     tokens: 0,
@@ -92,7 +92,7 @@ export function usageProviders(
  * Each provider's colour in the chart. Claude Code keeps its orange and Codex the text's own
  * ink; other agents take the next of four hues by name, so a colour stays with its agent
  * whatever the period shows first. The hues were checked against each other for colour-blind
- * readers on the light and dark cards (decision 230).
+ * readers on the light and dark cards (decision 229).
  */
 export function usageColors(providers: readonly string[]): Record<string, string> {
   const hues = ["#338ced", "#00a888", "#9887ef", "#e24d8b"];
@@ -264,4 +264,20 @@ export function chartAreas(
     const line = `M${at(points[0] as Point)}${curve}`;
     return { line, area: `${line}L${width},${height}L0,${height}Z` };
   });
+}
+
+/**
+ * How far through its time a usage window is (0 to 1), and whether spending runs ahead of that
+ * time, with it or under it; five points either way count as with it. Null when the provider
+ * gives no length or reset time.
+ */
+export function limitPace(
+  limit: Pick<UsageLimit, "windowMinutes" | "usedPercent" | "exceeded" | "resetAt">,
+  now: number,
+): { elapsed: number; pace: "ahead" | "on" | "under" } | null {
+  if (limit.windowMinutes === null || limit.resetAt === null) return null;
+  const length = limit.windowMinutes * 60_000;
+  const elapsed = Math.max(0, Math.min(1, (length - (limit.resetAt - now)) / length));
+  const gap = (limit.exceeded ? 100 : (limit.usedPercent ?? 0)) - elapsed * 100;
+  return { elapsed, pace: gap > 5 ? "ahead" : gap < -5 ? "under" : "on" };
 }

@@ -1,12 +1,13 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { UsageSummary } from "@codeforge/contracts";
+import { RefreshCw } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { useClient } from "../client.tsx";
+import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
-import { Dialog } from "./Dialog.tsx";
 import { kindLabel } from "./settings/AccountsPage.tsx";
-import { AccountsUsage } from "./UsageLimits.tsx";
+import { UsageAccounts } from "./UsageAccounts.tsx";
 import {
   axisTicks,
   chartAreas,
@@ -20,6 +21,7 @@ import {
   usageTotals,
   usageTypes,
 } from "./usageView.ts";
+import { Window } from "./Window.tsx";
 
 const TABS = ["cost", "tokens", "limits"] as const;
 const PERIODS = [1, 7, 30, 90] as const;
@@ -27,7 +29,7 @@ const SPLITS = ["model", "time"] as const;
 const DAY = 86_400_000;
 /** The chart's drawing box; the picture stretches to the room it has. */
 const WIDTH = 600;
-const HEIGHT = 190;
+const HEIGHT = 224;
 /** How strongly each kind of token is inked in the split bar, in the order they are listed. */
 const INK = { input: 0.28, cacheRead: 0.45, cacheWrite: 0.7, output: 1, other: 0.16 };
 
@@ -261,7 +263,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
           }
         />
       </div>
-      <section className="usage-section">
+      <section>
         <h3 className="usage-heading">{t("usage.totals")}</h3>
         <dl className="usage-totals">
           {(
@@ -281,7 +283,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
         </dl>
       </section>
       {types.length > 0 && (
-        <section className="usage-section">
+        <section className="usage-split">
           <h3 className="usage-heading">{t(cost ? "usage.costByType" : "usage.tokensByType")}</h3>
           <div className="usage-share" aria-hidden="true">
             {types.map((part) => (
@@ -301,7 +303,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
           </ul>
         </section>
       )}
-      <section className="usage-section">
+      <section>
         <div className="usage-bar">
           <h3 className="usage-heading">{t("usage.breakdown")}</h3>
           <Choice<(typeof SPLITS)[number]>
@@ -316,6 +318,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
           <table className="usage-table">
             <thead>
               <tr className="small muted">
+                <th>{t("usage.col.rank")}</th>
                 <th className="is-text">{t("usage.by.model")}</th>
                 <th>{t("usage.col.cost")}</th>
                 <th>{t("usage.col.share")}</th>
@@ -323,8 +326,9 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
               </tr>
             </thead>
             <tbody>
-              {models.map((model) => (
+              {models.map((model, index) => (
                 <tr key={`${model.provider}|${model.model ?? ""}`}>
+                  <td className="small muted">{index + 1}</td>
                   <td className="is-text">
                     <ProviderLabel provider={model.provider}>
                       {model.model ?? t("usage.unknownModel")}
@@ -332,7 +336,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
                     <span
                       className="usage-model-bar"
                       style={{
-                        width: `${peak > 0 ? (model.share / peak) * 100 : 0}%`,
+                        width: `max(8px, ${peak > 0 ? (model.share / peak) * 100 : 0}%)`,
                         color: colors[model.provider],
                       }}
                     />
@@ -381,9 +385,10 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
 }
 
 /**
- * Usage (decisions 227, 230): what the accounts' agents cost and how many tokens they took over
- * the past day, week, month or quarter, by provider, by kind of token, by model and by day, and
- * each account's limits.
+ * Usage (decisions 227, 229, 232): a window over the app with what the accounts' agents cost and
+ * how many tokens they took over the past day, week, month or quarter, by provider, by kind of
+ * token, by model and by day, and each account's limits. Its header picks the period and the
+ * figure.
  */
 export function UsageDialog(props: { onClose(): void }) {
   const client = useClient();
@@ -391,6 +396,11 @@ export function UsageDialog(props: { onClose(): void }) {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Asking again reads what the agents wrote since: the refresh button, and the palette's entry.
+  const [round, setRound] = useState(0);
+  const refresh = () => setRound((n) => n + 1);
+  useAction("usage.refresh", refresh, { enabled: tab !== "limits" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` only asks again
   useEffect(() => {
     let live = true;
     setError(null);
@@ -405,29 +415,52 @@ export function UsageDialog(props: { onClose(): void }) {
     return () => {
       live = false;
     };
-  }, [client, days]);
+  }, [client, days, round]);
+  const day = (at: number) =>
+    new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return (
-    <Dialog title={t("limits.label")} onClose={props.onClose} wide>
-      <div className="usage-bar">
-        <Choice<(typeof TABS)[number]>
-          label={t("usage.metric")}
-          value={tab}
-          options={TABS}
-          text={(option) => t(`usage.tab.${option}`)}
-          onChange={setTab}
-        />
-        {tab !== "limits" && (
-          <Choice<(typeof PERIODS)[number]>
-            label={t("usage.period")}
-            value={days}
-            options={PERIODS}
-            text={(option) => t(`usage.period.${option}`)}
-            onChange={setDays}
+    <Window
+      title={t("limits.label")}
+      note={
+        tab !== "limits" && summary
+          ? t("usage.range", { start: day(summary.since), end: day(Date.now()) })
+          : undefined
+      }
+      onClose={props.onClose}
+      tools={
+        <>
+          {tab !== "limits" && (
+            <Choice<(typeof PERIODS)[number]>
+              label={t("usage.period")}
+              value={days}
+              options={PERIODS}
+              text={(option) => t(`usage.period.${option}`)}
+              onChange={setDays}
+            />
+          )}
+          <Choice<(typeof TABS)[number]>
+            label={t("usage.metric")}
+            value={tab}
+            options={TABS}
+            text={(option) => t(`usage.tab.${option}`)}
+            onChange={setTab}
           />
-        )}
-      </div>
+          {tab !== "limits" && (
+            <button
+              type="button"
+              className="icon-button"
+              title={t("action.refreshUsage")}
+              aria-label={t("action.refreshUsage")}
+              onClick={refresh}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+            </button>
+          )}
+        </>
+      }
+    >
       {tab === "limits" ? (
-        <AccountsUsage full />
+        <UsageAccounts />
       ) : error ? (
         <p className="field-error small">{error}</p>
       ) : summary ? (
@@ -435,11 +468,6 @@ export function UsageDialog(props: { onClose(): void }) {
       ) : (
         <p className="muted small">{t("git.working")}</p>
       )}
-      <div className="form-actions">
-        <button type="button" className="button button-primary" onClick={props.onClose}>
-          {t("hooks.close")}
-        </button>
-      </div>
-    </Dialog>
+    </Window>
   );
 }

@@ -1,8 +1,6 @@
 import type { InstanceView, UsageLimit } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
-import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
-import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 
 /** A reset time in local time: "14:05" today, "Tue 14:05" within the week, else a date (S17). */
 export function formatReset(at: number, now = Date.now()): string {
@@ -31,7 +29,8 @@ export function usePassed(at: number | null | undefined): boolean {
   return passed;
 }
 
-function windowName(limit: UsageLimit): string {
+/** "5-hour", "Weekly": what a usage window is called. */
+export function windowName(limit: UsageLimit): string {
   const minutes = limit.windowMinutes;
   if (minutes === null) return t("limits.generic");
   if (minutes === 10_080) return t("limits.weekly");
@@ -83,32 +82,5 @@ export function LimitMeters(props: { instance: InstanceView | undefined; compact
         <LimitMeter key={limit.id} limit={limit} {...(props.compact ? { compact: true } : {})} />
       ))}
     </span>
-  );
-}
-
-/**
- * Every account in use with its usage windows (decision 208): the Limits tab of the Usage
- * window. `full` spells each window out; without it only the share used shows.
- */
-export function AccountsUsage(props: { full?: boolean }) {
-  const instances = useShell((s) => s.instances).filter((i) => i.enabled);
-  if (instances.length === 0)
-    return <p className="small muted usage-none">{t("usage.noAccounts")}</p>;
-  return (
-    <ul className="usage-accounts">
-      {instances.map((instance) => (
-        <li key={instance.id} className="usage-account">
-          <span className="usage-account-name">
-            <ProviderIcon kind={instance.kind} size={14} />
-            {instance.label}
-          </span>
-          {currentLimits(instance.limits, Date.now()).length > 0 ? (
-            <LimitMeters instance={instance} {...(props.full ? {} : { compact: true })} />
-          ) : (
-            <span className="small muted">{t("usage.none")}</span>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }

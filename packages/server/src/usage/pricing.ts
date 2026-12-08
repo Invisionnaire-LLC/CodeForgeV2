@@ -1,7 +1,7 @@
 import type { UsageRecord, UsageSpeed } from "./records.ts";
 
 /**
- * Prices a request at a model's published API rates (decision 230). The rates are read from
+ * Prices a request at a model's published API rates (decision 229). The rates are read from
  * LiteLLM's public table of model prices, in its own field names.
  */
 interface TokenRates {

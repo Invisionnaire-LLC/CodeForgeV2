@@ -29,7 +29,7 @@ const count = (value: unknown) =>
 
 /**
  * CodeForge's own record of its runs, as requests, for the accounts whose CLI keeps no history
- * this server can read (decision 230). `providerOf` gives an account's kind, or null when its
+ * this server can read (decision 229). `providerOf` gives an account's kind, or null when its
  * history already has these runs. The model is the one the agent reported for the run, else the
  * one chosen on the thread, else unknown; a record that cannot be read is skipped.
  */
@@ -155,7 +155,7 @@ export function summarizeUsage(
   };
 }
 
-/** What the Usage window reads besides the database (decision 230). */
+/** What the Usage window reads besides the database (decision 229). */
 export interface UsageSources {
   history: UsageHistory;
   prices: PriceSource;

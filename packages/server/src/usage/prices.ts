@@ -1,7 +1,7 @@
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { parseRateTable, type RateTable } from "./pricing.ts";
 
-/** LiteLLM's public table of model prices (decision 230). */
+/** LiteLLM's public table of model prices (decision 229). */
 export const PRICES_URL =
   "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 

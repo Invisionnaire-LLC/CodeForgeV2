@@ -26,7 +26,7 @@ const opus = {
   cache_creation_input_token_cost_above_1hr: 10 / M,
 };
 
-describe("pricing at published rates (decision 230)", () => {
+describe("pricing at published rates (decision 229)", () => {
   it("prices each kind of token at its own rate", () => {
     const table = parseRateTable({ "claude-opus-5-5": opus });
     const priced = priceUsage(

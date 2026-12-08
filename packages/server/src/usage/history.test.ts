@@ -29,7 +29,7 @@ function home() {
   return { dir, write };
 }
 
-describe("reading the CLIs' session histories (decision 230)", () => {
+describe("reading the CLIs' session histories (decision 229)", () => {
   it("reads every transcript under a home, each request once", async () => {
     const { dir, write } = home();
     write(

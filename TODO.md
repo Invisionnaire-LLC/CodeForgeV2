@@ -24,6 +24,12 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
     the answers can be changed later from Settings, and whether it replaces or follows the
     current first-run steps.
 
+- **Revisit the Usage window's look.** It follows the earlier CodeForge's Usage page closely
+  (decisions 229 and 232), and that page was T3 Code's: the same header, figure beside the
+  chart, totals, split bar and model table. It is fine for now; the user wants changes to it
+  and a look of its own. What to change is still to be said. Also not carried over from the
+  earlier app: the dialog for one model and the split of cost by speed.
+
 ## Parked (no decision yet)
 
 - **Background work and wake runs.** Scheduled tasks run while the CodeForge server is running.

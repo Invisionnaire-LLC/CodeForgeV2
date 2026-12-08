@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   axisTicks,
   chartAreas,
+  limitPace,
   shortCount,
   usageColors,
   usageModels,
@@ -58,7 +59,7 @@ const summary: UsageSummary = {
   ],
 };
 
-describe("the Usage window's figures (decisions 227, 230)", () => {
+describe("the Usage window's figures (decisions 227, 229)", () => {
   it("writes counts to three figures", () => {
     expect(
       [0, 950, 1000, 88_849, 888_000, 999_800, 39_800_000, 182_000_000, 3_180_000_000].map(
@@ -202,5 +203,25 @@ describe("the Usage chart's geometry", () => {
   it("draws nothing without two points or a scale", () => {
     expect(chartAreas([[1]], 10, 100, 100)).toEqual([]);
     expect(chartAreas([[0], [0]], 0, 100, 100)).toEqual([]);
+  });
+});
+
+describe("a usage window's pace", () => {
+  const HOUR = 3_600_000;
+  // A five-hour window with two hours gone.
+  const limit = { windowMinutes: 300, usedPercent: 40, exceeded: false, resetAt: 3 * HOUR };
+
+  it("compares the share used with the share of the window's time gone", () => {
+    expect(limitPace(limit, 0)).toEqual({ elapsed: 0.4, pace: "on" });
+    expect(limitPace({ ...limit, usedPercent: 46 }, 0)?.pace).toBe("ahead");
+    expect(limitPace({ ...limit, usedPercent: 34 }, 0)?.pace).toBe("under");
+    expect(limitPace({ ...limit, usedPercent: null, exceeded: true }, 0)?.pace).toBe("ahead");
+  });
+
+  it("has none without a length or a reset time, and stays inside the window", () => {
+    expect(limitPace({ ...limit, windowMinutes: null }, 0)).toBeNull();
+    expect(limitPace({ ...limit, resetAt: null }, 0)).toBeNull();
+    expect(limitPace({ ...limit, resetAt: 9 * HOUR }, 0)?.elapsed).toBe(0);
+    expect(limitPace(limit, 4 * HOUR)?.elapsed).toBe(1);
   });
 });
