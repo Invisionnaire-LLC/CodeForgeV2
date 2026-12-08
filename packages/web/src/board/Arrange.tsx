@@ -1,11 +1,12 @@
 import { type Board, MODULE_KINDS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
 import { LayoutGrid, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useWhoAmI } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { addModule, newId } from "./grid.ts";
 import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
 import { MODULES, ModuleIcon } from "./modules.tsx";
+import { DRAG_SLOP_PX, type StartAdding } from "./pointer.ts";
 
 export type Layout = keyof typeof PRESETS | "reset";
 
@@ -33,7 +34,68 @@ export function useAddable(board: Board): ModuleKind[] {
   );
 }
 
-export function ArrangeBar(props: { board: Board; change(next: Board): void; onDone(): void }) {
+/**
+ * A module in the Add bar (decision 228): dragged, it goes onto the board where it is let go;
+ * clicked or pressed from the keyboard, it goes where the board has room.
+ */
+function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }) {
+  const press = useRef<{ x: number; y: number } | null>(null);
+  // The click that can follow a drag is not a request to add.
+  const dragged = useRef(false);
+  const onMove = (e: PointerEvent<HTMLButtonElement>) => {
+    const from = press.current;
+    if (!from) return;
+    if (Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) <= DRAG_SLOP_PX) return;
+    press.current = null;
+    dragged.current = true;
+    const settle = () => {
+      window.removeEventListener("pointerup", settle, true);
+      window.removeEventListener("pointercancel", settle, true);
+      // After the click the release may send.
+      window.setTimeout(() => {
+        dragged.current = false;
+      });
+    };
+    window.addEventListener("pointerup", settle, true);
+    window.addEventListener("pointercancel", settle, true);
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    props.onDrag(props.kind, e);
+  };
+  return (
+    <button
+      type="button"
+      className="button button-small icon-label arrange-chip"
+      title={t("board.addHint")}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        press.current = { x: e.clientX, y: e.clientY };
+        // Held, so the press is still this button's when the pointer leaves it before the drag starts.
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={onMove}
+      onPointerUp={() => {
+        press.current = null;
+      }}
+      onPointerCancel={() => {
+        press.current = null;
+      }}
+      onClick={() => {
+        if (!dragged.current) props.onAdd();
+      }}
+    >
+      <ModuleIcon kind={props.kind} size={13} />
+      {t(MODULES[props.kind].titleKey)}
+    </button>
+  );
+}
+
+export function ArrangeBar(props: {
+  board: Board;
+  change(next: Board): void;
+  /** Starts dragging a module onto the board. */
+  onDrag: StartAdding;
+  onDone(): void;
+}) {
   const [problem, setProblem] = useState<string | null>(null);
   const { onDone } = props;
   useEffect(() => {
@@ -59,15 +121,7 @@ export function ArrangeBar(props: { board: Board; change(next: Board): void; onD
       </span>
       {addable.length === 0 && <span className="small muted">{t("board.addNothing")}</span>}
       {addable.map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          className="button button-small icon-label"
-          onClick={() => add(kind)}
-        >
-          <ModuleIcon kind={kind} size={13} />
-          {t(MODULES[kind].titleKey)}
-        </button>
+        <AddChip key={kind} kind={kind} onAdd={() => add(kind)} onDrag={props.onDrag} />
       ))}
       <span className="arrange-bar-gap" />
       <span className="small muted icon-label">

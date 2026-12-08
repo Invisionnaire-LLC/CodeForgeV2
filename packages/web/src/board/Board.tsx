@@ -1,5 +1,5 @@
 import type { Board as BoardData, BoardTile } from "@codeforge/contracts";
-import { BOARD_COLUMNS, BOARD_ROWS, type ModuleKind } from "@codeforge/contracts";
+import { BOARD_COLUMNS, BOARD_ROWS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
 import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
@@ -14,8 +14,10 @@ import { AddMenu } from "./AddMenu.tsx";
 import {
   addModuleAt,
   combine,
+  dropModule,
   fits,
   gapHandles,
+  type ModuleDrop,
   moveTile,
   newId,
   type ResizeHandle,
@@ -34,15 +36,18 @@ import {
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { tileNode, useGlide } from "./motion.ts";
-import { cellAt, zoneAt } from "./pointer.ts";
+import { cellAt, DRAG_SLOP_PX, type StartAdding, sideAt, zoneAt } from "./pointer.ts";
 import { type Side, showBoard } from "./sides.ts";
 
 /** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
 const STACK_BELOW = 640;
 /** A stacked tile's height per grid row. */
 const STACKED_ROW_PX = 64;
-/** How far a pointer moves before a press on a tab or handle becomes a drag. */
-const DRAG_SLOP_PX = 4;
+/**
+ * The ids a drop is tried with while dragging, to see where the module would land. No saved id
+ * looks like these: those are `t_` or `m_` and a module's kind or eight hex digits.
+ */
+const PREVIEW = { tile: "t:dragged", module: "m:dragged" };
 
 interface Rect {
   x: number;
@@ -56,7 +61,9 @@ const GRIPS: readonly ResizeHandle[] = ["n", "e", "s", "w", "nw", "ne", "sw", "s
 
 type Drag =
   | { mode: "move"; tileId: string; offset: { x: number; y: number } }
-  | { mode: "resize"; tileId: string; handle: ResizeHandle };
+  | { mode: "resize"; tileId: string; handle: ResizeHandle }
+  /** A module dragged in from the Add bar (decision 228). */
+  | { mode: "add"; kind: ModuleKind };
 
 interface DragState {
   drag: Drag;
@@ -73,6 +80,8 @@ interface DragState {
   snap: { zone: SnapZone; fits: boolean } | null;
   /** The zone the press began in: it does not snap until the pointer has left it once. */
   home: SnapZone | null;
+  /** Where a module dragged in would be dropped, and whether the board has room for it there. */
+  add: { drop: ModuleDrop; fits: boolean } | null;
 }
 
 function useNarrow(element: React.RefObject<HTMLElement | null>, onChange: (n: boolean) => void) {
@@ -125,6 +134,8 @@ export function Board(props: {
   hidden: Readonly<Record<Side, boolean>>;
   /** This device may change the board: a double-click on empty space adds a module there. */
   editable: boolean;
+  /** Holds the function that starts dragging a module in from the Add bar, while arranging. */
+  adder: { current: StartAdding | null };
   onNarrow(narrow: boolean): void;
 }) {
   const { board, change } = props;
@@ -197,7 +208,69 @@ export function Board(props: {
       slide: null,
       snap: null,
       home: next.mode === "move" ? zone(e) : null,
+      add: null,
     });
+  };
+
+  /** Where the pointer is, for the label that follows it while a module is dragged in. */
+  const pointer = useRef({ x: 0, y: 0 });
+  const label = useRef<HTMLDivElement | null>(null);
+  const placeLabel = () => {
+    if (!label.current) return;
+    label.current.style.left = `${pointer.current.x}px`;
+    label.current.style.top = `${pointer.current.y}px`;
+  };
+  // The Add bar hands a module over once the press on it has become a drag: from then on the
+  // board holds the pointer, as it does for a tile.
+  const startAdding: StartAdding = (kind, from) => {
+    element.current?.setPointerCapture(from.pointerId);
+    pointer.current = { x: from.clientX, y: from.clientY };
+    setDrag({
+      drag: { mode: "add", kind },
+      start: pointer.current,
+      moved: true,
+      ghost: null,
+      into: null,
+      swap: null,
+      slide: null,
+      snap: null,
+      home: null,
+      add: null,
+    });
+  };
+  const { adder } = props;
+  useEffect(() => {
+    adder.current = arranging ? startAdding : null;
+    return () => {
+      adder.current = null;
+    };
+  });
+
+  /**
+   * Where a module dragged in would be dropped: an edge of the board docks it, a tile's header
+   * makes it a tab, a tile's body splits the tile on the side the pointer is nearest, and free
+   * cells take it as it is. Null off the board, where letting go adds nothing.
+   */
+  const dropAt = (e: PointerEvent): ModuleDrop | null => {
+    const root = element.current;
+    if (!root) return null;
+    const box = root.getBoundingClientRect();
+    const point = { x: e.clientX, y: e.clientY };
+    if (point.x < box.left || point.x > box.right) return null;
+    if (point.y < box.top || point.y > box.bottom) return null;
+    const edge = zoneAt(point, box);
+    if (edge) return { how: "dock", zone: edge };
+    const head = headUnder(e, null);
+    if (head) return { how: "join", tileId: head };
+    const at = cellAt(point, box);
+    const under = board.tiles.find(
+      (tile) =>
+        at.x >= tile.x && at.x < tile.x + tile.w && at.y >= tile.y && at.y < tile.y + tile.h,
+    );
+    if (!under) return { how: "place", cell: at };
+    const node = tileNode(root, under.id);
+    const side = node ? sideAt(point, node.getBoundingClientRect()) : "right";
+    return { how: "split", tileId: under.id, side };
   };
 
   const headUnder = (e: PointerEvent, self: string | null): string | null => {
@@ -223,7 +296,30 @@ export function Board(props: {
     let slide: DragState["slide"] = null;
     let snap: DragState["snap"] = null;
     let home = drag.home;
-    if (d.mode === "move") {
+    let add: DragState["add"] = null;
+    if (d.mode === "add") {
+      pointer.current = { x: e.clientX, y: e.clientY };
+      placeLabel();
+      const drop = dropAt(e);
+      if (drop) {
+        // The ghost is the tile the drop would make, or the tile it joins.
+        const landed = dropModule(board, d.kind, drop, PREVIEW)?.tiles.find((tile) =>
+          tile.modules.some((m) => m.id === PREVIEW.module),
+        );
+        const host = "tileId" in drop ? board.tiles.find((x) => x.id === drop.tileId) : undefined;
+        const min = MODULE_SPECS[d.kind].min;
+        // Refused: the tile it was aimed at, or its smallest size at the pointer, drawn blocked.
+        const refused = host ?? {
+          x: Math.min(at.x, BOARD_COLUMNS - min.w),
+          y: Math.min(at.y, BOARD_ROWS - min.h),
+          ...min,
+        };
+        const { x, y, w, h } = landed ?? refused;
+        ghost = { x, y, w, h };
+        add = { drop, fits: landed !== undefined };
+        into = drop.how === "join" ? drop.tileId : null;
+      }
+    } else if (d.mode === "move") {
       const tile = board.tiles.find((x) => x.id === d.tileId);
       if (!tile) return;
       // The tile itself follows the pointer; the ghost shows where it will land. Moved here, not
@@ -277,7 +373,7 @@ export function Board(props: {
       // The side or corner held follows the pointer; the opposite ones stay put.
       ghost = stretched(tile, d.handle, at);
     }
-    const next = { ...drag, moved: true, ghost, into, swap, slide, snap, home };
+    const next = { ...drag, moved: true, ghost, into, swap, slide, snap, home, add };
     if (JSON.stringify(next) !== JSON.stringify(drag)) setDrag(next);
   };
 
@@ -295,10 +391,22 @@ export function Board(props: {
     const { ghost, into, swap, slide, snap } = drag;
     const d = drag.drag;
     // The tile goes back under the grid's control, and glides from where it was let go.
-    const node = d.mode === "move" ? tileNode(element.current, d.tileId) : null;
-    if (node?.style.transform) {
-      node.style.transform = "";
-      dropped.current = { id: d.tileId, ...lift.current };
+    if (d.mode === "move") {
+      const node = tileNode(element.current, d.tileId);
+      if (node?.style.transform) {
+        node.style.transform = "";
+        dropped.current = { id: d.tileId, ...lift.current };
+      }
+    }
+    if (d.mode === "add") {
+      // Let go off the board, or the press was taken away: nothing is added.
+      const drop = drag.add?.drop;
+      if (!drop || e.type === "pointercancel") return;
+      const ids = { tile: newId("t"), module: newId("m") };
+      apply(dropModule(board, d.kind, drop, ids), (b) =>
+        drop.how === "join" ? t("board.joined") : placed(b, ids.tile),
+      );
+      return;
     }
     if (!drag.moved || !ghost) return;
     if (d.mode === "move") {
@@ -354,6 +462,8 @@ export function Board(props: {
   if (ghost && drag) {
     if (drag.drag.mode === "resize") {
       ghostOk = reshapeTile(board, drag.drag.tileId, ghost) !== null;
+    } else if (drag.drag.mode === "add") {
+      ghostOk = drag.add?.fits === true;
     } else {
       ghostOk = drag.snap
         ? drag.snap.fits
@@ -451,6 +561,20 @@ export function Board(props: {
           }
           aria-hidden="true"
         />
+      )}
+      {drag?.drag.mode === "add" && (
+        // The module being dragged in, beside the pointer wherever it goes.
+        <div
+          ref={(node) => {
+            label.current = node;
+            placeLabel();
+          }}
+          className="board-add-drag icon-label"
+          aria-hidden="true"
+        >
+          <ModuleIcon kind={drag.drag.kind} size={13} />
+          {moduleTitle(drag.drag.kind)}
+        </div>
       )}
       {adding && (
         <AddMenu

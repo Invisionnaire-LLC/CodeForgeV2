@@ -1,10 +1,16 @@
-import { BOARD_COLUMNS, BOARD_ROWS } from "@codeforge/contracts";
-import type { SnapZone } from "./grid.ts";
+import { BOARD_COLUMNS, BOARD_ROWS, type ModuleKind } from "@codeforge/contracts";
+import type { SnapZone, SplitSide } from "./grid.ts";
 
 interface Point {
   x: number;
   y: number;
 }
+/** Starts dragging a new module from the Add bar onto the board (decision 228). */
+export type StartAdding = (
+  kind: ModuleKind,
+  pointer: { pointerId: number; clientX: number; clientY: number },
+) => void;
+
 interface Box {
   left: number;
   top: number;
@@ -20,6 +26,9 @@ export function cellAt(point: Point, rect: Box): Point {
     y: clamp(Math.floor(((point.y - rect.top) / rect.height) * BOARD_ROWS), BOARD_ROWS),
   };
 }
+
+/** How far a pointer moves before a press on a tab, handle or Add-bar module becomes a drag. */
+export const DRAG_SLOP_PX = 4;
 
 /** How far inside the top edge the top zone reaches: tile headers, where a drop joins tabs, start just below. */
 const TOP_REACH_PX = 12;
@@ -45,4 +54,17 @@ export function zoneAt(point: Point, rect: Box): SnapZone | null {
   if (fromTop < TOP_REACH_PX) return "top";
   if (fromTop > rect.height - reach(rect.height / BOARD_ROWS)) return "bottom";
   return null;
+}
+
+/**
+ * The side of a tile's box a pointer is nearest (decision 228), each distance measured against
+ * the box's own width or height: a module dropped there takes that half of the tile.
+ */
+export function sideAt(point: Point, box: Box): SplitSide {
+  const across = (point.x - box.left) / box.width;
+  const down = (point.y - box.top) / box.height;
+  const nearest = Math.min(across, 1 - across, down, 1 - down);
+  if (nearest === across) return "left";
+  if (nearest === 1 - across) return "right";
+  return nearest === down ? "top" : "bottom";
 }

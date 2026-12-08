@@ -2530,7 +2530,7 @@ h2 {
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* One account's facts in its dialog (decision 226). */
+/* One account's facts in its dialog (decision 228). */
 .account-view {
   gap: 8px 16px;
   margin: 4px 0 14px;
@@ -3157,6 +3157,27 @@ h2 {
   gap: 6px;
   padding: 6px 14px;
   border-bottom: 1px solid var(--card-border);
+}
+/* A module in the Add bar is picked up and dragged onto the board (decision 228). */
+.arrange-chip {
+  cursor: grab;
+  touch-action: none;
+}
+/* Its label beside the pointer while it is dragged; the ghost on the board shows where it lands. */
+.board-add-drag {
+  position: fixed;
+  z-index: 30;
+  margin: 12px 0 0 12px;
+  padding: 4px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 30%);
 }
 .arrange-bar-gap {
   width: 12px;

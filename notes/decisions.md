@@ -1568,3 +1568,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      is the thread's. Cost is what the agent reported, an estimate at API rates and not a
      subscription bill; runs with no reported cost are counted and said so. Also left out:
      model price overrides, reset credits, and the environment and provider filters.
+
+228. **A module is dragged from the Add bar to where it goes; it is never made a tab for the
+     user.** Clicking a module in the Add bar on a board with no free cells made it the last
+     tab of the largest tile, so on the default board every module added ended up in the same
+     tile. The user wanted to pick a module up and put it where it belongs, with tabs only
+     when they group modules themselves. A module in the Add bar is now dragged onto the
+     board (`Arrange.tsx` hands the press to `Board.tsx` once it has moved 4 px), with its
+     name beside the pointer and the ghost showing where it lands. The ghost is red where the
+     board rules refuse the drop, and letting go off the board adds nothing. A click or a key
+     press on the module (and "Add to board" in a module's side panel) still adds it without
+     a drag: in the first free spot, else beside the largest tile, which is split across its
+     longer side, the chat and the projects list last (`addModule`). With nothing to split it
+     says there is no room. This replaces the tab fallback of decision 182. Where a dragged
+     module is let go decides what happens (`dropModule` in `board/grid.ts`):
+     - on free cells it is placed there, as a double-click adds one (decision 189);
+     - on a tile's body that tile splits and the module takes the half the pointer is nearest
+       (`sideAt` in `board/pointer.ts`), cut as near the middle as both minimums allow. The
+       chat can be split this way, though still not joined;
+     - on a tile's header it joins as a tab, the only way a new module becomes one;
+     - on an edge or corner of the board it docks at its default size and the other tiles
+       give up the room, as a dragged tile does (decisions 195, 196).

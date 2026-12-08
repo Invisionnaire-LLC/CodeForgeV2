@@ -44,6 +44,7 @@ import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
+import type { StartAdding } from "../board/pointer.ts";
 import { sideOf, sidesOf } from "../board/sides.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useBoard } from "../board/useBoard.ts";
@@ -854,6 +855,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const canRun = useCan("run");
   const canArrange = canRun && !narrow;
   const stopArranging = useCallback(() => setArranging(false), [setArranging]);
+  // The Add bar and the board are siblings: a module dragged from one is taken up by the other.
+  const adder = useRef<StartAdding | null>(null);
   const reveal = useCallback(
     (kind: RevealKind) => {
       const current = boardRef.current;
@@ -1086,7 +1089,12 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             </div>
           )}
           {arranging && canArrange && (
-            <ArrangeBar board={board} change={changeBoard} onDone={stopArranging} />
+            <ArrangeBar
+              board={board}
+              change={changeBoard}
+              onDrag={(kind, pointer) => adder.current?.(kind, pointer)}
+              onDone={stopArranging}
+            />
           )}
           {boardFailed && (
             <div className="queue-bar queue-bar-error" role="alert">
@@ -1102,6 +1110,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               arranging={arranging && canArrange}
               hidden={hiddenSides}
               editable={canRun}
+              adder={adder}
               onNarrow={setNarrow}
             />
             {drawer && (

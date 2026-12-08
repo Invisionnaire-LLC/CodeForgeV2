@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellAt, zoneAt } from "./pointer.ts";
+import { cellAt, sideAt, zoneAt } from "./pointer.ts";
 
 const rect = { left: 100, top: 50, width: 1200, height: 600 };
 
@@ -51,5 +51,17 @@ describe("zoneAt", () => {
     const wide = { left: 0, top: 0, width: 3600, height: 600 };
     expect(zoneAt({ x: 60, y: 300 }, wide)).toBe("left");
     expect(zoneAt({ x: 70, y: 300 }, wide)).toBeNull();
+  });
+});
+
+describe("sideAt", () => {
+  const box = { left: 100, top: 100, width: 400, height: 200 };
+  it("names the side of a box the pointer is nearest, measured against the box's own size", () => {
+    expect(sideAt({ x: 140, y: 200 }, box)).toBe("left");
+    expect(sideAt({ x: 460, y: 200 }, box)).toBe("right");
+    expect(sideAt({ x: 300, y: 120 }, box)).toBe("top");
+    expect(sideAt({ x: 300, y: 280 }, box)).toBe("bottom");
+    // 80 px from the left of 400 is nearer than 50 px from the top of 200.
+    expect(sideAt({ x: 180, y: 150 }, box)).toBe("left");
   });
 });

@@ -912,6 +912,7 @@ export const es: Record<MessageKey, string> = {
   "board.arrange": "Organizar",
   "board.done": "Listo",
   "board.add": "Añadir:",
+  "board.addHint": "Arrástralo al tablero, o haz clic para añadirlo donde haya espacio.",
   "board.addNothing": "Todos los módulos están en el tablero.",
   "board.layouts": "Empezar con:",
   "board.layout.tiles": "Mosaicos",

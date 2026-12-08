@@ -1,10 +1,11 @@
-import { type Board, boardProblem } from "@codeforge/contracts";
+import { type Board, boardProblem, type ModuleKind } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import {
   addModule,
   addModuleAt,
   boardOf,
   combine,
+  dropModule,
   firstFree,
   fits,
   gapHandles,
@@ -207,14 +208,107 @@ describe("board grid", () => {
     expect(reshapeTile(narrow ?? board, "t", { x: 0, y: 8, w: 7, h: 4 })).toEqual(board);
   });
 
-  it("adds a module in free space, or as a tab when the board is full", () => {
+  it("adds a module in free space, or beside the largest tile when the board is full", () => {
+    // Never as a tab (decision 228): the terminal, the largest tile that is not the chat or the
+    // projects list, gives up its right half.
     const onDefault = addModule(DEFAULT_BOARD, "usage", ids);
-    const host = tileOf(onDefault, "usage");
-    expect(host?.modules.map((m) => m.kind)).toEqual(["terminal", "usage"]);
-    expect(host?.active).toBe(1);
+    expect(tileOf(onDefault, "usage")).toMatchObject({ x: 8, y: 8, w: 4, h: 4 });
+    expect(tileOf(onDefault, "usage")?.modules).toHaveLength(1);
+    expect(tileOf(onDefault, "terminal")).toMatchObject({ x: 3, y: 8, w: 5, h: 4 });
     const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "usage"));
     const added = addModule(tiles ?? PRESETS.tiles, "usage", ids);
+    expect(tileOf(added, "usage")).toMatchObject({ x: 8, y: 6 });
     expect(tileOf(added, "usage")?.modules).toHaveLength(1);
+  });
+
+  it("splits the chat only when there is no other tile to split", () => {
+    const tile = (id: string, kind: string, x: number, w: number) => ({
+      id,
+      x,
+      y: 0,
+      w,
+      h: 12,
+      modules: [{ id: `m_${kind}`, kind }],
+      active: 0,
+    });
+    const board: Board = {
+      version: 1,
+      tiles: [tile("p", "projects", 0, 3), tile("c", "chat", 3, 9)],
+    };
+    // The chat is taller than wide in cells, so it gives up its lower half.
+    const added = addModule(board, "git", ids);
+    expect(tileOf(added, "git")).toMatchObject({ x: 3, y: 6, w: 9, h: 6 });
+    expect(tileOf(added, "chat")).toMatchObject({ x: 3, y: 0, w: 9, h: 6 });
+    // With another tile on the board, that one is split and the chat keeps its size.
+    const more: Board = {
+      version: 1,
+      tiles: [tile("p", "projects", 0, 3), tile("c", "chat", 3, 6), tile("u", "usage", 9, 3)],
+    };
+    const beside = addModule(more, "git", ids);
+    expect(tileOf(beside, "git")).toMatchObject({ x: 9, y: 6, w: 3, h: 6 });
+    expect(tileOf(beside, "chat")).toMatchObject({ x: 3, y: 0, w: 6, h: 12 });
+  });
+
+  it("drops a new module on a tile's side: the tile gives up that half (decision 228)", () => {
+    const at = (board: Board | null, kind: string) => {
+      const tile = tileOf(board, kind);
+      return tile ? [tile.x, tile.y, tile.w, tile.h] : null;
+    };
+    const split = (
+      tileId: string,
+      side: "left" | "right" | "top" | "bottom",
+      kind: ModuleKind = "usage",
+    ) => dropModule(DEFAULT_BOARD, kind, { how: "split", tileId, side }, ids);
+    // The work tile is 4 by 8 at column 8.
+    expect(at(split("t_work", "top"), "usage")).toEqual([8, 0, 4, 4]);
+    expect(at(split("t_work", "top"), "changes")).toEqual([8, 4, 4, 4]);
+    expect(at(split("t_work", "bottom"), "usage")).toEqual([8, 4, 4, 4]);
+    expect(at(split("t_work", "bottom"), "changes")).toEqual([8, 0, 4, 4]);
+    // Its modules need three columns, so only one is left over: less than usage needs.
+    expect(split("t_work", "left")).toBeNull();
+    // The chat can be split, unlike joined: 5 wide, it keeps its four columns... which leaves one.
+    expect(split("t_chat", "right")).toBeNull();
+    expect(at(split("t_chat", "bottom"), "usage")).toEqual([3, 4, 5, 4]);
+    expect(at(split("t_chat", "bottom"), "chat")).toEqual([3, 0, 5, 4]);
+    // An odd length: the new tile takes the smaller part, on the side asked for.
+    expect(at(split("t_terminal", "left"), "usage")).toEqual([3, 8, 4, 4]);
+    expect(at(split("t_terminal", "left"), "terminal")).toEqual([7, 8, 5, 4]);
+    expect(at(split("t_terminal", "right"), "usage")).toEqual([8, 8, 4, 4]);
+    // A module already on the board is not added twice.
+    expect(split("t_terminal", "right", "files")).toBeNull();
+    for (const side of ["top", "bottom", "left", "right"] as const) {
+      const next = split("t_terminal", side);
+      if (next) expect(boardProblem(next)).toBeNull();
+    }
+  });
+
+  it("drops a new module on a header as a tab, on an edge docked, on free cells placed", () => {
+    const joined = dropModule(DEFAULT_BOARD, "usage", { how: "join", tileId: "t_work" }, ids);
+    const host = tileOf(joined, "usage");
+    expect(host?.modules.map((m) => m.kind)).toEqual(["changes", "files", "preview", "usage"]);
+    expect(host?.active).toBe(3);
+    expect(dropModule(DEFAULT_BOARD, "usage", { how: "join", tileId: "t_chat" }, ids)).toBeNull();
+
+    // Docked right at its default width: the rest of the board gives up three columns.
+    const docked = dropModule(DEFAULT_BOARD, "usage", { how: "dock", zone: "right" }, ids);
+    expect(tileOf(docked, "usage")).toMatchObject({ x: 9, y: 0, w: 3, h: 12 });
+    expect(docked?.tiles).toHaveLength(DEFAULT_BOARD.tiles.length + 1);
+    expect(docked && boardProblem(docked)).toBeNull();
+    // Along the bottom at its default height, full width.
+    const below = dropModule(DEFAULT_BOARD, "usage", { how: "dock", zone: "bottom" }, ids);
+    expect(tileOf(below, "usage")).toMatchObject({ x: 0, y: 10, w: 12, h: 2 });
+    expect(below && boardProblem(below)).toBeNull();
+    // The board it came from is untouched.
+    expect(tileOf(DEFAULT_BOARD, "usage")).toBeUndefined();
+    expect(dropModule(DEFAULT_BOARD, "files", { how: "dock", zone: "left" }, ids)).toBeNull();
+
+    const freed = removeModule(DEFAULT_BOARD, moduleId(DEFAULT_BOARD, "terminal"));
+    if (!freed) throw new Error("expected a board");
+    const placed = dropModule(freed, "usage", { how: "place", cell: { x: 4, y: 9 } }, ids);
+    expect(tileOf(placed, "usage")).toMatchObject({ x: 4, y: 9 });
+    expect(dropModule(DEFAULT_BOARD, "usage", { how: "place", cell: { x: 0, y: 0 } }, ids)).toBe(
+      null,
+    );
   });
 
   it("adds a module where the user pointed, as large as fits there", () => {

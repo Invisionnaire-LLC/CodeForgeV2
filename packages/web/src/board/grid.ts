@@ -271,33 +271,137 @@ function yielded(other: BoardTile, tile: BoardTile, rect: Rect): Rect | null {
   return fit[0] ?? null;
 }
 
+/** The module may be added: it is not on the board yet, or it is one that repeats. */
+const addable = (board: Board, kind: ModuleKind) =>
+  MODULE_SPECS[kind].repeatable ||
+  !board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind));
+
 /**
- * At its default size in the first free spot, else at its smallest; on a full board, as the last
- * tab of the largest tile that is not the chat or the projects list.
+ * At its default size in the first free spot, else at its smallest; with no spot free it takes
+ * half of the largest tile, the chat and the projects list last (decision 228). Never as a tab:
+ * tabs are the user's to make.
  */
 export function addModule(
   board: Board,
   kind: ModuleKind,
   ids: { tile: string; module: string },
 ): Board | null {
+  if (!addable(board, kind)) return null;
   const spec = MODULE_SPECS[kind];
-  const present = board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind));
-  if (present && !spec.repeatable) return null;
-  const module = { id: ids.module, kind };
   for (const size of [spec.size, spec.min]) {
     const at = firstFree(board, size);
     if (at) {
-      const tile: BoardTile = { id: ids.tile, ...at, ...size, modules: [module], active: 0 };
+      const tile: BoardTile = {
+        id: ids.tile,
+        ...at,
+        ...size,
+        modules: [{ id: ids.module, kind }],
+        active: 0,
+      };
       return checked({ ...board, tiles: [...board.tiles, tile] });
     }
   }
-  const host = board.tiles
-    .filter((tile) => !holdsChat(tile) && !tile.modules.some((m) => m.kind === "projects"))
-    .sort((a, b) => b.w * b.h - a.w * a.h)[0];
-  if (!host) return null;
-  const modules = [...host.modules, module];
+  const last = (tile: BoardTile) =>
+    Number(holdsChat(tile) || tile.modules.some((m) => m.kind === "projects"));
+  const hosts = [...board.tiles].sort((a, b) => last(a) - last(b) || b.w * b.h - a.w * a.h);
+  for (const host of hosts) {
+    // Across its longer side first, so neither half ends up a sliver.
+    const sides: SplitSide[] = host.w >= host.h ? ["right", "bottom"] : ["bottom", "right"];
+    for (const side of sides) {
+      const next = splitTile(board, host.id, side, kind, ids);
+      if (next) return next;
+    }
+  }
+  return null;
+}
+
+export type SplitSide = "left" | "right" | "top" | "bottom";
+
+/**
+ * A new tile on one side of a tile, which gives up that half (decision 228): the cut is as near
+ * the middle as both tiles' minimums allow. Null when the tile cannot spare the room.
+ */
+function splitTile(
+  board: Board,
+  tileId: string,
+  side: SplitSide,
+  kind: ModuleKind,
+  ids: { tile: string; module: string },
+): Board | null {
+  const host = tileById(board, tileId);
+  if (!host || !addable(board, kind)) return null;
+  const across = side === "left" || side === "right";
+  const need = MODULE_SPECS[kind].min;
+  const keep = tileMinimum(host);
+  const length = across ? host.w : host.h;
+  const least = across ? need.w : need.h;
+  const most = length - (across ? keep.w : keep.h);
+  if (least > most) return null;
+  const part = Math.max(least, Math.min(most, Math.floor(length / 2)));
+  const rest = length - part;
+  const first = side === "left" || side === "top";
+  const fresh = { id: ids.tile, modules: [{ id: ids.module, kind }], active: 0 };
+  const [made, kept]: [BoardTile, BoardTile] = across
+    ? [
+        { ...fresh, x: first ? host.x : host.x + rest, y: host.y, w: part, h: host.h },
+        { ...host, x: first ? host.x + part : host.x, w: rest },
+      ]
+    : [
+        { ...fresh, x: host.x, y: first ? host.y : host.y + rest, w: host.w, h: part },
+        { ...host, y: first ? host.y + part : host.y, h: rest },
+      ];
+  return checked({ ...board, tiles: [...replaceTile(board, host.id, kept).tiles, made] });
+}
+
+/** A tile holds at most this many tabs (`BoardTile` in the contracts). */
+const MAX_TABS = 8;
+
+/** A new module as the last tab of a tile, which grows if the module needs more room. */
+function joinModule(
+  board: Board,
+  tileId: string,
+  kind: ModuleKind,
+  ids: { tile: string; module: string },
+): Board | null {
+  const host = tileById(board, tileId);
+  if (!host || holdsChat(host) || !addable(board, kind)) return null;
+  if (host.modules.length >= MAX_TABS) return null;
+  const modules = [...host.modules, { id: ids.module, kind }];
   const grown = growToMinimum(board, { ...host, modules, active: modules.length - 1 });
   return grown ? checked(replaceTile(board, host.id, grown)) : null;
+}
+
+/**
+ * Where a module dragged in from the Add bar is let go (decision 228): on an edge of the board,
+ * on a tile's header, on one side of a tile, or on free cells.
+ */
+export type ModuleDrop =
+  | { how: "dock"; zone: SnapZone }
+  | { how: "join"; tileId: string }
+  | { how: "split"; tileId: string; side: SplitSide }
+  | { how: "place"; cell: Cell };
+
+/** The board with a new module dropped there, or null when the board rules refuse it. */
+export function dropModule(
+  board: Board,
+  kind: ModuleKind,
+  drop: ModuleDrop,
+  ids: { tile: string; module: string },
+): Board | null {
+  if (drop.how === "join") return joinModule(board, drop.tileId, kind, ids);
+  if (drop.how === "split") return splitTile(board, drop.tileId, drop.side, kind, ids);
+  if (drop.how === "place") return addModuleAt(board, kind, drop.cell, ids);
+  if (!addable(board, kind)) return null;
+  // It docks as a tile of its default size would.
+  const tile: BoardTile = {
+    id: ids.tile,
+    x: 0,
+    y: 0,
+    ...MODULE_SPECS[kind].size,
+    modules: [{ id: ids.module, kind }],
+    active: 0,
+  };
+  return snapped(board, tile, drop.zone);
 }
 
 /**
@@ -312,8 +416,7 @@ export function addModuleAt(
   ids: { tile: string; module: string },
 ): Board | null {
   const spec = MODULE_SPECS[kind];
-  const present = board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind));
-  if (present && !spec.repeatable) return null;
+  if (!addable(board, kind)) return null;
   let best: Rect | null = null;
   for (let w = spec.size.w; w >= spec.min.w; w--) {
     for (let h = spec.size.h; h >= spec.min.h; h--) {
@@ -521,11 +624,16 @@ export type SnapZone =
 
 type Minimum = (tile: Pick<BoardTile, "modules">) => Size;
 
-/** The board with rows and columns exchanged, so the rules for columns also work on rows. */
-const turned = (board: Board): Board => ({
-  ...board,
-  tiles: board.tiles.map((tile) => ({ ...tile, x: tile.y, y: tile.x, w: tile.h, h: tile.w })),
+const turnedTile = (tile: BoardTile): BoardTile => ({
+  ...tile,
+  x: tile.y,
+  y: tile.x,
+  w: tile.h,
+  h: tile.w,
 });
+
+/** The board with rows and columns exchanged, so the rules for columns also work on rows. */
+const turned = (board: Board): Board => ({ ...board, tiles: board.tiles.map(turnedTile) });
 
 /**
  * The tile docked against an edge of the board (decisions 195, 196): the left or right edge at
@@ -534,7 +642,13 @@ const turned = (board: Board): Board => ({
  * less when only that fits. Null when nothing makes room.
  */
 export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | null {
-  if (zone !== "top" && zone !== "bottom") return dock(board, tileId, zone, tileMinimum, checked);
+  const tile = tileById(board, tileId);
+  return tile ? snapped(board, tile, zone) : null;
+}
+
+/** `tile` docked at `zone`: a tile of the board, or a new one that joins it (decision 228). */
+function snapped(board: Board, tile: BoardTile, zone: SnapZone): Board | null {
+  if (zone !== "top" && zone !== "bottom") return dock(board, tile, zone, tileMinimum, checked);
   // The top and bottom are the sides of the board turned over: its rows become columns. That
   // works because the grid is square.
   const minimum: Minimum = (tile) => {
@@ -542,7 +656,7 @@ export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | 
     return { w: min.h, h: min.w };
   };
   const side = zone === "top" ? "left" : "right";
-  const docked = dock(turned(board), tileId, side, minimum, (next) =>
+  const docked = dock(turned(board), turnedTile(tile), side, minimum, (next) =>
     boardProblem(turned(next)) ? null : next,
   );
   return docked && turned(docked);
@@ -559,13 +673,16 @@ export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | 
  */
 function dock(
   board: Board,
-  tileId: string,
+  tile: BoardTile,
   zone: Exclude<SnapZone, "top" | "bottom">,
   minimum: Minimum,
   valid: (board: Board) => Board | null,
 ): Board | null {
-  const tile = tileById(board, tileId);
-  if (!tile) return null;
+  // A new tile joins the board after the others, and leaves no cells behind for them.
+  const all = board.tiles.some((other) => other.id === tile.id)
+    ? board.tiles
+    : [...board.tiles, tile];
+  const left = () => cellsOf(all === board.tiles ? [tile] : []);
   const corner = zone.includes("-");
   const h = corner ? BOARD_ROWS / 2 : BOARD_ROWS;
   const y = zone.startsWith("bottom") ? BOARD_ROWS - h : 0;
@@ -573,7 +690,7 @@ function dock(
   const min = minimum(tile);
   if (h < min.h) return null;
   const widest = Math.max(min.w, Math.min(tile.w, BOARD_COLUMNS / 2));
-  const others = board.tiles.filter((other) => other.id !== tileId);
+  const others = board.tiles.filter((other) => other.id !== tile.id);
   const spot = (w: number): Rect => ({ x: atRight ? BOARD_COLUMNS - w : 0, y, w, h });
   /** The board with the tile at `at` and the rest grown into what it left. */
   const settle = (rest: BoardTile[], at: Rect, vacated: boolean[]): Board | null => {
@@ -586,7 +703,7 @@ function dock(
     const placed = new Map(rest.map((other) => [other.id, other]));
     placed.set(tile.id, { ...tile, ...at });
     // Tiles keep their order, so the tile itself is still where it was in the list.
-    return valid({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+    return valid({ ...board, tiles: all.flatMap((t) => placed.get(t.id) ?? []) });
   };
 
   const dropIn = (at: Rect): Board | null => {
@@ -594,7 +711,7 @@ function dock(
     return settle(
       others.map((other) => ({ ...other })),
       at,
-      cellsOf([tile]),
+      left(),
     );
   };
   const share = (at: Rect): Board | null => {
@@ -612,10 +729,10 @@ function dock(
       if (bottom - top < minimum(other).h) return null;
       rest.push({ ...other, y: top, h: bottom - top });
     }
-    return settle(rest, at, cellsOf([tile]));
+    return settle(rest, at, left());
   };
   const squeeze = (at: Rect): Board | null => {
-    const made = squeezed(others, cellsOf([tile]), at.w, atRight, minimum);
+    const made = squeezed(others, left(), at.w, atRight, minimum);
     return made ? settle(made.tiles, at, made.open) : null;
   };
 

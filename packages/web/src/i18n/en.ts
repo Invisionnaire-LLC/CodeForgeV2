@@ -891,6 +891,7 @@ export const en = {
   "board.done": "Done",
   "board.add": "Add:",
   "board.addNothing": "Every module is on the board.",
+  "board.addHint": "Drag onto the board, or click to add it where there is room.",
   "board.layouts": "Start from:",
   "board.layout.tiles": "Tiles",
   "board.layout.panes": "Panes",
