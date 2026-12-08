@@ -778,6 +778,17 @@ h2 {
   background: none;
   padding: 0;
 }
+.reply-image {
+  display: block;
+  max-width: 100%;
+  max-height: 480px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+}
+.reply-image-missing {
+  color: var(--text-muted);
+  font-style: italic;
+}
 /* A mermaid diagram (decision 236), in the theme's colours. */
 .diagram {
   margin: 0 0 10px;

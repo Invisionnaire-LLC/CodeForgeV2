@@ -12,6 +12,7 @@ import type { Logger } from "@codeforge/shared";
 import { WebSocketServer } from "ws";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
+import type { ReplyImages } from "../replyImages.ts";
 import type { Socket } from "./connection.ts";
 
 export interface HttpDeps {
@@ -25,6 +26,7 @@ export interface HttpDeps {
   forwardedOrigins?: () => readonly string[];
   auth: Auth;
   attachments?: Attachments;
+  replyImages?: Pick<ReplyImages, "serve">;
   /** Serve HTTPS (and WSS) with this certificate and key (08, transport security). */
   tls?: { cert: Buffer; key: Buffer } | undefined;
   /** Older runs of a thread, a bounded page at a time (08: history pages over HTTP). */
@@ -238,6 +240,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && download?.[1] && deps.attachments) {
         // Signed, short-lived and bound to this file's content: grants nothing else (07, 08).
         if (!(await deps.attachments.serve(download[1], url.searchParams, res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const image = url.pathname.match(/^\/api\/reply-images\/([\w-]+)$/);
+      if (req.method === "GET" && image?.[1] && deps.replyImages) {
+        // A random, short-lived address for one image file: grants nothing else (decision 237).
+        if (!(await deps.replyImages.serve(image[1], res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

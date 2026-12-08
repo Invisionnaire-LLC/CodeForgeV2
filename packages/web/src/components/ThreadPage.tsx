@@ -3,6 +3,7 @@ import type {
   AskView,
   AttachmentRef,
   DiffTarget,
+  FilesImageResult,
   ItemView,
   MessageView,
   RunView,
@@ -60,6 +61,7 @@ import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
+import { ImageLinks } from "./ReplyImage.tsx";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
 import { runActivity } from "./runActivity.ts";
@@ -463,6 +465,14 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
   const loadingOlder = useStore(store, (s) => s.loadingOlder);
   const [showRolledBack, setShowRolledBack] = useState(false);
 
+  // Images a reply names are shown from this thread's folder (decision 237).
+  const linkImage = useCallback(
+    (path: string) =>
+      client
+        .call("files.image", { threadId: props.threadId, path })
+        .then((r) => (r as FilesImageResult).url),
+    [client, props.threadId],
+  );
   const shown = useRef(new Map<string, Entry[]>());
   const blocks = useMemo(() => {
     const itemsByRun = new Map<string, ItemView[]>();
@@ -586,9 +596,11 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         {blocks.length === 0 && pendingSends.length === 0 && (
           <p className="muted center timeline-empty">{t("thread.empty")}</p>
         )}
-        {blocks.map((block) => (
-          <RunBlock key={block.run.id} store={store} {...block} />
-        ))}
+        <ImageLinks value={linkImage}>
+          {blocks.map((block) => (
+            <RunBlock key={block.run.id} store={store} {...block} />
+          ))}
+        </ImageLinks>
         {pendingSends.map((p) => (
           <article className="run" key={p.commandId}>
             <div className="bubble bubble-user bubble-pending">{p.text}</div>

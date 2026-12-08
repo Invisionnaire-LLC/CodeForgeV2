@@ -55,6 +55,7 @@ import {
 } from "./providers.ts";
 import { recover } from "./recovery.ts";
 import { createRemoteAccess, type RemoteAccessDeps } from "./remoteAccess.ts";
+import { createReplyImages } from "./replyImages.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
@@ -312,6 +313,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ids,
       logger: logger.child({ part: "attachments" }),
     });
+    const replyImages = createReplyImages({ clock });
     const auth = createAuth({ db: db.writer, clock, ids, logger: logger.child({ part: "auth" }) });
     const localToken = auth.rotateLocalToken();
     let listenPort = options.port;
@@ -325,6 +327,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const services = createServices({
       auth,
       attachments,
+      replyImages,
       network: () => networkInfo(options.host, listenPort, options.tls !== undefined),
       remote,
       store,
@@ -419,6 +422,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       forwardedOrigins: remote.serveOrigins,
       auth,
       attachments,
+      replyImages,
       tls: options.tls
         ? { cert: readFileSync(options.tls.certPath), key: readFileSync(options.tls.keyPath) }
         : undefined,

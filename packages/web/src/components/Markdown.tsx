@@ -1,9 +1,10 @@
 import { memo } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
+import { ReplyImage } from "./ReplyImage.tsx";
 import { splitBlocks } from "./streamText.ts";
 
 // Agents write one item per line and expect line breaks to survive.
@@ -34,6 +35,7 @@ const link: Components["a"] = ({ href, children }) => (
  */
 const componentsFor = (settled: boolean): Components => ({
   a: link,
+  img: ({ src, alt }) => <ReplyImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
   pre: ({ node, children }) => {
     const code = fenced(node);
     if (!code) return <pre>{children}</pre>;
@@ -44,10 +46,23 @@ const componentsFor = (settled: boolean): Components => ({
 const SETTLED = componentsFor(true);
 const WRITING = componentsFor(false);
 
+/**
+ * An image's address is kept as written (a Windows path or a `file:` URL is not a web address)
+ * because `ReplyImage` decides what it is and never uses it as a source itself. Every other
+ * address goes through the usual filter.
+ */
+const urlTransform = (url: string, key: string, node: { tagName: string }) =>
+  key === "src" && node.tagName === "img" ? url : defaultUrlTransform(url);
+
 /** One parse of one piece of markdown; memoized so unchanged text skips parsing. */
 const Block = memo(function Block(props: { text: string; settled: boolean }) {
   return (
-    <ReactMarkdown remarkPlugins={plugins} components={props.settled ? SETTLED : WRITING} skipHtml>
+    <ReactMarkdown
+      remarkPlugins={plugins}
+      components={props.settled ? SETTLED : WRITING}
+      urlTransform={urlTransform}
+      skipHtml
+    >
       {props.text}
     </ReactMarkdown>
   );

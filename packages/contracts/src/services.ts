@@ -55,6 +55,15 @@ export const FolderBrowse = z.object({
 });
 export type FolderBrowse = z.infer<typeof FolderBrowse>;
 
+/** An image a reply names: a path in the thread's folder or a temporary one, or a `file:` URL. */
+export const FilesImageParams = z.object({
+  threadId: ThreadId,
+  path: z.string().min(1).max(4096),
+});
+/** A short-lived address the image can be shown from. */
+export const FilesImageResult = z.object({ url: z.string() });
+export type FilesImageResult = z.infer<typeof FilesImageResult>;
+
 export const FilesReadParams = z.object({
   threadId: ThreadId,
   path: RelPath.min(1),
@@ -481,6 +490,7 @@ export const serviceScopes = {
   "usage.summary": "read",
   "files.list": "read",
   "files.read": "read",
+  "files.image": "read",
   "files.search": "read",
   "git.status": "read",
   "git.diff": "read",

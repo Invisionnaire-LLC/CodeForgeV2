@@ -1786,3 +1786,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        `settled`). A diagram that cannot be drawn, or a renderer that cannot be fetched,
        shows a line saying so and the source.
      - Not built: zoom, expanding a diagram to full size, and math in labels.
+237. **An image a reply names is shown, if it is an image file in the thread's folder or a
+     temporary one.** Agents write `![Home page](shots/home.png)` after taking a screenshot;
+     the client used to draw that as a broken image, since the path means nothing to a
+     browser.
+     - **The client asks, the server decides** (`files.image`, scope `read`;
+       `server/src/replyImages.ts`). The path may be relative to the thread's folder,
+       absolute, or a `file:` URL. Its real path must be inside the thread's folder or a
+       system temporary folder (where agents save screenshots), it must be a regular file of
+       at most 20 MB, and its first bytes must be those of a PNG, JPEG, GIF or WebP: a name
+       or an extension proves nothing. SVG is not served: it is markup.
+     - **The answer is a random address** (`/api/reply-images/<token>`, 144 bits, ten
+       minutes), because an `<img>` cannot send the device's token. It names one file, is
+       checked again when fetched (still the same real path, still an image), and is served
+       with `nosniff` and `default-src 'none'; sandbox`.
+     - **Remote images are never loaded** (the app's policy allows none, so an agent's reply
+       cannot make the client call another server): a web address is drawn as a link that
+       opens outside the app. `data:` and other schemes show only the description.
+     - Until the address is known, and when the server refuses, the image's description (or
+       its path) stands in its place. Markdown drawn outside a thread has no folder, so it
+       shows descriptions only (`ImageLinks`).
+     - `react-markdown` drops addresses it does not take for web addresses (a Windows path, a
+       `file:` URL), so an image's address is passed through as written; `ReplyImage` never
+       uses it as a source itself.

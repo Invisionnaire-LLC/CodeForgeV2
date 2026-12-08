@@ -5,6 +5,8 @@ import {
   type CommandPayload,
   CreatePairingParams,
   DeviceIdParams,
+  FilesImageParams,
+  type FilesImageResult,
   FilesListParams,
   FilesReadParams,
   FilesSearchParams,
@@ -51,6 +53,7 @@ import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
 import type { RemoteAccessHelpers } from "../remoteAccess.ts";
+import type { ReplyImages } from "../replyImages.ts";
 import type { Settings } from "../settings.ts";
 import { git } from "../workspace/git.ts";
 import { PathError, resolveInside } from "../workspace/paths.ts";
@@ -82,6 +85,8 @@ export interface ServicesDeps {
   /** Tunnels to this server: Tailscale Serve and SSH (M8). */
   remote?: RemoteAccessHelpers;
   attachments?: Pick<Attachments, "signedUrl">;
+  /** Images a reply names, shown from the thread's folder (decision 237). */
+  replyImages?: Pick<ReplyImages, "link">;
   settings?: Settings;
   /** Runs project actions in the thread's terminals (07). */
   actions?: ActionRunner;
@@ -218,6 +223,11 @@ export function createServices(deps: ServicesDeps): Services {
     "files.read": (p) => {
       const { threadId, path, maxBytes } = parse(FilesReadParams, p);
       return readTextFile(placeOf(store, threadId).cwd, path, maxBytes);
+    },
+    "files.image": async (p): Promise<FilesImageResult> => {
+      const { threadId, path } = parse(FilesImageParams, p);
+      if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
+      return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
     },
     "projectAction.run": (p) => {
       const { threadId, actionId } = parse(ProjectActionRunParams, p);
