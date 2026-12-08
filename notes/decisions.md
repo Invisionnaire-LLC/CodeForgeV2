@@ -1634,3 +1634,37 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        cards (the earlier app's greys and teal did not).
      - Still left out: model price overrides, reset credits, the environment and provider
        filters, cost by speed, and a refresh button (changing the period reads again).
+
+230. **A streaming reply is shown a finished piece at a time, parsed block by block, and each
+     piece fades in.** The user found replies slower and laggier to watch than in the earlier
+     app. That app (a fork of T3 Code, which still works this way) never drew single tokens: its
+     server released text only up to the last Markdown boundary, at most every 400 ms, its
+     client re-parsed only the last block of a streaming reply, and new blocks faded in.
+     CodeForge drew every delta and ran the whole reply through `react-markdown` each time, so
+     the cost of an update grew with the reply (2 ms under 2 KB, 11 ms at 10 to 15 KB) and
+     half-written Markdown (an open `**`, a growing table, an unclosed fence) reflowed on
+     screen. Three changes, all in the web client, for assistant text and reasoning alike; the
+     server still sends every delta and commits every 100 ms, and copy, search and the stored
+     item are untouched:
+     - **Reveal** (`components/streamText.ts`, `useRevealedText.ts`). While an item is
+       `running`, its text is drawn up to the last finished piece: a blank line, a closed code
+       fence, or the start of the list item or heading being written. A heading or an all-bold
+       line waits for what follows it. Pieces show at most every 400 ms. A finished item shows
+       whole at once.
+     - **A cap on the wait**, which the earlier app did not have: it showed held text only once
+       the provider had been silent for 800 ms, so a long paragraph or code block stayed
+       hidden until it ended. Here text that has reached no finished piece for 800 ms is shown
+       up to its last line end, else its last sentence end, else all of it.
+     - **Blocks** (`splitBlocks`, `Markdown.tsx`). A streaming reply is cut after blank lines
+       outside code fences, where the next line starts at the margin and does not carry a list
+       on, and each block is its own memoized parse. A reply with a link definition, a
+       footnote or HTML outside its code is left whole, since those reach across blocks. A
+       finished reply is parsed whole, so a wrong cut cannot outlive the stream.
+     - **Fade** (`styles.css`). Under `data-streaming`, a new block or list item fades in over
+       600 ms with `@starting-style`; nothing replays when a finished thread is opened, and
+       reduced motion turns it off.
+     - **Measured** in the browser with the replay provider on a 10 KB reply of mixed Markdown
+       (2 words every 30 ms, 40 s): the page spent 5.6 s on the main thread before and 1.7 s
+       after, and went 8 ms or longer without yielding 40 times before and twice after.
+     - Not done: a setting to draw every token as before, and applying updates on animation
+       frames (the client still uses a 16 ms timer).

@@ -22,6 +22,7 @@ import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
+import { useRevealedText } from "./useRevealedText.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
 type Store = StoreApi<ThreadState>;
@@ -53,9 +54,11 @@ function StatusBadge(props: { item: ItemView }) {
 
 const AssistantText = memo(function AssistantText(props: { store: Store; item: ItemView }) {
   const text = useStore(props.store, (s) => itemText(s, props.item.id));
+  const streaming = props.item.status === "running";
+  const shown = useRevealedText(text, streaming);
   return (
-    <div className="assistant-text">
-      <Markdown text={text} />
+    <div className="assistant-text" data-streaming={streaming ? "" : undefined}>
+      <Markdown text={shown} streaming={streaming} />
       {props.item.status === "stopped" && <p className="muted small">{t("item.stopped")}</p>}
     </div>
   );
@@ -63,6 +66,8 @@ const AssistantText = memo(function AssistantText(props: { store: Store; item: I
 
 function Reasoning(props: { store: Store; item: ItemView }) {
   const text = useStore(props.store, (s) => itemText(s, props.item.id));
+  const streaming = props.item.status === "running";
+  const shown = useRevealedText(text, streaming);
   if (!text.trim()) return null;
   return (
     <details className="work-row reasoning">
@@ -71,8 +76,8 @@ function Reasoning(props: { store: Store; item: ItemView }) {
         <span className="work-label">{t("item.reasoning")}</span>
         <StatusBadge item={props.item} />
       </summary>
-      <div className="tool-body muted">
-        <Markdown text={text} />
+      <div className="tool-body muted" data-streaming={streaming ? "" : undefined}>
+        <Markdown text={shown} streaming={streaming} />
       </div>
     </details>
   );

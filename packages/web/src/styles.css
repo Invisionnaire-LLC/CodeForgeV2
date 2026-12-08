@@ -781,6 +781,23 @@ h2 {
 .assistant-text a {
   color: var(--accent);
 }
+/* A streaming reply arrives a paragraph, list item or code block at a time (decision 230): each
+   fades in so it does not pop. @starting-style applies only when an element is inserted, and
+   the rule is gated on data-streaming, so opening a finished thread replays nothing. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-streaming] > *,
+  [data-streaming] > ul > li,
+  [data-streaming] > ol > li {
+    transition: opacity 600ms ease-out;
+  }
+  @starting-style {
+    [data-streaming] > *,
+    [data-streaming] > ul > li,
+    [data-streaming] > ol > li {
+      opacity: 0;
+    }
+  }
+}
 .item-unknown {
   border: 1px dashed var(--card-border);
   border-radius: var(--radius-small);
