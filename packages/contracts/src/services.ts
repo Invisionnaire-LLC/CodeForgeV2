@@ -106,6 +106,47 @@ export const FilesSearchResult = z.object({
 });
 export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
 
+// To-do list: the TODO.md at the top of the thread's folder (decision 240)
+
+export const TodoItem = z.object({
+  /** The item's first line in the file, from 0. */
+  line: z.number().int().nonnegative(),
+  /** That line as written; an edit sends it back so a file that changed since is noticed. */
+  raw: z.string(),
+  /** The item's markdown, its continuation lines joined. */
+  text: z.string(),
+  /** Ticked or not; null for a bullet with no box. */
+  done: z.boolean().nullable(),
+  /** 0 for a bullet at the top, 1 for one nested under it, and so on. */
+  depth: z.number().int().nonnegative(),
+});
+export type TodoItem = z.infer<typeof TodoItem>;
+export const TodoSection = z.object({
+  /** The heading's text and line; null for the items before the first heading. */
+  title: z.string().nullable(),
+  line: z.number().int().nonnegative().nullable(),
+  items: z.array(TodoItem),
+});
+export type TodoSection = z.infer<typeof TodoSection>;
+export const TodoList = z.object({
+  /** The file's name in the folder; null when there is none yet. */
+  file: z.string().nullable(),
+  sections: z.array(TodoSection),
+});
+export type TodoList = z.infer<typeof TodoList>;
+export const TodoAddParams = z.object({
+  threadId: ThreadId,
+  text: z.string().trim().min(1).max(500),
+  /** The heading to add under, by its line; the first section when absent. */
+  section: z.number().int().nonnegative().nullable().default(null),
+});
+export const TodoSetDoneParams = z.object({
+  threadId: ThreadId,
+  line: z.number().int().nonnegative(),
+  raw: z.string().max(10_000),
+  done: z.boolean(),
+});
+
 // Git
 
 export const ThreadParams = z.object({ threadId: ThreadId });
@@ -499,6 +540,9 @@ export const serviceScopes = {
   "files.image": "read",
   "page.url": "read",
   "files.search": "read",
+  "todo.read": "read",
+  "todo.add": "files-write",
+  "todo.setDone": "files-write",
   "git.status": "read",
   "git.diff": "read",
   "git.diffFile": "read",

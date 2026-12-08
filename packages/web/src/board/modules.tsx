@@ -12,6 +12,7 @@ import {
   FolderTree,
   Gauge,
   Globe,
+  ListTodo,
   type LucideIcon,
   MessageSquare,
   PanelLeft,
@@ -30,6 +31,7 @@ import { FileBrowser } from "../components/workspace/FileBrowser.tsx";
 import { GitControls } from "../components/workspace/GitControls.tsx";
 import { PreviewPanel } from "../components/workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "../components/workspace/ProjectActions.tsx";
+import { TodoPanel } from "../components/workspace/TodoPanel.tsx";
 import type { MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 
@@ -151,6 +153,14 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     icon: PanelLeft,
     needsWorktree: false,
     render: () => <Sidebar docked />,
+  },
+  // The folder's TODO.md (decision 240). Reading needs no more than the files do; the panel
+  // itself leaves out ticking and adding on a device that may not write files.
+  todo: {
+    titleKey: "module.todo",
+    icon: ListTodo,
+    needsWorktree: true,
+    render: (ctx) => <TodoPanel ui={ctx.ui} />,
   },
 };
 

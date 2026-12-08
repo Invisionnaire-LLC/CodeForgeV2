@@ -1539,7 +1539,8 @@ h2 {
   flex-wrap: wrap;
 }
 /* The Changes module: git's strip stays put over the diffs, which scroll under it (decision 231). */
-.changes-module {
+.changes-module,
+.todo-panel {
   display: flex;
   flex-direction: column;
 }
@@ -1548,10 +1549,50 @@ h2 {
   padding: 6px 10px;
   border-bottom: 1px solid var(--card-border);
 }
-.changes-scroll {
+.changes-scroll,
+.todo-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* The to-do module: the folder's TODO.md, with the field that adds to it kept at the foot. */
+.todo-scroll {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.todo-heading {
+  margin: 8px 0 0;
+}
+.todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+}
+.todo-item > input {
+  flex: none;
+  margin: 3px 0 0;
+}
+.todo-bullet::before {
+  content: "•";
+  padding: 0 4px;
+}
+.todo-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.todo-text p {
+  margin: 0;
+}
+.todo-add {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--card-border);
+}
+.todo-section {
+  width: auto;
+  max-width: 40%;
 }
 .chip-warning {
   color: var(--warning);
@@ -1682,7 +1723,8 @@ h2 {
 }
 
 .diff-files,
-.tree {
+.tree,
+.todo-items {
   list-style: none;
   margin: 0;
   padding: 4px 0;

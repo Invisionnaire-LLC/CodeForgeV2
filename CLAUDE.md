@@ -48,6 +48,9 @@ The package layout and commands are in `README.md`.
   rules live in `contracts/src/board.ts` (`boardProblem`), edits in `web/src/board/grid.ts`, and
   the modules in `web/src/board/modules.tsx`: a new module is a new entry there plus its sizes in
   `MODULE_SPECS`.
+- The To-do module lists the `TODO.md` at the top of the thread's folder and is the only place a
+  client writes a file: `server/src/services/todo.ts` adds an item or ticks a box, nothing else
+  (decision 240).
 - The Usage window reads the CLIs' own session history (`server/src/usage/`, decision 229) and
   prices it from LiteLLM's table, the server's only request to the internet on its own
   (`usage/prices.ts`, kept in `model-prices.json` in the data folder).

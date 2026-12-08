@@ -1,0 +1,157 @@
+import { ServiceCallError } from "@codeforge/client-runtime";
+import type { TodoItem, TodoList } from "@codeforge/contracts";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { useCan, useClient } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
+import { errorText, t } from "../../i18n/t.ts";
+import { Markdown } from "../Markdown.tsx";
+import type { WorkspaceUi } from "./context.tsx";
+import { useCall } from "./useCall.ts";
+
+function Item(props: {
+  item: TodoItem;
+  id: string;
+  canEdit: boolean;
+  onTick(done: boolean): void;
+}) {
+  const { item } = props;
+  return (
+    <li className="todo-item" style={{ paddingLeft: `${item.depth * 18}px` }}>
+      {item.done === null ? (
+        <span className="todo-bullet muted" aria-hidden="true" />
+      ) : (
+        <input
+          type="checkbox"
+          checked={item.done}
+          disabled={!props.canEdit}
+          aria-labelledby={props.id}
+          onChange={(e) => props.onTick(e.target.checked)}
+        />
+      )}
+      <div id={props.id} className={item.done ? "todo-text todo-done" : "todo-text"}>
+        <Markdown text={item.text} />
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The `TODO.md` at the top of the thread's folder as a list (decision 240): its headings and
+ * items, a box to tick on the items that have one, and a field that adds an item. The agent
+ * edits the same file, so the list is read again whenever the folder changes.
+ */
+export function TodoPanel(props: { ui: WorkspaceUi }) {
+  const { ui } = props;
+  const client = useClient();
+  const canEdit = useCan("files-write");
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const version = useStore(ui.store, (s) => s.workspaceVersion);
+  // Bumped after each edit: the file is read again, and a reply from before the edit is dropped.
+  const [edits, setEdits] = useState(0);
+  const read = useCall<TodoList>("todo.read", { threadId: ui.threadId }, `${version}:${edits}`);
+  const [list, setList] = useState<TodoList | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState("");
+  const [chosen, setChosen] = useState(0);
+  useEffect(() => {
+    if (read.data) setList(read.data);
+  }, [read.data]);
+  useAction("todo.add", () => input.current?.focus(), { enabled: canEdit });
+
+  const change = async (method: string, params: Record<string, unknown>): Promise<boolean> => {
+    setProblem(null);
+    try {
+      setList((await client.call(method, { threadId: ui.threadId, ...params })) as TodoList);
+      ui.bumpGit();
+      return true;
+    } catch (e) {
+      setProblem(e instanceof ServiceCallError ? errorText(e.code) : String(e));
+      return false;
+    } finally {
+      setEdits((n) => n + 1);
+    }
+  };
+  const sections = list?.sections ?? [];
+  // The section is kept by its place: an added item moves the headings below it down a line.
+  const target = sections[Math.min(chosen, sections.length - 1)];
+  const add = async (event: FormEvent) => {
+    event.preventDefault();
+    const entry = text.trim();
+    if (!entry || adding) return;
+    setAdding(true);
+    if (await change("todo.add", { text: entry, section: target?.line ?? null })) setText("");
+    setAdding(false);
+  };
+
+  return (
+    <div className="todo-panel">
+      <div className="todo-scroll">
+        {read.error && <p className="field-error small">{errorText(read.error.code)}</p>}
+        {problem && (
+          <p className="field-error small" role="alert">
+            {problem}
+          </p>
+        )}
+        {list && list.file === null && (
+          <p className="muted small">{t(canEdit ? "todo.noneAdd" : "todo.none")}</p>
+        )}
+        {list?.file && sections.every((section) => section.items.length === 0) && (
+          <p className="muted small">{t("todo.empty", { file: list.file })}</p>
+        )}
+        {sections.map((section) => (
+          <section key={section.line ?? -1}>
+            {section.title !== null && (
+              <h3 className="todo-heading small muted">{section.title}</h3>
+            )}
+            <ul className="todo-items">
+              {section.items.map((item) => (
+                <Item
+                  key={item.line}
+                  item={item}
+                  id={`${id}-${item.line}`}
+                  canEdit={canEdit}
+                  onTick={(done) =>
+                    void change("todo.setDone", { line: item.line, raw: item.raw, done })
+                  }
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      {canEdit && list && (
+        <form className="todo-add" onSubmit={(e) => void add(e)}>
+          <input
+            ref={input}
+            className="input input-small"
+            placeholder={t("todo.add")}
+            aria-label={t("todo.add")}
+            maxLength={500}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {sections.length > 1 && (
+            <select
+              className="input input-small todo-section"
+              aria-label={t("todo.addTo")}
+              value={Math.min(chosen, sections.length - 1)}
+              onChange={(e) => setChosen(Number(e.target.value))}
+            >
+              {sections.map((section, index) => (
+                <option key={section.line ?? -1} value={index}>
+                  {section.title ?? t("todo.top")}
+                </option>
+              ))}
+            </select>
+          )}
+          <button type="submit" className="button button-small" disabled={adding || !text.trim()}>
+            {t("todo.addButton")}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -1855,3 +1855,29 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      lost its own ("Stopping"). A run waiting for the user's answer keeps a still chip
      (`runBusy` in `web/src/components/runActivity.ts`), because nothing is happening until
      they answer. With reduced motion the chip is its text and three still dots.
+
+240. **A To-do module shows the folder's `TODO.md`.** The module (`todo` in `MODULE_SPECS`,
+     `web/src/components/workspace/TodoPanel.tsx`) lists the `TODO.md` at the top of the
+     thread's folder: each heading is a section, each bullet an item, nested bullets indented,
+     wrapped lines joined. An item written `- [ ]` or `- [x]` has a box to tick; a plain bullet
+     is shown without one and is not turned into one. A field at the foot adds an unticked
+     item to the end of a section (the first, or the one picked), in that list's own bullet
+     and spacing; with no file yet, the first item starts `TODO.md`. The palette's "Add a
+     to-do item" (`todo.add`) puts the cursor in that field. The user asked for the
+     module and said to go ahead without settling details, so these are my calls:
+     - **The file, not a table.** The list is the file, so the agent reads and edits the
+       same thing with its ordinary tools and it travels with the branch. A thread with its
+       own worktree shows that worktree's copy, and an edit there is a change on that branch.
+     - **The first file a client can write.** `todo.add` and `todo.setDone` need
+       `files-write`; `todo.read` needs `read`. They take no path: the server finds
+       `TODO.md` (any case) at the top of the folder, refuses a link that leads out of it and
+       a file over 1 MB, and changes only the one line ticked or the lines added, so line
+       endings and everything else stay as they were (`server/src/services/todo.ts`).
+     - **An edit names the line it saw.** Ticking sends the item's line number and text. If
+       the agent has since moved the line it is found by its text when that is unique;
+       otherwise the edit is refused with `stale_order` and the list is read again. Edits of
+       one folder run one after another on the server.
+     - **Left out:** removing or rewording an item, ticking a plain bullet, a file elsewhere
+       in the folder, and a tool for the agent (it edits the file). The list is read again
+       when the folder changes (`workspaceVersion`), so an edit made outside CodeForge shows
+       at the next run or git action, not at once.

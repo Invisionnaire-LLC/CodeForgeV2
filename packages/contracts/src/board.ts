@@ -18,6 +18,7 @@ export const MODULE_KINDS = [
   "context",
   "commands",
   "projects",
+  "todo",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
 
@@ -40,6 +41,8 @@ export const MODULE_SPECS: Readonly<
   commands: { min: { w: 2, h: 2 }, size: { w: 3, h: 4 }, repeatable: false },
   // The project and thread list, once the app's sidebar (decision 191).
   projects: { min: { w: 2, h: 4 }, size: { w: 3, h: 12 }, repeatable: false },
+  // The folder's TODO.md as a list (decision 240).
+  todo: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
 };
 
 export function isModuleKind(kind: string): kind is ModuleKind {

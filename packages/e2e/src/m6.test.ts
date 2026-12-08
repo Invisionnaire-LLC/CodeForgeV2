@@ -172,6 +172,11 @@ describe("S50 — pair a device", () => {
       code: "permission_denied",
     });
     await expect(phone.call("device.list", {})).rejects.toBeInstanceOf(ServiceCallError);
+    // Reading the to-do list needs `read`; adding to it writes a file (decision 240).
+    expect(await phone.call("todo.read", { threadId })).toHaveProperty("sections");
+    await expect(phone.call("todo.add", { threadId, text: "x" })).rejects.toMatchObject({
+      code: "permission_denied",
+    });
     expect((await phone.command("project.create", { rootPath: root })).status).toBe("rejected");
 
     const again = await fetch(`${server.url}/api/pair`, {

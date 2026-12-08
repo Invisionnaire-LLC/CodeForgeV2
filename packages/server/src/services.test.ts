@@ -16,6 +16,7 @@ import type {
   RunId,
   TerminalView,
   ThreadId,
+  TodoList,
 } from "@codeforge/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceError } from "./services/errors.ts";
@@ -180,6 +181,27 @@ describe("files", () => {
       mode: "content",
     })) as FilesSearchResult;
     expect(content.matches[0]).toMatchObject({ path: "src/main.ts", line: 1, column: 14 });
+  });
+
+  it("reads the thread folder's TODO.md as a list, adds to it and ticks an item (decision 240)", async () => {
+    const { threadId, call } = await setup();
+    expect(await call.call("todo.read", { threadId })).toEqual({ file: null, sections: [] });
+    await writeFile(path.join(root, "TODO.md"), "## Now\n\n- [ ] one\n");
+    const added = (await call.call("todo.add", { threadId, text: " two " })) as TodoList;
+    expect(added.sections[0]?.items.map((i) => [i.line, i.text, i.done])).toEqual([
+      [2, "one", false],
+      [3, "two", false],
+    ]);
+    await call.call("todo.setDone", { threadId, line: 3, raw: "- [ ] two", done: true });
+    expect(await readFile(path.join(root, "TODO.md"), "utf8")).toBe(
+      "## Now\n\n- [ ] one\n- [x] two\n",
+    );
+    await expect(
+      call.call("todo.setDone", { threadId, line: 3, raw: "- [ ] two", done: true }),
+    ).rejects.toMatchObject({ code: "stale_order" });
+    await expect(call.call("todo.add", { threadId, text: "  " })).rejects.toBeInstanceOf(
+      ServiceError,
+    );
   });
 });
 

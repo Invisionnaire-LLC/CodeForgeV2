@@ -43,6 +43,8 @@ import {
   TerminalRenameParams,
   TerminalResizeParams,
   ThreadParams,
+  TodoAddParams,
+  TodoSetDoneParams,
   UsageSummaryParams,
   type WhoAmI,
 } from "@codeforge/contracts";
@@ -66,6 +68,7 @@ import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import type { TerminalManager } from "./terminals.ts";
+import { addTodo, readTodo, setTodoDone } from "./todo.ts";
 import { readUsage, type UsageSources } from "./usage.ts";
 
 export interface ServicesDeps {
@@ -294,6 +297,15 @@ export function createServices(deps: ServicesDeps): Services {
       const { threadId, query, mode, limit } = parse(FilesSearchParams, p);
       const { cwd } = placeOf(store, threadId);
       return mode === "name" ? searchNames(cwd, query, limit) : searchContent(cwd, query, limit);
+    },
+    "todo.read": (p) => readTodo(placeOf(store, parse(ThreadParams, p).threadId).cwd),
+    "todo.add": (p) => {
+      const { threadId, text, section } = parse(TodoAddParams, p);
+      return addTodo(placeOf(store, threadId).cwd, text, section);
+    },
+    "todo.setDone": (p) => {
+      const { threadId, line, raw, done } = parse(TodoSetDoneParams, p);
+      return setTodoDone(placeOf(store, threadId).cwd, line, raw, done);
     },
     "git.status": (p) => gitService.status(parse(ThreadParams, p).threadId),
     "git.diff": (p) => {
