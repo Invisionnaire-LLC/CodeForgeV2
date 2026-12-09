@@ -32,17 +32,18 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
 
 ## Order
 
-The order agreed on 8 December 2026. Each step builds on the one before. The first step,
-defaults for new threads, is done (decision 246).
+The order agreed on 8 December 2026. Each step builds on the one before.
 
-1. **Safety and small wins.** Confirmation before deleting a thread or closing a terminal with a
+1. ~~**Defaults for new threads.**~~ Done (decision 246): default and fallback model, permission
+   mode, where new threads start and the worktree location, server-wide and per project.
+2. **Safety and small wins.** Confirmation before deleting a thread or closing a terminal with a
    process running; notification choices (alerts, sound, both) and in-app toasts; archiving
    threads, with a list of archived threads.
-2. **Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
+3. **Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
    settings (stacked or side by side, whitespace, files open or folded, color-blind colors);
    fonts, sizes, word wrap and time format; a search box over all settings.
-3. **Onboarding.** The first-run questions, setting the board and the defaults for new threads.
-4. **Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
+4. **Onboarding.** The first-run questions, setting the board and the defaults from step 1.
+5. **Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
    the app); keep the computer awake and resume threads after a restart; the Usage window's
    new look; installing themes from GitHub, last.
 
@@ -53,7 +54,7 @@ Left out for now: voice, SnapShots, multiple machines, devices and simulators, T
 What every page of T3 Code's Settings does, read from the checkout in `Not my Repo/t3code`
 (commit `3e503945cc`, 8 December 2026; the pages are in `apps/web/src/components/settings/`, and
 `settingsSearch.ts` there lists every setting). Nothing here is decided: it is the list to choose
-from. A setting comes off the list once CodeForge has it.
+from. Tick a box when CodeForge has the setting.
 
 CodeForge's Settings today has six pages: General (two switches: name threads with the agent,
 suggest commit messages), Threads, Accounts, Devices, Appearance and Keyboard shortcuts. Each page below
@@ -97,6 +98,8 @@ CodeForge today: a theme each for light and dark, theme import from editor theme
 three timeline switches (keep tool calls expanded, show tokens/cost/time under each reply, debug
 mode).
 
+- [x] **Color scheme.** Follow the system, light, or dark.
+- [x] **Themes.** Pick a theme for light and one for dark, and import themes.
 - [ ] **Theme editor.** Create, duplicate, edit (colors and raw CSS), export and remove themes.
 - [ ] **Contrast.** A slider for how strong colors and borders are.
 - [ ] **Glass opacity.** How solid menus, dialogs and the composer are.
@@ -159,6 +162,7 @@ CodeForge today: no settings for diffs.
 
 CodeForge today: change, remove and reset a shortcut, with a warning when two clash.
 
+- [x] **Change, remove and reset shortcuts,** with clash warnings.
 - [ ] **Search** the list by command or key.
 - [ ] **Several shortcuts for one command** ("Add keybinding").
 - [ ] **"When" conditions.** A shortcut that applies only in some state (terminal focused, and so
@@ -210,6 +214,8 @@ CodeForge today: the Accounts page. Per account: name, home folder, binary path,
 environment allow-list, accent color, enable, disable, remove, check sign-in, refresh models, the
 model list and limits, and ACP agents with a custom command.
 
+- [x] **Provider instances.** Add, enable, disable and remove; display name; accent color;
+      binary path; home or config folder; launch arguments; environment variables.
 - [ ] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
 - [ ] **Update a provider's CLI from the page,** or copy the update command.
 - [ ] **Secret values.** API keys stored apart and never sent back to the app.
@@ -243,6 +249,11 @@ Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: nothing.
 CodeForge today: the Threads page sets the defaults for new threads, and a project's Project
 settings its own (decision 246); "Name threads with the agent" is a switch on General.
 
+- [x] **Default model.** The model and effort new threads start with. A project can override it.
+- [x] **Fallback model.** Used for new threads when the default's provider is out of usage.
+- [x] **Permissions.** The default permission mode for new threads.
+- [x] **New threads.** Start in the project checkout, a new worktree, or a specific checkout.
+      (CodeForge: the project folder or a new worktree.)
 - [ ] **Response streaming.** Show text when the turn ends, or paragraph by paragraph.
 - [ ] **Add project starts in.** The folder the "Add project" browser opens at.
 - [ ] **Clone into host folders.** Clones go to `github.com/owner/repo` under that folder.
@@ -252,6 +263,7 @@ settings its own (decision 246); "Name threads with the agent" is a switch on Ge
 - [ ] **Auto-settle merged threads.** A thread settles when its pull request merges.
 - [ ] **Auto-settle inactive threads.** A thread settles after a number of days with no
       activity. **Keep threads with a PR** leaves those alone.
+- [x] **Text generation model.** Which model writes thread titles. (CodeForge: on or off.)
 - [ ] **Thread title instructions.** Extra instructions for generated titles.
 
 ### Browser
@@ -338,6 +350,7 @@ their CLIs.
 
 CodeForge today: the worktree location is on the Threads page (decision 246).
 
+- [x] **Worktree location.** The folder new worktrees go in.
 - [ ] **Start from remote.** New worktrees start from the latest commit on the remote branch.
 - [ ] **Submodules.** Skip, top level only, or recursive.
 - [ ] **Worktree branch naming.** A fixed prefix, a prefix the model picks (`feat/`, `fix/`), or
@@ -369,6 +382,8 @@ CodeForge today: the Devices page. Pairing links with a QR code, access scopes, 
 thread mode a device may act on, revoke, and LAN access. Tailscale and SSH helpers (decisions
 164–166).
 
+- [x] **Pairing links and authorized clients.** A one-time link or QR code, limited to chosen
+      permissions; a list of clients with last-connected time; revoke one or all others.
 - [ ] **Network access.** Whether other devices on the network can reach this machine.
 - [ ] **Tailscale HTTPS.** Serves the backend at a MagicDNS HTTPS address.
 - [ ] **WSL backend** (Windows). Run the server inside WSL beside or instead of Windows.
