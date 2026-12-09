@@ -1,4 +1,10 @@
-import type { AskAnswer, AskOption, AskQuestion, RuntimeMode } from "@codeforge/contracts";
+import type {
+  AskAnswer,
+  AskOption,
+  AskQuestion,
+  RuntimeMode,
+  UsageLimit,
+} from "@codeforge/contracts";
 import {
   type AdapterEvent,
   type Capabilities,
@@ -23,7 +29,7 @@ export type CodexChild = RpcChild;
 const rpcFor = (child: CodexChild, logger: Logger): Rpc =>
   createRpc(child, logger, { name: "codex", versionField: false });
 
-import { createCodexTranslator, unaskedAnswer } from "./translate.ts";
+import { codexLimits, createCodexTranslator, unaskedAnswer } from "./translate.ts";
 
 /** Host abilities the server lends the adapter; the adapter never reaches the OS itself. */
 export interface CodexHost {
@@ -38,6 +44,12 @@ export interface CodexHost {
   }): CodexChild;
   killTree(pid: number): Promise<void>;
   logger: Logger;
+  /**
+   * Copies the conversation's rollout into this account's `CODEX_HOME` when another account of
+   * the provider holds a newer copy, and says where it is (decision 263); null when no folder has
+   * it, so Codex looks it up by id.
+   */
+  carryConversation?(threadId: string): Promise<string | null>;
   /** CodeForge's version, sent in the handshake. */
   clientVersion: string;
 }
@@ -206,6 +218,32 @@ export async function probeCodex(host: CodexHost, cwd: string): Promise<CodexPro
   }
 }
 
+/**
+ * The account's usage windows between turns (decision 265): a handshake and
+ * `account/rateLimits/read`, without the reset-credit lookup. No thread starts (05 rule 4).
+ */
+export async function readCodexLimits(host: CodexHost, cwd: string): Promise<UsageLimit[]> {
+  const child = host.spawn({ args: ["app-server"], cwd, env: host.env });
+  const rpc = rpcFor(child, host.logger);
+  try {
+    await rpc.request(
+      "initialize",
+      {
+        clientInfo: { name: "codeforge", title: "CodeForge", version: host.clientVersion },
+        capabilities: { experimentalApi: false },
+      },
+      HANDSHAKE_TIMEOUT_MS,
+    );
+    rpc.notify("initialized");
+    const read = await rpc.request<{ rateLimits?: unknown }>("account/rateLimits/read", {
+      excludeResetCreditDetails: true,
+    });
+    return codexLimits(read.rateLimits);
+  } finally {
+    await stop(host, rpc, child);
+  }
+}
+
 /** Codex turn refs name their thread: "<thread id>/<turn id>" (a fork has new ids). */
 const splitTurnRef = (ref: string) => {
   const slash = ref.indexOf("/");
@@ -213,11 +251,20 @@ const splitTurnRef = (ref: string) => {
 };
 
 export function createCodexAdapter(host: CodexHost): ProviderAdapter {
+  /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
+  const carry = async (threadId: string) =>
+    (await host.carryConversation?.(threadId).catch((error: unknown) => {
+      host.logger.warn("the conversation could not be carried from another account", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    })) ?? null;
   return {
     kind: "codex",
     capabilities,
     async rollbackConversation({ cwd, resumeRef, toTurnRef }) {
       const target = splitTurnRef(toTurnRef) ?? { thread: resumeRef, turn: toTurnRef };
+      await carry(target.thread);
       const { rpc, child } = await start(host, cwd);
       try {
         // Forks through the kept turn, inclusive; the original thread stays as it was.
@@ -286,9 +333,12 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
       let resumeLost = false;
       try {
         if (resumeRef) {
+          const rollout = await carry(resumeRef);
           try {
             const resumed = await rpc.request<{ thread: { id: string } }>("thread/resume", {
               threadId: resumeRef,
+              // The carried file, read by its path: a copy Codex has not indexed yet.
+              ...(rollout ? { path: rollout } : {}),
               ...base,
               excludeTurns: true,
             });

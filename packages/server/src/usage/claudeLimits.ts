@@ -135,7 +135,8 @@ export interface ClaudeLimits {
 
 /**
  * Reads each signed-in Claude account's usage windows from Anthropic, as claude.ai's usage page
- * does, every five minutes and after turns (decision 256). The CLI's own reports name a window
+ * does, every five minutes and after turns (decision 256); and each Codex account's through its
+ * own CLI, when `readCodex` is given (decision 265). The CLI's own reports name a window
  * but rarely its share. The request carries the account's token and nothing else of the user's;
  * an expired token, a failed request or an odd answer leaves the stored windows as they were.
  */
@@ -146,6 +147,11 @@ export function createClaudeLimits(deps: {
   scheduler: Scheduler;
   fetch?: typeof fetch;
   readToken?: (homeDir: string | null) => Promise<ClaudeToken | null>;
+  /**
+   * A Codex account's windows, read through its own CLI between turns (decision 265); null when
+   * it cannot be read. Left out, Codex accounts are read only from their turns.
+   */
+  readCodex?: (instance: InstanceView) => Promise<UsageLimit[] | null>;
   onError?: (error: unknown) => void;
 }): ClaudeLimits {
   const get = deps.fetch ?? fetch;
@@ -172,16 +178,26 @@ export function createClaudeLimits(deps: {
     if (limits.length > 0 && !stopped) deps.report(instance.id, limits);
   };
 
+  const readCodexOne = async (instance: InstanceView) => {
+    const limits = await deps.readCodex?.(instance);
+    if (limits && limits.length > 0 && !stopped) deps.report(instance.id, limits);
+  };
+
   const readAll = async () => {
     lastAt = deps.now();
     const accounts = deps
       .instances()
       .filter(
-        (i) => i.kind === "claude" && i.enabled && i.available && i.authState !== "needs-login",
+        (i) =>
+          (i.kind === "claude" || (i.kind === "codex" && deps.readCodex)) &&
+          i.enabled &&
+          i.available &&
+          i.authState !== "needs-login",
       );
     for (const instance of accounts) {
       try {
-        await readOne(instance);
+        if (instance.kind === "claude") await readOne(instance);
+        else await readCodexOne(instance);
       } catch (error) {
         deps.onError?.(error);
       }

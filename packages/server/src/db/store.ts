@@ -412,6 +412,15 @@ function encode(map: ColumnMap, record: Record<string, unknown>): [string[], SQL
 }
 
 /** One run's usage as recorded: when, on which account, the thread's chosen model, the figures. */
+/** A run CodeForge made, for telling which account wrote a CLI history's request (decision 267). */
+export interface UsageRun {
+  /** The native conversation the run's thread holds. */
+  session: string;
+  startedAt: number;
+  endedAt: number | null;
+  instanceId: string;
+}
+
 export interface UsageRow {
   at: number;
   threadId: string;
@@ -445,6 +454,7 @@ export interface Store extends EngineDb, JobStore {
   historyPage(threadId: ThreadId, beforeOrdinal: number, limit: number): HistoryPage;
   /** The usage each run reported since `since`, oldest first (decision 227). */
   usageRows(since: number): UsageRow[];
+  usageRuns(since: number): UsageRun[];
   /** Running jobs back to pending, except those tied to a lost provider process: retired. */
   recoverJobs(retireTypes: readonly string[]): { pending: number; retired: number };
   recordProcess(pid: number, spawnedAt: number, kind: string): void;
@@ -1162,10 +1172,29 @@ export function createStore(
         at,
       );
     },
+    usageRuns: (since) =>
+      all(
+        reader,
+        `SELECT DISTINCT s.native_session_id AS session, r.started_at AS started_at,
+                r.ended_at AS ended_at,
+                COALESCE(json_extract(i.payload, '$.instanceId'), t.instance_id) AS instance_id
+           FROM runs r
+           JOIN threads t ON t.id = r.thread_id
+           JOIN thread_sessions s ON s.thread_id = r.thread_id
+           JOIN items i ON i.run_id = r.id AND i.kind = 'usage'
+          WHERE r.started_at IS NOT NULL AND r.started_at >= ?`,
+        since,
+      ).map((row) => ({
+        session: String(row.session),
+        startedAt: Number(row.started_at),
+        endedAt: row.ended_at === null ? null : Number(row.ended_at),
+        instanceId: String(row.instance_id),
+      })),
     usageRows: (since) =>
       all(
         reader,
-        `SELECT i.started_at AS at, t.id AS thread_id, t.instance_id AS instance_id,
+        `SELECT i.started_at AS at, t.id AS thread_id,
+                COALESCE(json_extract(i.payload, '$.instanceId'), t.instance_id) AS instance_id,
                 t.model_selection AS selection, i.payload AS payload
            FROM items i JOIN threads t ON t.id = i.thread_id
           WHERE i.kind = 'usage' AND i.started_at >= ?

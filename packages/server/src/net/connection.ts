@@ -27,6 +27,7 @@ import type { Clock, Logger, Scheduler } from "@codeforge/shared";
 import { type Auth, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
 import { checkProjectCreate, checkProjectRelocate } from "../preflight.ts";
+import { normalizeHome } from "../providers.ts";
 import { ServiceError } from "../services/errors.ts";
 import type { Services } from "../services/index.ts";
 
@@ -219,6 +220,14 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
     // A new thread starts no higher than this device may act on (decision 246); the client's
     // own value is never trusted.
     if (cmd.type === "thread.create") cmd.payload.modeCeiling = device.modeCeiling;
+    // One spelling per folder, so the core sees two accounts on one folder (decision 263).
+    if (cmd.type === "instance.add" && cmd.payload.homeDir !== undefined) {
+      cmd.payload.homeDir = normalizeHome(cmd.payload.kind, cmd.payload.homeDir);
+    }
+    if (cmd.type === "instance.update" && cmd.payload.homeDir !== undefined) {
+      const kind = store.read.instance(cmd.payload.instanceId)?.kind ?? "";
+      cmd.payload.homeDir = normalizeHome(kind, cmd.payload.homeDir);
+    }
     const denied = authorize(device, cmd);
     if (denied) {
       send({ type: "commandResult", result: { status: "rejected", commandId, error: denied } });

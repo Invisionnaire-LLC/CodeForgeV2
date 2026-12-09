@@ -217,7 +217,11 @@ export function createServices(deps: ServicesDeps): Services {
     },
     "usage.summary": (p) =>
       readUsage(
-        { instances: () => store.read.instances(), usageRows: store.usageRows },
+        {
+          instances: () => store.read.instances(),
+          usageRows: store.usageRows,
+          usageRuns: store.usageRuns,
+        },
         deps.usage,
         { now: deps.now(), ...parse(UsageSummaryParams, p) },
       ),
@@ -345,12 +349,14 @@ export function createServices(deps: ServicesDeps): Services {
     },
     "terminal.open": (p) => {
       const { threadId, cols, rows, title } = parse(TerminalOpenParams, p);
+      const { thread, cwd } = placeOf(store, threadId);
       return deps.terminals.open({
         threadId,
-        cwd: placeOf(store, threadId).cwd,
+        cwd,
         cols,
         rows,
         title,
+        account: store.read.instance(thread.instanceId),
       });
     },
     "terminal.input": (p) => {

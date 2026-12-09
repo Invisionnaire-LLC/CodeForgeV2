@@ -10,7 +10,9 @@ import {
   instanceEnvironment,
   locate,
   loginCommand,
+  normalizeHome,
   proposeHome,
+  threadShellEnvironment,
 } from "./providers.ts";
 
 describe("childEnvironment", () => {
@@ -168,5 +170,41 @@ describe("ACP agents (M8)", () => {
     expect(await locate(process.execPath)).toBe(process.execPath);
     expect(await locate(path.join(tmpdir(), "no-such-agent"))).toBeNull();
     expect(await locate("no-such-agent-cf")).toBeNull();
+  });
+});
+
+describe("normalizeHome (decision 263)", () => {
+  const home = path.resolve("/home/sam");
+  it("expands ~, makes the folder absolute and drops a trailing separator", () => {
+    expect(normalizeHome("claude", "~/.claude-work/", home)).toBe(path.join(home, ".claude-work"));
+    expect(normalizeHome("codex", ` ${path.join(home, "x", "..", ".codex-w")} `, home)).toBe(
+      path.join(home, ".codex-w"),
+    );
+  });
+  it("stores the CLI's default folder as none, and leaves other kinds alone", () => {
+    expect(normalizeHome("claude", "~/.claude", home)).toBe("");
+    expect(normalizeHome("codex", path.join(home, ".Codex"), home)).toBe("");
+    expect(normalizeHome("claude", "", home)).toBe("");
+    expect(normalizeHome("acp:gemini", "~/x", home)).toBe("~/x");
+  });
+});
+
+describe("threadShellEnvironment (decision 266)", () => {
+  const base = { PATH: "/bin", CLAUDE_CONFIG_DIR: "/server/claude", CODEX_HOME: "/server/codex" };
+  it("gives the shell the thread's account folder in place of any other", () => {
+    expect(threadShellEnvironment(base, { kind: "claude", homeDir: "/h/.claude-work" })).toEqual({
+      PATH: "/bin",
+      CLAUDE_CONFIG_DIR: "/h/.claude-work",
+    });
+    expect(threadShellEnvironment(base, { kind: "codex", homeDir: "/h/.codex-w" })).toEqual({
+      PATH: "/bin",
+      CODEX_HOME: "/h/.codex-w",
+    });
+  });
+  it("leaves the CLI's default folder to an account without one", () => {
+    expect(threadShellEnvironment(base, { kind: "claude", homeDir: null })).toEqual({
+      PATH: "/bin",
+    });
+    expect(threadShellEnvironment(base, null)).toEqual({ PATH: "/bin" });
   });
 });

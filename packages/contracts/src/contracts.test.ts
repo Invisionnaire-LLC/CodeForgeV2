@@ -5,6 +5,7 @@ import {
   CommandEnvelope,
   CommandResult,
   compareProtocol,
+  continuesConversation,
   defaultEnvironmentSettings,
   EnvironmentSettings,
   errorCodes,
@@ -148,5 +149,24 @@ describe("board", () => {
   it("caps the number of tiles", () => {
     const many = Array.from({ length: 41 }, (_, i) => tile(`t${i}`, ["usage"], 0, 0, 1, 1));
     expect(Board.safeParse(withTiles(...many)).success).toBe(false);
+  });
+});
+
+describe("continuesConversation (S42, decision 263)", () => {
+  const claude = (homeDir: string | null) => ({ kind: "claude", homeDir });
+  it("continues between accounts of one provider, whatever their folders", () => {
+    expect(continuesConversation(claude(null), claude("/h/.claude-work"))).toBe(true);
+    expect(
+      continuesConversation({ kind: "codex", homeDir: "/a" }, { kind: "codex", homeDir: "/b" }),
+    ).toBe(true);
+  });
+  it("hands over to another provider, and to another folder of a provider it cannot carry", () => {
+    expect(continuesConversation(claude(null), { kind: "codex", homeDir: null })).toBe(false);
+    expect(
+      continuesConversation({ kind: "replay", homeDir: "/a" }, { kind: "replay", homeDir: "/b" }),
+    ).toBe(false);
+    expect(
+      continuesConversation({ kind: "replay", homeDir: "/a/" }, { kind: "replay", homeDir: "/A" }),
+    ).toBe(true);
   });
 });

@@ -503,6 +503,8 @@ const UsageBucket = z.object({
   at: z.number(),
   /** The kind of account: "claude", "codex", an ACP agent's kind; empty for a removed account. */
   provider: z.string(),
+  /** The account that made the requests (decision 267); empty when it is not known. */
+  account: z.string().default(""),
   /** Null when no model is known. */
   model: z.string().nullable(),
   /** Input neither read from nor written to the provider's cache. */
@@ -528,6 +530,8 @@ export const UsageSummary = z.object({
   buckets: z.array(UsageBucket),
   /** Sessions (or threads) with a request in the period, per provider. */
   providers: z.array(z.object({ provider: z.string(), sessions: z.number() })),
+  /** Sessions with a request in the period, per account (decision 267). */
+  accounts: z.array(z.object({ account: z.string(), sessions: z.number() })).default([]),
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 

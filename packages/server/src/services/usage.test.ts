@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseRateTable } from "../usage/pricing.ts";
 import type { UsageRecord } from "../usage/records.ts";
-import { ownRecords, readUsage, summarizeUsage, usageSince } from "./usage.ts";
+import { byRun, ownRecords, readUsage, summarizeUsage, usageSince } from "./usage.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -75,6 +75,7 @@ describe("usage summary (decisions 227, 229)", () => {
       {
         at: Date.UTC(2026, 11, 8),
         provider: "claude",
+        account: "",
         model: "opus-5",
         inputTokens: 1_000_000,
         cacheReadTokens: 2_000_000,
@@ -144,6 +145,7 @@ describe("CodeForge's own runs as requests (decision 229)", () => {
     expect(ownRecords(rows, () => "acp:gemini")).toEqual([
       record({
         provider: "acp:gemini",
+        account: "ins_a",
         at,
         session: "thr_1",
         input: 50,
@@ -257,5 +259,63 @@ describe("where the Usage window's figures come from (decision 229)", () => {
   it("works from the database alone when nothing else is given", async () => {
     const summary = await readUsage(store([instance("ins_acp", "acp:gemini")]), undefined, options);
     expect(summary.buckets.map((b) => b.inputTokens)).toEqual([16, 7]);
+  });
+});
+
+describe("usage by account (decision 267)", () => {
+  const at = Date.UTC(2026, 11, 8, 9);
+  it("counts a home's requests under its account, and a run's under the account that ran it", async () => {
+    const history = [
+      // Carried into both folders: the run on ins_work made it, read from either.
+      record({ at, session: "conv", key: "k1", input: 100, account: "ins_personal" }),
+      // Outside any CodeForge run: the folder's account.
+      record({ at: at - 3_600_000, session: "conv", key: "k2", input: 7, account: "ins_personal" }),
+    ];
+    const runs = [
+      { session: "conv", startedAt: at - 1000, endedAt: at + 1000, instanceId: "ins_work" },
+    ];
+    expect(byRun(history, runs, at).map((r) => [r.input, r.account])).toEqual([
+      [100, "ins_work"],
+      [7, "ins_personal"],
+    ]);
+    const summary = summarizeUsage(byRun(history, runs, at), table, options);
+    expect(summary.accounts).toEqual([
+      { account: "ins_personal", sessions: 1 },
+      { account: "ins_work", sessions: 1 },
+    ]);
+  });
+
+  it("reads each home under the account it belongs to, the CLI's own over a wrapper", async () => {
+    const read: { home: string; account?: string }[] = [];
+    const summary = await readUsage(
+      {
+        instances: () => [
+          { id: "ins_acp", kind: "acp:claude-acp", homeDir: null },
+          { id: "ins_claude", kind: "claude", homeDir: null },
+          { id: "ins_work", kind: "claude", homeDir: "/home/.claude-work" },
+        ],
+        usageRows: () => [],
+        usageRuns: () => [],
+      },
+      {
+        history: {
+          has: async () => true,
+          read: async (homes) => {
+            read.push(...homes);
+            return homes.map((h) =>
+              record({ at, session: h.home, key: h.home, account: h.account ?? "" }),
+            );
+          },
+        },
+        prices: { table: async () => table },
+        home: (kind: string, homeDir: string | null) => homeDir ?? `/home/.${kind}`,
+      },
+      options,
+    );
+    expect(read.map((h) => [h.home, h.account])).toEqual([
+      ["/home/.claude", "ins_claude"],
+      ["/home/.claude-work", "ins_work"],
+    ]);
+    expect(summary.accounts.map((a) => a.account)).toEqual(["ins_claude", "ins_work"]);
   });
 });

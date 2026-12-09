@@ -251,21 +251,7 @@ export function createCodexTranslator(): CodexTranslator {
         if (resets.length > 0) resetAt = Math.max(...resets);
         const ref = turn;
         if (!ref || named.length === 0) return [];
-        const limitsOut: UsageLimit[] = named.map(({ id, w }) => {
-          const used =
-            typeof w.usedPercent === "number" ? Math.min(100, Math.max(0, w.usedPercent)) : null;
-          return {
-            id,
-            windowMinutes:
-              typeof w.windowDurationMins === "number" && w.windowDurationMins > 0
-                ? Math.round(w.windowDurationMins)
-                : null,
-            usedPercent: used === null ? null : Math.round(used),
-            exceeded: used !== null && used >= 100,
-            resetAt: typeof w.resetsAt === "number" ? w.resetsAt * 1000 : null,
-          };
-        });
-        return [{ type: "limits-updated", ...ref, limits: limitsOut }];
+        return [{ type: "limits-updated", ...ref, limits: codexLimits(limits) }];
       }
       if (method === "thread/tokenUsage/updated") {
         const usage = isObject(params.tokenUsage) ? params.tokenUsage : {};
@@ -395,4 +381,30 @@ export function createCodexTranslator(): CodexTranslator {
       }
     },
   };
+}
+
+/**
+ * Codex's usage windows (`primary`, `secondary`) as CodeForge's limits: from a turn's
+ * `account/rateLimits/updated`, or from `account/rateLimits/read` between turns (decision 265).
+ */
+export function codexLimits(rateLimits: unknown): UsageLimit[] {
+  const limits = isObject(rateLimits) ? rateLimits : {};
+  return (["primary", "secondary"] as const).flatMap((id) => {
+    const w = limits[id];
+    if (!isObject(w)) return [];
+    const used =
+      typeof w.usedPercent === "number" ? Math.min(100, Math.max(0, w.usedPercent)) : null;
+    return [
+      {
+        id,
+        windowMinutes:
+          typeof w.windowDurationMins === "number" && w.windowDurationMins > 0
+            ? Math.round(w.windowDurationMins)
+            : null,
+        usedPercent: used === null ? null : Math.round(used),
+        exceeded: used !== null && used >= 100,
+        resetAt: typeof w.resetsAt === "number" ? w.resetsAt * 1000 : null,
+      },
+    ];
+  });
 }

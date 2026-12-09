@@ -123,6 +123,7 @@ export const es: Record<MessageKey, string> = {
   "run.limitResets": "Se alcanzó el límite de uso. Se restablece a las {time}.",
   "run.retryAfterReset": "Puedes reintentar cuando se restablezca el límite.",
   "run.retryAtReset": "Reintentar al restablecerse",
+  "run.retryOn": "Reintentar con {account}",
   "run.retryScheduled": "Se reintenta sola a las {time}",
   "run.stopWaiting": "No esperar",
   "run.notStarted": "Se detuvo antes de que empezara el agente.",
@@ -169,6 +170,8 @@ export const es: Record<MessageKey, string> = {
   "error.thread_busy": "Espera a que termine la ejecución en curso.",
   "error.capability_unsupported": "Este proveedor no puede hacer eso.",
   "error.account_name_taken": "Otra cuenta de este proveedor ya tiene ese nombre.",
+  "error.account_home_taken":
+    "Otra cuenta de este proveedor ya usa esa carpeta, así que las dos compartirían un mismo inicio de sesión.",
   "error.internal": "Algo salió mal.",
   "error.generic": "Algo salió mal ({code}).",
 
@@ -415,15 +418,18 @@ export const es: Record<MessageKey, string> = {
   "usage.breakdown": "Desglose",
   "usage.by": "Desglosar por",
   "usage.by.model": "Modelo",
+  "usage.by.account": "Cuenta",
   "usage.by.day": "Día",
   "usage.by.hour": "Hora",
   "usage.col.rank": "#",
   "usage.col.cost": "Costo",
   "usage.col.share": "Parte",
   "usage.col.tokens": "Tokens",
+  "usage.col.sessions": "Sesiones",
   "usage.col.total": "Total",
   "usage.noPrice": "Sin precio",
   "usage.unknownModel": "Modelo no informado",
+  "usage.unknownAccount": "Cuenta desconocida",
   "usage.removedAccount": "Cuenta eliminada",
   "usage.empty": "Sin actividad en este periodo.",
   "usage.note":
@@ -490,6 +496,7 @@ export const es: Record<MessageKey, string> = {
   "action.newThread": "Nuevo hilo en el proyecto actual",
   "action.stop": "Detener el turno en curso",
   "action.retry": "Reintentar la última ejecución",
+  "action.retryOnAccount": "Reintentar la última ejecución con otra cuenta",
   "action.toggleSidebar": "Mostrar u ocultar el lado izquierdo",
   "action.togglePanel": "Mostrar u ocultar el lado derecho",
   "action.toggleBottom": "Mostrar u ocultar la parte inferior",
@@ -797,7 +804,7 @@ export const es: Record<MessageKey, string> = {
   "account.busy":
     "Espera a que terminen las ejecuciones en curso y en cola para cambiar de cuenta.",
   "account.switchHandoff":
-    "{account} tiene su propio historial, así que no puede continuar esta conversación. El próximo mensaje empieza una nueva con un resumen de este hilo. ¿Cambiar?",
+    "{account} usa otro agente, así que no puede continuar esta conversación. El próximo mensaje empieza una nueva con un resumen de este hilo. ¿Cambiar?",
   "account.handoffPending": "El próximo mensaje lleva un resumen a la nueva cuenta",
   "model.label": "Modelo",
   "model.default": "Predeterminado",

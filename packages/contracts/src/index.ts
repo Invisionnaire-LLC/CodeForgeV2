@@ -1,3 +1,4 @@
+export * from "./accounts.ts";
 export * from "./acp.ts";
 export * from "./board.ts";
 export * from "./commands.ts";

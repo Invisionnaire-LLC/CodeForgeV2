@@ -1,14 +1,15 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
-import type {
-  AskView,
-  AttachmentRef,
-  DiffTarget,
-  FilesImageResult,
-  ItemView,
-  MessageView,
-  RunView,
-  ThreadView as Thread,
-  ThreadId,
+import {
+  type AskView,
+  type AttachmentRef,
+  continuesConversation,
+  type DiffTarget,
+  type FilesImageResult,
+  type ItemView,
+  type MessageView,
+  type RunView,
+  type ThreadView as Thread,
+  type ThreadId,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -65,6 +66,7 @@ import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
 import { ImageLinks } from "./ReplyImage.tsx";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
+import { retryAccount } from "./retryAccount.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
@@ -193,6 +195,7 @@ function RunFooter(props: {
   );
   const client = useClient();
   const setDraft = useContext(DraftContext);
+  const instanceId = useStore(props.store, (s) => s.thread?.instanceId ?? null);
   if (run.rolledBackAt !== null) {
     return (
       <div className="run-footer" role="status">
@@ -231,7 +234,9 @@ function RunFooter(props: {
             {t("run.editResend")}
           </button>
         )}
-        {props.latest && !notStarted && <RetryControls run={run} resetAt={resetAt} />}
+        {props.latest && !notStarted && (
+          <RetryControls run={run} resetAt={resetAt} instanceId={instanceId} />
+        )}
         {copyReply}
         <RunWorkspace run={run} />
       </div>
@@ -296,13 +301,21 @@ function FixPathButton(props: { threadId: Thread["id"] }) {
  * Retry, held back until a usage limit resets (S17); or wait for the reset and retry by itself,
  * which the user can call off (05 rule 17).
  */
-function RetryControls(props: { run: RunView; resetAt: number | null }) {
+function RetryControls(props: { run: RunView; resetAt: number | null; instanceId: string | null }) {
   const client = useClient();
   const { run, resetAt } = props;
   const reset = usePassed(resetAt);
+  const elsewhere = useRetryElsewhere(run, props.instanceId);
+  // Another account that is not limited can go on now (decision 264).
+  const goOn = !reset && elsewhere.target && (
+    <button type="button" className="link-button" onClick={elsewhere.go}>
+      {t("run.retryOn", { account: elsewhere.target.label })}
+    </button>
+  );
   if (run.retryAt !== null && !reset) {
     return (
       <>
+        {goOn}
         <span className="chip">{t("run.retryScheduled", { time: formatReset(run.retryAt) })}</span>
         <button
           type="button"
@@ -334,8 +347,32 @@ function RetryControls(props: { run: RunView; resetAt: number | null }) {
           {t("run.retryAtReset")}
         </button>
       )}
+      {goOn}
     </>
   );
+}
+
+/**
+ * Retrying a run stopped by a usage limit on another account (decision 264): the account
+ * `retryAccount` picks, after the same warning as a switch when it is another provider's.
+ */
+function useRetryElsewhere(run: RunView | null, instanceId: string | null | undefined) {
+  const client = useClient();
+  const instances = useShell((s) => s.instances);
+  const limited = run?.status === "failed" && run.failure?.code === "usage_limit";
+  const current = instances.find((i) => i.id === instanceId);
+  const target = limited && current ? retryAccount(current.id, instances, Date.now()) : null;
+  const go = () => {
+    if (!run || !current || !target) return;
+    if (
+      !continuesConversation(current, target) &&
+      !window.confirm(t("account.switchHandoff", { account: target.label }))
+    ) {
+      return;
+    }
+    void client.command("run.retry", { runId: run.id, instanceId: target.id });
+  };
+  return { target, go };
 }
 
 function SteerBubble(props: { message: MessageView }) {
@@ -1059,6 +1096,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     lastRun !== null && (lastRun.status === "failed" || lastRun.status === "interrupted");
   useAction("run.retry", () => lastRun && void client.command("run.retry", { runId: lastRun.id }), {
     enabled: retryable && !activeRun,
+  });
+  const elsewhere = useRetryElsewhere(lastRun, thread?.instanceId);
+  useAction("run.retryOnAccount", elsewhere.go, {
+    enabled: elsewhere.target !== null && !activeRun,
   });
 
   // A cancelled queued message comes back to the composer (S11).

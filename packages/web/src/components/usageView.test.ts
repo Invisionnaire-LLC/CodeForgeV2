@@ -5,6 +5,7 @@ import {
   chartAreas,
   limitPace,
   shortCount,
+  usageAccounts,
   usageColors,
   usageModels,
   usageProviders,
@@ -20,6 +21,7 @@ const since = Date.UTC(2026, 11, 6);
 const bucket = (patch: Partial<Bucket>): Bucket => ({
   at: since,
   provider: "claude",
+  account: "ins_work",
   model: "opus",
   inputTokens: 0,
   cacheReadTokens: 0,
@@ -46,8 +48,14 @@ const buckets = [
     savingsUsd: 4,
   }),
   bucket({ at: since + 2 * DAY, cacheWriteTokens: 500, costUsd: 3, cacheWriteCostUsd: 3 }),
-  bucket({ provider: "codex", model: "gpt", inputTokens: 4000, costUsd: 2 }),
-  bucket({ provider: "codex", model: "review", outputTokens: 50, unpricedTokens: 50 }),
+  bucket({ provider: "codex", account: "ins_codex", model: "gpt", inputTokens: 4000, costUsd: 2 }),
+  bucket({
+    provider: "codex",
+    account: "ins_codex",
+    model: "review",
+    outputTokens: 50,
+    unpricedTokens: 50,
+  }),
 ];
 const summary: UsageSummary = {
   since,
@@ -56,6 +64,10 @@ const summary: UsageSummary = {
   providers: [
     { provider: "claude", sessions: 3 },
     { provider: "codex", sessions: 1 },
+  ],
+  accounts: [
+    { account: "ins_codex", sessions: 1 },
+    { account: "ins_work", sessions: 3 },
   ],
 };
 
@@ -223,5 +235,29 @@ describe("a usage window's pace", () => {
     expect(limitPace({ ...limit, resetAt: null }, 0)).toBeNull();
     expect(limitPace({ ...limit, resetAt: 9 * HOUR }, 0)?.elapsed).toBe(0);
     expect(limitPace(limit, 4 * HOUR)?.elapsed).toBe(1);
+  });
+});
+
+describe("usageAccounts (decision 267)", () => {
+  it("adds each account up, with its provider and sessions, the largest first", () => {
+    expect(usageAccounts(summary, "cost")).toEqual([
+      {
+        account: "ins_work",
+        provider: "claude",
+        sessions: 3,
+        costUsd: 12,
+        tokens: 1500,
+        share: 12 / 14,
+      },
+      {
+        account: "ins_codex",
+        provider: "codex",
+        sessions: 1,
+        costUsd: 2,
+        tokens: 4050,
+        share: 2 / 14,
+      },
+    ]);
+    expect(usageAccounts(summary, "tokens")[0]?.account).toBe("ins_codex");
   });
 });

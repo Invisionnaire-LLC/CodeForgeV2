@@ -8,6 +8,7 @@ import {
   reject,
 } from "../commands.ts";
 import type { ReadModel } from "../ports.ts";
+import { decideThreadSetInstance } from "./instance.ts";
 import { turnStartJob } from "./settle.ts";
 
 /** A queued run leaves the queue before it starts; its text goes back to the composer. */
@@ -76,16 +77,26 @@ export function decideRunRetry(
   if (read.activeRun(run.threadId) || read.nextQueuedRun(run.threadId)) {
     return reject("thread_busy", "Wait for the current run to finish.");
   }
-  // Nothing retries into a limit that has not reset yet (S17).
+  const thread = read.thread(run.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const moving = payload.instanceId !== undefined && payload.instanceId !== thread.instanceId;
+  // Nothing retries into a limit that has not reset yet (S17); another account may go on now.
   const resetAt = run.failure?.code === "usage_limit" ? run.failure.resetAt : undefined;
-  if (resetAt !== undefined && resetAt > ctx.now) {
+  if (!moving && resetAt !== undefined && resetAt > ctx.now) {
     return reject("usage_limit", "The usage limit has not reset yet.");
   }
-  const instance = ctx.instances.get(read.thread(run.threadId)?.instanceId ?? ("" as never));
+  // On another account: the thread moves first, carrying its conversation (decision 264).
+  const moved =
+    moving && payload.instanceId
+      ? decideThreadSetInstance({ threadId: thread.id, instanceId: payload.instanceId }, read)
+      : null;
+  if (moved?.kind === "reject" || moved?.kind === "drop") return moved;
+  const instance = ctx.instances.get(payload.instanceId ?? thread.instanceId);
   if (!instance?.enabled || !instance.available) {
     return reject("instance_disabled", "This thread's provider is not available.");
   }
   const events: NewEvent[] = [
+    ...(moved?.events ?? []),
     {
       event: { type: "run.retried", payload: { runId: run.id, threadId: run.threadId } },
       threadId: run.threadId,

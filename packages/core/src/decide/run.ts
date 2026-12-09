@@ -408,7 +408,11 @@ export function decideAdapterReport(
         status: e.status,
         startedAt: ctx.now,
         endedAt: done ? ctx.now : null,
-        payload: e.payload ?? {},
+        // A run's usage names the account that ran it, which a thread can later leave (decision 267).
+        payload:
+          e.kind === "usage" && thread
+            ? { ...(e.payload ?? {}), instanceId: thread.instanceId }
+            : (e.payload ?? {}),
         parentItemId: e.parentNativeRef ? (trackedItem(e.parentNativeRef)?.id ?? null) : null,
       };
       items.set(e.nativeRef, { id, status: e.status, payload: item.payload });

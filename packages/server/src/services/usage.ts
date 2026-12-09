@@ -1,5 +1,5 @@
 import type { UsageSummary } from "@codeforge/contracts";
-import type { UsageRow } from "../db/store.ts";
+import type { UsageRow, UsageRun } from "../db/store.ts";
 import type { HistoryKind, HistorySource, UsageHistory } from "../usage/history.ts";
 import type { PriceSource } from "../usage/prices.ts";
 import { priceUsage, type RateTable } from "../usage/pricing.ts";
@@ -56,6 +56,8 @@ export function ownRecords(
     const cacheWrite = count(debug.cacheWriteTokens);
     records.push({
       provider,
+      // A removed account is not known any more, like its provider.
+      account: provider ? row.instanceId : "",
       at: row.at,
       model:
         typeof debug.sessionModel === "string" && debug.sessionModel
@@ -92,15 +94,18 @@ export function summarizeUsage(
   const offset = bucketMs === DAY ? options.tzOffsetMinutes * 60_000 : 0;
   const buckets = new Map<string, Bucket>();
   const sessions = new Map<string, Set<string>>();
+  const accountSessions = new Map<string, Set<string>>();
   for (const record of records) {
     if (record.at < since) continue;
     const at = Math.floor((record.at - offset) / bucketMs) * bucketMs + offset;
-    const key = `${at}|${record.provider}|${record.model}`;
+    const account = record.account ?? "";
+    const key = `${at}|${record.provider}|${account}|${record.model}`;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
         at,
         provider: record.provider,
+        account,
         model: record.model || null,
         inputTokens: 0,
         cacheReadTokens: 0,
@@ -139,6 +144,12 @@ export function summarizeUsage(
       sessions.set(record.provider, seen);
     }
     seen.add(record.session);
+    let used = accountSessions.get(account);
+    if (!used) {
+      used = new Set();
+      accountSessions.set(account, used);
+    }
+    used.add(record.session);
   }
   return {
     since,
@@ -152,7 +163,36 @@ export function summarizeUsage(
     providers: [...sessions]
       .map(([provider, seen]) => ({ provider, sessions: seen.size }))
       .sort((a, b) => a.provider.localeCompare(b.provider)),
+    accounts: [...accountSessions]
+      .map(([account, seen]) => ({ account, sessions: seen.size }))
+      .sort((a, b) => a.account.localeCompare(b.account)),
   };
+}
+
+/**
+ * A request made during one of CodeForge's runs counts under the account that ran it (decision
+ * 267). A conversation carried between accounts is in both folders, so the folder alone cannot
+ * say whose a request was.
+ */
+export function byRun(
+  records: readonly UsageRecord[],
+  runs: readonly UsageRun[],
+  now: number,
+): UsageRecord[] {
+  const bySession = new Map<string, UsageRun[]>();
+  for (const run of runs) {
+    const list = bySession.get(run.session) ?? [];
+    list.push(run);
+    bySession.set(run.session, list);
+  }
+  return records.map((record) => {
+    const run = bySession
+      .get(record.session)
+      ?.find((r) => record.at >= r.startedAt && record.at <= (r.endedAt ?? now));
+    return run && run.instanceId !== record.account
+      ? { ...record, account: run.instanceId }
+      : record;
+  });
 }
 
 /** What the Usage window reads besides the database (decision 229). */
@@ -184,6 +224,8 @@ export async function readUsage(
   store: {
     instances(): readonly { id: string; kind: string; homeDir: string | null }[];
     usageRows(since: number): UsageRow[];
+    /** CodeForge's runs, which say which account wrote a carried conversation's requests. */
+    usageRuns?(since: number): UsageRun[];
   },
   sources: UsageSources | undefined,
   options: { now: number; days: number; tzOffsetMinutes: number },
@@ -200,12 +242,18 @@ export async function readUsage(
       const source: HistorySource = { kind, home: sources.home(kind, own) };
       if (!(await sources.history.has(source))) continue;
       inHistory.add(instance.id);
-      homes.set(`${source.kind}|${source.home}`, source);
+      // A home's requests count under its account: the CLI's own over an ACP wrapper of it.
+      const key = `${source.kind}|${source.home}`;
+      const held = homes.get(key);
+      if (!held || (instance.kind === kind && kinds.get(held.account ?? "") !== kind)) {
+        homes.set(key, { ...source, account: instance.id });
+      }
     }
   }
   const { since } = usageSince(options.now, options.days, options.tzOffsetMinutes);
+  const history = sources ? await sources.history.read([...homes.values()], options.now) : [];
   const records = [
-    ...(sources ? await sources.history.read([...homes.values()], options.now) : []),
+    ...byRun(history, store.usageRuns?.(since) ?? [], options.now),
     ...ownRecords(store.usageRows(since), (id) =>
       inHistory.has(id) ? null : (kinds.get(id) ?? ""),
     ),

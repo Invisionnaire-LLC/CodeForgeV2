@@ -7,6 +7,8 @@ export type UsageSpeed = "standard" | "fast" | "ultrafast";
 export interface UsageRecord {
   /** The account kind that made the request: "claude", "codex", or an ACP agent's kind. */
   provider: string;
+  /** The account that made it, when known (decision 267); "" or absent when not. */
+  account?: string;
   at: number;
   model: string;
   session: string;

@@ -12,6 +12,7 @@ import type {
 } from "@codeforge/contracts";
 import type { Logger } from "@codeforge/shared";
 import type { Store } from "./db/store.ts";
+import { threadShellEnvironment } from "./providers.ts";
 import { ServiceError } from "./services/errors.ts";
 import { placeOf } from "./services/gitService.ts";
 import type { TerminalManager } from "./services/terminals.ts";
@@ -109,7 +110,10 @@ export function createActionRunner(deps: {
     } else {
       // The project root always; the worktree too when the thread has one (07).
       const env = {
-        ...(deps.env ?? process.env),
+        ...threadShellEnvironment(
+          deps.env ?? process.env,
+          deps.store.read.instance(thread.instanceId),
+        ),
         CODEFORGE_PROJECT_ROOT: project?.rootPath ?? cwd,
         ...(thread.worktree ? { CODEFORGE_WORKTREE_PATH: cwd } : {}),
       };

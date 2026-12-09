@@ -13,6 +13,7 @@ export const ACTIONS = {
   "thread.new": { label: "action.newThread", shortcut: "Mod+N" },
   "run.stop": { label: "action.stop", shortcut: "Mod+." },
   "run.retry": { label: "action.retry", shortcut: null },
+  "run.retryOnAccount": { label: "action.retryOnAccount", shortcut: null },
   "run.copyReply": { label: "action.copyReply", shortcut: null },
   "view.runUsage": { label: "action.toggleRunUsage", shortcut: null },
   "view.debug": { label: "action.toggleDebug", shortcut: null },

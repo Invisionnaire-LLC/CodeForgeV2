@@ -2225,3 +2225,65 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        To-do module's body now loads on demand from the Usage chunk (`UsageDialog.tsx` re-exports
        `TodoPanel`, as it does `UsageGlance`), so no file is added to the packages (decision 258).
        The entry script is 279.2 KB; the module shows a moment later on first load.
+263. **A thread moved to another account of the same provider keeps its conversation.** Asked
+     for: switching a thread between two Claude accounts warned that the conversation would start
+     over with a summary, which the earlier CodeForge never made the user do. Decision 89 kept
+     the native conversation only for accounts on one config folder; the earlier app's Codex
+     "shadow home" shared one history folder between logins, but it too started over between
+     Claude folders. Now the conversation is carried between folders:
+     - **The rule** (`contracts/src/accounts.ts`, `continuesConversation`): the same provider
+       continues the conversation (Claude Code and Codex from any folder, any other kind from the
+       same folder); another provider still hands over with a summary and asks first.
+       `thread.setInstance` moves the thread's native session id to the new account.
+     - **The carry** (`server/src/conversations.ts`): Claude Code keeps a conversation as
+       `<config>/projects/<project>/<id>.jsonl` (with subagent transcripts in `<id>/` beside it),
+       Codex as `<home>/sessions/<y>/<m>/<d>/rollout-…-<id>.jsonl`. Before an account resumes or
+       forks a conversation (a rollback), the newest copy across all of that provider's account
+       folders, by time of change, is copied into the account's own folder at the same relative
+       path, keeping its times, through a temporary name and a rename. So a thread that comes
+       back to an account whose copy is older gets the newer one. A failed carry is logged and
+       leaves the account's own copy (or none, which is the lost-conversation path, decision 107)
+       to decide. Codex resumes the carried file by its `path`; checked live with Codex 0.173:
+       a rollout copied into a fresh `CODEX_HOME` resumes by its id too, with nothing indexed.
+     - **One folder, one account.** Two accounts of a provider can no longer share a config
+       folder (they would share a sign-in and a history): `instance.add` and `instance.update`
+       refuse it (`account_home_taken`), comparing folders without letter case or a trailing
+       separator; no folder is the CLI's default. Before the core sees a folder, the connection
+       expands `~`, makes it absolute and stores the CLI's default folder (`~/.claude`,
+       `~/.codex`) as none (`normalizeHome`). Accounts already sharing a folder stay as they are
+       until edited.
+264. **A run stopped by a usage limit can go on with another account at once.** `run.retry` takes
+     an optional `instanceId`: the idle thread moves to that account first, as
+     `thread.setInstance` does (so the conversation carries, decision 263), and the run retries
+     without waiting for the old account's reset. Beside "Retry when it resets", the run's footer
+     offers "Retry on <account>" for the account `retryAccount` picks
+     (`web/src/components/retryAccount.ts`): on, available, not limited itself, the same provider
+     first, else another provider's, which asks first as a switch does. The palette has "Retry the
+     last run on another account" (`run.retryOnAccount`). Nothing switches on its own.
+265. **Codex accounts' usage windows are read between turns.** Before, a Codex account's meters
+     changed only when one of its turns reported them. The loop that reads Claude accounts every
+     five minutes and after turns (decision 256) now also reads each signed-in Codex account
+     through its own CLI: a short `app-server` with the handshake and
+     `account/rateLimits/read {excludeResetCreditDetails: true}`, no thread (05 rule 4)
+     (`providers-codex` `readCodexLimits`). Checked live: it returned the account's weekly window.
+266. **A thread's terminals run as the thread's account.** A terminal opened in a thread, and a
+     project action's terminal, get the thread's account's config folder (`CLAUDE_CONFIG_DIR` or
+     `CODEX_HOME`) in place of any the server has, and neither when the account uses the CLI's
+     default (`threadShellEnvironment`). So `claude` or `codex` typed there signs in, resumes and
+     counts usage as the account the thread runs on. Nothing else in the shell's environment
+     changes.
+267. **The Usage window splits by account.** Decision 229 split by provider only, since a CLI's
+     history does not say which account wrote it. Now:
+     - A history folder's requests count under the account that folder belongs to (with one
+       account per folder, decision 263; the CLI's own account over an ACP wrapper reading the
+       same default folder).
+     - A conversation carried between accounts is in both folders, so a request made during one
+       of CodeForge's runs counts under the account that ran it: the run's start and end, matched
+       to the conversation by the thread's stored native session id (`store.usageRuns`, `byRun`).
+       Requests are still counted once (keyed across all folders, decision 229).
+     - A run's usage item now records its account (`instanceId` in the payload), since a thread
+       can move; older items fall back to the thread's account.
+     - Buckets carry `account`, the summary lists each account's sessions, and the breakdown has
+       an Account choice beside Model and Day. A removed account, or one not known, shows as
+       "Account not known".
+     The entry script is 279.7 KB of its 280 KB budget after these changes.

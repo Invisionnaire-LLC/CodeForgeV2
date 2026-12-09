@@ -6,7 +6,7 @@ import {
   mkdirSync,
   type WriteStream,
 } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import {
@@ -16,6 +16,7 @@ import {
   type InstanceId,
   type InstanceView,
   type ModelCatalog,
+  type UsageLimit,
 } from "@codeforge/contracts";
 import {
   type Capabilities,
@@ -44,9 +45,11 @@ import {
   type CodexHost,
   createCodexAdapter,
   probeCodex,
+  readCodexLimits,
 } from "@codeforge/providers-codex";
 import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import { bundledCatalog } from "./catalog.ts";
+import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
 import type { ProcessHost } from "./processes.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
@@ -286,6 +289,43 @@ export function instanceEnvironment(
   return env;
 }
 
+/** The folder an account's CLI uses: its own, or the CLI's default. */
+const homeOf = (kind: ProviderKind, homeDir: string | null) =>
+  homeDir ?? path.join(homedir(), DEFAULT_HOME[kind]);
+
+/**
+ * An account's folder as it is stored (decision 263): `~` expanded, absolute, without a trailing
+ * separator, and the CLI's own default folder as "" (none), since that is the folder an account
+ * without one uses. "" stays "" (no folder). Other kinds keep what was typed.
+ */
+export function normalizeHome(kind: string, raw: string, home: string = homedir()): string {
+  const typed = raw.trim();
+  if (!typed || !(kind in DEFAULT_HOME)) return typed;
+  const expanded = typed === "~" ? home : typed.replace(/^~(?=[\\/])/, home);
+  const resolved = path.resolve(expanded);
+  const defaultHome = path.join(home, DEFAULT_HOME[kind as ProviderKind]);
+  return resolved.toLowerCase() === defaultHome.toLowerCase() ? "" : resolved;
+}
+
+/**
+ * A terminal's environment for a thread (decision 266): the server's own, with the config folder
+ * of the thread's account in place of any other, so `claude` or `codex` typed there runs as the
+ * account the thread runs on. Nothing else changes: it stays the user's shell.
+ */
+export function threadShellEnvironment(
+  base: NodeJS.ProcessEnv,
+  account: Pick<InstanceView, "kind" | "homeDir"> | null,
+): NodeJS.ProcessEnv {
+  const env = { ...base };
+  delete env.CLAUDE_CONFIG_DIR;
+  delete env.CODEX_HOME;
+  const kind = account?.kind;
+  if (account?.homeDir && (kind === "claude" || kind === "codex")) {
+    env[HOME_VARIABLE[kind]] = account.homeDir;
+  }
+  return env;
+}
+
 /** A folder for a new account: the CLI's default home plus a slug of the name, never reused. */
 export function proposeHome(
   kind: string,
@@ -372,21 +412,7 @@ export async function claudeConversationExists(configDir: string, id: string): P
   return (await claudeConversationFile(configDir, id)) !== null;
 }
 
-async function claudeConversationFile(configDir: string, id: string): Promise<string | null> {
-  if (!/^[\w-]+$/.test(id)) return null;
-  let projects: string[];
-  try {
-    projects = await readdir(path.join(configDir, "projects"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-  for (const project of projects) {
-    const file = path.join(configDir, "projects", project, `${id}.jsonl`);
-    if (existsSync(file)) return file;
-  }
-  return null;
-}
+const claudeConversationFile = (configDir: string, id: string) => claudeLocate(id)(configDir);
 
 const COST_STATE = Buffer.from('"type":"cost-state"');
 const NEWLINE = 0x0a;
@@ -468,6 +494,8 @@ export interface ProviderRegistry {
   /** Passive sign-in check; Codex also refreshes its model list from the same probe. */
   checkAuth(id: InstanceId): Promise<void>;
   refreshCatalog(id: InstanceId): Promise<void>;
+  /** A Codex account's usage windows, read between turns (decision 265); null when it cannot. */
+  readLimits(id: InstanceId): Promise<UsageLimit[] | null>;
   /** The environment and login command for an account's setup terminal. */
   setup(id: InstanceId): { command: string; env: Record<string, string | undefined> } | null;
 }
@@ -539,12 +567,23 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     };
   }
 
+  /** Every config folder of a provider's accounts, the CLI's default for those without one. */
+  const homesOf = (kind: ProviderKind) => [
+    ...new Set(read.instances().flatMap((i) => (i.kind === kind ? [homeOf(kind, i.homeDir)] : []))),
+  ];
+
   function codexHost(cli: DetectedCli, instance: InstanceView): CodexHost {
     const { homeDir } = instance;
     const env = instanceEnvironment("codex", homeDir, deps.env, instance.envAllowlist);
     return {
       executablePath: cli.path,
       env,
+      carryConversation: (threadId) =>
+        carryConversation({
+          target: homeOf("codex", homeDir),
+          homes: homesOf("codex"),
+          locate: codexLocate(threadId),
+        }),
       clientVersion: deps.appVersion,
       logger: logger.child({ provider: "codex" }),
       killTree: (pid) => deps.processes.killTree(pid),
@@ -674,10 +713,16 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       logger: logger.child({ provider: "claude", instance: instance.id }),
       record: recorder,
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
-      conversationExists: (id) =>
-        claudeConversationExists(instance.homeDir ?? path.join(homedir(), ".claude"), id),
-      restoredCost: (id) =>
-        claudeRestoredCost(instance.homeDir ?? path.join(homedir(), ".claude"), id),
+      conversationExists: (id) => claudeConversationExists(homeOf("claude", instance.homeDir), id),
+      restoredCost: (id) => claudeRestoredCost(homeOf("claude", instance.homeDir), id),
+      carryConversation: async (id) => {
+        await carryConversation({
+          target: homeOf("claude", instance.homeDir),
+          homes: homesOf("claude"),
+          locate: claudeLocate(id),
+          companion: claudeCompanion,
+        });
+      },
       killTree: (pid) => deps.processes.killTree(pid),
       spawn: (options) => {
         const child = deps.processes.spawn({
@@ -951,6 +996,13 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    },
+    async readLimits(id) {
+      const instance = read.instance(id);
+      if (!instance || instance.kind !== "codex") return null;
+      const cli = cliFor(instance);
+      if (!cli?.supported) return null;
+      return readCodexLimits(codexHost(cli, instance), homedir());
     },
     async refreshCatalog(id) {
       const instance = read.instance(id);

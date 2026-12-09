@@ -1,4 +1,10 @@
-import type { InstanceView, ModelSelection, RuntimeMode, ThreadView } from "@codeforge/contracts";
+import {
+  continuesConversation,
+  type InstanceView,
+  type ModelSelection,
+  type RuntimeMode,
+  type ThreadView,
+} from "@codeforge/contracts";
 import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useState } from "react";
 import { useClient, useShell } from "../client.tsx";
@@ -47,13 +53,12 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
   const setModel = (modelId: string | null, effort: string | null) =>
     select({ model: modelId, effort });
   const switchTo = (target: InstanceView) => {
-    // Say what is lost before moving (S42): another home means a summarized handoff.
-    const sameStore =
-      target.kind === instance.kind && (target.homeDir ?? "") === (instance.homeDir ?? "");
+    // Say what is lost before moving (S42): another provider means a summarized handoff; an
+    // account of the same provider continues the conversation (decision 263).
     const hasHistory = thread.lastActivityAt > thread.createdAt;
     if (
       hasHistory &&
-      !sameStore &&
+      !continuesConversation(instance, target) &&
       !window.confirm(t("account.switchHandoff", { account: target.label }))
     ) {
       return;

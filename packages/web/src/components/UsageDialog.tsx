@@ -2,7 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import type { UsageSummary } from "@codeforge/contracts";
 import { RefreshCw } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
-import { useClient } from "../client.tsx";
+import { useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
@@ -13,6 +13,7 @@ import {
   chartAreas,
   shortCount,
   type UsageMetric,
+  usageAccounts,
   usageColors,
   usageModels,
   usageProviders,
@@ -31,7 +32,7 @@ export { TodoPanel } from "./workspace/TodoPanel.tsx";
 
 const TABS = ["cost", "tokens", "limits"] as const;
 const PERIODS = [1, 7, 30, 90] as const;
-const SPLITS = ["model", "time"] as const;
+const SPLITS = ["model", "account", "time"] as const;
 const DAY = 86_400_000;
 /** The chart's drawing box; the picture stretches to the room it has. */
 const WIDTH = 600;
@@ -316,7 +317,13 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
             label={t("usage.by")}
             value={split}
             options={SPLITS}
-            text={(option) => (option === "model" ? t("usage.by.model") : timeLabel)}
+            text={(option) =>
+              option === "model"
+                ? t("usage.by.model")
+                : option === "account"
+                  ? t("usage.by.account")
+                  : timeLabel
+            }
             onChange={setSplit}
           />
         </div>
@@ -354,6 +361,8 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
               ))}
             </tbody>
           </table>
+        ) : split === "account" ? (
+          <AccountTable summary={summary} metric={metric} colors={colors} />
         ) : (
           <table className="usage-table">
             <thead>
@@ -387,6 +396,52 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
           ` ${t("usage.unpriced", { tokens: shortCount(totals.unpricedTokens) })}`}
       </p>
     </>
+  );
+}
+
+/** The period by account (decision 267): what each account's agent used, under its name. */
+function AccountTable(props: {
+  summary: UsageSummary;
+  metric: UsageMetric;
+  colors: Record<string, string>;
+}) {
+  const instances = useShell((s) => s.instances);
+  const rows = usageAccounts(props.summary, props.metric);
+  const peak = Math.max(...rows.map((r) => r.share), 0);
+  return (
+    <table className="usage-table">
+      <thead>
+        <tr className="small muted">
+          <th className="is-text">{t("usage.by.account")}</th>
+          <th>{t("usage.col.cost")}</th>
+          <th>{t("usage.col.share")}</th>
+          <th>{t("usage.col.sessions")}</th>
+          <th>{t("usage.col.tokens")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.account || "unknown"}>
+            <td className="is-text">
+              <ProviderLabel provider={row.provider}>
+                {instances.find((i) => i.id === row.account)?.label ?? t("usage.unknownAccount")}
+              </ProviderLabel>
+              <span
+                className="usage-model-bar"
+                style={{
+                  width: `max(8px, ${peak > 0 ? (row.share / peak) * 100 : 0}%)`,
+                  color: props.colors[row.provider],
+                }}
+              />
+            </td>
+            <td>{money(row.costUsd)}</td>
+            <td>{percent(row.share)}</td>
+            <td>{row.sessions}</td>
+            <td>{shortCount(row.tokens)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

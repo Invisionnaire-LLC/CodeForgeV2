@@ -3,6 +3,9 @@ import {
   acpAgent,
   acpAgentId,
   type CommandPayload,
+  continuesConversation,
+  HOME_KINDS,
+  homeKey,
   type InstanceView,
   type ModelSelection,
   type RuntimeMode,
@@ -32,10 +35,6 @@ function addable(kind: string, binaryPath: string | null): string | null {
   if (agent !== null && acpAgent(kind)) return null;
   return "CodeForge cannot add accounts of that kind.";
 }
-
-/** Where a provider keeps its history: the same home means one native history store (05). */
-const homeKey = (instance: InstanceView) =>
-  `${instance.kind}:${(instance.homeDir ?? "").replace(/[\\/]+$/, "").toLowerCase()}`;
 
 /** A stored mode the account no longer offers reads as supervised (S43). */
 export function effectiveMode(thread: ThreadView, instance: InstanceView | null): RuntimeMode {
@@ -149,8 +148,8 @@ export function decideThreadSetRuntimeMode(
 }
 
 /**
- * Move an idle thread to another account (S42). Accounts sharing one history store continue the
- * native conversation; otherwise the next turn starts fresh with a summary (a context handoff).
+ * Move an idle thread to another account (S42). An account of the same provider continues the
+ * native conversation; another provider's next turn starts fresh with a summary (a handoff).
  */
 export function decideThreadSetInstance(
   payload: CommandPayload<"thread.setInstance">,
@@ -169,11 +168,12 @@ export function decideThreadSetInstance(
   }
   const current = read.instance(thread.instanceId);
   const hasHistory = read.maxRunOrdinal(thread.id) > 0;
-  const sameStore = current !== null && homeKey(current) === homeKey(next);
+  // The same provider continues the conversation; from another folder, the server carries the
+  // conversation's file there when the session opens (decision 263).
+  const continues = current !== null && continuesConversation(current, next);
   const nativeSessionId = current ? read.nativeSession(thread.id, current.id) : null;
   return accept([
-    // One history store: the new account continues the same native conversation.
-    ...(sameStore && nativeSessionId
+    ...(continues && nativeSessionId
       ? [
           threadEvent(thread, {
             type: "session.updated",
@@ -186,7 +186,7 @@ export function decideThreadSetInstance(
       payload: {
         threadId: thread.id,
         instanceId: next.id,
-        handoff: hasHistory && !sameStore,
+        handoff: hasHistory && !continues,
         modelSelection: carriedSelection(thread.modelSelection, next),
       },
     }),
@@ -203,9 +203,7 @@ export function decideInstanceAdd(
   if (refused) return reject("kind_unknown", refused);
   if (nameTaken(read, payload.kind, payload.label, null)) return takenName();
   const homeDir = payload.homeDir?.trim() || null;
-  if (homeDir && read.instances().some((i) => i.kind === payload.kind && i.homeDir === homeDir)) {
-    return reject("validation_failed", "Another account already uses that folder.");
-  }
+  if (homeTaken(read, payload.kind, homeDir, null)) return takenHome();
   const id = ctx.newId("instance");
   const order = Math.max(0, ...read.instances().map((i) => i.sortOrder)) + 1;
   return accept(
@@ -265,6 +263,19 @@ function nameTaken(read: ReadModel, kind: string, label: string, self: string | 
 const takenName = () =>
   reject("account_name_taken", "Another account of this provider already has that name.");
 
+/**
+ * Two accounts of one provider never share a config folder: they would share one sign-in and one
+ * history (decision 263). The CLI's default folder is null; the server stores it so.
+ */
+function homeTaken(read: ReadModel, kind: string, homeDir: string | null, self: string | null) {
+  if (!HOME_KINDS.has(kind)) return false;
+  const key = homeKey({ kind, homeDir });
+  return read.instances().some((i) => i.id !== self && homeKey(i) === key);
+}
+
+const takenHome = () =>
+  reject("account_home_taken", "Another account of this provider already uses that folder.");
+
 export function decideInstanceUpdate(
   payload: CommandPayload<"instance.update">,
   read: ReadModel,
@@ -276,6 +287,12 @@ export function decideInstanceUpdate(
   }
   if (instance.kind === "replay" && payload.homeDir !== undefined) {
     return reject("validation_failed", "The replay provider has no home folder.");
+  }
+  if (
+    payload.homeDir !== undefined &&
+    homeTaken(read, instance.kind, payload.homeDir.trim() || null, instance.id)
+  ) {
+    return takenHome();
   }
   if (
     acpAgentId(instance.kind) === ACP_CUSTOM &&

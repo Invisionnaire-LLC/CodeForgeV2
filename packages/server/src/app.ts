@@ -538,7 +538,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
             }),
           now: () => clock.now(),
           scheduler,
-          onError: (error) => logger.debug("Claude usage not read", { error }),
+          readCodex: (instance) => providers.readLimits(instance.id),
+          onError: (error) => logger.debug("usage windows not read", { error }),
         })
       : null;
     const { port } = http.address() as AddressInfo;

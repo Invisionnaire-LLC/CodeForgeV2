@@ -1,4 +1,4 @@
-import type { RunId, ThreadId } from "@codeforge/contracts";
+import type { InstanceId, InstanceView, RunId, ThreadId } from "@codeforge/contracts";
 import { REPLAY_INSTANCE_ID } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "./testing/harness.ts";
@@ -27,7 +27,33 @@ const lastReply = (h: Harness, threadId: ThreadId) =>
     .all(threadId)
     .map((r) => JSON.parse(String(r.payload)).text as string)[0];
 
+const OTHER = "ins_01a24900-0000-7000-8000-00000000000b" as InstanceId;
+
 describe("usage limits (S17, 05 rule 17)", () => {
+  it("retries a limited run on another account at once, moving the thread (decision 264)", async () => {
+    const base = await createHarness();
+    const replay = base.engine.read.instance(REPLAY_INSTANCE_ID) as InstanceView;
+    const h = await createHarness({
+      extraInstances: [{ ...replay, id: OTHER, label: "Replay two", sortOrder: 9 }],
+    });
+    const { threadId, runId } = await limited(h, 600);
+    expect(
+      h.client({ type: "run.retry", payload: { runId, instanceId: REPLAY_INSTANCE_ID } }),
+    ).toMatchObject({ status: "rejected", error: { code: "usage_limit" } });
+    h.client({ type: "instance.setEnabled", payload: { instanceId: OTHER, enabled: false } });
+    expect(h.client({ type: "run.retry", payload: { runId, instanceId: OTHER } })).toMatchObject({
+      status: "rejected",
+      error: { code: "instance_disabled" },
+    });
+    h.client({ type: "instance.setEnabled", payload: { instanceId: OTHER, enabled: true } });
+
+    expect(h.client({ type: "run.retry", payload: { runId, instanceId: OTHER } }).status).toBe(
+      "accepted",
+    );
+    expect(h.engine.read.thread(threadId)?.instanceId).toBe(OTHER);
+    expect(run(h, runId)?.status).not.toBe("failed");
+  });
+
   it("fails with the reset time, and nothing retries into the limit before it resets", async () => {
     const h = await createHarness();
     const start = h.scheduler.clock.now();

@@ -297,7 +297,11 @@ export const RunSteer = command(
   "run.steer",
   z.object({ threadId: ThreadId, runId: RunId, text: z.string().trim().min(1).max(100_000) }),
 );
-export const RunRetry = command("run.retry", z.object({ runId: RunId }));
+/** `instanceId` moves the idle thread to another account first, as `thread.setInstance` does. */
+export const RunRetry = command(
+  "run.retry",
+  z.object({ runId: RunId, instanceId: InstanceId.optional() }),
+);
 /** Retry a usage-limited run by itself once the limit resets, or stop waiting (05 rule 17). */
 export const RunRetryAtReset = command("run.retryAtReset", z.object({ runId: RunId }));
 export const RunCancelRetryAtReset = command("run.cancelRetryAtReset", z.object({ runId: RunId }));

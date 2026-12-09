@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { TerminalId, TerminalView, ThreadId } from "@codeforge/contracts";
+import type { InstanceView, TerminalId, TerminalView, ThreadId } from "@codeforge/contracts";
 import type { IdGenerator, Logger } from "@codeforge/shared";
 import type { IPty } from "@lydell/node-pty";
+import { threadShellEnvironment } from "../providers.ts";
 import { ServiceError } from "./errors.ts";
 
 type PtyModule = typeof import("@lydell/node-pty");
@@ -67,6 +68,8 @@ export interface TerminalManager {
     title?: string | undefined;
     /** Replaces the server's environment (an account's setup terminal). */
     env?: Record<string, string | undefined>;
+    /** The thread's account, whose config folder the shell gets (decision 266). */
+    account?: Pick<InstanceView, "kind" | "homeDir"> | null;
     /** Typed at the prompt but not run: the user reviews it and presses Enter (05). */
     typed?: string;
     onExit?: (exitCode: number | null) => void;
@@ -126,17 +129,19 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
   };
 
   return {
-    open({ threadId, cwd, cols, rows, title, env, typed, onExit }) {
+    open({ threadId, cwd, cols, rows, title, env, account, typed, onExit }) {
       const shell = deps.shell ?? defaultShell();
       const process_ = pty().spawn(shell.file, shell.args, {
         name: "xterm-256color",
         cols,
         rows,
         cwd,
-        env: { ...(env ?? deps.env ?? process.env), TERM_PROGRAM: "CodeForge" } as Record<
-          string,
-          string
-        >,
+        env: {
+          ...(account === undefined
+            ? (env ?? deps.env ?? process.env)
+            : threadShellEnvironment(env ?? deps.env ?? process.env, account)),
+          TERM_PROGRAM: "CodeForge",
+        } as Record<string, string>,
       });
       const spawnedAt = deps.now();
       deps.record(process_.pid, spawnedAt);

@@ -240,9 +240,12 @@ describe("accounts", () => {
     );
     h.client({
       type: "instance.update",
-      payload: { instanceId: id, label: "Codex (work)", homeDir: "" },
+      payload: { instanceId: id, label: "Codex (work)", homeDir: "/home/sam/.codex-w" },
     });
-    expect(h.store.read.instance(id)).toMatchObject({ label: "Codex (work)", homeDir: null });
+    expect(h.store.read.instance(id)).toMatchObject({
+      label: "Codex (work)",
+      homeDir: "/home/sam/.codex-w",
+    });
     h.client({ type: "instance.setEnabled", payload: { instanceId: id, enabled: false } });
     expect(h.store.read.instance(id)?.enabled).toBe(false);
 
@@ -361,6 +364,60 @@ describe("account marks and names (decision 251)", () => {
     ]) {
       expect(AccountMark.safeParse(mark).success, JSON.stringify(mark)).toBe(true);
     }
+  });
+
+  it("never puts two accounts of one provider on one folder (decision 263)", async () => {
+    const h = await createHarness();
+    const work = h.client({
+      type: "instance.add",
+      payload: { kind: "claude", label: "Claude Work", homeDir: "/home/sam/.claude-work" },
+    });
+    expect(work.status).toBe("accepted");
+    const taken = { status: "rejected", error: { code: "account_home_taken" } };
+    // The same folder in other letters, or with a trailing slash.
+    expect(
+      h.client({
+        type: "instance.add",
+        payload: { kind: "claude", label: "Claude Two", homeDir: "/home/sam/.Claude-Work/" },
+      }),
+    ).toMatchObject(taken);
+    // No folder is the CLI's default: one account may use it, a second may not.
+    expect(
+      h.client({ type: "instance.add", payload: { kind: "claude", label: "Claude Code" } }).status,
+    ).toBe("accepted");
+    expect(
+      h.client({ type: "instance.add", payload: { kind: "claude", label: "Claude Three" } }),
+    ).toMatchObject(taken);
+    // Another provider may use a folder of that name.
+    expect(
+      h.client({
+        type: "instance.add",
+        payload: { kind: "codex", label: "Codex Work", homeDir: "/home/sam/.claude-work" },
+      }).status,
+    ).toBe("accepted");
+    // Editing an account cannot point it at another's folder, or at the default.
+    const id = (work.status === "accepted" ? work.createdIds[0] : "") as InstanceId;
+    const personal = h.client({
+      type: "instance.add",
+      payload: { kind: "claude", label: "Claude Personal", homeDir: "/home/sam/.claude-p" },
+    });
+    const other = (personal.status === "accepted" ? personal.createdIds[0] : "") as InstanceId;
+    expect(
+      h.client({
+        type: "instance.update",
+        payload: { instanceId: other, homeDir: "/home/sam/.claude-work" },
+      }),
+    ).toMatchObject(taken);
+    expect(
+      h.client({ type: "instance.update", payload: { instanceId: other, homeDir: "" } }),
+    ).toMatchObject(taken);
+    // Its own folder is still its own.
+    expect(
+      h.client({
+        type: "instance.update",
+        payload: { instanceId: id, homeDir: "/home/sam/.claude-work" },
+      }).status,
+    ).toBe("accepted");
   });
 
   it("gives two accounts of one provider different names", async () => {

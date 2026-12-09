@@ -89,6 +89,47 @@ export function usageProviders(
 }
 
 /**
+ * The period by account (decision 267), the largest share of the metric first. An account that
+ * is not known (a removed one, or requests from before accounts were recorded) is "".
+ */
+export function usageAccounts(
+  summary: UsageSummary,
+  metric: UsageMetric,
+): {
+  account: string;
+  provider: string;
+  sessions: number;
+  costUsd: number;
+  tokens: number;
+  share: number;
+}[] {
+  const sessions = new Map(summary.accounts.map((a) => [a.account, a.sessions]));
+  const rows = new Map<string, { provider: string; costUsd: number; tokens: number }>();
+  for (const bucket of summary.buckets) {
+    let row = rows.get(bucket.account);
+    if (!row) {
+      row = { provider: bucket.provider, costUsd: 0, tokens: 0 };
+      rows.set(bucket.account, row);
+    }
+    row.costUsd += bucket.costUsd;
+    row.tokens += tokensOf(bucket);
+  }
+  const of = (row: { costUsd: number; tokens: number }) =>
+    metric === "cost" ? row.costUsd : row.tokens;
+  const total = [...rows.values()].reduce((sum, row) => sum + of(row), 0);
+  return [...rows]
+    .map(([account, row]) => ({
+      account,
+      provider: row.provider,
+      sessions: sessions.get(account) ?? 0,
+      costUsd: row.costUsd,
+      tokens: row.tokens,
+      share: total > 0 ? of(row) / total : 0,
+    }))
+    .sort((a, b) => of(b) - of(a) || b.tokens - a.tokens || a.account.localeCompare(b.account));
+}
+
+/**
  * Each provider's colour in the chart. Claude Code keeps its orange and Codex the text's own
  * ink; other agents take the next of four hues by name, so a colour stays with its agent
  * whatever the period shows first. The hues were checked against each other for colour-blind

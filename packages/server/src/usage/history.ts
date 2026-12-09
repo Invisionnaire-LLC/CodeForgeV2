@@ -105,6 +105,8 @@ export interface HistorySource {
   kind: HistoryKind;
   /** The CLI's config home. */
   home: string;
+  /** The account that home belongs to, which its requests are counted under (decision 267). */
+  account?: string;
 }
 
 export interface UsageHistory {
@@ -165,7 +167,9 @@ export function createUsageHistory(): UsageHistory {
         const records: UsageRecord[] = [];
         for (const source of sources) {
           for (const list of await readSource(source, since, seen)) {
-            for (const record of list) {
+            for (const read of list) {
+              // A copy: the cached record is shared by every read.
+              const record = source.account ? { ...read, account: source.account } : read;
               if (record.key === null) {
                 records.push(record);
                 continue;

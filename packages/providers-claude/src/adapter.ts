@@ -55,6 +55,11 @@ export interface ClaudeHost {
    */
   conversationExists?(nativeSessionId: string): Promise<boolean>;
   /**
+   * Copies the conversation into this account's config folder when another account of the
+   * provider holds a newer copy, so a thread moved between accounts continues it (decision 263).
+   */
+  carryConversation?(nativeSessionId: string): Promise<void>;
+  /**
    * The running cost the CLI saved in a stored conversation, which it restores when it resumes
    * one; null when it saved none. Without it a resumed conversation's first turn is charged all
    * the conversation cost before.
@@ -145,6 +150,14 @@ function withConfigDir<T>(dir: string | undefined, fn: () => Promise<T>): Promis
 
 export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
   const startQuery = host.query ?? query;
+  /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
+  const carry = async (id: string) => {
+    await host.carryConversation?.(id).catch((error: unknown) => {
+      host.logger.warn("the conversation could not be carried from another account", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  };
   return {
     kind: "claude",
     capabilities,
@@ -156,6 +169,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       const source = slash > 0 ? toTurnRef.slice(0, slash) : resumeRef;
       const entry = slash > 0 ? toTurnRef.slice(slash + 1) : toTurnRef;
       const options = { dir: cwd, upToMessageId: entry };
+      await carry(source);
       const fork = host.forkSession
         ? await host.forkSession(source, options)
         : await withConfigDir(host.env.CLAUDE_CONFIG_DIR, () => forkSession(source, options));
@@ -208,6 +222,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       modelSelection,
       toolServer,
     }): Promise<ProviderSession> {
+      if (resumeRef !== undefined) await carry(resumeRef);
       // A conversation the account no longer has starts fresh; the core sends a summary (05 rule 15).
       const resumeLost =
         resumeRef !== undefined && host.conversationExists !== undefined

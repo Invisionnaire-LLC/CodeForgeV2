@@ -147,4 +147,36 @@ describe("Claude usage windows (decision 256)", () => {
     await settle();
     expect(fetch).toHaveBeenCalledTimes(3);
   });
+
+  it("reads Codex accounts through their CLI when it can (decision 265)", async () => {
+    const scheduler = createManualScheduler();
+    const reports: [InstanceId, UsageLimit[]][] = [];
+    const weekly: UsageLimit = {
+      id: "primary",
+      windowMinutes: 10_080,
+      usedPercent: 68,
+      exceeded: false,
+      resetAt: null,
+    };
+    const readCodex = vi.fn(async (instance: { id: string }) =>
+      instance.id === "ins_codex" ? [weekly] : null,
+    );
+    createClaudeLimits({
+      instances: () => [
+        account("ins_codex", { kind: "codex" }),
+        account("ins_codex_off", { kind: "codex", authState: "needs-login" }),
+        account("ins_none", { kind: "codex", homeDir: "/none" }),
+      ],
+      report: (id, l) => reports.push([id, l]),
+      now: () => scheduler.clock.now(),
+      scheduler,
+      fetch: vi.fn() as never,
+      readToken: async () => null,
+      readCodex,
+    });
+    scheduler.advance(5_000);
+    await settle();
+    expect(readCodex).toHaveBeenCalledTimes(2);
+    expect(reports).toEqual([["ins_codex", [weekly]]]);
+  });
 });
