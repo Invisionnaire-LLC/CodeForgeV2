@@ -2193,3 +2193,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The web client went from 16 files to 13; the entry script is 279.8 KB (budget 280).
      - When adding a lazy chunk, check `ls packages/web/dist/assets`: Linux allows 45 files,
        Windows 60, macOS 90.
+259. **The desktop packages build on demand.** Asked for: Actions minutes on a private repository
+     are paid, and every push ran three package jobs besides verify, two of them on macOS and
+     Windows runners, which use minutes fastest. Now a push (and a pull request) runs only the
+     verify jobs; the package jobs (`package-windows`, `package-macos`, `package-linux`, with
+     their payload budgets and `--smoke` tests) run only when the workflow is started by hand,
+     `gh workflow run ci.yml`. The cost: a package problem such as decision 258's file count shows
+     only on such a run, so start one after changes to the desktop shell, lazy web chunks or
+     dependencies, and before a release.

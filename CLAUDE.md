@@ -65,7 +65,9 @@ The package layout and commands are in `README.md`.
   script's path).
 - CI runs on every push to `main` and mails the user when it fails, so check the run after a
   push (`gh run list --limit 3`): `pnpm verify` on Windows does not cover Linux and macOS
-  (decisions 200–202). `gh workflow run ci.yml` starts a run by hand.
+  (decisions 200–202). A push runs only the verify jobs; the desktop packages (payload budgets,
+  `--smoke`) build only in a run started by hand, `gh workflow run ci.yml` (decision 259). Start
+  one after changes to the desktop shell, lazy web chunks or dependencies.
 - The desktop `--smoke` test reads `data-connection` on the page's root element, which the web
   client's `AppShell` sets; it does not read text (decision 201). Without installing anything:
   `pnpm --filter @codeforge/desktop dist`, then `node scripts/smoke.ts --unpacked` in
