@@ -3,6 +3,7 @@ import { CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
+import { type AskPick, answerText, NO_PICK, pickOption, typeOther } from "./askAnswers.ts";
 import { DiffPreview } from "./Items.tsx";
 
 function describeAnswer(ask: AskView): string {
@@ -39,7 +40,7 @@ function OpenAsk(props: { ask: AskView }) {
   const { ask } = props;
   const [declining, setDeclining] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [picks, setPicks] = useState<Record<string, AskPick>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,15 +57,12 @@ function OpenAsk(props: { ask: AskView }) {
     void respond({ decline: feedback.trim() ? { feedback: feedback.trim() } : {} });
   };
 
-  const toggle = (question: string, label: string, multi: boolean) => {
-    setAnswers((current) => {
-      if (!multi) return { ...current, [question]: label };
-      const picked = new Set((current[question] ?? "").split(", ").filter(Boolean));
-      if (picked.has(label)) picked.delete(label);
-      else picked.add(label);
-      return { ...current, [question]: [...picked].join(", ") };
-    });
-  };
+  const pickOf = (question: string) => picks[question] ?? NO_PICK;
+  const change = (question: string, next: (pick: AskPick) => AskPick) =>
+    setPicks((current) => ({ ...current, [question]: next(current[question] ?? NO_PICK) }));
+  const answers = Object.fromEntries(
+    ask.questions.map((q) => [q.question, answerText(pickOf(q.question))]),
+  );
 
   return (
     <section
@@ -80,7 +78,8 @@ function OpenAsk(props: { ask: AskView }) {
           )}
           {ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
         </span>
-        <span className="ask-prompt">{ask.prompt}</span>
+        {/* A question's own text follows; the provider's prompt for one only says there is one. */}
+        {ask.kind !== "question" && <span className="ask-prompt">{ask.prompt}</span>}
       </header>
       {((ask.detail.toolName && ask.kind !== "question") || ask.detail.path) && (
         <p className="ask-facts muted small">
@@ -107,8 +106,8 @@ function OpenAsk(props: { ask: AskView }) {
               <input
                 type={q.multiSelect ? "checkbox" : "radio"}
                 name={q.question}
-                checked={(answers[q.question] ?? "").split(", ").includes(o.label)}
-                onChange={() => toggle(q.question, o.label, q.multiSelect)}
+                checked={pickOf(q.question).picked.includes(o.label)}
+                onChange={() => change(q.question, (p) => pickOption(p, o.label, q.multiSelect))}
               />
               <span>
                 {o.label}
@@ -121,7 +120,11 @@ function OpenAsk(props: { ask: AskView }) {
               className="input"
               placeholder={t("ask.other")}
               aria-label={`${q.question} — ${t("ask.other")}`}
-              onChange={(e) => setAnswers((a) => ({ ...a, [q.question]: e.target.value }))}
+              value={pickOf(q.question).other}
+              onChange={(e) => {
+                const text = e.target.value;
+                change(q.question, (p) => typeOther(p, text, q.multiSelect));
+              }}
             />
           )}
         </fieldset>

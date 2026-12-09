@@ -1929,3 +1929,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **A read that fails is logged and the turn runs,** with the old, too-high figure.
      - **Left out:** usage items already stored keep the figures they were given. In the
        thread that showed this, turns 6, 7, 16, 26 and 28 hold a running total.
+243. **A question's options are kept as a list, and its card has no line saying there is a
+     question.** Two things on the card for an agent's question (`AskCard.tsx`):
+     - **An option with a comma in its label could not be picked.** The card held each
+       question's answer as one string and found the ticked options by splitting it on
+       `", "`, so "Flag off, admins only" was stored on a click and never shown as picked.
+       Now each question holds the options picked and the text typed as separate things
+       (`web/src/components/askAnswers.ts`), joined with `", "` only when the answer is
+       sent, which is the form the agents already receive. The "Other answer" field shows
+       what is held: for a question with one answer, picking an option clears it and typing
+       clears the option; for one with several, the typed text is sent after the options.
+       Before, typing there replaced every ticked option without unticking them.
+     - **"The agent has a question." is gone from the open card.** It is the prompt both
+       adapters give every question, under a badge that already says Question and above the
+       questions themselves. The card shows the prompt for approvals only. The adapters
+       still send it, and a closed question's one line still starts with it, since that
+       line has no badge.
