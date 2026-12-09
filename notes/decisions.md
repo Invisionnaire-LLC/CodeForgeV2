@@ -2054,3 +2054,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        still there, as the account the defaults give.
      - The current project is the open thread's, or the first in the list, as for the + in the
        sidebar's header.
+250. **A module goes in between two tiles: drag it onto the border between them and they make
+     room.** Asked for: dropping a module between two stacked tiles was hard, because the drop
+     only swapped, slid or split one tile. Now, while arranging, the gap between two tiles and
+     a little way into each (a quarter of a track, 8 to 16 px, `seamAt`) is a drop target, for a
+     tile being moved (`insertTile`) and for a module dragged in from the Add bar
+     (`{ how: "insert" }`). The ghost shows where it lands. My calls:
+     - **Between stacked tiles it takes a third of their two heights,** at most its own height
+       and at least its minimum, as if it were the third in the stack. Each side gives rows in
+       proportion to its height. Less when they cannot spare that.
+     - **The band is as wide as the tiles it cuts into.** In one column the stack grows by one.
+       Where the line runs under tiles of different widths, the band widens until it holds them
+       whole, so it can become a full-width row. Between side-by-side tiles it is the same on
+       the board turned over: a new column.
+     - **A tile that moves leaves its cells to its old neighbours** (`growInto`), as a dock does.
+     - **The border wins over a header and a split** where it can take the drop; where it
+       cannot (a tile runs across the line, or no room), the drop behaves as before. The board's
+       own edges still dock.

@@ -9,6 +9,7 @@ import {
   firstFree,
   fits,
   gapHandles,
+  insertTile,
   moveTile,
   readingOrder,
   removeModule,
@@ -545,5 +546,56 @@ describe("board grid", () => {
       const [x, y] = order[i] as [number, number];
       expect(py < y || (py === y && px < x)).toBe(true);
     }
+  });
+
+  describe("in between two tiles (decision 250)", () => {
+    const at = (board: Board | null, kind: string) => {
+      const tile = tileOf(board, kind);
+      return tile ? [tile.x, tile.y, tile.w, tile.h] : null;
+    };
+    // The columns layout stacks work (6 rows) over the terminal (4 rows) in columns 9 to 11.
+    const stack = { axis: "rows", line: 6, at: 10 } as const;
+
+    it("puts a new module between two stacked tiles, which make room in proportion", () => {
+      const next = dropModule(PRESETS.columns, "todo", { how: "insert", seam: stack }, ids);
+      // A third of the ten rows; work gives two and the terminal one.
+      expect(at(next, "todo")).toEqual([9, 4, 3, 3]);
+      expect(at(next, "changes")).toEqual([9, 0, 3, 4]);
+      expect(at(next, "terminal")).toEqual([9, 7, 3, 3]);
+      expect(at(next, "chat")).toEqual(at(PRESETS.columns, "chat"));
+      expect(next && boardProblem(next)).toBeNull();
+    });
+
+    it("moves a tile between two stacked tiles, and its old neighbours take its cells", () => {
+      const next = insertTile(PRESETS.columns, "t_commands", stack);
+      expect(at(next, "commands")).toEqual([9, 4, 3, 3]);
+      expect(at(next, "changes")).toEqual([9, 0, 3, 4]);
+      expect(at(next, "terminal")).toEqual([9, 7, 3, 3]);
+      expect(at(next, "projects")).toEqual([0, 0, 3, 12]);
+      expect(next && boardProblem(next)).toBeNull();
+    });
+
+    it("opens a new column between two side-by-side tiles", () => {
+      const seam = { axis: "columns", line: 3, at: 2 } as const;
+      const next = dropModule(DEFAULT_BOARD, "usage", { how: "insert", seam }, ids);
+      // The line runs the board's full height, past the chat and the terminal.
+      expect(at(next, "usage")).toEqual([2, 0, 2, 12]);
+      expect(at(next, "projects")).toEqual([0, 0, 2, 12]);
+      expect(at(next, "chat")).toEqual([4, 0, 4, 8]);
+      expect(at(next, "terminal")).toEqual([4, 8, 8, 4]);
+      expect(at(next, "changes")).toEqual([8, 0, 4, 8]);
+      expect(next && boardProblem(next)).toBeNull();
+    });
+
+    it("refuses a line a tile runs across, a module already there, and tiles with no room", () => {
+      const across = { axis: "rows", line: 4, at: 1 } as const;
+      expect(dropModule(DEFAULT_BOARD, "usage", { how: "insert", seam: across }, ids)).toBeNull();
+      expect(dropModule(PRESETS.columns, "usage", { how: "insert", seam: stack }, ids)).toBeNull();
+      // Between usage and context, each one row: neither can give up a row.
+      const thin = { axis: "rows", line: 11, at: 10 } as const;
+      expect(dropModule(PRESETS.columns, "todo", { how: "insert", seam: thin }, ids)).toBeNull();
+      // A tile is not put between itself and its neighbour.
+      expect(insertTile(PRESETS.columns, "t_work", stack)).toBeNull();
+    });
   });
 });

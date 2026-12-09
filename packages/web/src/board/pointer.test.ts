@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellAt, sideAt, zoneAt } from "./pointer.ts";
+import { cellAt, seamAt, sideAt, zoneAt } from "./pointer.ts";
 
 const rect = { left: 100, top: 50, width: 1200, height: 600 };
 
@@ -63,5 +63,25 @@ describe("sideAt", () => {
     expect(sideAt({ x: 300, y: 280 }, box)).toBe("bottom");
     // 80 px from the left of 400 is nearer than 50 px from the top of 200.
     expect(sideAt({ x: 180, y: 150 }, box)).toBe("left");
+  });
+});
+
+describe("seamAt", () => {
+  // 600 px tall: a row line every 49.5 px, the one between rows 5 and 6 at y 350. 1200 px wide: a
+  // column line every 99.5 px, the one between columns 5 and 6 at x 700.
+  it("finds the line between two rows near the gap, and the column the pointer is in", () => {
+    expect(seamAt({ x: 350, y: 352 }, rect)).toEqual({ axis: "rows", line: 6, at: 2 });
+    expect(seamAt({ x: 350, y: 362 }, rect)).toEqual({ axis: "rows", line: 6, at: 2 });
+    expect(seamAt({ x: 350, y: 366 }, rect)).toBeNull();
+  });
+
+  it("finds the line between two columns, and the nearer line where two cross", () => {
+    expect(seamAt({ x: 702, y: 175 }, rect)).toEqual({ axis: "columns", line: 6, at: 2 });
+    expect(seamAt({ x: 702, y: 351 }, rect)).toEqual({ axis: "rows", line: 6, at: 6 });
+  });
+
+  it("leaves the board's own edges to docking", () => {
+    expect(seamAt({ x: 350, y: 53 }, rect)).toBeNull();
+    expect(seamAt({ x: 103, y: 175 }, rect)).toBeNull();
   });
 });

@@ -402,10 +402,12 @@ function joinModule(
 
 /**
  * Where a module dragged in from the Add bar is let go (decision 228): on an edge of the board,
- * on a tile's header, on one side of a tile, or on free cells.
+ * on a border between tiles (decision 250), on a tile's header, on one side of a tile, or on free
+ * cells.
  */
 export type ModuleDrop =
   | { how: "dock"; zone: SnapZone }
+  | { how: "insert"; seam: Seam }
   | { how: "join"; tileId: string }
   | { how: "split"; tileId: string; side: SplitSide }
   | { how: "place"; cell: Cell };
@@ -421,7 +423,7 @@ export function dropModule(
   if (drop.how === "split") return splitTile(board, drop.tileId, drop.side, kind, ids);
   if (drop.how === "place") return addModuleAt(board, kind, drop.cell, ids);
   if (!addable(board, kind)) return null;
-  // It docks as a tile of its default size would.
+  // It docks or goes in between as a tile of its default size would.
   const tile: BoardTile = {
     id: ids.tile,
     x: 0,
@@ -430,7 +432,7 @@ export function dropModule(
     modules: [{ id: ids.module, kind }],
     active: 0,
   };
-  return snapped(board, tile, drop.zone);
+  return drop.how === "insert" ? inserted(board, tile, drop.seam) : snapped(board, tile, drop.zone);
 }
 
 /**
@@ -825,6 +827,136 @@ function squeezed(
     });
   });
   return { tiles, open: cells };
+}
+
+/**
+ * A border between tiles, where a dragged tile or a new module goes in between them (decision
+ * 250). `rows`: the line between two rows, with tiles stacked across it; `columns`: the line
+ * between two columns, with tiles side by side. `at` is the column or row along the line the
+ * pointer is on.
+ */
+export interface Seam {
+  axis: "rows" | "columns";
+  line: number;
+  at: number;
+}
+
+/** The tile moved in between the tiles on each side of a border (decision 250). */
+export function insertTile(board: Board, tileId: string, seam: Seam): Board | null {
+  const tile = tileById(board, tileId);
+  return tile ? inserted(board, tile, seam) : null;
+}
+
+/** `tile` in between the tiles at a border: a tile of the board, or a new one that joins it. */
+function inserted(board: Board, tile: BoardTile, seam: Seam): Board | null {
+  if (seam.axis === "rows") return wedge(board, tile, seam.line, seam.at, tileMinimum, checked);
+  // Between columns is between rows with the board turned over, as docking at the top does.
+  const minimum: Minimum = (tile) => {
+    const min = tileMinimum(tile);
+    return { w: min.h, h: min.w };
+  };
+  const wedged = wedge(turned(board), turnedTile(tile), seam.line, seam.at, minimum, (next) =>
+    boardProblem(turned(next)) ? null : next,
+  );
+  return wedged && turned(wedged);
+}
+
+/**
+ * The tile wedged into the line between two rows, where a tile above and a tile below meet at
+ * column `at`. Those two give up rows to it, each in proportion to its height, and so does every
+ * tile along the band it takes: the band is as wide as the tiles it cuts into, so a stack in one
+ * column grows by one, and a line that runs under several columns gets a new full-width row. Its
+ * height is a fair third of the two tiles' (as if it were the third in their stack), at most its
+ * own, at least its modules' minimum; less when the tiles cannot spare that. A tile that moved
+ * leaves its cells to its old neighbours.
+ */
+function wedge(
+  board: Board,
+  tile: BoardTile,
+  line: number,
+  at: number,
+  minimum: Minimum,
+  valid: (board: Board) => Board | null,
+): Board | null {
+  if (line <= 0 || line >= BOARD_ROWS) return null;
+  const others = board.tiles.filter((other) => other.id !== tile.id);
+  const moving = others.length < board.tiles.length;
+  const along = (other: BoardTile) => other.x <= at && at < other.x + other.w;
+  const above = others.find((other) => along(other) && other.y + other.h === line);
+  const below = others.find((other) => along(other) && other.y === line);
+  if (!above || !below) return null;
+  const min = minimum(tile);
+  const most = Math.max(min.h, Math.min(tile.h, Math.floor((above.h + below.h) / 3)));
+  for (let h = most; h >= min.h; h--) {
+    // The rows taken from above the line: in proportion to the two tiles' heights, so each keeps
+    // about the same share it had, then further from that.
+    const fair = (h * above.h) / (above.h + below.h);
+    const shares = Array.from({ length: h + 1 }, (_, up) => up).sort(
+      (p, q) => Math.abs(p - fair) - Math.abs(q - fair),
+    );
+    for (const up of shares) {
+      const made = band(others, line, line - up, h, at, min.w, minimum);
+      if (!made) continue;
+      const open = cellsOf(moving ? [tile] : []);
+      for (const taken of [made.band, ...made.tiles]) {
+        cellsIn(taken, (cell) => {
+          open[cell] = false;
+        });
+      }
+      growInto(made.tiles, open);
+      const placed = new Map(made.tiles.map((other) => [other.id, other]));
+      placed.set(tile.id, { ...tile, ...made.band });
+      const all = moving ? board.tiles : [...board.tiles, tile];
+      const next = valid({ ...board, tiles: all.flatMap((t) => placed.get(t.id) ?? []) });
+      if (next) return next;
+    }
+  }
+  return null;
+}
+
+/**
+ * The band of `h` rows from `top` across the line, widened from column `at` until it covers
+ * every tile it cuts into whole, and those tiles cut back to their own side of the line. Null
+ * when it is narrower than `width`, crosses a tile that crosses the line, or leaves a tile
+ * smaller than its modules need.
+ */
+function band(
+  tiles: readonly BoardTile[],
+  line: number,
+  top: number,
+  h: number,
+  at: number,
+  width: number,
+  minimum: Minimum,
+): { band: Rect; tiles: BoardTile[] } | null {
+  if (top < 0 || top + h > BOARD_ROWS) return null;
+  let left = at;
+  let right = at + 1;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const tile of tiles) {
+      if (!overlaps(tile, { x: left, y: top, w: right - left, h })) continue;
+      if (tile.x < left || tile.x + tile.w > right) grew = true;
+      left = Math.min(left, tile.x);
+      right = Math.max(right, tile.x + tile.w);
+    }
+  }
+  if (right - left < width) return null;
+  const made: Rect = { x: left, y: top, w: right - left, h };
+  const rest: BoardTile[] = [];
+  for (const tile of tiles) {
+    if (!overlaps(tile, made)) {
+      rest.push({ ...tile });
+      continue;
+    }
+    if (tile.y < line && tile.y + tile.h > line) return null;
+    const kept =
+      tile.y < line ? { y: tile.y, h: top - tile.y } : { y: top + h, h: tile.y + tile.h - top - h };
+    if (kept.h < minimum(tile).h) return null;
+    rest.push({ ...tile, ...kept });
+  }
+  return { band: made, tiles: rest };
 }
 
 export function setActive(board: Board, tileId: string, index: number): Board {

@@ -1,5 +1,5 @@
 import { BOARD_COLUMNS, BOARD_ROWS, type ModuleKind } from "@codeforge/contracts";
-import type { SnapZone, SplitSide } from "./grid.ts";
+import type { Seam, SnapZone, SplitSide } from "./grid.ts";
 
 interface Point {
   x: number;
@@ -54,6 +54,33 @@ export function zoneAt(point: Point, rect: Box): SnapZone | null {
   if (fromTop < TOP_REACH_PX) return "top";
   if (fromTop > rect.height - reach(rect.height / BOARD_ROWS)) return "bottom";
   return null;
+}
+
+/** The board's padding and the gap between its tracks, as `.board` in styles.css has them. */
+const BOARD_GAP_PX = 6;
+
+/**
+ * The border between rows or columns a pointer is on, for a drop in between the tiles there
+ * (decision 250): the gap and a little way into the tiles on each side, a quarter of a track (8
+ * to 16 px). Nearer a row line or a column line, whichever is closer. Null away from one and on
+ * the board's own edges, which dock.
+ */
+export function seamAt(point: Point, rect: Box): Seam | null {
+  const nearest = (offset: number, size: number, cells: number) => {
+    // From one track's start to the next; line k runs down the middle of the gap before track k.
+    const pitch = (size - BOARD_GAP_PX) / cells;
+    const line = Math.round((offset - BOARD_GAP_PX / 2) / pitch);
+    const distance = Math.abs(offset - BOARD_GAP_PX / 2 - line * pitch);
+    const reach = BOARD_GAP_PX / 2 + Math.max(8, Math.min(16, (pitch - BOARD_GAP_PX) / 4));
+    return line > 0 && line < cells && distance <= reach ? { line, distance } : null;
+  };
+  const rows = nearest(point.y - rect.top, rect.height, BOARD_ROWS);
+  const columns = nearest(point.x - rect.left, rect.width, BOARD_COLUMNS);
+  const cell = cellAt(point, rect);
+  if (rows && (!columns || rows.distance <= columns.distance)) {
+    return { axis: "rows", line: rows.line, at: cell.x };
+  }
+  return columns ? { axis: "columns", line: columns.line, at: cell.y } : null;
 }
 
 /**
