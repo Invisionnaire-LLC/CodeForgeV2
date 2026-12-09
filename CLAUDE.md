@@ -19,6 +19,8 @@ The package layout and commands are in `README.md`.
   only when tests, the typecheck and the build cannot show that the change works.
 - Record decisions and deviations from the spec in `notes/decisions.md` (numbered, newest last), and
   add rule → test rows to `docs/rules-checklist.md`. Security items: `docs/security-checklist.md`.
+- `TODO.md`: when something is done, tick its box (`[x]`) or strike it through; do not delete it.
+  Remove a section only once every item in it is done.
 
 ## Conventions that bite
 
