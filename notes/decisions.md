@@ -2042,3 +2042,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The terminal part of the Accounts page's Set up dialog is now `SignInTerminal`, shared
        by both. It closes its terminal and checks sign-in when it goes, as Set up did.
      - Codex and ACP agents still go through Settings → Accounts, as before.
+249. **The account menu checks the account new threads start on; "Same as the open thread" is
+     gone.** Asked for: the user found the row says nothing, since without a pick a new thread
+     always takes what the defaults give. The menu now lists the accounts alone and checks the
+     one a plain new thread would start on (`defaultAccount`, in the server's order: the
+     current project's default, the server's, the open thread's, then Claude, Codex or any),
+     marked "Default", or "Default · model" when the server's default model applies. The button
+     shows that account's icon. My calls:
+     - **Picking the Default account follows the defaults again;** picking any other picks it
+       on purpose, as a named account did before (decision 246). So the old "same" choice is
+       still there, as the account the defaults give.
+     - The current project is the open thread's, or the first in the list, as for the + in the
+       sidebar's header.

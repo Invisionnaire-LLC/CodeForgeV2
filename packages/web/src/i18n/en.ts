@@ -314,9 +314,9 @@ export const en = {
   "sidebar.searchPlaceholder": "Search threads",
   "sidebar.noMatches": "No threads match.",
   "sidebar.newThreadProjectFolder": "New thread in the project folder",
-  "sidebar.serverDefault": "Default ({account} · {model})",
+  "sidebar.default": "Default",
+  "sidebar.defaultModel": "Default · {model}",
   "sidebar.newThreadsUse": "New threads use",
-  "sidebar.sameAsOpen": "Same as the open thread",
   "sidebar.branchPrompt": "Branch name for the new worktree:",
 
   "notice.rolledBack":

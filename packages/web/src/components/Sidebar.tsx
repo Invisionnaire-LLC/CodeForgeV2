@@ -21,7 +21,6 @@ import {
   Settings,
   SquarePen,
   Trash2,
-  UsersRound,
 } from "lucide-react";
 import {
   lazy,
@@ -43,6 +42,7 @@ import { AddProjectDialog, type NewThreadFrom } from "./AddProject.tsx";
 import { shortAge, useNow } from "./age.ts";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
+import { defaultAccount } from "./newThreadAccount.ts";
 import { Picker } from "./Picker.tsx";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog.tsx";
 import { StatusDot } from "./StatusDot.tsx";
@@ -704,8 +704,10 @@ export function Sidebar(props: { docked?: boolean }) {
       : {};
   const { settings } = useServerSettings();
   const serverDefault = settings?.newThreadModel ?? null;
-  const defaultAccount = instances.find((i) => i.id === serverDefault?.instanceId);
-  const defaultModel = defaultAccount?.catalog?.models.find((m) => m.id === serverDefault?.model);
+  const defaultAccountId = serverDefault?.instanceId;
+  const defaultModel = instances
+    .find((i) => i.id === defaultAccountId)
+    ?.catalog?.models.find((m) => m.id === serverDefault?.model);
 
   // Folded to a rail (decision 220): this device's choice, for the fixed sidebar only. A tile
   // on the board sizes the docked one.
@@ -785,6 +787,13 @@ export function Sidebar(props: { docked?: boolean }) {
   const currentProject =
     (params.threadId ? threads[params.threadId as ThreadView["id"]]?.projectId : undefined) ??
     groups[0]?.project.id;
+  // What a new thread starts on unless an account is picked: the menu checks it (decision 249).
+  const fallsTo = defaultAccount({
+    project: currentProject ? projects[currentProject]?.defaultInstanceId : null,
+    server: defaultAccountId,
+    open: openInstance,
+    instances,
+  });
 
   return (
     <nav
@@ -948,32 +957,31 @@ export function Sidebar(props: { docked?: boolean }) {
         <Picker
           iconOnly
           label={t("sidebar.newThreadsUse")}
-          value={instances.some((i) => i.id === newThreadAccount) ? newThreadAccount : "same"}
-          options={[
-            {
-              value: "same",
-              label: defaultAccount
-                ? t("sidebar.serverDefault", {
-                    account: defaultAccount.label,
-                    model: defaultModel?.label ?? t("model.default"),
-                  })
-                : t("sidebar.sameAsOpen"),
-              icon: <UsersRound size={16} aria-hidden="true" />,
-            },
-            ...instances
-              .filter((i) => i.enabled)
-              .map((i) => ({
-                value: i.id,
-                label: i.label,
-                icon: <ProviderIcon kind={i.kind} size={16} />,
-                action: {
-                  label: t("accounts.view", { account: i.label }),
-                  icon: <Eye size={14} aria-hidden="true" />,
-                  run: () => setViewing(i.id),
-                },
-              })),
-          ]}
-          onChange={setNewThreadAccount}
+          value={picked ?? fallsTo ?? ""}
+          options={instances
+            .filter((i) => i.enabled)
+            .map((i) => ({
+              value: i.id,
+              label: i.label,
+              icon: <ProviderIcon kind={i.kind} size={16} />,
+              ...(i.id === fallsTo
+                ? {
+                    hint:
+                      i.id === defaultAccountId &&
+                      defaultModel &&
+                      !(currentProject && projects[currentProject]?.defaultInstanceId)
+                        ? t("sidebar.defaultModel", { model: defaultModel.label })
+                        : t("sidebar.default"),
+                  }
+                : {}),
+              action: {
+                label: t("accounts.view", { account: i.label }),
+                icon: <Eye size={14} aria-hidden="true" />,
+                run: () => setViewing(i.id),
+              },
+            }))}
+          // Picking the default follows the defaults again; any other account is picked on purpose.
+          onChange={(id) => setNewThreadAccount(id === fallsTo ? "same" : id)}
           extra={
             canAddClaude
               ? {

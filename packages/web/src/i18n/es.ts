@@ -322,9 +322,9 @@ export const es: Record<MessageKey, string> = {
   "sidebar.searchPlaceholder": "Buscar hilos",
   "sidebar.noMatches": "Ningún hilo coincide.",
   "sidebar.newThreadProjectFolder": "Nuevo hilo en la carpeta del proyecto",
-  "sidebar.serverDefault": "Predeterminado ({account} · {model})",
+  "sidebar.default": "Predeterminada",
+  "sidebar.defaultModel": "Predeterminada · {model}",
   "sidebar.newThreadsUse": "Los hilos nuevos usan",
-  "sidebar.sameAsOpen": "La misma que el hilo abierto",
   "sidebar.branchPrompt": "Nombre de la rama para el nuevo worktree:",
 
   "notice.rolledBack":
