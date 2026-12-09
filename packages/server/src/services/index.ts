@@ -32,6 +32,7 @@ import {
   ProjectActionRunParams,
   ProjectParams,
   ProposeHomeParams,
+  RuntimeMode,
   type ServiceMethod,
   SetScopesParams,
   SettingsSetParams,
@@ -53,7 +54,7 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import type { z } from "zod";
 import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
-import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
+import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
 import type { Pages } from "../pages.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
@@ -320,7 +321,16 @@ export function createServices(deps: ServicesDeps): Services {
     "git.suggestCommitMessage": (p) =>
       gitService.suggestCommitMessage(parse(SuggestCommitMessageParams, p).threadId),
     "settings.get": () => needSettings().get(),
-    "settings.set": (p) => needSettings().set(parse(SettingsSetParams, p).values),
+    "settings.set": (p, d) => {
+      const { values } = parse(SettingsSetParams, p);
+      // The default mode is a mode every new thread starts in: no higher than this device may
+      // use itself (decision 246).
+      const mode = RuntimeMode.safeParse(values.newThreadRuntimeMode);
+      if (d && mode.success && !withinCeiling(mode.data, d.modeCeiling)) {
+        throw new ServiceError("ceiling_exceeded", "This device can't make that mode the default.");
+      }
+      return needSettings().set(values);
+    },
     "git.commit": (p) => {
       const { threadId, message } = parse(GitCommitParams, p);
       return gitService.commit(threadId, message);

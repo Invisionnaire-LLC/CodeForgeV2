@@ -188,6 +188,40 @@ describe("defaults for new threads (decision 246)", () => {
     expect(result?.result.status).toBe("accepted");
     const id = result?.result.createdIds[0] as ThreadId;
     expect(threadOf(h, id).runtimeMode).toBe("supervised");
+
+    // Nor can it make a higher mode a project's default, which threads made elsewhere would take.
+    connection.receive(
+      JSON.stringify({
+        type: "command",
+        command: {
+          commandId: h.ids.next("command"),
+          issuedAt: 0,
+          type: "project.setThreadDefaults",
+          payload: {
+            projectId,
+            instanceId: null,
+            threadDefaults: {
+              model: null,
+              effort: null,
+              runtimeMode: "full-access",
+              startIn: null,
+            },
+          },
+        },
+      }),
+    );
+    for (let i = 0; i < 20 && sent.filter((m) => m.type === "commandResult").length < 2; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(sent.filter((m) => m.type === "commandResult")[1]).toMatchObject({
+      result: { status: "rejected", error: { code: "ceiling_exceeded" } },
+    });
+    expect(h.store.read.project(projectId)?.threadDefaults).toBeNull();
+
+    // Or the server's.
+    await expect(
+      h.services().call("settings.set", { values: { newThreadRuntimeMode: "auto-edit" } }, device),
+    ).rejects.toMatchObject({ code: "ceiling_exceeded" });
     connection.closed();
   });
 });

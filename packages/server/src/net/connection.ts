@@ -173,6 +173,16 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
         message: "This device can't raise a thread to that mode.",
       };
     }
+    if (
+      cmd.type === "project.setThreadDefaults" &&
+      cmd.payload.threadDefaults.runtimeMode !== null &&
+      !withinCeiling(cmd.payload.threadDefaults.runtimeMode, device.modeCeiling)
+    ) {
+      return {
+        code: "ceiling_exceeded",
+        message: "This device can't make that mode a project's default.",
+      };
+    }
     if (CEILING_COMMANDS.has(cmd.type)) {
       const thread = threadOf(cmd);
       const mode = thread
