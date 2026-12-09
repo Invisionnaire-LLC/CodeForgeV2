@@ -74,13 +74,38 @@ describe("board layouts", () => {
     // The same saved board gives the same object, so nothing redraws for it.
     expect(boardOf(saved)).toBe(board);
   });
+
+  it("turns a saved Context module into Usage, or drops it beside one (decision 252)", () => {
+    const old = (kinds: string[]): Board => ({
+      version: 1,
+      tiles: [
+        ...DEFAULT_BOARD.tiles.map((t) => (t.id === "t_terminal" ? { ...t, w: 5 } : t)),
+        ...kinds.map((kind, i) => ({
+          id: `t_${kind}`,
+          x: 8 + i * 2,
+          y: 8,
+          w: 2,
+          h: 4,
+          modules: [{ id: `m_${kind}`, kind }],
+          active: 0,
+        })),
+      ],
+    });
+    const alone = boardOf(old(["context"]));
+    expect(boardProblem(alone)).toBeNull();
+    expect(tileOf(alone, "usage")).toMatchObject({ id: "t_context", x: 8, y: 8 });
+    const both = boardOf(old(["usage", "context"]));
+    expect(boardProblem(both)).toBeNull();
+    expect(both.tiles.map((t) => t.id)).not.toContain("t_context");
+    expect(tileOf(both, "usage")?.id).toBe("t_usage");
+  });
 });
 
 describe("board grid", () => {
   it("moves a tile only to free cells", () => {
     const terminal = tileOf(DEFAULT_BOARD, "terminal");
     expect(moveTile(DEFAULT_BOARD, terminal?.id ?? "", { x: 0, y: 0 })).toBeNull();
-    const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "context"));
+    const tiles = removeModule(PRESETS.tiles, moduleId(PRESETS.tiles, "terminal"));
     if (!tiles) throw new Error("expected a board");
     const usage = tileOf(tiles, "usage");
     const free = firstFree(
@@ -91,8 +116,9 @@ describe("board grid", () => {
       },
     );
     expect(free).not.toBeNull();
-    const moved = moveTile(tiles, usage?.id ?? "", { x: 10, y: 6 });
-    expect(tileOf(moved, "usage")).toMatchObject({ x: 10, y: 6 });
+    expect(moveTile(tiles, usage?.id ?? "", { x: 7, y: 10 })).toBeNull();
+    const moved = moveTile(tiles, usage?.id ?? "", { x: 8, y: 10 });
+    expect(tileOf(moved, "usage")).toMatchObject({ x: 8, y: 10 });
   });
 
   it("clamps a resize to the module's minimum and the board edge", () => {
@@ -324,7 +350,7 @@ describe("board grid", () => {
     expect(docked && boardProblem(docked)).toBeNull();
     // Along the bottom at its default height, full width.
     const below = dropModule(DEFAULT_BOARD, "usage", { how: "dock", zone: "bottom" }, ids);
-    expect(tileOf(below, "usage")).toMatchObject({ x: 0, y: 10, w: 12, h: 2 });
+    expect(tileOf(below, "usage")).toMatchObject({ x: 0, y: 9, w: 12, h: 3 });
     expect(below && boardProblem(below)).toBeNull();
     // The board it came from is untouched.
     expect(tileOf(DEFAULT_BOARD, "usage")).toBeUndefined();

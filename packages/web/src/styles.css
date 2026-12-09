@@ -1178,12 +1178,6 @@ h2 {
   font-size: 12px;
   color: var(--text-muted);
 }
-.provider-chip {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 
 /* Tool items */
 
@@ -2365,6 +2359,13 @@ h2 {
   background: var(--text);
   box-shadow: 0 0 0 3px var(--bg);
 }
+/* The Usage module (decision 252) drops its reset times when narrow; the rest is inline, as the
+   stylesheet is at its budget. */
+@container (width < 240px) {
+  .glance-when {
+    display: none;
+  }
+}
 .limit-meters {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2487,13 +2488,6 @@ h2 {
   align-items: center;
   gap: 2px;
   padding: 6px 8px;
-}
-.menu-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--card-border);
 }
 .menu-item-danger {
   color: var(--danger);

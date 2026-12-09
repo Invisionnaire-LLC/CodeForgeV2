@@ -9,10 +9,10 @@ import { limitPace, usageColors } from "./usageView.ts";
 
 const PACE = { ahead: TrendingUp, on: Gauge, under: TrendingDown };
 
-/** "in 3 hours", "in 2 days": how long until `at`, in the reader's language. */
-function until(at: number, now: number): string {
+/** "in 3 hours", "in 2 days" ("in 3h" when narrow): how long until `at`, in the reader's language. */
+export function until(at: number, now: number, style: "long" | "narrow" = "long"): string {
   const minutes = Math.max(1, Math.round((at - now) / 60_000));
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "always", style });
   if (minutes < 60) return format.format(minutes, "minute");
   if (minutes < 48 * 60) return format.format(Math.round(minutes / 60), "hour");
   return format.format(Math.round(minutes / 1440), "day");

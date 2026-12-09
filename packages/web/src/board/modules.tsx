@@ -7,7 +7,6 @@ import type {
 } from "@codeforge/contracts";
 import { isModuleKind } from "@codeforge/contracts";
 import {
-  BookOpen,
   FileDiff,
   FolderTree,
   Gauge,
@@ -23,8 +22,6 @@ import {
 import { lazy, type ReactNode, Suspense } from "react";
 import { useCan } from "../client.tsx";
 import { Sidebar } from "../components/Sidebar.tsx";
-import { ContextMeter } from "../components/ThreadSettings.tsx";
-import { LimitMeters } from "../components/UsageLimits.tsx";
 import type { WorkspaceUi } from "../components/workspace/context.tsx";
 import { DiffView } from "../components/workspace/DiffView.tsx";
 import { FileBrowser } from "../components/workspace/FileBrowser.tsx";
@@ -39,6 +36,10 @@ const TerminalDrawer = lazy(() =>
   import("../components/workspace/TerminalDrawer.tsx").then((m) => ({
     default: m.TerminalDrawer,
   })),
+);
+
+const UsageGlance = lazy(() =>
+  import("../components/UsageGlance.tsx").then((m) => ({ default: m.UsageGlance })),
 );
 
 /** What every module gets from the thread page it sits on. */
@@ -113,32 +114,15 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     needsWorktree: true,
     render: (ctx) => <PreviewPanel ui={ctx.ui} url={ctx.thread.previewUrl} />,
   },
+  // The past day's spend, the thread's context and its account's limits (decision 252).
   usage: {
     titleKey: "module.usage",
     icon: Gauge,
     needsWorktree: false,
     render: (ctx) => (
-      <div className="module-pad">
-        {ctx.instance?.limits.length ? (
-          <LimitMeters instance={ctx.instance} />
-        ) : (
-          <p className="small muted">{t("module.usageNone")}</p>
-        )}
-      </div>
-    ),
-  },
-  context: {
-    titleKey: "module.context",
-    icon: BookOpen,
-    needsWorktree: false,
-    render: (ctx) => (
-      <div className="module-pad">
-        {ctx.thread.context ? (
-          <ContextMeter thread={ctx.thread} />
-        ) : (
-          <p className="small muted">{t("module.contextNone")}</p>
-        )}
-      </div>
+      <Suspense fallback={null}>
+        <UsageGlance thread={ctx.thread} instance={ctx.instance} />
+      </Suspense>
     ),
   },
   commands: {

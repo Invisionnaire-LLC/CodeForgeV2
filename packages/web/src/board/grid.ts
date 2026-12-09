@@ -28,14 +28,32 @@ type Rect = Cell & Size;
 
 const checked = (board: Board): Board | null => (boardProblem(board) ? null : board);
 
+/** Modules that joined another: a saved one becomes that one (decision 252). */
+const JOINED: Readonly<Record<string, ModuleKind>> = { context: "usage" };
+
 /**
  * A board without the modules this client does not have: a newer client's, or one since removed,
- * as Git was when it joined Changes (decision 231). A tile left with none goes too; the rest of
- * the layout stays as it was saved.
+ * as Git was when it joined Changes (decision 231). A module that joined another becomes it when
+ * the board does not hold that one already. A tile left with none goes; the rest of the layout
+ * stays as it was saved.
  */
-function known(board: Board): Board {
+function known(saved: Board): Board {
+  const kinds = new Set(saved.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
+  const board = {
+    ...saved,
+    tiles: saved.tiles.map((tile) => {
+      if (!tile.modules.some((m) => JOINED[m.kind])) return tile;
+      const modules = tile.modules.map((m) => {
+        const into = JOINED[m.kind];
+        if (!into || kinds.has(into)) return m;
+        kinds.add(into);
+        return { ...m, kind: into };
+      });
+      return { ...tile, modules };
+    }),
+  };
   const has = (tile: BoardTile) => tile.modules.every((m) => isModuleKind(m.kind));
-  if (board.tiles.every(has)) return board;
+  if (saved.tiles.every(has)) return saved;
   const tiles = board.tiles.flatMap((tile) => {
     if (has(tile)) return [tile];
     const modules = tile.modules.filter((m) => isModuleKind(m.kind));

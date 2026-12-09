@@ -2,7 +2,7 @@ import type { InstanceView, ModelSelection, RuntimeMode, ThreadView } from "@cod
 import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useState } from "react";
 import { useClient, useShell } from "../client.tsx";
-import { compactCount, errorText, t } from "../i18n/t.ts";
+import { errorText, t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
 
@@ -13,35 +13,6 @@ const MODE_ICONS: Record<RuntimeMode, LucideIcon> = {
   "auto-edit": PencilLine,
   "full-access": Zap,
 };
-
-/** How full the provider's context window is: amber from 80%, red from 90% (10). */
-export function ContextMeter(props: { thread: ThreadView }) {
-  const context = props.thread.context;
-  if (!context) return null;
-  const share = context.limit ? Math.min(1, context.used / context.limit) : null;
-  const level =
-    share === null ? "" : share >= 0.9 ? " meter-red" : share >= 0.8 ? " meter-amber" : "";
-  const label = context.limit
-    ? `${compactCount(context.used)} / ${compactCount(context.limit)}`
-    : compactCount(context.used);
-  return (
-    <span
-      className={`context-meter${level}`}
-      title={t("context.tooltip", {
-        used: context.used.toLocaleString(),
-        limit: context.limit ? context.limit.toLocaleString() : "?",
-      })}
-    >
-      <span className="context-label small muted">{t("context.label")}</span>
-      {share !== null && (
-        <span className="meter" aria-hidden="true">
-          <span className="meter-fill" style={{ width: `${Math.round(share * 100)}%` }} />
-        </span>
-      )}
-      <span className="small">{label}</span>
-    </span>
-  );
-}
 
 /**
  * Account, model, effort and mode for the thread, driven by what the account declares: modes it

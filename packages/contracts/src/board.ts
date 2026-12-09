@@ -15,7 +15,6 @@ export const MODULE_KINDS = [
   "files",
   "preview",
   "usage",
-  "context",
   "commands",
   "projects",
   "todo",
@@ -36,8 +35,8 @@ export const MODULE_SPECS: Readonly<
   changes: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
   files: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
   preview: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
-  usage: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
-  context: { min: { w: 2, h: 1 }, size: { w: 3, h: 2 }, repeatable: false },
+  // Context joined it (decision 252).
+  usage: { min: { w: 2, h: 1 }, size: { w: 3, h: 3 }, repeatable: false },
   commands: { min: { w: 2, h: 2 }, size: { w: 3, h: 4 }, repeatable: false },
   // The project and thread list, once the app's sidebar (decision 191).
   projects: { min: { w: 2, h: 4 }, size: { w: 3, h: 12 }, repeatable: false },

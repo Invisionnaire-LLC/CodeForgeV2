@@ -64,14 +64,14 @@ describe("board sides", () => {
   });
 
   it("leaves cells that were already empty alone, and never changes the saved board", () => {
-    // The Tiles layout without its usage tile has a 2 × 2 gap right of the chat.
+    // The Tiles layout without its usage tile has a 4 × 2 gap right of the chat.
     const usage = tileOf(PRESETS.tiles, "usage")?.modules[0]?.id ?? "";
     const gapped = removeModule(PRESETS.tiles, usage);
     if (!gapped) throw new Error("expected a board");
     const before = JSON.stringify(gapped);
     const shown = showBoard(gapped, { ...none, left: true });
     expect(place(shown, "chat")).toEqual([0, 0, 8, 12]);
-    expect(area(shown)).toBe(140);
+    expect(area(shown)).toBe(136);
     expect(JSON.stringify(gapped)).toBe(before);
   });
 });

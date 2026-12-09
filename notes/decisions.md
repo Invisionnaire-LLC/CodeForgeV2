@@ -2103,3 +2103,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        route that does. The form code otherwise put the first load 1.7 KB over its budget.
      - `kindLabel` moved to `settings/kinds.ts`, so the badge does not import the Accounts
        page.
+252. **Usage and Context are one module, Usage, and it shows a glance at usage.** Asked for: the
+     two modules looked thin, and Usage limits could sit empty (`LimitMeters` drew nothing when
+     the account's windows had all reset). Now the Usage module (`web/src/components/UsageGlance.tsx`)
+     shows the past 24 hours' cost across the accounts in large type with their tokens and a small
+     line of the cost by hour, which opens the Usage window (`usage.open`), then one row per bar:
+     the thread's context, then each usage window of the thread's account, as name, bar, share
+     and a muted detail (tokens of the window, or when it resets, `until(…, "narrow")`). My calls:
+     - **It asks `usage.summary` for one day when shown and every two minutes after.** The
+       server's history cache keeps that cheap; a failed request leaves the figure as it was.
+     - **The context kind is gone.** A saved board's Context module becomes Usage when the board
+       has no Usage, and is dropped beside one (`JOINED` in `web/src/board/grid.ts`), as Git was
+       for Changes (decision 231). The Tiles and Columns presets give the one tile the room the
+       two had. Usage's default size is 3 × 3; its minimum stays 2 × 1 so saved boards still fit.
+     - **Its layout is inline styles,** as the stylesheet sat exactly at its 12 KB budget; the
+       stylesheet gained only the rule that drops the detail column under 240 px, paid for by
+       two rules nothing used (`.provider-chip`, `.menu-field`). It loads with the board's other
+       lazy modules, keeping the usage helpers out of the first load.
