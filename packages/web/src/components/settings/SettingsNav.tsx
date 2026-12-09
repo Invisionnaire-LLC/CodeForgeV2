@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Keyboard,
   type LucideIcon,
+  MessagesSquare,
   MonitorSmartphone,
   Palette,
   SlidersHorizontal,
@@ -14,6 +15,7 @@ import { t } from "../../i18n/t.ts";
 
 type SettingsPath =
   | "/settings/general"
+  | "/settings/threads"
   | "/settings/accounts"
   | "/settings/devices"
   | "/settings/appearance"
@@ -26,6 +28,7 @@ const SECTIONS: readonly {
   admin: boolean;
 }[] = [
   { to: "/settings/general", label: "settings.general", icon: SlidersHorizontal, admin: false },
+  { to: "/settings/threads", label: "settings.threads", icon: MessagesSquare, admin: false },
   { to: "/settings/accounts", label: "accounts.title", icon: Users, admin: true },
   { to: "/settings/devices", label: "devices.title", icon: MonitorSmartphone, admin: true },
   { to: "/settings/appearance", label: "theme.title", icon: Palette, admin: false },

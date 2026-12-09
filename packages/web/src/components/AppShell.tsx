@@ -129,6 +129,7 @@ function useShellActions(admin: boolean) {
   const onThread = useRouterState({ select: (s) => s.location.pathname.startsWith("/thread/") });
   useShortcuts();
   useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
+  useAction("settings.threads", () => void navigate({ to: "/settings/threads" }));
   useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
   useAction("schedules.open", () => void navigate({ to: "/schedules" }));
   useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));

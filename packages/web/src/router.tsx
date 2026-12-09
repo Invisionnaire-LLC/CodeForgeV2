@@ -9,6 +9,7 @@ import { AppearancePage } from "./components/settings/AppearancePage.tsx";
 import { DevicesPage } from "./components/settings/DevicesPage.tsx";
 import { GeneralPage } from "./components/settings/GeneralPage.tsx";
 import { KeybindingsPage } from "./components/settings/KeybindingsPage.tsx";
+import { ThreadsPage } from "./components/settings/ThreadsPage.tsx";
 import { ThreadPage } from "./components/ThreadPage.tsx";
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -37,6 +38,12 @@ const generalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/general",
   component: GeneralPage,
+});
+
+const threadsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/threads",
+  component: ThreadsPage,
 });
 
 const keybindingsRoute = createRoute({
@@ -76,6 +83,7 @@ export const router = createRouter({
     accountsRoute,
     devicesRoute,
     generalRoute,
+    threadsRoute,
     keybindingsRoute,
     appearanceRoute,
     schedulesRoute,

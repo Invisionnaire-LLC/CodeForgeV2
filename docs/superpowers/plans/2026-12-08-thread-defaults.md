@@ -32,9 +32,11 @@
 ### Task 1: Contracts
 
 **Files:**
+
 - Modify: `packages/contracts/src/settings.ts`, `entities.ts` (ProjectView), `commands.ts` (ThreadCreate, new ProjectSetThreadDefaults, scope map), `events.ts` (new event, nullable worktree)
 
 **Produces:**
+
 - `ModelDefault = z.object({ instanceId: InstanceId, model: string|null, effort: string|null })`
 - `StartIn = z.enum(["project", "worktree"])`
 - `EnvironmentSettings` keys: `newThreadModel: ModelDefault.nullable().default(null)`, `fallbackModel: ModelDefault.nullable().default(null)`, `newThreadRuntimeMode: RuntimeMode.default("supervised")`, `newThreadStartIn: StartIn.default("project")`
@@ -49,10 +51,12 @@
 ### Task 2: Core resolution
 
 **Files:**
+
 - Create: `packages/core/src/decide/newThread.ts`, `packages/core/src/decide/newThread.test.ts`
 - Modify: `packages/core/src/commands.ts` (DecideContext, InstanceLookup), `decide/thread.ts`, `decide/schedule.ts`, `engine.ts`
 
 **Produces:**
+
 - `interface ThreadDefaults { model: ModelDefault|null; fallback: ModelDefault|null; runtimeMode: RuntimeMode; startIn: StartIn }`, `NO_THREAD_DEFAULTS`
 - `DecideContext.threadDefaults: ThreadDefaults`; `EngineDeps.threadDefaults?: () => ThreadDefaults`
 - `InstanceLookup.get()` adds `models?: readonly string[]` (undefined = unknown catalog) and `limits?: readonly { exceeded: boolean; resetAt: number|null }[]`
@@ -73,6 +77,7 @@
 ### Task 4: Server
 
 **Files:** `server/src/db/migrations.ts` (22: `ALTER TABLE projects ADD COLUMN thread_defaults TEXT`), `db/store.ts`, `app.ts` (threadDefaults from settings, worktreeBaseDir), `providers.ts` (lookup models/limits), `net/connection.ts` (fill `modeCeiling` on thread.create), `workspace/port.ts` (`<baseDir>/<repo name>/<branch>`), `testing/harness.ts` (option `threadDefaults`, lookup models/limits)
+
 - Test: `server/src/threadDefaults.test.ts`
 
 - [ ] Tests through the harness: server default model/mode applied to `thread.create`; `project.setThreadDefaults` round-trips through the store and overrides; a non-git project with worktree default ends with `worktree: null`; a schedule's thread stays in the project folder.
@@ -85,6 +90,7 @@
 ### Task 6: Web
 
 **Files:**
+
 - Create: `web/src/components/settings/ThreadsPage.tsx`, `web/src/components/ModelDefaultPicker.tsx`, `web/src/components/ProjectSettingsDialog.tsx`, `web/src/serverSettings.ts` (shared settings store hook)
 - Modify: `SettingsNav.tsx`, `router.tsx`, `Sidebar.tsx`, `AddProject.tsx`, `GeneralPage.tsx` (use the shared store), `commands/registry.ts`, `i18n/en.ts`, `i18n/es.ts`
 

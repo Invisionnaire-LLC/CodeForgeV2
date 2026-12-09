@@ -30,6 +30,25 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
   and a look of its own. What to change is still to be said. Also not carried over from the
   earlier app: the dialog for one model and the split of cost by speed.
 
+## Order
+
+The order agreed on 8 December 2026. Each step builds on the one before.
+
+1. ~~**Defaults for new threads.**~~ Done (decision 246): default and fallback model, permission
+   mode, where new threads start and the worktree location, server-wide and per project.
+2. **Safety and small wins.** Confirmation before deleting a thread or closing a terminal with a
+   process running; notification choices (alerts, sound, both) and in-app toasts; archiving
+   threads, with a list of archived threads.
+3. **Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
+   settings (stacked or side by side, whitespace, files open or folded, color-blind colors);
+   fonts, sizes, word wrap and time format; a search box over all settings.
+4. **Onboarding.** The first-run questions, setting the board and the defaults from step 1.
+5. **Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
+   the app); keep the computer awake and resume threads after a restart; the Usage window's
+   new look; installing themes from GitHub, last.
+
+Left out for now: voice, SnapShots, multiple machines, devices and simulators, T3 Connect and Labs.
+
 ## Settings from T3 Code
 
 What every page of T3 Code's Settings does, read from the checkout in `Not my Repo/t3code`
@@ -37,8 +56,8 @@ What every page of T3 Code's Settings does, read from the checkout in `Not my Re
 `settingsSearch.ts` there lists every setting). Nothing here is decided: it is the list to choose
 from. Tick a box when CodeForge has the setting.
 
-CodeForge's Settings today has five pages: General (two switches: name threads with the agent,
-suggest commit messages), Accounts, Devices, Appearance and Keyboard shortcuts. Each page below
+CodeForge's Settings today has six pages: General (two switches: name threads with the agent,
+suggest commit messages), Threads, Accounts, Devices, Appearance and Keyboard shortcuts. Each page below
 says what CodeForge already has.
 
 Three things run through all of T3 Code's settings and would need deciding first:
@@ -227,13 +246,14 @@ Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: nothing.
 
 ### Threads
 
-CodeForge today: account, model, effort and mode are chosen on each thread; "Name threads with
-the agent" is a switch on General.
+CodeForge today: the Threads page sets the defaults for new threads, and a project's Project
+settings its own (decision 246); "Name threads with the agent" is a switch on General.
 
-- [ ] **Default model.** The model and effort new threads start with. A project can override it.
-- [ ] **Fallback model.** Used for new threads when the default's provider is out of usage.
-- [ ] **Permissions.** The default permission mode for new threads.
-- [ ] **New threads.** Start in the project checkout, a new worktree, or a specific checkout.
+- [x] **Default model.** The model and effort new threads start with. A project can override it.
+- [x] **Fallback model.** Used for new threads when the default's provider is out of usage.
+- [x] **Permissions.** The default permission mode for new threads.
+- [x] **New threads.** Start in the project checkout, a new worktree, or a specific checkout.
+      (CodeForge: the project folder or a new worktree.)
 - [ ] **Response streaming.** Show text when the turn ends, or paragraph by paragraph.
 - [ ] **Add project starts in.** The folder the "Add project" browser opens at.
 - [ ] **Clone into host folders.** Clones go to `github.com/owner/repo` under that folder.
@@ -328,9 +348,9 @@ their CLIs.
 
 ### Worktrees
 
-CodeForge today: `worktreeBaseDir` is a server setting with no page.
+CodeForge today: the worktree location is on the Threads page (decision 246).
 
-- [ ] **Worktree location.** The folder new worktrees go in.
+- [x] **Worktree location.** The folder new worktrees go in.
 - [ ] **Start from remote.** New worktrees start from the latest commit on the remote branch.
 - [ ] **Submodules.** Skip, top level only, or recursive.
 - [ ] **Worktree branch naming.** A fixed prefix, a prefix the model picks (`feat/`, `fix/`), or

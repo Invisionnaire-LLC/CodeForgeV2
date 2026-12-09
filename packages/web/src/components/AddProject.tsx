@@ -18,11 +18,13 @@ function browseError(e: unknown): string {
  * Add a project by picking its folder (S03): browse the folders of the machine the server runs on
  * (or, in the desktop app, use the system picker), then open a new thread in it, ready to chat.
  */
-export function AddProjectDialog(props: { onClose(): void; preferred?: InstanceId | null }) {
+/** Whose account a new thread takes: one picked on purpose, or a hint (decision 246). */
+export type NewThreadFrom = { instanceId?: InstanceId; openInstanceId?: InstanceId };
+
+export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom }) {
   const client = useClient();
   const navigate = useNavigate();
   const projects = useShell((s) => s.projects);
-  const instances = useShell((s) => s.instances);
   const [listing, setListing] = useState<FolderBrowse | null>(null);
   const [typed, setTyped] = useState("");
   const [showHidden, setShowHidden] = useState(false);
@@ -67,14 +69,8 @@ export function AddProjectDialog(props: { onClose(): void; preferred?: InstanceI
       setError(errorText(created.status === "rejected" ? created.error.code : "internal"));
       return;
     }
-    const project = projects[projectId];
-    const usable = (id: string | null | undefined) =>
-      instances.find((i) => i.id === id && i.enabled && i.available)?.id;
-    const instanceId = usable(project?.defaultInstanceId) ?? usable(props.preferred);
-    const thread = await client.command("thread.create", {
-      projectId,
-      ...(instanceId ? { instanceId } : {}),
-    });
+    // The server picks the account: defaults, then the hint (decision 246).
+    const thread = await client.command("thread.create", { projectId, ...props.from });
     setBusy(false);
     props.onClose();
     const threadId = thread.status === "accepted" ? thread.createdIds[0] : undefined;

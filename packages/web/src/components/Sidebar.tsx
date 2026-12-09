@@ -1,4 +1,4 @@
-import type { InstanceId, ProjectView, ThreadView } from "@codeforge/contracts";
+import type { InstanceId, ProjectView, StartIn, ThreadView } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   ChartNoAxesColumn,
@@ -39,12 +39,14 @@ import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
-import { AddProjectDialog } from "./AddProject.tsx";
+import { AddProjectDialog, type NewThreadFrom } from "./AddProject.tsx";
 import { shortAge, useNow } from "./age.ts";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
 import { Picker } from "./Picker.tsx";
+import { ProjectSettingsDialog } from "./ProjectSettingsDialog.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
@@ -425,8 +427,10 @@ function ProjectGroup(props: {
   /** The project's threads in play, latest activity first. */
   threads: ThreadView[];
   activeThreadId?: string;
-  /** The account a plain "New thread" uses here, when one applies. */
-  preferred: InstanceId | null;
+  /** The account a plain "New thread" asks for: picked on purpose, or a hint (decision 246). */
+  from: NewThreadFrom;
+  /** Where new threads start when the project does not say. */
+  serverStartIn: StartIn | null;
   /** The project of the open thread (or the first one): Mod+N makes a thread here. */
   current: boolean;
   /** Folded away: only the open thread, if it is here, still shows. */
@@ -460,19 +464,24 @@ function ProjectGroup(props: {
       window.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
-  const usable = (id: string | null) =>
-    instances.find((i) => i.id === id && i.enabled && i.available) ?? null;
-  // The project's own default first, then this browser's choice (05).
-  const chosen = usable(project.defaultInstanceId) ?? usable(props.preferred);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The project's own setting, else the server's (decision 246).
+  const startIn = project.threadDefaults?.startIn ?? props.serverStartIn;
 
-  async function newThread(instanceId: InstanceId | null, onBranch = false) {
+  async function newThread(
+    instanceId: InstanceId | null,
+    where: "default" | "branch" | "project" = "default",
+  ) {
     setMenuOpen(false);
-    const branchName = onBranch ? window.prompt(t("sidebar.branchPrompt"))?.trim() : undefined;
-    if (onBranch && !branchName) return;
+    const branchName =
+      where === "branch" ? window.prompt(t("sidebar.branchPrompt"))?.trim() : undefined;
+    if (where === "branch" && !branchName) return;
+    // The server decides the rest from the defaults (decision 246).
     const result = await client.command("thread.create", {
       projectId: project.id,
-      ...(instanceId ? { instanceId } : {}),
+      ...(instanceId ? { instanceId } : props.from),
       ...(branchName ? { binding: { kind: "new-worktree" as const, branchName } } : {}),
+      ...(where === "project" ? { binding: { kind: "project-root" as const } } : {}),
     });
     if (result.status === "rejected") {
       window.alert(errorText(result.error.code));
@@ -482,7 +491,10 @@ function ProjectGroup(props: {
     if (threadId) await navigate({ to: "/thread/$threadId", params: { threadId } });
   }
 
-  useAction("thread.new", () => void newThread(chosen?.id ?? null), { enabled: props.current });
+  useAction("thread.new", () => void newThread(null), { enabled: props.current });
+  useAction("project.settings", () => setSettingsOpen(true), {
+    enabled: props.current && admin,
+  });
 
   async function remove() {
     if (!window.confirm(t("sidebar.removeConfirm", { project: project.name }))) return;
@@ -509,7 +521,7 @@ function ProjectGroup(props: {
               thread={thread}
               active={thread.id === props.activeThreadId}
               now={props.now}
-              onNewThread={() => void newThread(chosen?.id ?? null)}
+              onNewThread={() => void newThread(null)}
             />
           ))}
         </ul>
@@ -543,7 +555,7 @@ function ProjectGroup(props: {
           <button
             type="button"
             className="icon-button"
-            onClick={() => void newThread(chosen?.id ?? null)}
+            onClick={() => void newThread(null)}
             aria-label={t("sidebar.newThread", { project: project.name })}
             title={t("sidebar.newThread", { project: project.name })}
           >
@@ -590,32 +602,33 @@ function ProjectGroup(props: {
                 type="button"
                 role="menuitem"
                 className="menu-item"
-                onClick={() => void newThread(instance.id, true)}
+                onClick={() => void newThread(instance.id, "branch")}
               >
                 {t("sidebar.newThreadBranch", { provider: instance.label })}
               </button>
             ))}
+          {startIn === "worktree" && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => void newThread(null, "project")}
+            >
+              {t("sidebar.newThreadProjectFolder")}
+            </button>
+          )}
           {admin && (
-            <label className="menu-field small">
-              {t("sidebar.projectDefault")}
-              <select
-                className="input input-small"
-                value={project.defaultInstanceId ?? ""}
-                onChange={(e) =>
-                  void client.command("project.setDefaultInstance", {
-                    projectId: project.id,
-                    instanceId: (e.target.value || null) as InstanceId | null,
-                  })
-                }
-              >
-                <option value="">{t("sidebar.projectDefaultNone")}</option>
-                {instances.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                setSettingsOpen(true);
+              }}
+            >
+              {t("project.settings")}
+            </button>
           )}
           {admin && (
             <button
@@ -632,6 +645,9 @@ function ProjectGroup(props: {
           )}
         </div>
       )}
+      {settingsOpen && (
+        <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
+      )}
       {props.collapsed ? null : props.threads.length === 0 ? (
         <p className="muted small project-empty">{t("sidebar.noThreads")}</p>
       ) : null}
@@ -643,7 +659,7 @@ function ProjectGroup(props: {
               thread={thread}
               active={thread.id === props.activeThreadId}
               now={props.now}
-              onNewThread={() => void newThread(chosen?.id ?? null)}
+              onNewThread={() => void newThread(null)}
             />
           ))}
         </ul>
@@ -670,11 +686,20 @@ export function Sidebar(props: { docked?: boolean }) {
   const openInstance = params.threadId
     ? threads[params.threadId as ThreadView["id"]]?.instanceId
     : undefined;
-  const preferred = (
-    newThreadAccount !== "same" && instances.some((i) => i.id === newThreadAccount)
-      ? newThreadAccount
-      : (openInstance ?? null)
-  ) as InstanceId | null;
+  // A named account in the footer is picked on purpose; "same" leaves it to the defaults, with
+  // the open thread's account as the hint (decision 246).
+  const picked = instances.some((i) => i.id === newThreadAccount)
+    ? (newThreadAccount as InstanceId)
+    : null;
+  const from: NewThreadFrom = picked
+    ? { instanceId: picked }
+    : openInstance
+      ? { openInstanceId: openInstance }
+      : {};
+  const { settings } = useServerSettings();
+  const serverDefault = settings?.newThreadModel ?? null;
+  const defaultAccount = instances.find((i) => i.id === serverDefault?.instanceId);
+  const defaultModel = defaultAccount?.catalog?.models.find((m) => m.id === serverDefault?.model);
 
   // Folded to a rail (decision 220): this device's choice, for the fixed sidebar only. A tile
   // on the board sizes the docked one.
@@ -821,7 +846,7 @@ export function Sidebar(props: { docked?: boolean }) {
           <SquarePen size={16} aria-hidden="true" />
         </button>
       </div>
-      {adding && <AddProjectDialog onClose={() => setAdding(false)} preferred={preferred} />}
+      {adding && <AddProjectDialog onClose={() => setAdding(false)} from={from} />}
       {viewing && (
         <Suspense fallback={null}>
           <AccountDialog instanceId={viewing} onClose={() => setViewing(null)} />
@@ -859,7 +884,8 @@ export function Sidebar(props: { docked?: boolean }) {
             key={project.id}
             project={project}
             threads={list}
-            preferred={preferred}
+            from={from}
+            serverStartIn={settings?.newThreadStartIn ?? null}
             current={project.id === currentProject}
             // Search shows every match, folded or not.
             collapsed={!query && collapsed.has(project.id)}
@@ -906,7 +932,12 @@ export function Sidebar(props: { docked?: boolean }) {
           options={[
             {
               value: "same",
-              label: t("sidebar.sameAsOpen"),
+              label: defaultAccount
+                ? t("sidebar.serverDefault", {
+                    account: defaultAccount.label,
+                    model: defaultModel?.label ?? t("model.default"),
+                  })
+                : t("sidebar.sameAsOpen"),
               icon: <UsersRound size={16} aria-hidden="true" />,
             },
             ...instances

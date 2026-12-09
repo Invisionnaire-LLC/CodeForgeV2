@@ -1968,3 +1968,37 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **A folded tile's module is not mounted,** as with a tab that is not showing.
        Anything that brings a module forward (`reveal`) opens its tile.
      - Stacked below 640 px, a folded tile is its bar and the tiles below move up.
+246. **New threads start from defaults: a model, a mode and a folder, for the server and per
+     project.** Asked for: the first item of the order taken from T3 Code's settings
+     (`TODO.md`), built the way T3 Code does it (design in
+     `docs/superpowers/specs/2026-12-08-thread-defaults-design.md`). Settings → Threads sets
+     the default model (account, model, effort), a fallback model, the permission mode, where
+     new threads start (the project folder or a new worktree) and the worktree location
+     (`worktreeBaseDir`, which nothing read before). A project's ⋯ menu opens Project settings
+     with the same three, each "Use the server's setting" until set; it replaces the menu's
+     "Default account" select, whose account is now the project default's account
+     (`project.setThreadDefaults`, column `thread_defaults`, migration 22). With nothing set, a
+     new thread is made as before. My calls:
+     - **The server decides, in `decideThreadCreate`** (`core/src/decide/newThread.ts`), so
+       the plus button, Mod+N, Add project and schedules agree. The account: one picked on
+       purpose (a named account in the footer picker, ⋯ → New thread with X, a schedule's),
+       else the project's default, the server's, the open thread's (sent as `openInstanceId`,
+       a hint), the server's own choice; each only when enabled and available. The default's
+       model and effort come only with its own account, and a model the catalog no longer
+       lists is dropped.
+     - **The fallback replaces any account not picked on purpose** that has a reached limit
+       whose reset is still ahead, when the fallback's own account is usable and not limited.
+     - **The mode is capped by the device.** The connection sets `modeCeiling` on every
+       `thread.create` to the device's ceiling, and a device cannot make a mode above its
+       ceiling the server's or a project's default (`settings.set`, `project.setThreadDefaults`:
+       `ceiling_exceeded`), so threads made later by schedules or other devices stay within
+       what the device that chose the default may use.
+     - **A defaulted worktree gets the branch `codeforge/<last 8 characters of the thread
+       id>`;** on a project without git it falls back to the project folder (the thread's
+       worktree becomes null). One asked for on purpose still fails as before. The ⋯ menu
+       offers "New thread in the project folder" while new threads there start in a worktree.
+     - **Schedules keep the project folder,** a worktree per run would pile up, and take the
+       model and mode defaults.
+     - **The footer's "Same as the open thread" reads "Default (account · model)"** while the
+       server has a default model; a named account there still overrides it on this device.
+     - With a worktree location set, worktrees go in `<location>/<project folder name>/<branch>`.
