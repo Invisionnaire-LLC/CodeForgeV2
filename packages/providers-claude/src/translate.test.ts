@@ -488,6 +488,22 @@ describe("compacting the conversation", () => {
     expect(t.message(idle)).toEqual([]);
   });
 
+  it("follows the order CLI 2.1.340 sends: compacting, a cleared status, then the marker", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    t.message(answered);
+    expect(t.message({ ...compacting, written_at: "2026-12-09T01:51:57.830Z" })).toEqual([
+      { type: "startup-updated", startup: "compacting", ...ref },
+    ]);
+    expect(t.message({ ...idle, compact_result: "success" })).toEqual([
+      { type: "startup-updated", startup: null, ...ref },
+    ]);
+    expect(
+      t.message({ ...boundary, compact_metadata: { trigger: "manual", pre_tokens: 31054 } }),
+    ).toEqual([marker]);
+  });
+
   it("is over when the model answers, for a CLI that reports no end", () => {
     const t = createTranslator({ cwd: "/workspace" });
     t.beginTurn(ref);

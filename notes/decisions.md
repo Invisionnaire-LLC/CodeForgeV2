@@ -1897,10 +1897,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **`startup` keeps its name** though a compaction can come in the middle of a turn: it is
        the one field for "running, with nothing to show", and a new field would need a new
        column and event for the same chip.
-     - **The message's shape is from the SDK's types, not a recording.** `status: "compacting"`
-       is the Agent SDK's documented status message, and the 2.1.340 binary carries the text
-       for it, but no fixture holds one: a real compaction needs a conversation near the
-       window's limit. If the CLI sends nothing, the behaviour is what it was before.
+     - **The messages were recorded from CLI 2.1.340** with a typed `/compact` in a throwaway
+       session: `system/status` with `status: "compacting"`, then `status: null` with
+       `compact_result: "success"`, then `compact_boundary`. A test replays that order. An
+       automatic compaction, the kind that stalled the thread, was not recorded: it needs a
+       conversation near the window's limit.
      - **Left out:** Codex and ACP agents (neither reports a compaction in progress), and the
        turn's cost after a resume, which this thread also showed wrong (the CLI restores the
        session's running cost on `--resume`, and the first turn of the new process is charged
