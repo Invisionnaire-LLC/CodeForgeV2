@@ -19,7 +19,9 @@ code highlighting and diagrams (decisions 235, 236): entry script 271.9 KB, app 
 against 320 KB: the code highlighter with 25 grammars (36.6 KB) and the diagram renderer with
 every diagram type (267.0 KB), each one file a client fetches the first time a reply needs it. With
 reply images and the page frame (decisions 237, 238): entry script 273.1 KB, app scripts 377.0 KB,
-reply scripts 303.7 KB, all CSS 11.6 KB.
+reply scripts 303.7 KB, all CSS 11.6 KB. With Settings and Schedules loading on demand
+(decision 270, 2026-12-09): entry script 263.4 KB, app scripts 398.7 KB, reply scripts 303.7 KB,
+all CSS 12.0 KB.
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

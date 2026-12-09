@@ -2296,3 +2296,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the joined id. No effort means the model's own default. Checked live against OpenCode with
      Amazon Bedrock set up: 538 ids became 212 models (174 on Bedrock), and OpenCode confirmed
      `set_model` with the model and its `high` variant.
+270. **Settings and Schedules load on demand.** The entry script had reached 279.7 KB of its
+     280 KB budget (decision 267). Measured from a source map, its biggest parts are React DOM,
+     zod, the router, the English catalog and the Markdown renderer, all needed to draw a thread.
+     What it held that the first screen does not need: the Settings pages (General, Threads,
+     Devices with its QR code generator, Appearance with the theme importer, Keyboard shortcuts)
+     and Schedules. Each route now loads its page through `lazyRouteComponent` from the Accounts
+     page's chunk, which re-exports them, so no file is added to the desktop packages (decision
+     258); the parts the shell uses itself moved out of them: the theme swatch, name and tokens
+     to `theme/swatch.tsx` (the theme picker), the mode and start choices and `SettingRow` to
+     `settings/settingRow.tsx` (Project settings). The entry script is 263.4 KB; a Settings page
+     shows a moment later the first time one is opened. The scripts in all are 398.7 KB of
+     400 KB: splitting adds a little, and the total counts both language catalogs and the
+     terminal (82.5 KB), which load only when needed.

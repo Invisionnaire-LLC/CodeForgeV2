@@ -8,12 +8,6 @@ import { AppShell } from "./components/AppShell.tsx";
 import { PairPage } from "./components/auth/PairPage.tsx";
 import { Home } from "./components/Home.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
-import { SchedulesPage } from "./components/SchedulesPage.tsx";
-import { AppearancePage } from "./components/settings/AppearancePage.tsx";
-import { DevicesPage } from "./components/settings/DevicesPage.tsx";
-import { GeneralPage } from "./components/settings/GeneralPage.tsx";
-import { KeybindingsPage } from "./components/settings/KeybindingsPage.tsx";
-import { ThreadsPage } from "./components/settings/ThreadsPage.tsx";
 import { ThreadPage } from "./components/ThreadPage.tsx";
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -26,50 +20,61 @@ const threadRoute = createRoute({
   component: ThreadPage,
 });
 
+/**
+ * Settings and Schedules are opened now and then: they load when first opened, all from the
+ * Accounts page's chunk (decision 270).
+ */
+const settingsPage = (
+  name:
+    | "AccountsPage"
+    | "AppearancePage"
+    | "DevicesPage"
+    | "GeneralPage"
+    | "KeybindingsPage"
+    | "SchedulesPage"
+    | "ThreadsPage",
+) => lazyRouteComponent(() => import("./components/settings/AccountsPage.tsx"), name);
+
 const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/accounts",
-  // Opened now and then, and the heaviest settings page: it loads when first opened.
-  component: lazyRouteComponent(
-    () => import("./components/settings/AccountsPage.tsx"),
-    "AccountsPage",
-  ),
+  component: settingsPage("AccountsPage"),
 });
 
 const devicesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/devices",
-  component: DevicesPage,
+  component: settingsPage("DevicesPage"),
 });
 
 const generalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/general",
-  component: GeneralPage,
+  component: settingsPage("GeneralPage"),
 });
 
 const threadsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/threads",
-  component: ThreadsPage,
+  component: settingsPage("ThreadsPage"),
 });
 
 const keybindingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/keybindings",
-  component: KeybindingsPage,
+  component: settingsPage("KeybindingsPage"),
 });
 
 const appearanceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/appearance",
-  component: AppearancePage,
+  component: settingsPage("AppearancePage"),
 });
 
 const schedulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/schedules",
-  component: SchedulesPage,
+  component: settingsPage("SchedulesPage"),
 });
 
 const onboardingRoute = createRoute({

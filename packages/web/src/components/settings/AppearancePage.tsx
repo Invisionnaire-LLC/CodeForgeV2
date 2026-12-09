@@ -1,4 +1,4 @@
-import type { ThemeTokens, ThemeView } from "@codeforge/contracts";
+import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
@@ -11,41 +11,11 @@ import {
 } from "../../i18n/locale.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
-import { DARK, LIGHT } from "../../theme/builtin.ts";
 import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/importer.ts";
+import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
-
-/** A theme's thumbnail: a swatch of its colors (10, themes). */
-export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
-  const tk = props.tokens;
-  if (!tk) return null;
-  return (
-    <span
-      className="swatch"
-      aria-hidden="true"
-      style={{ background: tk.bg, borderColor: tk["card-border"] }}
-    >
-      <span className="swatch-card" style={{ background: tk.card }}>
-        <span className="swatch-text" style={{ background: tk.text }} />
-        <span className="swatch-accent" style={{ background: tk.accent }} />
-      </span>
-    </span>
-  );
-}
-
-export function themeLabel(id: string, themes: readonly ThemeView[]): string {
-  if (id === "system" || id === "light" || id === "dark") return t(`theme.${id}`);
-  return themes.find((th) => th.id === id)?.name ?? id;
-}
-
-export function themeTokens(id: string, themes: readonly ThemeView[]): ThemeTokens | null {
-  if (id === "light" || id === "system") return LIGHT;
-  if (id === "dark") return DARK;
-  const theme = themes.find((th) => th.id === id);
-  return theme ? (theme.dark ?? theme.light) : null;
-}
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;

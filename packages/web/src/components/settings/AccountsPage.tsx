@@ -19,6 +19,15 @@ import { accountStatus } from "./accountStatus.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
 
+// Every Settings page and Schedules load on demand from this chunk, so they are one file of the
+// desktop package, whose file budget counts the web client's files (decisions 258, 270).
+export { SchedulesPage } from "../SchedulesPage.tsx";
+export { AppearancePage } from "./AppearancePage.tsx";
+export { DevicesPage } from "./DevicesPage.tsx";
+export { GeneralPage } from "./GeneralPage.tsx";
+export { KeybindingsPage } from "./KeybindingsPage.tsx";
+export { ThreadsPage } from "./ThreadsPage.tsx";
+
 const TerminalPane = lazy(() =>
   import("../workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalPane })),
 );

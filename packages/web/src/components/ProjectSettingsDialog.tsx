@@ -13,7 +13,7 @@ import { Dialog } from "./Dialog.tsx";
 import { ModelDefaultPicker } from "./ModelDefaultPicker.tsx";
 import { Picker } from "./Picker.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
-import { MODE_OPTIONS, SettingRow, START_OPTIONS } from "./settings/ThreadsPage.tsx";
+import { MODE_OPTIONS, SettingRow, START_OPTIONS } from "./settings/settingRow.tsx";
 
 const NONE: ProjectThreadDefaults = { model: null, effort: null, runtimeMode: null, startIn: null };
 

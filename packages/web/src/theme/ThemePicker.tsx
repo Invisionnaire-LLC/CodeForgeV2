@@ -1,9 +1,9 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
-import { Swatch, themeLabel, themeTokens } from "../components/settings/AppearancePage.tsx";
 import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "./apply.ts";
+import { Swatch, themeLabel, themeTokens } from "./swatch.tsx";
 
 /**
  * "Change theme" from the palette (10, themes): each theme applies live as the selection moves;
