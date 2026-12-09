@@ -23,6 +23,10 @@ import {
 } from "./usageView.ts";
 import { Window } from "./Window.tsx";
 
+// The module's glance rides in this chunk, so the two are one file of the desktop package,
+// whose file budget counts the web client's files (decision 258).
+export { UsageGlance } from "./UsageGlance.tsx";
+
 const TABS = ["cost", "tokens", "limits"] as const;
 const PERIODS = [1, 7, 30, 90] as const;
 const SPLITS = ["model", "time"] as const;

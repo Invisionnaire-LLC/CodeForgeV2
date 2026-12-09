@@ -12,9 +12,7 @@ import { AccountIcon } from "../AccountIcon.tsx";
 import { accountLetters } from "../accountMark.ts";
 import { kindLabel } from "./kinds.ts";
 
-const Glyph = lazy(() =>
-  import("../accountIconSet.tsx").then((m) => ({ default: m.AccountIconGlyph })),
-);
+const Glyph = lazy(() => import("../iconSets.tsx").then((m) => ({ default: m.AccountIconGlyph })));
 
 type Kind = AccountMark["kind"];
 const KINDS: readonly Kind[] = ["letters", "emoji", "icon", "image"];

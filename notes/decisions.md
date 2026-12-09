@@ -2179,7 +2179,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        clicking one opens 24 icons to pick from, None and Default. The choice is this device's,
        kept in the browser like the other timeline options (`codeforge.rowIcons`); unknown
        entries are dropped when read.
-     - **The icon drawings load apart from the first script** (`RowGlyph.tsx`, lazily, as the
-       account icons do, decision 251): with them in it, the first load was 1.2 KB over its
+     - **The icon drawings load apart from the first script** (`RowGlyph` in `iconSets.tsx`,
+       the account icons' lazy chunk, decision 251): with them in it, the first load was 1.2 KB over its
        budget. Until they arrive a row keeps an empty icon's room, so nothing shifts.
      - Layout is inline styles, as the stylesheet is at its budget.
+258. **Lazy chunks count against the desktop package's file budget.** CI's Linux package failed
+     at 46 files against a ceiling of 45: each lazily loaded web chunk is a file in the package,
+     and the Usage & context module (`UsageGlance`) and its shared `usageView` chunk had added
+     some. Rather than raise the ceiling, the chunks merge:
+     - The row icons share the account icons' chunk (`accountIconSet.tsx` became `iconSets.tsx`).
+     - `UsageDialog.tsx` re-exports `UsageGlance`, and the board loads the glance from there, so
+       the dialog, the glance and what they share are one chunk.
+     - The web client went from 16 files to 13; the entry script is 279.8 KB (budget 280).
+     - When adding a lazy chunk, check `ls packages/web/dist/assets`: Linux allows 45 files,
+       Windows 60, macOS 90.

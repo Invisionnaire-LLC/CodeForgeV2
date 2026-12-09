@@ -9,7 +9,7 @@ import {
 } from "../rowIcons.ts";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 
-const RowGlyph = lazy(() => import("../RowGlyph.tsx").then((m) => ({ default: m.RowGlyph })));
+const RowGlyph = lazy(() => import("../iconSets.tsx").then((m) => ({ default: m.RowGlyph })));
 
 // Inline styles, as the stylesheet is at its budget (decision 252).
 const SLOTS = {

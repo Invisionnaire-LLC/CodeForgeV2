@@ -5,9 +5,7 @@ import { ProviderIcon } from "../icons/ProviderIcon.tsx";
 import { accountLetters, markShown, textOn } from "./accountMark.ts";
 import { kindLabel } from "./settings/kinds.ts";
 
-const Glyph = lazy(() =>
-  import("./accountIconSet.tsx").then((m) => ({ default: m.AccountIconGlyph })),
-);
+const Glyph = lazy(() => import("./iconSets.tsx").then((m) => ({ default: m.AccountIconGlyph })));
 
 type Account = Pick<InstanceView, "id" | "kind" | "label" | "enabled" | "accentColor" | "mark">;
 

@@ -39,7 +39,7 @@ const TerminalDrawer = lazy(() =>
 );
 
 const UsageGlance = lazy(() =>
-  import("../components/UsageGlance.tsx").then((m) => ({ default: m.UsageGlance })),
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.UsageGlance })),
 );
 
 /** What every module gets from the thread page it sits on. */

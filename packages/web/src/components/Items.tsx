@@ -57,7 +57,7 @@ const AssistantText = memo(function AssistantText(props: { store: Store; item: I
   );
 });
 
-const RowGlyph = lazy(() => import("./RowGlyph.tsx").then((m) => ({ default: m.RowGlyph })));
+const RowGlyph = lazy(() => import("./iconSets.tsx").then((m) => ({ default: m.RowGlyph })));
 /** Holds the icon's place while the icons load, so the row does not shift. */
 const GLYPH_ROOM = { flex: "none", width: 14, height: 14 } as const;
 
