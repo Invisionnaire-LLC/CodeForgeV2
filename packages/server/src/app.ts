@@ -61,6 +61,7 @@ import { createReplyImages } from "./replyImages.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
+import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
 import { createWorkspacePort, replayFiles } from "./workspace/port.ts";
@@ -93,6 +94,11 @@ export interface ServerOptions {
   recordFixturesDir?: string | undefined;
   /** Tailscale CLIs and SSH port to check (tests use stand-ins). */
   remote?: Pick<RemoteAccessDeps, "tailscale" | "ssh">;
+  /**
+   * Read Claude accounts' usage windows from Anthropic every few minutes (decision 256). The
+   * command line turns it on; tests leave it off, so they make no request.
+   */
+  claudeLimits?: boolean;
   /** Liveness bounds (04); tests shorten them. */
   watchdog?: {
     silenceMs?: number;
@@ -305,6 +311,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
 
     let shuttingDown = false;
+    let claudeLimits: ClaudeLimits | null = null;
     const terminals = createTerminalManager({
       ids,
       logger: logger.child({ part: "terminals" }),
@@ -403,6 +410,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
           !shuttingDown
         ) {
           actions.runSettled(e.threadId);
+          // The turn spent some of the account's limits: read the new shares.
+          claudeLimits?.check();
         }
         // A removed project's checkpoints go with it; git's own gc reclaims the objects (07).
         if (e.type === "project.removed" && e.projectId) {
@@ -519,6 +528,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     engine.onJobsQueued(() => runner.kick());
     runner.kick();
     const watchdog = createWatchdog({ engine, scheduler, clock, ids, ...options.watchdog });
+    claudeLimits = options.claudeLimits
+      ? createClaudeLimits({
+          instances: () => store.read.instances(),
+          report: (instanceId, limits) =>
+            engine.submit(ids.next("command"), {
+              type: "instance.limits",
+              payload: { instanceId, limits },
+            }),
+          now: () => clock.now(),
+          scheduler,
+          onError: (error) => logger.debug("Claude usage not read", { error }),
+        })
+      : null;
     const { port } = http.address() as AddressInfo;
     listenPort = port;
     // A page opened through Tailscale Serve must be able to connect right after a restart.
@@ -538,6 +560,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         cancelAttachmentSweep();
         await Promise.allSettled([...cleanups]);
         watchdog.stop();
+        claudeLimits?.stop();
         http.closeAllConnections();
         await new Promise<void>((resolve) => http.close(() => resolve()));
         // Graceful shutdown settles live runs as interrupted (11), then ends their sessions.

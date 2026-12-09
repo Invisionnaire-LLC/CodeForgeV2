@@ -54,8 +54,10 @@ The package layout and commands are in `README.md`.
   client writes a file: `server/src/services/todo.ts` adds an item or ticks a box, nothing else
   (decision 240).
 - The Usage window reads the CLIs' own session history (`server/src/usage/`, decision 229) and
-  prices it from LiteLLM's table, the server's only request to the internet on its own
-  (`usage/prices.ts`, kept in `model-prices.json` in the data folder).
+  prices it from LiteLLM's table (`usage/prices.ts`, kept in `model-prices.json` in the data
+  folder). The server's only other request to the internet on its own reads each signed-in
+  Claude account's usage windows from Anthropic with the CLI's own token (`usage/claudeLimits.ts`,
+  decision 256); tests and replay-only runs leave it off.
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
   text it injects is budgeted at 1.5 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small

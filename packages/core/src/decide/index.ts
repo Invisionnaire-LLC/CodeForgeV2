@@ -145,6 +145,7 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
     case "instance.health":
     case "instance.auth":
     case "instance.catalog":
+    case "instance.limits":
       return decideInstanceReport(command, read);
     case "thread.handoffDone":
       return decideHandoffDone(command.payload, read);

@@ -2132,7 +2132,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      "See all usage" link that opens the Usage window. The better part: a window's bar carries a
      mark where its time stands (`limitPace`), so spending ahead of the window shows at a glance,
      and bars turn amber at 80% and red at 90% (10). Rows are a wrapping flex line, so under
-     about 240 px the bar and share drop below the name; the module no longer asks
+     about 240 px the bar and share drop below the name (later the muted line went under the
+     whole row, so "Resets Sun 10:00 AM" never squeezes the name); the module no longer asks
      `usage.summary`, and the stylesheet rule for narrow tiles is gone.
 255. **A model's own weekly window is named for its model.** Asked for: the bars to follow the
      windows each account really has, as some Claude accounts have no 5-hour window. They
@@ -2140,3 +2141,27 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      session (`rate_limit_event`), which replace the account's stored ones. What was missing:
      Claude's per-model weekly window (`seven_day_opus` and the like) was called "Weekly", the
      same as the main one. It is now "Weekly · Opus" (`windowName`, `limits.weeklyModel`).
+256. **Claude accounts' usage windows come from Anthropic, as on claude.ai.** Asked for: real
+     usage numbers. The CLI's `rate_limit_event` names a window and its reset but gives the
+     share only near a threshold, so weekly-only accounts mostly showed no bar. Now the server
+     asks `GET https://api.anthropic.com/api/oauth/usage` (header `anthropic-beta:
+     oauth-2025-04-20`), the endpoint claude.ai's usage page uses, for each enabled, available
+     Claude account not marked signed out (`server/src/usage/claudeLimits.ts`). My calls:
+     - **The token is the CLI's own,** read where Claude Code keeps it: the macOS keychain item
+       `Claude Code-credentials`, or `Claude Code-credentials-<first 8 hex of the config
+       folder's SHA-256>` for an account with its own folder, else `.credentials.json` in that
+       folder. It is never stored, logged or refreshed: refreshing would replace the token the
+       CLI holds. An expired token is skipped until the CLI renews it.
+     - **Every 5 minutes, and after a turn ends** (at most once a minute), off for tests and
+       replay-only runs (`claudeLimits` server option, on in `main.ts`). This is the server's
+       second request to the internet on its own, after model prices.
+     - **Only windows the answer gives a share for are kept** (`five_hour`, `seven_day`,
+       `seven_day_<model>`), so a weekly-only account shows only its weekly bar. A model's share
+       of the weekly limit, which claude.ai shows as its own bar ("Fable", up to 50% of the
+       week), comes only in the answer's newer `limits` list (`weekly_scoped`, with the model's
+       display name); it becomes `seven_day_<model>`, named "Weekly · Fable". The answer
+       replaces the account's windows (internal `instance.limits`, unchanged → no event).
+     - **A turn's own report merges into them** (`mergeLimits`): a window it names without a
+       share keeps the fetched share; one it does not name stays until it resets. Before, a
+       turn's report replaced them all.
+     - A failed or odd answer changes nothing and is logged at debug level.

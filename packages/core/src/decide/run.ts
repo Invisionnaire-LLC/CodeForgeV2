@@ -10,6 +10,7 @@ import {
 } from "../commands.ts";
 import type { NewJob, ReadModel } from "../ports.ts";
 import { decideWorkspaceJobFailed } from "./checkpoint.ts";
+import { mergeLimits } from "./instance.ts";
 import {
   ACTIVE_RUN,
   type BatchState,
@@ -605,11 +606,12 @@ export function decideAdapterReport(
       case "limits-updated":
         if (thread) {
           const current = read.instance(thread.instanceId)?.limits ?? [];
-          if (JSON.stringify(current) !== JSON.stringify(e.limits)) {
+          const limits = mergeLimits(current, e.limits);
+          if (JSON.stringify(current) !== JSON.stringify(limits)) {
             events.push({
               event: {
                 type: "instance.limitsUpdated",
-                payload: { instanceId: thread.instanceId, limits: e.limits },
+                payload: { instanceId: thread.instanceId, limits },
               },
             });
           }

@@ -6,9 +6,9 @@ import { limitPace } from "./usageView.ts";
 
 // Inline styles, as the stylesheet is at its budget (decision 252).
 const LIST = { display: "flex", flexDirection: "column", gap: 12 } as const;
-/** Name | bar | share on one line; under about 240 px the bar and share wrap below the name. */
-const ROW = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px" } as const;
-const NAME = { flex: "0 0 104px", minWidth: 0, lineHeight: 1.35 } as const;
+/** Name | bar | share on one line, the muted detail under it all; very narrow, the bar wraps. */
+const LINE = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px" } as const;
+const NAME = { flex: "0 0 96px", minWidth: 0 } as const;
 const TRACK = {
   flex: "1 1 48px",
   position: "relative",
@@ -23,7 +23,7 @@ const ink = (used: number) =>
   used >= 90 ? "var(--danger)" : used >= 80 ? "var(--warning)" : "var(--accent)";
 
 /**
- * One progress bar: the name with a muted line under it, the bar, and the share used. `tick`
+ * One progress bar: the name, the bar and the share used, with a muted line under them. `tick`
  * marks how far through its time a usage window is, so running ahead of it shows at a glance.
  */
 function Bar(props: {
@@ -36,41 +36,45 @@ function Bar(props: {
 }) {
   const used = props.used ?? 0;
   return (
-    <div style={ROW} title={props.title}>
-      <span style={NAME}>
-        <span className="small">{props.name}</span>
-        <span className="small muted" style={{ display: "block" }}>
-          {props.detail}
+    <div title={props.title}>
+      <div style={LINE}>
+        <span className="small" style={NAME}>
+          {props.name}
         </span>
-      </span>
-      <span style={TRACK} aria-hidden="true">
-        <span
-          style={{
-            position: "absolute",
-            inset: "0 auto 0 0",
-            width: `${used}%`,
-            borderRadius: 3,
-            background: ink(used),
-            transition: "width 0.3s",
-          }}
-        />
-        {props.tick != null && (
+        <span style={TRACK} aria-hidden="true">
           <span
             style={{
               position: "absolute",
-              inset: "-3px auto",
-              left: `${props.tick}%`,
-              width: 2,
-              marginLeft: -1,
-              borderRadius: 1,
-              background: "var(--text-muted)",
+              inset: "0 auto 0 0",
+              width: `${used}%`,
+              borderRadius: 3,
+              background: ink(used),
+              transition: "width 0.3s",
             }}
           />
-        )}
-      </span>
-      <span className="small muted" style={VALUE}>
-        {props.value}
-      </span>
+          {props.tick != null && (
+            <span
+              style={{
+                position: "absolute",
+                inset: "-3px auto",
+                left: `${props.tick}%`,
+                width: 2,
+                marginLeft: -1,
+                borderRadius: 1,
+                background: "var(--text-muted)",
+              }}
+            />
+          )}
+        </span>
+        <span className="small muted" style={VALUE}>
+          {props.value}
+        </span>
+      </div>
+      {props.detail && (
+        <span className="small muted" style={{ display: "block", marginTop: 2 }}>
+          {props.detail}
+        </span>
+      )}
     </div>
   );
 }

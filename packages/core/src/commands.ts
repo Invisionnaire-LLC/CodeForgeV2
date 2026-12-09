@@ -17,6 +17,7 @@ import type {
   SkippedFile,
   StartIn,
   ThreadId,
+  UsageLimit,
 } from "@codeforge/contracts";
 import type { AdapterEvent, TurnFailure } from "./adapter.ts";
 import type { JobPayloads, JobType, NewJob } from "./ports.ts";
@@ -146,6 +147,8 @@ export type InternalCommand =
       };
     }
   | { type: "instance.catalog"; payload: { instanceId: InstanceId; catalog: ModelCatalog } }
+  /** The account's usage windows as its provider reports them outside a turn (decision 256). */
+  | { type: "instance.limits"; payload: { instanceId: InstanceId; limits: UsageLimit[] } }
   /** The handoff summary went out with a turn: the fresh conversation now has the context. */
   | { type: "thread.handoffDone"; payload: { threadId: ThreadId } }
   /** A note in the thread's timeline from work outside a run (git commit, push, PR). */

@@ -7,6 +7,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
   type ThreadView,
+  type UsageLimit,
 } from "@codeforge/contracts";
 import {
   accept,
@@ -351,11 +352,37 @@ export function decideInstanceRemove(
   return accept([{ event: { type: "instance.removed", payload: { instanceId: instance.id } } }]);
 }
 
-/** Internal: health, sign-in and model reports from the server's checks. Unchanged → no event. */
+/**
+ * An account's usage windows after a turn reported some (decision 256). The provider's own
+ * report, read outside turns, is the full set with shares; a turn's report may name fewer windows
+ * and leave the share out. So the turn's windows update the stored ones by id, a missing share
+ * keeps the stored one, and windows the turn did not name stay until they reset.
+ */
+export function mergeLimits(
+  current: readonly UsageLimit[],
+  reported: readonly UsageLimit[],
+): UsageLimit[] {
+  const merged = current.map((limit) => {
+    const update = reported.find((r) => r.id === limit.id);
+    if (!update) return limit;
+    return update.usedPercent === null ? { ...update, usedPercent: limit.usedPercent } : update;
+  });
+  for (const limit of reported) if (!current.some((c) => c.id === limit.id)) merged.push(limit);
+  return merged;
+}
+
+/** Internal: health, sign-in, model and usage reports from the server's checks. Unchanged → no event. */
 export function decideInstanceReport(
   command: Extract<
     InternalCommand,
-    { type: "instance.seed" | "instance.health" | "instance.auth" | "instance.catalog" }
+    {
+      type:
+        | "instance.seed"
+        | "instance.health"
+        | "instance.auth"
+        | "instance.catalog"
+        | "instance.limits";
+    }
   >,
   read: ReadModel,
 ): Decision {
@@ -398,6 +425,10 @@ export function decideInstanceReport(
         return { kind: "drop", reason: "unchanged" };
       }
       return accept([{ event: { type: "instance.catalogChanged", payload: command.payload } }]);
+    case "instance.limits":
+      if (same(instance.limits, command.payload.limits))
+        return { kind: "drop", reason: "unchanged" };
+      return accept([{ event: { type: "instance.limitsUpdated", payload: command.payload } }]);
   }
 }
 
