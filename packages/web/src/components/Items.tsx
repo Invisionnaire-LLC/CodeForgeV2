@@ -86,7 +86,8 @@ function Reasoning(props: { store: Store; item: ItemView }) {
 
 /**
  * A command the agent ran, as one quiet line: what it was for (or the command itself), opening on
- * click to the full command and its output. A running command starts open so it can be watched.
+ * click to the full command and its output. It starts closed, running or not, so nothing opens
+ * and shuts by itself (decision 247).
  */
 function CommandItem(props: { item: ItemView }) {
   const { item } = props;
@@ -97,15 +98,14 @@ function CommandItem(props: { item: ItemView }) {
   const exitCode = num(p.exitCode);
   const running = item.status === "running";
   const failed = item.status === "failed" || (exitCode !== null && exitCode !== 0);
-  const [choice, setChoice] = useState<boolean | null>(null);
-  const open = choice ?? running;
+  const [open, setOpen] = useState(false);
   return (
     <div className={`work-row status-${item.status}`}>
       <button
         type="button"
         className="work-head"
         aria-expanded={open}
-        onClick={() => setChoice(!open)}
+        onClick={() => setOpen(!open)}
       >
         <span className="work-chevron" aria-hidden="true" />
         {description ? (
@@ -140,8 +140,8 @@ function CommandItem(props: { item: ItemView }) {
 
 /**
  * Commands run back to back share one line ("Ran 5 commands") over their rows (and the reasoning
- * between them). While one of them runs the group is open, in view; once done it stays open or
- * folds into that line, as this device chose (decision 223).
+ * between them). The group is open or folded into that line as this device chose, the same while
+ * one of them runs as afterwards (decisions 223 and 247).
  */
 export function CommandGroup(props: { store: Store; items: ItemView[] }) {
   const commands = props.items.filter((i) => i.kind === "command");
@@ -151,7 +151,7 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
   );
   const [choice, setChoice] = useState<boolean | null>(null);
   const keepOpen = useDisplayPrefs((s) => s.toolCallsOpen);
-  const open = groupOpen(choice, running, keepOpen);
+  const open = groupOpen(choice, keepOpen);
   return (
     <div className="work-group">
       <button
@@ -162,6 +162,7 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
       >
         <span className="work-chevron" aria-hidden="true" />
         <span className="work-label">{t("item.ranCommands", { count: commands.length })}</span>
+        {running && !open && <span className="chip">{t("item.commandRunning")}</span>}
         {failed && (
           <span className="work-failed" title={t("item.failed")}>
             <span className="visually-hidden">{t("item.failed")}</span>
@@ -291,7 +292,8 @@ function ToolCall(props: { item: ItemView; label: string; summary: string; icon:
 }
 
 /**
- * A subagent's call with its own work nested inside, collapsed once it is done (05 rule 14).
+ * A subagent's call with its own work nested inside, collapsed until asked for (05 rule 14,
+ * decision 247).
  */
 function Subagent(props: { store: Store; item: ItemView }) {
   const { item } = props;
@@ -304,8 +306,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
         .sort((a, b) => a.sequence - b.sequence),
     ),
   );
-  const running = item.status === "running";
-  const [open, setOpen] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
   return (
     <div className={`tool-card tool subagent status-${item.status}`}>
       <div className="tool-head">
@@ -317,17 +318,15 @@ function Subagent(props: { store: Store; item: ItemView }) {
           <button
             type="button"
             className="link-button small"
-            aria-expanded={open ?? running}
-            onClick={() => setOpen(!(open ?? running))}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
           >
-            {(open ?? running)
-              ? t("item.subagentHide")
-              : t("item.subagentShow", { count: children.length })}
+            {open ? t("item.subagentHide") : t("item.subagentShow", { count: children.length })}
           </button>
         )}
       </div>
       {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
-      {(open ?? running) && children.length > 0 && (
+      {open && children.length > 0 && (
         <div className="subagent-items">
           {children.map((child) => (
             <ItemBlock key={child.id} store={props.store} item={child} />

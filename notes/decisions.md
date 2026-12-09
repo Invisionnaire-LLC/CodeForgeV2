@@ -2014,3 +2014,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **The footer's "Same as the open thread" reads "Default (account · model)"** while the
        server has a default model; a named account there still overrides it on this device.
      - With a worktree location set, worktrees go in `<location>/<project folder name>/<branch>`.
+
+247. **Nothing in the timeline opens and shuts by itself.** A running command's row used to
+     start open and close when it finished, a group of tool calls was open while one ran even
+     where the device folds them, and a subagent's nested work showed while it ran. The first
+     command of a run flickered open and shut, and the user asked for tool calls collapsed
+     until opened. Now a command's output and a subagent's work start closed and open on a
+     click, and a group follows the device's setting (decision 223) the same while one runs as
+     afterwards (`groupOpen` lost its `running` argument). A folded group with a command still
+     running shows the "running" chip on its line. "Keep tool calls expanded" stays on unless
+     turned off: it lists the rows, it does not open their output.

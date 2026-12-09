@@ -537,7 +537,7 @@ export const en = {
   "display.timeline": "Timeline",
   "display.toolCalls": "Keep tool calls expanded",
   "display.toolCallsHint":
-    "Every command the agent ran stays listed. Turned off, finished ones fold into one line, such as “Ran 5 commands”. Only on this device.",
+    "Every command the agent runs stays listed. Turned off, they fold into one line, such as “Ran 5 commands”. Only on this device.",
   "display.runUsage": "Show tokens, cost and time under each reply",
   "display.runUsageHint": "Only on this device.",
   "display.debug": "Debug mode: show each reply's details",
