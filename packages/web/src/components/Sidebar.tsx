@@ -38,6 +38,7 @@ import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
+import { AccountIcon } from "./AccountIcon.tsx";
 import { AddProjectDialog, type NewThreadFrom } from "./AddProject.tsx";
 import { shortAge, useNow } from "./age.ts";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
@@ -109,20 +110,12 @@ function useNewThreadAccount(): [string, (value: string) => void] {
 
 /**
  * The logo of the thread's account, so threads on different accounts are told apart at a glance
- * (05, decision 183). Two accounts of one kind add their initials.
+ * (05, decision 183), with the account's mark on its corner (decision 251).
  */
 function AccountBadge(props: { instanceId: string }) {
   const instances = useShell((s) => s.instances);
   const instance = instances.find((i) => i.id === props.instanceId);
-  const enabled = instances.filter((i) => i.enabled);
-  if (!instance || enabled.length < 2) return null;
-  const twin = enabled.some((i) => i.id !== instance.id && i.kind === instance.kind);
-  const initials = instance.label
-    .split(/\s+/)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  if (!instance || instances.filter((i) => i.enabled).length < 2) return null;
   return (
     <span
       className="account-badge"
@@ -133,8 +126,7 @@ function AccountBadge(props: { instanceId: string }) {
           : undefined
       }
     >
-      <ProviderIcon kind={instance.kind} size={12} />
-      {twin && initials}
+      <AccountIcon account={instance} size={14} />
     </span>
   );
 }
@@ -154,7 +146,7 @@ function RailBadge(props: { instanceId: string }) {
           : undefined
       }
     >
-      <ProviderIcon kind={instance?.kind ?? ""} size={18} />
+      {instance ? <AccountIcon account={instance} size={18} /> : <ProviderIcon kind="" size={18} />}
     </span>
   );
 }
@@ -963,7 +955,7 @@ export function Sidebar(props: { docked?: boolean }) {
             .map((i) => ({
               value: i.id,
               label: i.label,
-              icon: <ProviderIcon kind={i.kind} size={16} />,
+              icon: <AccountIcon account={i} size={16} />,
               ...(i.id === fallsTo
                 ? {
                     hint:

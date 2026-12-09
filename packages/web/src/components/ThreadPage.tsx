@@ -67,7 +67,7 @@ import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
-import { kindLabel } from "./settings/AccountsPage.tsx";
+import { kindLabel } from "./settings/kinds.ts";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";

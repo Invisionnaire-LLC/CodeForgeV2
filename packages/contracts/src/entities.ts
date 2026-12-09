@@ -515,6 +515,63 @@ export type AuthState = z.infer<typeof AuthState>;
 /** A configured provider (an "account"), as the shell lists it. */
 export const AccentColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+/** The line icons an account's mark may be, by name (decision 251). */
+export const ACCOUNT_ICONS = [
+  "briefcase",
+  "house",
+  "user",
+  "users",
+  "building",
+  "graduation-cap",
+  "flask",
+  "rocket",
+  "star",
+  "heart",
+  "zap",
+  "flame",
+  "leaf",
+  "sun",
+  "moon",
+  "cloud",
+  "code",
+  "terminal",
+  "bug",
+  "shield",
+  "globe",
+  "gamepad",
+  "music",
+  "coffee",
+] as const;
+export type AccountIconName = (typeof ACCOUNT_ICONS)[number];
+
+const graphemes = (text: string) =>
+  [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length;
+
+/**
+ * What sits on the corner of an account's logo (decision 251): one or two letters, one emoji, an
+ * icon from the set, or an image the server keeps under the name of its own SHA-256.
+ */
+export const AccountMark = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("letters"), text: z.string().regex(/^[\p{L}\p{N}]{1,2}$/u) }),
+  z.object({
+    kind: z.literal("emoji"),
+    text: z
+      .string()
+      .max(32)
+      .refine(
+        (text) =>
+          graphemes(text) === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text),
+        "One emoji.",
+      ),
+  }),
+  z.object({ kind: z.literal("icon"), name: z.enum(ACCOUNT_ICONS) }),
+  z.object({
+    kind: z.literal("image"),
+    file: z.string().regex(/^[0-9a-f]{64}\.(png|jpg|webp|gif)$/),
+  }),
+]);
+export type AccountMark = z.infer<typeof AccountMark>;
+
 /**
  * A provider's usage window for an account (five-hour, weekly…), as the provider reports it. A
  * window whose reset time has passed is stale and never shown (05 rule 17).
@@ -559,6 +616,8 @@ export const InstanceView = z.object({
   launchArgs: z.array(z.string()).nullable().default(null),
   /** Marks the account's threads so mixed accounts stand out (05). */
   accentColor: AccentColor.nullable().default(null),
+  /** On the corner of the logo; null shows letters from the account's name (decision 251). */
+  mark: AccountMark.nullable().default(null),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

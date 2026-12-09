@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Board } from "./board.ts";
 import { EpochMs, ItemStatus, RunStartup, RuntimeMode, ThreadStatus } from "./domain.ts";
 import {
+  AccountMark,
   AskAnswer,
   AskView,
   AuthState,
@@ -105,6 +106,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
       envAllowlist: z.array(z.string()).nullable().optional(),
       launchArgs: z.array(z.string()).nullable().optional(),
       accentColor: z.string().nullable().optional(),
+      mark: AccountMark.nullable().optional(),
     }),
   ),
   event("projectAction.created", z.object({ action: ProjectActionView })),

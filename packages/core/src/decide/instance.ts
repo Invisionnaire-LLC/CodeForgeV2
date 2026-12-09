@@ -200,6 +200,7 @@ export function decideInstanceAdd(
   const binaryPath = payload.binaryPath?.trim() || null;
   const refused = addable(payload.kind, binaryPath);
   if (refused) return reject("kind_unknown", refused);
+  if (nameTaken(read, payload.kind, payload.label, null)) return takenName();
   const homeDir = payload.homeDir?.trim() || null;
   if (homeDir && read.instances().some((i) => i.kind === payload.kind && i.homeDir === homeDir)) {
     return reject("validation_failed", "Another account already uses that folder.");
@@ -241,6 +242,7 @@ export function decideInstanceAdd(
               launchArgs:
                 payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               accentColor: payload.accentColor ?? null,
+              mark: payload.mark ?? null,
             },
           },
         },
@@ -251,12 +253,26 @@ export function decideInstanceAdd(
   );
 }
 
+/** Two accounts of one provider never share a name, whatever its letter case (decision 251). */
+function nameTaken(read: ReadModel, kind: string, label: string, self: string | null): boolean {
+  const name = label.trim().toLowerCase();
+  return read
+    .instances()
+    .some((i) => i.id !== self && i.kind === kind && i.label.trim().toLowerCase() === name);
+}
+
+const takenName = () =>
+  reject("account_name_taken", "Another account of this provider already has that name.");
+
 export function decideInstanceUpdate(
   payload: CommandPayload<"instance.update">,
   read: ReadModel,
 ): Decision {
   const instance = read.instance(payload.instanceId);
   if (!instance) return reject("not_found", "No such account.");
+  if (payload.label !== undefined && nameTaken(read, instance.kind, payload.label, instance.id)) {
+    return takenName();
+  }
   if (instance.kind === "replay" && payload.homeDir !== undefined) {
     return reject("validation_failed", "The replay provider has no home folder.");
   }
@@ -294,6 +310,7 @@ export function decideInstanceUpdate(
                   payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               }),
           ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
+          ...(payload.mark === undefined ? {} : { mark: payload.mark }),
         },
       },
     },

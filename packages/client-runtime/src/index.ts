@@ -15,6 +15,7 @@ export {
   sameOriginSocketUrl,
   type Transport,
   type TransportFactory,
+  uploadAccountIcon,
   uploadAttachment,
   webSocketTransport,
 } from "./transport.ts";

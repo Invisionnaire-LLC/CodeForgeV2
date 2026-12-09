@@ -2,7 +2,7 @@ import type { InstanceView, ModelDefault } from "@codeforge/contracts";
 import { Cpu, Gauge, Users } from "lucide-react";
 import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
-import { ProviderIcon } from "../icons/ProviderIcon.tsx";
+import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
 
 /**
@@ -35,7 +35,7 @@ export function ModelDefaultPicker(props: {
           ...instances.filter(shown).map((i) => ({
             value: i.id,
             label: i.label,
-            icon: <ProviderIcon kind={i.kind} size={14} />,
+            icon: <AccountIcon account={i} size={14} />,
           })),
         ]}
         onChange={(id) =>

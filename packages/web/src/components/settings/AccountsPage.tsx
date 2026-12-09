@@ -12,26 +12,16 @@ import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
+import { AccountIcon } from "../AccountIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
 import { accountStatus } from "./accountStatus.ts";
+import { KINDS, kindLabel } from "./kinds.ts";
+import { type MarkDraft, MarkField } from "./MarkField.tsx";
 
 const TerminalPane = lazy(() =>
   import("../workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalPane })),
 );
-
-const KINDS = [
-  { kind: "claude", label: "Claude Code" },
-  { kind: "codex", label: "Codex" },
-] as const;
-
-/** How an account kind is named: a first-party provider, a known ACP agent, or a custom one. */
-export function kindLabel(kind: string): string {
-  const provider = KINDS.find((k) => k.kind === kind);
-  if (provider) return provider.label;
-  if (acpAgentId(kind) === ACP_CUSTOM) return t("accounts.acpCustom");
-  return acpAgent(kind)?.label ?? kind;
-}
 
 /** Arguments are edited one per line, so none needs quoting. */
 const argLines = (text: string) =>
@@ -158,6 +148,7 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
 
 function AddAccount(props: { onDone(): void }) {
   const client = useClient();
+  const instances = useShell((s) => s.instances);
   const [kind, setKind] = useState<string>("claude");
   const [name, setName] = useState("Work");
   const [home, setHome] = useState("");
@@ -186,6 +177,11 @@ function AddAccount(props: { onDone(): void }) {
   }, [client, kind, name]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // A second account of a provider needs a name of its own (decision 251).
+    if (!name.trim() && instances.some((i) => i.kind === kind)) {
+      setError(t("accounts.nameRequired", { provider: kindLabel(kind) }));
+      return;
+    }
     const result = await client.command(
       "instance.add",
       acp
@@ -316,9 +312,14 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   const [binary, setBinary] = useState(instance.binaryPath ?? "");
   const [allowlist, setAllowlist] = useState((instance.envAllowlist ?? []).join("\n"));
   const [accent, setAccent] = useState(instance.accentColor);
+  const [mark, setMark] = useState<MarkDraft>(instance.mark);
   const [error, setError] = useState<string | null>(null);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (mark === "invalid") {
+      setError(t("accounts.markInvalid"));
+      return;
+    }
     const names = allowlist
       .split(/[\s,]+/)
       .map((n) => n.trim())
@@ -334,6 +335,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           }
         : {}),
       accentColor: accent,
+      mark,
     });
     if (result.status === "rejected")
       setError(result.error.message || errorText(result.error.code));
@@ -408,6 +410,11 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
         </span>
       </div>
+      <MarkField
+        account={{ ...instance, label, accentColor: accent }}
+        value={mark}
+        onChange={setMark}
+      />
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
         <button type="button" className="button button-quiet" onClick={props.onDone}>
@@ -458,7 +465,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
               aria-hidden="true"
             />
           )}
-          <ProviderIcon kind={instance.kind} size={18} />
+          <AccountIcon account={instance} size={18} always />
           <strong>{instance.label}</strong>
           <span className={`chip account-status account-${tone}`}>{status}</span>
         </div>

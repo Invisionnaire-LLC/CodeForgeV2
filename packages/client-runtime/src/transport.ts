@@ -90,6 +90,34 @@ export async function uploadAttachment(
   return { ok: true, ref: body as unknown as AttachmentRef };
 }
 
+/**
+ * Stores an image for an account's mark (`POST /api/account-icons`, admin scope). The server
+ * names it by its content; the account then wears it through `instance.update` (decision 251).
+ */
+export async function uploadAccountIcon(
+  baseUrl: string,
+  token: string | null,
+  image: Blob,
+): Promise<{ ok: true; file: string } | { ok: false; code: string; message: string }> {
+  const response = await fetch(`${baseUrl}/api/account-icons`, {
+    method: "POST",
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      "content-type": image.type || "application/octet-stream",
+    },
+    body: image,
+  });
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok || typeof body.file !== "string") {
+    return {
+      ok: false,
+      code: String(body.code ?? "internal"),
+      message: String(body.message ?? "Upload failed."),
+    };
+  }
+  return { ok: true, file: body.file };
+}
+
 /** An older page of a thread's history over HTTP (08), as `history.page` returns it. */
 export function httpHistorySource(baseUrl: string, getToken: () => Promise<string | null>) {
   return async (threadId: string, beforeOrdinal: number, limit: number): Promise<unknown> => {

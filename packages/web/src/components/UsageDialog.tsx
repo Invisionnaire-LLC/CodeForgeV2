@@ -6,7 +6,7 @@ import { useClient } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
-import { kindLabel } from "./settings/AccountsPage.tsx";
+import { kindLabel } from "./settings/kinds.ts";
 import { UsageAccounts } from "./UsageAccounts.tsx";
 import {
   axisTicks,

@@ -7,8 +7,9 @@ import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
-import { AccountForm, Identity, kindLabel, launchLine, statusText } from "./AccountsPage.tsx";
+import { AccountForm, Identity, launchLine, statusText } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
+import { kindLabel } from "./kinds.ts";
 
 /**
  * One account at a glance, opened from the eye beside it in the sidebar's account menu

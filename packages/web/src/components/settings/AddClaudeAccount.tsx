@@ -2,8 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
-import { Identity, kindLabel, SignInTerminal } from "./AccountsPage.tsx";
+import { Identity, SignInTerminal } from "./AccountsPage.tsx";
 import { addAccountStep } from "./accountStatus.ts";
+import { kindLabel } from "./kinds.ts";
 
 /**
  * "Add Claude account" from the sidebar's account menu, as in the earlier CodeForge: a name, then
@@ -40,6 +41,11 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
   const add = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !proposed) return;
+    // Claude has an account already, so this one needs a name of its own (decision 251).
+    if (!name.trim()) {
+      setError(t("accounts.nameRequired", { provider: kindLabel("claude") }));
+      return;
+    }
     setBusy(true);
     setError(null);
     const result = await client.command("instance.add", {

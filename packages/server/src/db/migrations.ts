@@ -436,6 +436,14 @@ ALTER TABLE runs ADD COLUMN startup TEXT;
 ALTER TABLE projects ADD COLUMN thread_defaults TEXT;
 `,
   },
+  {
+    version: 23,
+    name: "account marks",
+    sql: `
+-- What sits on the corner of an account's logo (decision 251), JSON; NULL shows letters.
+ALTER TABLE provider_instances ADD COLUMN mark TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

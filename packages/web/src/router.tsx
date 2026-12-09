@@ -1,10 +1,14 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell.tsx";
 import { PairPage } from "./components/auth/PairPage.tsx";
 import { Home } from "./components/Home.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
 import { SchedulesPage } from "./components/SchedulesPage.tsx";
-import { AccountsPage } from "./components/settings/AccountsPage.tsx";
 import { AppearancePage } from "./components/settings/AppearancePage.tsx";
 import { DevicesPage } from "./components/settings/DevicesPage.tsx";
 import { GeneralPage } from "./components/settings/GeneralPage.tsx";
@@ -25,7 +29,11 @@ const threadRoute = createRoute({
 const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/accounts",
-  component: AccountsPage,
+  // Opened now and then, and the heaviest settings page: it loads when first opened.
+  component: lazyRouteComponent(
+    () => import("./components/settings/AccountsPage.tsx"),
+    "AccountsPage",
+  ),
 });
 
 const devicesRoute = createRoute({

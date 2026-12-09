@@ -1,4 +1,9 @@
-import type { InstanceId, InstanceView, ThreadId } from "@codeforge/contracts";
+import {
+  AccountMark,
+  type InstanceId,
+  type InstanceView,
+  type ThreadId,
+} from "@codeforge/contracts";
 import { REPLAY_INSTANCE_ID } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "./testing/harness.ts";
@@ -50,6 +55,7 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   envAllowlist: null,
   launchArgs: null,
   accentColor: null,
+  mark: null,
   ...overrides,
 });
 
@@ -301,5 +307,87 @@ describe("project default account (05)", () => {
     expect(threadOf(h, await h.thread(projectId)).instanceId).toBe(REPLAY_INSTANCE_ID);
     h.client({ type: "project.setDefaultInstance", payload: { projectId, instanceId: null } });
     expect(h.engine.read.project(projectId)?.defaultInstanceId).toBeNull();
+  });
+});
+
+describe("account marks and names (decision 251)", () => {
+  const IMAGE = `${"a".repeat(64)}.png`;
+
+  it("keeps an account's mark, changes it, clears it, and outlives a restart", async () => {
+    const h = await createHarness();
+    const added = h.client({
+      type: "instance.add",
+      payload: {
+        kind: "codex",
+        label: "Codex Work",
+        homeDir: "/home/sam/.codex-work",
+        mark: { kind: "letters", text: "WK" },
+      },
+    });
+    const id = (added.status === "accepted" ? added.createdIds[0] : "") as InstanceId;
+    expect(h.store.read.instance(id)?.mark).toEqual({ kind: "letters", text: "WK" });
+    for (const mark of [
+      { kind: "emoji", text: "💼" },
+      { kind: "icon", name: "briefcase" },
+      { kind: "image", file: IMAGE },
+    ] as const) {
+      expect(h.client({ type: "instance.update", payload: { instanceId: id, mark } }).status).toBe(
+        "accepted",
+      );
+      expect(h.store.read.instance(id)?.mark).toEqual(mark);
+    }
+    await h.crashAndRestart();
+    expect(h.store.read.instance(id)?.mark).toEqual({ kind: "image", file: IMAGE });
+    h.client({ type: "instance.update", payload: { instanceId: id, mark: null } });
+    expect(h.store.read.instance(id)?.mark).toBeNull();
+  });
+
+  it("refuses a mark that is not one or two letters, one emoji, a known icon or a stored image", () => {
+    for (const mark of [
+      { kind: "letters", text: "WRK" },
+      { kind: "letters", text: "<b" },
+      { kind: "emoji", text: "ab" },
+      { kind: "emoji", text: "💼🏠" },
+      { kind: "icon", name: "skull-and-bones" },
+      { kind: "image", file: "../codeforge.db" },
+      { kind: "image", file: `${"a".repeat(64)}.svg` },
+    ]) {
+      expect(AccountMark.safeParse(mark).success, JSON.stringify(mark)).toBe(false);
+    }
+    for (const mark of [
+      { kind: "letters", text: "é" },
+      { kind: "emoji", text: "👩🏽‍💻" },
+      { kind: "emoji", text: "🇵🇷" },
+    ]) {
+      expect(AccountMark.safeParse(mark).success, JSON.stringify(mark)).toBe(true);
+    }
+  });
+
+  it("gives two accounts of one provider different names", async () => {
+    const h = await createHarness();
+    const work = h.client({
+      type: "instance.add",
+      payload: { kind: "codex", label: "Codex Work", homeDir: "/home/sam/.codex-work" },
+    });
+    expect(work.status).toBe("accepted");
+    expect(
+      h.client({
+        type: "instance.add",
+        payload: { kind: "codex", label: " codex work ", homeDir: "/home/sam/.codex-w2" },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "account_name_taken" } });
+    const personal = h.client({
+      type: "instance.add",
+      payload: { kind: "codex", label: "Codex Personal", homeDir: "/home/sam/.codex-p" },
+    });
+    const id = (personal.status === "accepted" ? personal.createdIds[0] : "") as InstanceId;
+    expect(
+      h.client({ type: "instance.update", payload: { instanceId: id, label: "Codex Work" } }),
+    ).toMatchObject({ status: "rejected", error: { code: "account_name_taken" } });
+    // Its own name, in other letters, is still its own.
+    expect(
+      h.client({ type: "instance.update", payload: { instanceId: id, label: "CODEX PERSONAL" } })
+        .status,
+    ).toBe("accepted");
   });
 });

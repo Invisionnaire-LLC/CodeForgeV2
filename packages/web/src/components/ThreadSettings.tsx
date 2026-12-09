@@ -3,7 +3,7 @@ import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } fro
 import { useState } from "react";
 import { useClient, useShell } from "../client.tsx";
 import { compactCount, errorText, t } from "../i18n/t.ts";
-import { ProviderIcon } from "../icons/ProviderIcon.tsx";
+import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
 
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -105,7 +105,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
           .map((i) => ({
             value: i.id,
             label: i.label,
-            icon: <ProviderIcon kind={i.kind} size={14} />,
+            icon: <AccountIcon account={i} size={14} />,
           }))}
         onChange={(id) => {
           const target = instances.find((i) => i.id === id);

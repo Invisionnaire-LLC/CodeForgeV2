@@ -2071,3 +2071,35 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **The border wins over a header and a split** where it can take the drop; where it
        cannot (a tile runs across the line, or no room), the drop behaves as before. The board's
        own edges still dock.
+251. **Each account wears a mark on the corner of its provider's logo.** Asked for: threads on
+     Claude Code Personal and Claude Code Work looked the same, and the letters beside the logo
+     came from the whole name, so both read CC. As in the earlier CodeForge
+     (`ProviderInstanceIcon`), the logo stays and a small chip sits on its lower-right corner,
+     in the account's colour when it has one (`web/src/components/AccountIcon.tsx`). It shows
+     when another turned-on account has the same logo, or the account has a colour or mark of
+     its own. It appears on thread rows, the rail, the account menu, the composer's account
+     picker, Settings → Threads, Project settings and Settings → Accounts, where it always
+     shows. Design in `docs/superpowers/specs/2026-12-09-account-badge-design.md`. My calls:
+     - **By default the mark is letters from the account's own name,** the provider's left out
+       (`accountLetters`): Claude Code Personal is PE, Claude Code Work is WO. Two words give
+       their initials. A name with nothing of its own, like the first "Claude Code", uses its
+       whole name (CC).
+     - **The Edit form's Mark field** sets one or two letters, one emoji, one of 24 line icons
+       (`ACCOUNT_ICONS`; the set loads only where one is shown or picked), or an image
+       (`instance.update` `mark`, column `mark`, migration 23).
+     - **An image is cut square and shrunk to 64 × 64 PNG in the browser,** then uploaded by
+       an admin device (`POST /api/account-icons`, at most 256 KB). The server keeps it only if
+       its first bytes are PNG, JPEG, WebP or GIF, never SVG, in the data folder's
+       `account-icons/`, named by the SHA-256 of its bytes. `GET
+       /api/account-icons/<name>` needs no sign-in, as an `<img>` cannot send one: only someone
+       who has the picture can know its name. It is served with `nosniff` and a sandboxing
+       CSP. Images no account wears are deleted when the server starts.
+     - **Two accounts of one provider cannot share a name,** whatever the letter case
+       (`account_name_taken`). Adding a second account of a provider needs a name: the add
+       forms no longer fill in "Personal".
+     - **The badge's few style rules are inline,** because the stylesheet is exactly at its
+       12 KB budget. The Mark field reuses the Usage window's tab buttons.
+     - **Settings → Accounts now loads when first opened** (`lazyRouteComponent`), the one
+       route that does. The form code otherwise put the first load 1.7 KB over its budget.
+     - `kindLabel` moved to `settings/kinds.ts`, so the badge does not import the Accounts
+       page.

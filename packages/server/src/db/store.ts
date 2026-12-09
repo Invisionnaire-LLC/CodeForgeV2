@@ -165,6 +165,7 @@ const toInstance = (r: Row): InstanceView => ({
   envAllowlist: r.env_allowlist ? json(r.env_allowlist) : null,
   launchArgs: r.launch_args ? json(r.launch_args) : null,
   accentColor: (r.accent_color ?? null) as string | null,
+  mark: r.mark ? json(r.mark) : null,
 });
 
 const toCheckpoint = (r: Row): CheckpointRecord => ({
@@ -348,6 +349,7 @@ const instanceColumns: ColumnMap = {
   envAllowlist: ["env_allowlist", asJson],
   launchArgs: ["launch_args", asJson],
   accentColor: ["accent_color", plain],
+  mark: ["mark", asJson],
 };
 const checkpointColumns: ColumnMap = {
   threadId: ["thread_id", plain],

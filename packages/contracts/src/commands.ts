@@ -4,6 +4,7 @@ import type { Scope } from "./domain.ts";
 import { RuntimeMode } from "./domain.ts";
 import {
   AccentColor,
+  AccountMark,
   AskAnswer,
   ModelSelection,
   ProjectActionIcon,
@@ -119,6 +120,7 @@ const InstanceOptions = {
   launchArgs: LaunchArgs.optional(),
   envAllowlist: EnvAllowlist.optional(),
   accentColor: AccentColor.nullable().optional(),
+  mark: AccountMark.nullable().optional(),
 };
 export const InstanceAdd = command(
   "instance.add",

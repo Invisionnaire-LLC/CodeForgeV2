@@ -34,6 +34,7 @@ import {
 } from "@codeforge/core";
 import { type Clock, createIdGenerator, type Logger, type Scheduler } from "@codeforge/shared";
 import pkg from "../package.json" with { type: "json" };
+import { createAccountIcons } from "./accountIcons.ts";
 import { createActionRunner } from "./actions.ts";
 import { createAgentTools } from "./agentTools.ts";
 import { createAttachments } from "./attachments.ts";
@@ -327,6 +328,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       logger: logger.child({ part: "attachments" }),
     });
     const replyImages = createReplyImages({ clock });
+    const accountIcons = createAccountIcons({ dataDir: options.dataDir });
+    // Images no account wears any more go when the server starts (decision 251).
+    await accountIcons
+      .prune(
+        new Set(
+          store.read.instances().flatMap((i) => (i.mark?.kind === "image" ? [i.mark.file] : [])),
+        ),
+      )
+      .catch(() => {});
     const auth = createAuth({ db: db.writer, clock, ids, logger: logger.child({ part: "auth" }) });
     const localToken = auth.rotateLocalToken();
     let listenPort = options.port;
@@ -436,6 +446,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       forwardedOrigins: remote.serveOrigins,
       auth,
       attachments,
+      accountIcons,
       replyImages,
       pages,
       tls: options.tls

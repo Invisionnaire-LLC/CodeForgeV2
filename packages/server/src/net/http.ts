@@ -10,6 +10,8 @@ import {
 } from "@codeforge/contracts";
 import type { Logger } from "@codeforge/shared";
 import { WebSocketServer } from "ws";
+import type { AccountIcons } from "../accountIcons.ts";
+import { ACCOUNT_ICON_LARGEST } from "../accountIcons.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Pages } from "../pages.ts";
@@ -27,6 +29,7 @@ export interface HttpDeps {
   forwardedOrigins?: () => readonly string[];
   auth: Auth;
   attachments?: Attachments;
+  accountIcons?: AccountIcons;
   replyImages?: Pick<ReplyImages, "serve">;
   pages?: Pick<Pages, "serve">;
   /** Serve HTTPS (and WSS) with this certificate and key (08, transport security). */
@@ -67,6 +70,17 @@ function json(res: ServerResponse, status: number, body: unknown) {
     "cache-control": "no-store",
   });
   res.end(JSON.stringify(body));
+}
+
+async function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > limit) throw new AuthError("payload_too_large", "Request too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 async function readJson(req: IncomingMessage, limit = 16 * 1024): Promise<unknown> {
@@ -171,6 +185,22 @@ export function createHttpServer(deps: HttpDeps): Server {
         );
         return;
       }
+      if (pathname === "/api/account-icons" && deps.accountIcons) {
+        // An image for an account's mark: admins only, as editing an account is (decision 251).
+        const device = deps.auth.authenticate(bearer(req));
+        if (!device) throw new AuthError("unauthenticated", "This device is not signed in.");
+        if (!device.scopes.includes("admin")) {
+          throw new AuthError("permission_denied", "This device can't change accounts.");
+        }
+        const saved = await deps.accountIcons.save(await readBytes(req, ACCOUNT_ICON_LARGEST));
+        if ("code" in saved) {
+          json(res, STATUS[saved.code] ?? 400, {
+            code: saved.code,
+            message: "That image can't be used.",
+          });
+        } else json(res, 200, saved);
+        return;
+      }
       if (pathname === "/api/pair") {
         const body = RedeemPairing.safeParse(await readJson(req));
         if (!body.success) throw new AuthError("validation_failed", "That request was not valid.");
@@ -250,6 +280,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && page?.[1] && deps.pages) {
         // Signed and short-lived; the page is served sandboxed, apart from the app (decision 238).
         if (!(await deps.pages.serve(page[1], url.searchParams, res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const icon = url.pathname.match(/^\/api\/account-icons\/([0-9a-f]{64}\.\w+)$/);
+      if (req.method === "GET" && icon?.[1] && deps.accountIcons) {
+        // Named by its content: only someone who has the image knows its address (decision 251).
+        if (!(await deps.accountIcons.serve(icon[1], res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

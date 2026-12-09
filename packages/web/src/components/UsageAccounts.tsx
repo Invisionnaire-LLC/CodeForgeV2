@@ -3,7 +3,7 @@ import { Gauge, TrendingDown, TrendingUp } from "lucide-react";
 import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { ProviderIcon } from "../icons/ProviderIcon.tsx";
-import { kindLabel } from "./settings/AccountsPage.tsx";
+import { kindLabel } from "./settings/kinds.ts";
 import { currentLimits, formatReset, usePassed, windowName } from "./UsageLimits.tsx";
 import { limitPace, usageColors } from "./usageView.ts";
 

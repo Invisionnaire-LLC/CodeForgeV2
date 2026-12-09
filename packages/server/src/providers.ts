@@ -451,6 +451,7 @@ export function builtinInstances(): InstanceView[] {
     envAllowlist: null,
     launchArgs: null,
     accentColor: null,
+    mark: null,
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },

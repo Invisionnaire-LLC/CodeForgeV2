@@ -63,6 +63,7 @@ export const errorCodes = [
   "setting_invalid",
   "editor_not_found",
   "internal",
+  "account_name_taken",
 ] as const;
 
 export const ErrorCode = z.enum(errorCodes);
