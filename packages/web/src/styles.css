@@ -2359,13 +2359,6 @@ h2 {
   background: var(--text);
   box-shadow: 0 0 0 3px var(--bg);
 }
-/* The Usage module (decision 252) drops its reset times when narrow; the rest is inline, as the
-   stylesheet is at its budget. */
-@container (width < 240px) {
-  .glance-when {
-    display: none;
-  }
-}
 .limit-meters {
   display: inline-flex;
   flex-wrap: wrap;

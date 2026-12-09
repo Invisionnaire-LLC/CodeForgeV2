@@ -2125,3 +2125,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      stands with an empty bar, a dash and "not reported yet" (`glance.contextNone`), so the
      tile never looks like usage alone. The kind stays `usage`, so saved boards keep it. The Tiles
      layout gives it three rows, so the Context row is in view, and the terminal one fewer.
+254. **Usage & context is progress bars only.** Asked for: bars like Claude's own usage page,
+     "but better", and no cost line (the Usage window keeps the cost). Each row is the name with
+     a muted line under it (when the window resets, or "84k of 200k"), a thin bar and
+     "43% used": Context first, always, then each usage window of the thread's account, and a
+     "See all usage" link that opens the Usage window. The better part: a window's bar carries a
+     mark where its time stands (`limitPace`), so spending ahead of the window shows at a glance,
+     and bars turn amber at 80% and red at 90% (10). Rows are a wrapping flex line, so under
+     about 240 px the bar and share drop below the name; the module no longer asks
+     `usage.summary`, and the stylesheet rule for narrow tiles is gone.
