@@ -885,6 +885,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
           rollback: instance.capabilities.rollback,
           kind: instance.kind,
           runtimeModes: instance.capabilities.runtimeModes,
+          ...(instance.catalog ? { models: instance.catalog.models.map((m) => m.id) } : {}),
+          limits: instance.limits,
         };
       },
       get defaultId() {

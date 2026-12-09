@@ -4,6 +4,7 @@ export const projectReducers: {
   "project.created": Reducer<"project.created">;
   "project.removed": Reducer<"project.removed">;
   "project.defaultInstanceChanged": Reducer<"project.defaultInstanceChanged">;
+  "project.threadDefaultsChanged": Reducer<"project.threadDefaultsChanged">;
   "project.boardChanged": Reducer<"project.boardChanged">;
   "project.relocated": Reducer<"project.relocated">;
 } = {
@@ -13,6 +14,13 @@ export const projectReducers: {
   },
   "project.defaultInstanceChanged": ({ projectId, instanceId }, { at, write }) => {
     write.updateProject(projectId, { defaultInstanceId: instanceId, updatedAt: at });
+  },
+  "project.threadDefaultsChanged": ({ projectId, instanceId, threadDefaults }, { at, write }) => {
+    write.updateProject(projectId, {
+      defaultInstanceId: instanceId,
+      threadDefaults,
+      updatedAt: at,
+    });
   },
   "project.boardChanged": ({ projectId, board }, { at, write }) => {
     write.updateProject(projectId, { board, updatedAt: at });

@@ -56,6 +56,10 @@ const toProject = (r: Row): ProjectRecord => ({
   sortOrder: num(r.sort_order),
   defaultInstanceId: (r.default_instance_id ?? null) as ProjectRecord["defaultInstanceId"],
   board: r.board === null || r.board === undefined ? null : json<ProjectRecord["board"]>(r.board),
+  threadDefaults:
+    r.thread_defaults === null || r.thread_defaults === undefined
+      ? null
+      : json<ProjectRecord["threadDefaults"]>(r.thread_defaults),
   createdAt: num(r.created_at),
   updatedAt: num(r.updated_at),
   removedAt: numOrNull(r.removed_at),
@@ -267,6 +271,7 @@ const projectColumns: ColumnMap = {
   sortOrder: ["sort_order", plain],
   defaultInstanceId: ["default_instance_id", plain],
   board: ["board", asJson],
+  threadDefaults: ["thread_defaults", asJson],
   createdAt: ["created_at", plain],
   updatedAt: ["updated_at", plain],
   removedAt: ["removed_at", plain],

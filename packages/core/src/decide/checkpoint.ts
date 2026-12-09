@@ -324,14 +324,16 @@ export function decideWorktreeResult(
   const thread = read.thread(payload.threadId);
   if (!thread?.worktree) return { kind: "drop", reason: "no worktree binding" };
   const worktree =
-    "path" in payload
-      ? { path: payload.path, branch: thread.worktree.branch, state: "ready" as const }
-      : {
-          path: "",
-          branch: thread.worktree.branch,
-          state: "failed" as const,
-          error: payload.error,
-        };
+    "projectFolder" in payload
+      ? null
+      : "path" in payload
+        ? { path: payload.path, branch: thread.worktree.branch, state: "ready" as const }
+        : {
+            path: "",
+            branch: thread.worktree.branch,
+            state: "failed" as const,
+            error: payload.error,
+          };
   return accept([
     {
       event: { type: "thread.worktreeUpdated", payload: { threadId: thread.id, worktree } },

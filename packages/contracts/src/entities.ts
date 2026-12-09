@@ -30,6 +30,30 @@ import {
 
 /** Entity shapes as clients see them (the wire projection of the current-state tables). */
 
+/** A model for new threads: an account, and its model and effort (null: the provider's default). */
+export const ModelDefault = z.object({
+  instanceId: InstanceId,
+  model: z.string().min(1).nullable(),
+  effort: z.string().min(1).nullable(),
+});
+export type ModelDefault = z.infer<typeof ModelDefault>;
+
+/** Where a new thread works: the project folder, or a new worktree of its own. */
+export const StartIn = z.enum(["project", "worktree"]);
+export type StartIn = z.infer<typeof StartIn>;
+
+/**
+ * A project's own defaults for new threads; each null uses the server's. The account is the
+ * project's `defaultInstanceId`, and the model and effort apply to it.
+ */
+export const ProjectThreadDefaults = z.object({
+  model: z.string().min(1).nullable(),
+  effort: z.string().min(1).nullable(),
+  runtimeMode: RuntimeMode.nullable(),
+  startIn: StartIn.nullable(),
+});
+export type ProjectThreadDefaults = z.infer<typeof ProjectThreadDefaults>;
+
 export const ProjectView = z.object({
   id: ProjectId,
   name: z.string(),
@@ -40,6 +64,8 @@ export const ProjectView = z.object({
   defaultInstanceId: InstanceId.nullable().default(null),
   /** The module board its threads show; null is the default board (decision 182). */
   board: Board.nullable().default(null),
+  /** Its own defaults for new threads; null uses the server's throughout. */
+  threadDefaults: ProjectThreadDefaults.nullable().default(null),
   createdAt: EpochMs,
   updatedAt: EpochMs,
 });

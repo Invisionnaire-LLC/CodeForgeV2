@@ -6,7 +6,13 @@ import type {
   ThreadId,
 } from "@codeforge/contracts";
 import type { Clock, IdGenerator, Logger } from "@codeforge/shared";
-import type { DecidableCommand, InstanceLookup, NewEvent } from "./commands.ts";
+import {
+  type DecidableCommand,
+  type InstanceLookup,
+  type NewEvent,
+  NO_THREAD_DEFAULTS,
+  type ThreadDefaults,
+} from "./commands.ts";
 import { decide } from "./decide/index.ts";
 import type { EngineDb, ReadModel, Tx } from "./ports.ts";
 import { reduce } from "./reduce/index.ts";
@@ -44,6 +50,8 @@ export interface EngineDeps {
   ids: IdGenerator;
   logger: Logger;
   instances: InstanceLookup;
+  /** The server's defaults for new threads; none when absent (tests). */
+  threadDefaults?: () => ThreadDefaults;
 }
 
 /**
@@ -117,7 +125,12 @@ export function createEngine(deps: EngineDeps): Engine {
       if (stored) return { result: stored, published: [], jobs: 0 };
     }
     const now = clock.now();
-    const decision = decide(command, tx, { now, newId: (kind) => ids.next(kind), instances });
+    const decision = decide(command, tx, {
+      now,
+      newId: (kind) => ids.next(kind),
+      instances,
+      threadDefaults: deps.threadDefaults?.() ?? NO_THREAD_DEFAULTS,
+    });
 
     let result: CommandResult;
     const published: EventEnvelope[] = [];

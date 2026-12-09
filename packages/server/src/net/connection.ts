@@ -206,6 +206,9 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
     const cmd = parsed.data;
     const device = currentDevice();
     if (!device) return;
+    // A new thread starts no higher than this device may act on (decision 246); the client's
+    // own value is never trusted.
+    if (cmd.type === "thread.create") cmd.payload.modeCeiling = device.modeCeiling;
     const denied = authorize(device, cmd);
     if (denied) {
       send({ type: "commandResult", result: { status: "rejected", commandId, error: denied } });

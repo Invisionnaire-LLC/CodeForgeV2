@@ -196,6 +196,23 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         }
         break;
       }
+      case "project.threadDefaultsChanged": {
+        const project = next.projects[event.payload.projectId];
+        if (project) {
+          next = {
+            ...next,
+            projects: {
+              ...next.projects,
+              [project.id]: {
+                ...project,
+                defaultInstanceId: event.payload.instanceId,
+                threadDefaults: event.payload.threadDefaults,
+              },
+            },
+          };
+        }
+        break;
+      }
       case "project.boardChanged": {
         const project = next.projects[event.payload.projectId];
         if (project) {

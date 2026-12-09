@@ -9,10 +9,13 @@ import type {
   InstanceView,
   JobId,
   ModelCatalog,
+  ModelDefault,
   ProjectId,
   RunId,
+  RuntimeMode,
   ScheduleId,
   SkippedFile,
+  StartIn,
   ThreadId,
 } from "@codeforge/contracts";
 import type { AdapterEvent, TurnFailure } from "./adapter.ts";
@@ -116,7 +119,11 @@ export type InternalCommand =
     }
   | {
       type: "worktree.result";
-      payload: { threadId: ThreadId; path: string } | { threadId: ThreadId; error: string };
+      payload:
+        | { threadId: ThreadId; path: string }
+        | { threadId: ThreadId; error: string }
+        /** A defaulted worktree on a project that is not a git repository (decision 246). */
+        | { threadId: ThreadId; projectFolder: true };
     }
   /** Server health checks: built-in accounts on first boot, CLI detection, sign-in, models. */
   | { type: "instance.seed"; payload: { instances: InstanceView[] } }
@@ -184,9 +191,28 @@ export interface InstanceLookup {
     rollback: "none" | "conversation";
     kind?: string;
     runtimeModes?: readonly string[];
+    /** The model ids its catalog lists; absent when the catalog is not known. */
+    models?: readonly string[];
+    /** Its usage windows as last reported (05 rule 17). */
+    limits?: readonly { exceeded: boolean; resetAt: number | null }[];
   } | null;
   readonly defaultId: InstanceId;
 }
+
+/** The server's defaults for new threads (decision 246), read from its settings. */
+export interface ThreadDefaults {
+  model: ModelDefault | null;
+  fallback: ModelDefault | null;
+  runtimeMode: RuntimeMode;
+  startIn: StartIn;
+}
+
+export const NO_THREAD_DEFAULTS: ThreadDefaults = {
+  model: null,
+  fallback: null,
+  runtimeMode: "supervised",
+  startIn: "project",
+};
 
 export type Decision =
   | { kind: "accept"; events: NewEvent[]; jobs: NewJob[]; createdIds: string[] }
@@ -198,6 +224,7 @@ export interface DecideContext {
   now: number;
   newId<K extends IdKind>(kind: K): IdOf<K>;
   instances: InstanceLookup;
+  threadDefaults: ThreadDefaults;
 }
 
 export const reject = (code: ErrorCode, message: string): Decision => ({

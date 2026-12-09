@@ -189,6 +189,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ids,
       logger: logger.child({ part: "engine" }),
       instances: providers.lookup,
+      threadDefaults: () => {
+        const values = settings.get();
+        return {
+          model: values.newThreadModel,
+          fallback: values.fallbackModel,
+          runtimeMode: values.newThreadRuntimeMode,
+          startIn: values.newThreadStartIn,
+        };
+      },
     });
     providers.attach(engine);
     // First boot: the built-in accounts. Removed ones are never re-added (no instance events yet).
@@ -257,6 +266,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       workspace,
       adapterFor: providers.adapterFor,
       logger: logger.child({ part: "workspace" }),
+      worktreeBaseDir: () => settings.get().worktreeBaseDir,
     };
     const runner = createJobRunner({
       store,
@@ -374,8 +384,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         // Project actions that run on their own (07): setup once a worktree is ready, and the
         // on-settle ones when a run ends. They never block the agent.
         if (e.type === "thread.worktreeUpdated" && e.threadId) {
-          const { worktree } = e.payload as { worktree: { state: string } };
-          if (worktree.state === "ready") actions.worktreeReady(e.threadId);
+          const { worktree } = e.payload as { worktree: { state: string } | null };
+          if (worktree?.state === "ready") actions.worktreeReady(e.threadId);
         }
         if (
           (e.type === "run.completed" || e.type === "run.failed" || e.type === "run.interrupted") &&

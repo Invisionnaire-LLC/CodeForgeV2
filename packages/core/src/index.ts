@@ -17,7 +17,9 @@ export type {
   InternalCommand,
   ProjectCreateChecked,
   ProjectRelocateChecked,
+  ThreadDefaults,
 } from "./commands.ts";
+export { NO_THREAD_DEFAULTS } from "./commands.ts";
 export { rollbackTarget, threadDirectory } from "./decide/checkpoint.ts";
 export { effectiveMode } from "./decide/instance.ts";
 export { RECOVERY_CAP } from "./decide/run.ts";

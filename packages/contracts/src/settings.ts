@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { RuntimeMode } from "./domain.ts";
+import { ModelDefault, StartIn } from "./entities.ts";
 
 export const LogLevel = z.enum(["debug", "info", "warn", "error"]);
 export type LogLevel = z.infer<typeof LogLevel>;
@@ -14,7 +16,14 @@ export const EnvironmentSettings = z.object({
   tlsCertPath: z.string().min(1).nullable().default(null),
   tlsKeyPath: z.string().min(1).nullable().default(null),
   defaultInstanceId: z.string().nullable().default(null),
+  /** Folder new worktrees go in, a folder per project; null is beside the project. */
   worktreeBaseDir: z.string().min(1).nullable().default(null),
+  /** What new threads start with (decision 246); null keeps the provider's default. */
+  newThreadModel: ModelDefault.nullable().default(null),
+  /** Taken instead when the default's account is out of usage. */
+  fallbackModel: ModelDefault.nullable().default(null),
+  newThreadRuntimeMode: RuntimeMode.default("supervised"),
+  newThreadStartIn: StartIn.default("project"),
   titleGeneration: z.boolean().default(true),
   commitMessageGeneration: z.boolean().default(true),
   sessionIdleTimeoutMinutes: z.number().int().positive().default(30),

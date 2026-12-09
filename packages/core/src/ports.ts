@@ -197,7 +197,13 @@ export interface JobPayloads {
     conversation: { toTurnRef: string | null } | null;
     discardLocalChanges: boolean;
   };
-  "worktree-create": { threadId: ThreadId; branch: string; baseRef: string | null };
+  "worktree-create": {
+    threadId: ThreadId;
+    branch: string;
+    baseRef: string | null;
+    /** A defaulted worktree: on a project that is not a git repository, use the project folder. */
+    orProjectFolder?: boolean;
+  };
   "thread-cleanup": {
     threadId: ThreadId;
     instanceId: InstanceId;

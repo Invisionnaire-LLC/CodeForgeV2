@@ -1,6 +1,7 @@
-import type { CommandPayload } from "@codeforge/contracts";
+import type { CommandPayload, ThreadBinding } from "@codeforge/contracts";
 import { accept, type DecideContext, type Decision, reject } from "../commands.ts";
 import type { NewJob, ReadModel } from "../ports.ts";
+import { resolveNewThread } from "./newThread.ts";
 
 export function decideThreadCreate(
   payload: CommandPayload<"thread.create">,
@@ -9,22 +10,26 @@ export function decideThreadCreate(
 ): Decision {
   const project = read.project(payload.projectId);
   if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
-  // The client's choice, else the project's default account when usable, else the server's (05).
-  const projectDefault = project.defaultInstanceId
-    ? ctx.instances.get(project.defaultInstanceId)
-    : null;
-  const instanceId =
-    payload.instanceId ??
-    (project.defaultInstanceId && projectDefault?.enabled && projectDefault.available
-      ? project.defaultInstanceId
-      : ctx.instances.defaultId);
+  const resolved = resolveNewThread({
+    payload,
+    project,
+    defaults: ctx.threadDefaults,
+    instances: ctx.instances,
+    now: ctx.now,
+  });
+  const instanceId = resolved.instanceId;
   const instance = ctx.instances.get(instanceId);
   if (!instance) return reject("not_found", "No such provider.");
   if (!instance.enabled || !instance.available) {
     return reject("instance_disabled", "That provider is not available.");
   }
   const id = ctx.newId("thread");
-  const binding = payload.binding ?? { kind: "project-root" as const };
+  // Asked for, or the default's: a default gets a branch of its own, named after the thread.
+  const binding: ThreadBinding =
+    payload.binding ??
+    (resolved.startIn === "worktree"
+      ? { kind: "new-worktree", branchName: `codeforge/${id.slice(-8)}` }
+      : { kind: "project-root" });
   const jobs: NewJob[] =
     binding.kind === "new-worktree"
       ? [
@@ -32,7 +37,12 @@ export function decideThreadCreate(
             id: ctx.newId("job"),
             type: "worktree-create",
             threadId: id,
-            payload: { threadId: id, branch: binding.branchName, baseRef: binding.baseRef ?? null },
+            payload: {
+              threadId: id,
+              branch: binding.branchName,
+              baseRef: binding.baseRef ?? null,
+              ...(payload.binding ? {} : { orProjectFolder: true }),
+            },
           },
         ]
       : [];
@@ -47,7 +57,7 @@ export function decideThreadCreate(
               projectId: project.id,
               title: payload.title ?? "New thread",
               instanceId,
-              runtimeMode: "supervised",
+              runtimeMode: resolved.runtimeMode,
               interactionMode: "normal",
               status: "idle",
               archivedAt: null,
@@ -58,7 +68,7 @@ export function decideThreadCreate(
                 binding.kind === "new-worktree"
                   ? { path: "", branch: binding.branchName, state: "creating" }
                   : null,
-              modelSelection: { model: null, effort: null, agentMode: null },
+              modelSelection: resolved.modelSelection,
               context: null,
               handoffPending: false,
               previewUrl: null,

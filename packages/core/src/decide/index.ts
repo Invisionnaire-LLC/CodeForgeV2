@@ -27,6 +27,7 @@ import {
   decideProjectRelocate,
   decideProjectRemove,
   decideProjectSetDefaultInstance,
+  decideProjectSetThreadDefaults,
 } from "./project.ts";
 import {
   decideProjectActionCreate,
@@ -106,6 +107,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideProjectRelocate(command.payload, read);
     case "project.setDefaultInstance":
       return decideProjectSetDefaultInstance(command.payload, read);
+    case "project.setThreadDefaults":
+      return decideProjectSetThreadDefaults(command.payload, read);
     case "board.set":
       return decideBoardSet(command.payload, read);
     case "project.create":

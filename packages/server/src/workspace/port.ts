@@ -36,10 +36,13 @@ async function requireRepo(cwd: string): Promise<Repo> {
   return repo;
 }
 
-/** Where new worktrees go: a sibling folder of the project, never inside it (07, S34). */
-function worktreePathFor(projectRoot: string, branch: string): string {
-  const parent = path.dirname(projectRoot);
-  const folder = `${path.basename(projectRoot)}.worktrees`;
+/**
+ * Where new worktrees go: a sibling folder of the project, never inside it (07, S34), or a folder
+ * per project in the worktree location the user set (decision 246).
+ */
+function worktreePathFor(projectRoot: string, branch: string, baseDir: string | null): string {
+  const parent = baseDir ?? path.dirname(projectRoot);
+  const folder = baseDir ? path.basename(projectRoot) : `${path.basename(projectRoot)}.worktrees`;
   const safe = branch.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "") || "branch";
   return path.join(parent, folder, safe);
 }
@@ -97,10 +100,10 @@ export function createWorkspacePort(limits: SnapshotLimits = DEFAULT_LIMITS): Wo
           deleted: result.deleted.map((p) => projectPath(repo, p)),
         };
       }),
-    createWorktree: ({ projectRoot, branch, baseRef }) =>
+    createWorktree: ({ projectRoot, branch, baseRef, baseDir }) =>
       guard(async () => {
         const repo = await requireRepo(projectRoot);
-        const target = worktreePathFor(repo.top, branch);
+        const target = worktreePathFor(repo.top, branch, baseDir ?? null);
         if (isInside(repo.top, target)) {
           throw new WorkspaceError("worktree_failed", "A worktree cannot go inside the project.");
         }

@@ -428,6 +428,14 @@ ALTER TABLE threads ADD COLUMN settled_at INTEGER;
 ALTER TABLE runs ADD COLUMN startup TEXT;
 `,
   },
+  {
+    version: 22,
+    name: "project thread defaults",
+    sql: `
+-- A project's own defaults for new threads (decision 246), JSON; NULL uses the server's.
+ALTER TABLE projects ADD COLUMN thread_defaults TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

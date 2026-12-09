@@ -42,6 +42,8 @@ export interface WorkspacePort {
     projectRoot: string;
     branch: string;
     baseRef: string | null;
+    /** The folder worktrees go in, a folder per project; null is beside the project. */
+    baseDir?: string | null;
   }): Promise<string>;
   removeWorktree(input: { projectRoot: string; path: string; force: boolean }): Promise<void>;
   deleteCheckpointRefs(cwd: string, threadId: ThreadId): Promise<void>;
@@ -63,6 +65,8 @@ export interface WorkspaceJobDeps {
    * deadline off (tests on a manual clock that would otherwise jump past it during real I/O).
    */
   captureDeadlineMs?: number;
+  /** The worktree location setting; null or absent is beside the project. */
+  worktreeBaseDir?: () => string | null;
 }
 
 const asJobError = (error: unknown, fallback: ErrorCode): JobError => {
@@ -261,7 +265,7 @@ export function createRollbackHandler(deps: WorkspaceJobDeps): JobHandler<"rollb
 
 /** worktree-create: a new branch and worktree next to the project, before the thread's first turn. */
 export function createWorktreeCreateHandler(deps: WorkspaceJobDeps): JobHandler<"worktree-create"> {
-  return async ({ threadId, branch, baseRef }) => {
+  return async ({ threadId, branch, baseRef, orProjectFolder }) => {
     const thread = deps.engine.read.thread(threadId);
     const project = thread ? deps.engine.read.project(thread.projectId) : null;
     if (thread?.worktree?.state !== "creating" || !project) return;
@@ -270,13 +274,23 @@ export function createWorktreeCreateHandler(deps: WorkspaceJobDeps): JobHandler<
         projectRoot: project.rootPath,
         branch,
         baseRef,
+        baseDir: deps.worktreeBaseDir?.() ?? null,
       });
       deps.engine.submit(deps.ids.next("command"), {
         type: "worktree.result",
         payload: { threadId, path },
       });
     } catch (error) {
-      throw asJobError(error, "worktree_failed");
+      const failure = asJobError(error, "worktree_failed");
+      // Only the default sent it to a worktree: a folder without git works where it is.
+      if (orProjectFolder && failure.code === "not_a_git_repo") {
+        deps.engine.submit(deps.ids.next("command"), {
+          type: "worktree.result",
+          payload: { threadId, projectFolder: true },
+        });
+        return;
+      }
+      throw failure;
     }
   };
 }

@@ -38,6 +38,7 @@ export function decideProjectCreate(
               sortOrder: read.maxProjectSortOrder() + 1,
               defaultInstanceId: null,
               board: null,
+              threadDefaults: null,
               createdAt: ctx.now,
               updatedAt: ctx.now,
             },
@@ -69,6 +70,40 @@ export function decideProjectSetDefaultInstance(
       event: {
         type: "project.defaultInstanceChanged",
         payload: { projectId: project.id, instanceId: payload.instanceId },
+      },
+      projectId: project.id,
+    },
+  ]);
+}
+
+/**
+ * A project's defaults for new threads (decision 246): its account with the model and effort for
+ * it, its mode and its starting folder. All unset is stored as no defaults at all.
+ */
+export function decideProjectSetThreadDefaults(
+  payload: CommandPayload<"project.setThreadDefaults">,
+  read: ReadModel,
+): Decision {
+  const project = read.project(payload.projectId);
+  if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  if (payload.instanceId !== null && !read.instance(payload.instanceId)) {
+    return reject("not_found", "No such account.");
+  }
+  const own = payload.threadDefaults;
+  // A model belongs to an account: without one there is no model to keep.
+  const kept = payload.instanceId ? own : { ...own, model: null, effort: null };
+  const threadDefaults = Object.values(kept).every((v) => v === null) ? null : kept;
+  if (
+    project.defaultInstanceId === payload.instanceId &&
+    JSON.stringify(project.threadDefaults) === JSON.stringify(threadDefaults)
+  ) {
+    return accept([]);
+  }
+  return accept([
+    {
+      event: {
+        type: "project.threadDefaultsChanged",
+        payload: { projectId: project.id, instanceId: payload.instanceId, threadDefaults },
       },
       projectId: project.id,
     },

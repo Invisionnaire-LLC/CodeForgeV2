@@ -105,6 +105,43 @@ describe("shell events", () => {
     const next = applyShellEvents(emptyShell, [env(1, "board.changed", { board })]);
     expect(next.board).toEqual(board);
   });
+
+  it("follows a project's defaults for new threads (decision 246)", () => {
+    const projectId = thread.projectId;
+    const project = {
+      id: projectId,
+      name: "p",
+      rootPath: "/p",
+      sortOrder: 0,
+      defaultInstanceId: null,
+      board: null,
+      threadDefaults: null,
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    const threadDefaults = { model: "m", effort: null, runtimeMode: "auto-edit", startIn: null };
+    const next = applyShellEvents(emptyShell, [
+      env(1, "project.created", { project }),
+      env(2, "project.threadDefaultsChanged", {
+        projectId,
+        instanceId: thread.instanceId,
+        threadDefaults,
+      }),
+    ]);
+    expect(next.projects[projectId]).toMatchObject({
+      defaultInstanceId: thread.instanceId,
+      threadDefaults,
+    });
+  });
+
+  it("a worktree that fell back to the project folder is cleared", () => {
+    const withTree = { ...thread, worktree: { path: "", branch: "b", state: "creating" as const } };
+    const next = applyShellEvents(emptyShell, [
+      env(1, "thread.created", { thread: withTree }),
+      env(2, "thread.worktreeUpdated", { threadId, worktree: null }),
+    ]);
+    expect(next.threads[threadId]?.worktree).toBeNull();
+  });
 });
 
 describe("live text", () => {

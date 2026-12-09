@@ -15,6 +15,7 @@ import {
   ModelCatalog,
   ModelSelection,
   ProjectActionView,
+  ProjectThreadDefaults,
   ProjectView,
   RunFailure,
   RunView,
@@ -150,6 +151,14 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "project.defaultInstanceChanged",
     z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
   ),
+  event(
+    "project.threadDefaultsChanged",
+    z.object({
+      projectId: ProjectId,
+      instanceId: InstanceId.nullable(),
+      threadDefaults: ProjectThreadDefaults.nullable(),
+    }),
+  ),
   // Per-project boards before decision 190; kept so stored events still read.
   event("project.boardChanged", z.object({ projectId: ProjectId, board: Board })),
   event("board.changed", z.object({ board: Board })),
@@ -173,7 +182,11 @@ export const DomainEvent = z.discriminatedUnion("type", [
       capabilities: InstanceCapabilities,
     }),
   ),
-  event("thread.worktreeUpdated", z.object({ threadId: ThreadId, worktree: ThreadWorktree })),
+  // A null worktree: a defaulted one that could not be made, so the thread works in the project.
+  event(
+    "thread.worktreeUpdated",
+    z.object({ threadId: ThreadId, worktree: ThreadWorktree.nullable() }),
+  ),
   event(
     "thread.statusChanged",
     z.object({

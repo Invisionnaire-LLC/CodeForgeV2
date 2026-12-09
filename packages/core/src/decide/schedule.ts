@@ -199,6 +199,8 @@ function start(schedule: ScheduleView, read: ReadModel, ctx: DecideContext): Sta
       projectId: schedule.projectId,
       title: schedule.label,
       ...(schedule.instanceId ? { instanceId: schedule.instanceId } : {}),
+      // A worktree per scheduled run would pile up: schedules work in the project (decision 246).
+      binding: { kind: "project-root" },
     },
     read,
     ctx,

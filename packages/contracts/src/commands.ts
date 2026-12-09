@@ -7,6 +7,7 @@ import {
   AskAnswer,
   ModelSelection,
   ProjectActionIcon,
+  ProjectThreadDefaults,
   ScheduleRecurrence,
   ThemeView,
   TimeZone,
@@ -77,6 +78,10 @@ export const ThreadCreate = command(
     instanceId: InstanceId.optional(),
     title: Title.optional(),
     binding: ThreadBinding.optional(),
+    /** The open thread's account: used when no default and no explicit account apply. */
+    openInstanceId: InstanceId.optional(),
+    /** The highest mode the thread may start in; the server sets it to the device's ceiling. */
+    modeCeiling: RuntimeMode.optional(),
   }),
 );
 export const ThreadSetModel = command(
@@ -219,6 +224,15 @@ export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
   z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
 );
+/** A project's defaults for new threads: its account and the rest at once (decision 246). */
+export const ProjectSetThreadDefaults = command(
+  "project.setThreadDefaults",
+  z.object({
+    projectId: ProjectId,
+    instanceId: InstanceId.nullable(),
+    threadDefaults: ProjectThreadDefaults,
+  }),
+);
 /** The module board every thread shows; checked against the board rules (decisions 182, 190). */
 export const BoardSet = command("board.set", z.object({ board: Board }));
 export const InstanceSetEnabled = command(
@@ -324,6 +338,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   InstanceAdd,
   InstanceUpdate,
   ProjectSetDefaultInstance,
+  ProjectSetThreadDefaults,
   BoardSet,
   ProjectActionCreate,
   ProjectActionUpdate,
@@ -378,6 +393,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.setInstance": "run",
   "instance.add": "admin",
   "project.setDefaultInstance": "admin",
+  "project.setThreadDefaults": "admin",
   // How the board looks, not what runs: like reordering project actions.
   "board.set": "run",
   "projectAction.create": "admin",

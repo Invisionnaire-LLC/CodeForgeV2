@@ -34,6 +34,7 @@ import {
   type ProviderAdapter,
   REPLAY_INSTANCE_ID,
   type ReplayFiles,
+  type ThreadDefaults,
   type WorkspacePort,
 } from "@codeforge/core";
 import {
@@ -69,6 +70,8 @@ export interface HarnessOptions {
   catalog?: InstanceView["catalog"];
   /** More accounts, served by the replay adapter too (account-switching tests). */
   extraInstances?: InstanceView[];
+  /** The server's defaults for new threads (decision 246); none by default. */
+  threadDefaults?: ThreadDefaults;
 }
 
 /** No git anywhere: captures are recorded as unavailable and nothing is touched. */
@@ -100,6 +103,8 @@ export async function createHarness(options: HarnessOptions = {}) {
   const events: EventEnvelope[] = [];
   const live: LiveDelta[] = [];
 
+  const threadDefaults = options.threadDefaults;
+
   function boot() {
     const adapter =
       typeof options.adapter === "function"
@@ -130,10 +135,13 @@ export async function createHarness(options: HarnessOptions = {}) {
             resume: adapter.capabilities.resume,
             steer: adapter.capabilities.steer,
             rollback: adapter.capabilities.rollback,
+            ...(stored?.catalog ? { models: stored.catalog.models.map((m) => m.id) } : {}),
+            limits: stored?.limits ?? [],
           };
         },
         defaultId: REPLAY_INSTANCE_ID,
       },
+      ...(threadDefaults ? { threadDefaults: () => threadDefaults } : {}),
     });
     const committer = createBatchCommitter({
       engine,
