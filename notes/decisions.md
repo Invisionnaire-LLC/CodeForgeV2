@@ -2134,3 +2134,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      and bars turn amber at 80% and red at 90% (10). Rows are a wrapping flex line, so under
      about 240 px the bar and share drop below the name; the module no longer asks
      `usage.summary`, and the stylesheet rule for narrow tiles is gone.
+255. **A model's own weekly window is named for its model.** Asked for: the bars to follow the
+     windows each account really has, as some Claude accounts have no 5-hour window. They
+     already did: the module shows only the windows the CLI reported in the account's latest
+     session (`rate_limit_event`), which replace the account's stored ones. What was missing:
+     Claude's per-model weekly window (`seven_day_opus` and the like) was called "Weekly", the
+     same as the main one. It is now "Weekly · Opus" (`windowName`, `limits.weeklyModel`).

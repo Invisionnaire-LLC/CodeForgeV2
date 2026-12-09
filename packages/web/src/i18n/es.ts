@@ -446,6 +446,7 @@ export const es: Record<MessageKey, string> = {
   "age.years": "{count} a",
   "limits.generic": "Límite",
   "limits.weekly": "Semanal",
+  "limits.weeklyModel": "Semanal · {model}",
   "limits.days": "{count} días",
   "limits.hours": "{count} horas",
   "limits.minutes": "{count} minutos",

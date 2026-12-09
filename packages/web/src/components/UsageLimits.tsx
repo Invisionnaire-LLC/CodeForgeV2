@@ -29,10 +29,16 @@ export function usePassed(at: number | null | undefined): boolean {
   return passed;
 }
 
-/** "5-hour", "Weekly": what a usage window is called. */
-export function windowName(limit: UsageLimit): string {
+/** "5-hour", "Weekly", "Weekly · Opus": what a usage window is called. */
+export function windowName(limit: Pick<UsageLimit, "id" | "windowMinutes">): string {
   const minutes = limit.windowMinutes;
   if (minutes === null) return t("limits.generic");
+  // Claude keeps a weekly window per model on some plans beside the main one (`seven_day_opus`).
+  const model = /^seven_day_(.+)$/.exec(limit.id)?.[1];
+  if (minutes === 10_080 && model) {
+    const name = model.replace(/_/g, " ");
+    return t("limits.weeklyModel", { model: name.charAt(0).toUpperCase() + name.slice(1) });
+  }
   if (minutes === 10_080) return t("limits.weekly");
   if (minutes % 1440 === 0) return t("limits.days", { count: minutes / 1440 });
   if (minutes % 60 === 0) return t("limits.hours", { count: minutes / 60 });

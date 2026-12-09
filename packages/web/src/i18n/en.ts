@@ -435,6 +435,7 @@ export const en = {
   "age.years": "{count}y",
   "limits.generic": "Limit",
   "limits.weekly": "Weekly",
+  "limits.weeklyModel": "Weekly · {model}",
   "limits.days": "{count}-day",
   "limits.hours": "{count}-hour",
   "limits.minutes": "{count}-minute",
