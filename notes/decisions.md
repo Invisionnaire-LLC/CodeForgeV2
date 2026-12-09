@@ -1881,3 +1881,27 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        in the folder, and a tool for the agent (it edits the file). The list is read again
        when the folder changes (`workspaceVersion`), so an edit made outside CodeForge shows
        at the next run or git action, not at once.
+
+241. **A compaction is shown as one, and is given the tool's silence bound.** A thread sat on
+     "Connecting to Claude Code" and then offered Force stop. Claude Code's own session history
+     showed why: at 360k tokens the CLI was compacting the conversation, which took 105 s and
+     streamed nothing, so the watchdog's 90 s bound (04) ran out. Force stop killed the
+     compaction, and the retry started it again from nothing. Now the Claude adapter reads the
+     CLI's `system/status` message with `status: "compacting"` (`providers-claude/src/translate.ts`),
+     the run's `startup` takes a second value, `compacting`, and the chip says "Compacting the
+     conversation" (`run.compacting`). The compaction ends at the CLI's `compact_boundary`, a
+     cleared status or the model's next answer, whichever comes first; the chip then goes back
+     to connecting (no answer yet in the turn) or thinking. While `startup` is `compacting` the
+     watchdog waits `toolSilenceMs` (10 minutes) before the no-response notice, as it does for
+     a running tool (`core/src/watchdog.ts`). My calls:
+     - **`startup` keeps its name** though a compaction can come in the middle of a turn: it is
+       the one field for "running, with nothing to show", and a new field would need a new
+       column and event for the same chip.
+     - **The message's shape is from the SDK's types, not a recording.** `status: "compacting"`
+       is the Agent SDK's documented status message, and the 2.1.340 binary carries the text
+       for it, but no fixture holds one: a real compaction needs a conversation near the
+       window's limit. If the CLI sends nothing, the behaviour is what it was before.
+     - **Left out:** Codex and ACP agents (neither reports a compaction in progress), and the
+       turn's cost after a resume, which this thread also showed wrong (the CLI restores the
+       session's running cost on `--resume`, and the first turn of the new process is charged
+       all of it).

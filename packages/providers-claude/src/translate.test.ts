@@ -425,3 +425,84 @@ describe("starting a turn", () => {
     expect(t.message(requesting)).toEqual([]);
   });
 });
+
+describe("compacting the conversation", () => {
+  const ref = { runId: "run_1" as RunId, attempt: 1 };
+  const requesting = { type: "system", subtype: "status", status: "requesting" };
+  const compacting = { type: "system", subtype: "status", status: "compacting" };
+  const idle = { type: "system", subtype: "status", status: null };
+  const boundary = { type: "system", subtype: "compact_boundary", uuid: "c1" };
+  const answered = {
+    type: "stream_event",
+    event: { type: "message_start", message: { id: "m1" } },
+  };
+  const marker = {
+    type: "item-updated",
+    ...ref,
+    nativeRef: "c1",
+    kind: "compaction",
+    status: "done",
+    payload: {},
+  };
+
+  it("says so while the CLI compacts before the turn's first answer, then connects again", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    expect(t.message(compacting)).toEqual([
+      { type: "startup-updated", startup: "compacting", ...ref },
+    ]);
+    // The summary's own request and progress reports change nothing.
+    expect(t.message(requesting)).toEqual([]);
+    expect(t.message(compacting)).toEqual([]);
+    expect(t.message(boundary)).toEqual([
+      marker,
+      { type: "startup-updated", startup: "connecting", ...ref },
+    ]);
+    expect(t.message(answered)).toEqual([{ type: "startup-updated", startup: null, ...ref }]);
+  });
+
+  it("starts the turn when the compaction is the first thing the CLI reports", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    expect(t.message(compacting)).toEqual([
+      { type: "turn-updated", phase: "started", ...ref },
+      { type: "startup-updated", startup: "compacting", ...ref },
+    ]);
+    expect(t.message(idle)).toEqual([{ type: "startup-updated", startup: "connecting", ...ref }]);
+  });
+
+  it("says so in the middle of a turn, and goes back to the model at work", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    t.message(answered);
+    expect(t.message(compacting)).toEqual([
+      { type: "startup-updated", startup: "compacting", ...ref },
+    ]);
+    expect(t.message(boundary)).toEqual([
+      marker,
+      { type: "startup-updated", startup: null, ...ref },
+    ]);
+    // Reported once: the status that follows the marker is not a second end.
+    expect(t.message(idle)).toEqual([]);
+  });
+
+  it("is over when the model answers, for a CLI that reports no end", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(requesting);
+    t.message(answered);
+    t.message(compacting);
+    expect(t.message(answered)).toEqual([{ type: "startup-updated", startup: null, ...ref }]);
+  });
+
+  it("does not carry over to the next turn", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(compacting);
+    const next = { runId: "run_2" as RunId, attempt: 1 };
+    t.beginTurn(next);
+    expect(t.message(idle)).toEqual([]);
+  });
+});

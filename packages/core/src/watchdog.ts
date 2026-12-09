@@ -9,7 +9,7 @@ export interface WatchdogOptions {
   ids: IdGenerator;
   /** Silence that counts as "no response" while the agent is not running a tool. */
   silenceMs?: number;
-  /** Silence allowed while a tool (command, edit, subagent) is running. */
+  /** Silence allowed while a tool (command, edit, subagent) runs or the agent compacts. */
   toolSilenceMs?: number;
   /** How long a Stop may go unacknowledged before Force stop is offered. */
   stopAckMs?: number;
@@ -73,8 +73,11 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
         lastProgress.set(runId, now);
         continue;
       }
-      const toolRunning = engine.read.openItems(runId).some((i) => TOOL_KINDS.has(i.kind));
-      if (now - last >= (toolRunning ? toolSilenceMs : silenceMs)) {
+      // A compaction streams nothing until its summary is written, like a tool at work.
+      const slow =
+        run.startup === "compacting" ||
+        engine.read.openItems(runId).some((i) => TOOL_KINDS.has(i.kind));
+      if (now - last >= (slow ? toolSilenceMs : silenceMs)) {
         engine.submit(ids.next("command"), {
           type: "run.noResponse",
           payload: { runId, kind: "silent" },

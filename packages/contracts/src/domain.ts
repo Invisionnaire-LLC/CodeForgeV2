@@ -25,10 +25,11 @@ export const RunStatus = z.enum([
 export type RunStatus = z.infer<typeof RunStatus>;
 
 /**
- * What a provider says it is doing before a running turn's first output. `connecting`: the turn's
- * first request is out and the model has not answered yet.
+ * What a provider says a running turn is doing while it has nothing to show. `connecting`: the
+ * turn's first request is out and the model has not answered yet. `compacting`: the agent is
+ * summarizing its conversation to make room, before the first request or between two steps.
  */
-export const RunStartup = z.enum(["connecting"]);
+export const RunStartup = z.enum(["connecting", "compacting"]);
 export type RunStartup = z.infer<typeof RunStartup>;
 
 export const terminalRunStatuses = [

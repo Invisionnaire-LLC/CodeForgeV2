@@ -117,6 +117,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
   let started = false;
   /** The turn's first request is out and the model has not answered it. */
   let connecting = false;
+  /** The CLI said it is compacting its conversation and has not said it finished. */
+  let compacting = false;
   let nativeSessionId: string | null = null;
   let messageId = "";
   let lastTotalCost = 0;
@@ -493,12 +495,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
     blocks.clear();
   }
 
+  /** The compaction is over: the turn waits for its first answer again, or the model is at work. */
+  function endCompaction(ref: TurnRef): AdapterEvent[] {
+    if (!compacting) return [];
+    compacting = false;
+    return [{ type: "startup-updated", startup: connecting ? "connecting" : null, ...ref }];
+  }
+
   return {
     beginTurn(next) {
       turn = next;
       interrupted = false;
       started = false;
       connecting = false;
+      compacting = false;
       lastEntryUuid = null;
       answeredBy.clear();
       subagentModels.clear();
@@ -546,6 +556,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
                 status: "done",
                 payload: {},
               },
+              ...endCompaction(turn),
             ]
           : [];
       }
@@ -581,9 +592,29 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const ref = turn;
       if (!ref) return [];
       if (raw.type === "system") {
+        if (raw.subtype !== "status") return [];
+        if (raw.status === "compacting") {
+          // The CLI is summarizing its conversation, which can take minutes and streams nothing.
+          // It repeats the status as the summary grows: only the first one is news.
+          if (compacting) return [];
+          compacting = true;
+          const begun: AdapterEvent[] = [];
+          if (!started) {
+            // The compaction proves the turn started; its first request follows the summary.
+            started = true;
+            connecting = true;
+            begun.push({ type: "turn-updated", phase: "started", ...ref });
+          }
+          begun.push({ type: "startup-updated", startup: "compacting", ...ref });
+          return begun;
+        }
+        if (compacting) {
+          // The summary's own request is not the turn's; a cleared status ends the compaction.
+          return raw.status === null || raw.status === undefined ? endCompaction(ref) : [];
+        }
         // The CLI is sending a request to the model. A turn's first one proves the turn started
         // and is its startup; later ones are the model at work.
-        if (raw.subtype !== "status" || raw.status !== "requesting" || started) return [];
+        if (raw.status !== "requesting" || started) return [];
         started = true;
         connecting = true;
         return [
@@ -635,9 +666,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
         out.unshift({ type: "turn-updated", phase: "started", ...ref });
       }
       started = true;
-      if (connecting) {
-        // The model answered: what follows is thinking or output, not startup.
+      if (connecting || compacting) {
+        // The model answered: what follows is thinking or output, not startup or a compaction.
         connecting = false;
+        compacting = false;
         out.unshift({ type: "startup-updated", startup: null, ...ref });
       }
       return out;

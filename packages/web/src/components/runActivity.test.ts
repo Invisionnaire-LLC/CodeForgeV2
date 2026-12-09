@@ -19,6 +19,15 @@ describe("what a live run says it is doing", () => {
     );
   });
 
+  it("says the agent is compacting its conversation, at the start of a turn or in the middle", () => {
+    expect(runActivity({ ...run, startup: "compacting" }, claude)).toBe(
+      "Compacting the conversation",
+    );
+    expect(runActivity({ ...run, startup: "compacting" }, { ...claude, working: true })).toBe(
+      "Compacting the conversation",
+    );
+  });
+
   it("is thinking while the agent runs with nothing in progress, and running otherwise", () => {
     expect(runActivity(run, claude)).toBe("Thinking");
     expect(runActivity(run, { ...claude, working: true })).toBe("Running");

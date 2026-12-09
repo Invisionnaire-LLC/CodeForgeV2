@@ -58,6 +58,7 @@ export const en = {
   "run.startingProvider": "Starting {provider}",
   "run.connecting": "Connecting",
   "run.connectingProvider": "Connecting to {provider}",
+  "run.compacting": "Compacting the conversation",
   "run.thinking": "Thinking",
   "run.running": "Running",
   "run.waiting": "Waiting",

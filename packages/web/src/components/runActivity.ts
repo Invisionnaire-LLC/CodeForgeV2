@@ -3,8 +3,8 @@ import { t } from "../i18n/t.ts";
 
 /**
  * What a live run says it is doing: its provider starting, the turn's first request waiting for
- * an answer, the model thinking, or work in progress. `working` is false while nothing but
- * reasoning is in progress.
+ * an answer, the agent compacting its conversation, the model thinking, or work in progress.
+ * `working` is false while nothing but reasoning is in progress.
  */
 export function runActivity(
   run: Pick<RunView, "status" | "startup" | "stopRequestedAt">,
@@ -16,6 +16,7 @@ export function runActivity(
     return provider ? t("run.startingProvider", { provider }) : t("run.starting");
   }
   if (run.status !== "running") return t(`run.${run.status}`);
+  if (run.startup === "compacting") return t("run.compacting");
   if (run.startup === "connecting") {
     return provider ? t("run.connectingProvider", { provider }) : t("run.connecting");
   }

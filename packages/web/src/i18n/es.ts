@@ -63,6 +63,7 @@ export const es: Record<MessageKey, string> = {
   "run.startingProvider": "Iniciando {provider}",
   "run.connecting": "Conectando",
   "run.connectingProvider": "Conectando con {provider}",
+  "run.compacting": "Compactando la conversación",
   "run.thinking": "Pensando",
   "run.running": "En curso",
   "run.waiting": "Esperando",
