@@ -5,12 +5,15 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type MouseEvent as ReactMouseEvent,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { AddMenu } from "./AddMenu.tsx";
+import { foldable, foldBoard, useFolds } from "./folds.ts";
 import {
   addModuleAt,
   combine,
@@ -164,16 +167,26 @@ export function Board(props: {
     problem: string | null;
   } | null>(null);
   // What is drawn; every edit below still works on the saved board.
-  const shown = arranging ? board : showBoard(board, props.hidden);
+  // A folded tile is its title bar, and its neighbours have its rows (decision 244). Stacked,
+  // the tiles below simply move up.
+  const folded = useFolds((s) => s.folded);
+  const toggleFold = useFolds((s) => s.toggle);
+  const isFolded = (tile: BoardTile) => !arranging && foldable(tile) && folded.includes(tile.id);
+  const sided = arranging ? board : showBoard(board, props.hidden);
+  const fold = arranging || narrow ? null : foldBoard(sided, folded);
+  const shown = fold?.board ?? sided;
+  const rowSizes = fold?.rows.some(Boolean)
+    ? fold.rows.map((bar) => (bar ? "var(--board-bar)" : "minmax(0, 1fr)")).join(" ")
+    : null;
   const tiles = narrow ? readingOrder(shown) : shown.tiles;
-  // Outside Edit layout the gaps around a tile resize it (decision 218). Not with a side hidden:
-  // the tiles drawn then are not where the saved board has them.
+  // Outside Edit layout the gaps around a tile resize it (decision 218). Not with a side hidden
+  // or a tile folded: the tiles drawn then are not where the saved board has them.
   const sizing = props.editable && !narrow && !arranging && shown === board;
   // Tiles glide when what is drawn changes, and when a drag ends (decision 196).
   const places = tiles.map((tile) => `${tile.id}:${tile.x},${tile.y},${tile.w},${tile.h}`);
   /** How far the dragged tile is drawn from its place. */
   const lift = useRef({ dx: 0, dy: 0 });
-  const dropped = useGlide(element, `${drag === null}|${places.join("|")}`, !narrow);
+  const dropped = useGlide(element, `${drag === null}|${rowSizes}|${places.join("|")}`, !narrow);
 
   /** Applies an edit, or says there is no room when the rules refuse it. */
   const apply = (next: BoardData | null, then?: (b: BoardData) => string) => {
@@ -480,7 +493,11 @@ export function Board(props: {
     dragging =
       drag.drag.mode === "resize" ? ` board-sizing-${drag.drag.handle}` : " board-dragging";
   }
-  const style = { "--board-columns": BOARD_COLUMNS, "--board-rows": BOARD_ROWS } as CSSProperties;
+  const style = {
+    "--board-columns": BOARD_COLUMNS,
+    "--board-rows": BOARD_ROWS,
+    ...(rowSizes ? { gridTemplateRows: rowSizes } : {}),
+  } as CSSProperties;
   const addHere = (kind: ModuleKind) => {
     if (!adding) return;
     const tile = newId("t");
@@ -511,6 +528,8 @@ export function Board(props: {
           lifted={drag?.moved === true && drag.drag.mode === "move" && drag.drag.tileId === tile.id}
           ctx={props.ctx}
           arranging={arranging}
+          folded={isFolded(tile)}
+          onFold={arranging || !foldable(tile) ? null : () => toggleFold(tile.id)}
           onTab={(index) => change(setActive(board, tile.id, index))}
           onRemove={(moduleId) => apply(removeModule(board, moduleId))}
           onMoveStart={(e) => {
@@ -601,6 +620,10 @@ function Tile(props: {
   lifted: boolean;
   ctx: ModuleContext;
   arranging: boolean;
+  /** Drawn as its title bar alone (decision 244). */
+  folded: boolean;
+  /** Folds the tile or opens it again; null where it cannot fold. */
+  onFold: (() => void) | null;
   onTab(index: number): void;
   onRemove(moduleId: string): void;
   onMoveStart(e: PointerEvent): void;
@@ -609,17 +632,27 @@ function Tile(props: {
 }) {
   const { tile, arranging } = props;
   const chat = tile.modules.some((m) => m.kind === "chat");
-  const place: CSSProperties = props.narrow
-    ? { height: Math.max(160, tile.h * STACKED_ROW_PX) }
-    : { gridColumn: `${tile.x + 1} / span ${tile.w}`, gridRow: `${tile.y + 1} / span ${tile.h}` };
+  let place: CSSProperties = {
+    gridColumn: `${tile.x + 1} / span ${tile.w}`,
+    gridRow: `${tile.y + 1} / span ${tile.h}`,
+  };
+  // Stacked, a folded tile is as tall as its title bar.
+  if (props.narrow) place = props.folded ? {} : { height: Math.max(160, tile.h * STACKED_ROW_PX) };
   const active = tile.modules[tile.active] ?? tile.modules[0];
   const only = tile.modules.length === 1 ? tile.modules[0] : undefined;
   const name = nameOf(tile);
+  const { onFold } = props;
+  // The palette folds a tile too: a double-click has no keyboard.
+  useAction(`board.fold.${tile.id}`, () => onFold?.(), {
+    enabled: onFold !== null,
+    label: props.folded ? t("action.expandModule", { name }) : t("action.collapseModule", { name }),
+  });
   const classes = ["board-tile"];
   if (chat) classes.push("board-tile-chat");
   if (props.flash) classes.push("board-tile-flash");
   if (props.target) classes.push("board-tile-target");
   if (props.lifted) classes.push("board-tile-lifted");
+  if (props.folded) classes.push("board-tile-folded");
   return (
     <section
       className={classes.join(" ")}
@@ -641,7 +674,22 @@ function Tile(props: {
           }
         : {})}
     >
-      <div className="board-tile-head" data-tile-head={tile.id}>
+      <div
+        className="board-tile-head"
+        data-tile-head={tile.id}
+        // A double-click on the title bar folds the tile or opens it (decision 244): on the
+        // title or a tab, not on the bar's other buttons.
+        {...(onFold
+          ? {
+              onDoubleClick: (e: ReactMouseEvent) => {
+                if (e.target instanceof Element && e.target.closest("button:not(.board-tab)")) {
+                  return;
+                }
+                onFold();
+              },
+            }
+          : {})}
+      >
         {arranging && (
           <button
             type="button"
@@ -685,7 +733,7 @@ function Tile(props: {
           <RemoveButton kind={only.kind} onClick={() => props.onRemove(only.id)} />
         )}
       </div>
-      {active && (
+      {active && !props.folded && (
         // Only the tab showing is mounted: a hidden preview or diff would load for nobody.
         <div key={active.id} className="board-tile-body">
           <ModuleBody module={active} ctx={props.ctx} />

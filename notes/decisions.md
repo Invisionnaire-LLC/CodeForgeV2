@@ -1945,3 +1945,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        questions themselves. The card shows the prompt for approvals only. The adapters
        still send it, and a closed question's one line still starts with it, since that
        line has no badge.
+244. **A double-click on a tile's title bar folds it to that bar.** Asked for with a column of
+     To-do, Commands and Terminal: fold one and the others take its height. A double-click on
+     the title or a tab folds the tile, and another opens it; the palette has "Collapse …" and
+     "Expand …" for each tile, since a double-click has no keyboard. My calls:
+     - **Per device, like a hidden side (decision 194).** The folded tiles are kept in this
+       browser (`codeforge.foldedTiles`) and the saved board never changes, so nothing was
+       added to the contracts or the server. `foldBoard` in `web/src/board/folds.ts` draws
+       the board from the saved one, after `showBoard`.
+     - **Only heights change.** A folded tile keeps one row. The tiles below grow up into
+       the rest; a bar under a tile drops to the bottom so that tile grows down; bars next to
+       each other gather, at the top when a whole stack is folded. No tile changes its
+       columns or passes another, and cells that were empty stay empty, so a full-height
+       tile folded alone leaves canvas under its bar.
+     - **The bar's row is 34 px, not a twelfth of the board.** The grid's rows are set per
+       row while something is folded, so tiles in other columns that cross that row shift by
+       a few pixels. Where an open tile has only that row, the row keeps its height and the
+       bar fills it.
+     - **The chat does not fold,** and Edit layout shows every tile open, as it shows every
+       side. While a tile is folded the gaps do not resize tiles (decision 218), for the
+       reason they do not with a side hidden: what is drawn is not the saved board.
+     - **A folded tile's module is not mounted,** as with a tab that is not showing.
+       Anything that brings a module forward (`reveal`) opens its tile.
+     - Stacked below 640 px, a folded tile is its bar and the tiles below move up.

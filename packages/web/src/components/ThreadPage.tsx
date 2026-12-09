@@ -43,6 +43,7 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
+import { useFolds } from "../board/folds.ts";
 import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
 import type { StartAdding } from "../board/pointer.ts";
@@ -933,6 +934,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       // A module on a side this device hides comes back with its side.
       const side = sideOf(current, tile.id);
       if (side) useSides.getState().show(side);
+      // And a folded tile opens.
+      useFolds.getState().open(tile.id);
       const index = tile.modules.findIndex((m) => m.kind === kind);
       if (index !== tile.active) changeBoard(setActive(current, tile.id, index));
       setFlash(tile.id);

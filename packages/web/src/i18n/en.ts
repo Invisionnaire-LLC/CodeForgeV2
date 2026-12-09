@@ -953,6 +953,8 @@ export const en = {
   "board.keysHint":
     "Arrow keys move this tile; Shift and arrow keys resize it; Home, End, Page Up and Page Down dock it to an edge.",
   "action.arrangeBoard": "Edit layout",
+  "action.collapseModule": "Collapse {name}",
+  "action.expandModule": "Expand {name}",
   "action.addModule": "Add a module to the board",
   "action.boardTiles": "Board layout: tiles",
   "action.boardPanes": "Board layout: panes",

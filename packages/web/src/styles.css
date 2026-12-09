@@ -3208,6 +3208,8 @@ h2 {
   gap: 6px;
   padding: 6px;
   position: relative;
+  /* A folded tile's row: the height of a title bar (decision 244). */
+  --board-bar: 34px;
   /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
      page's own colour in a light one. */
   --board-dot: color-mix(in srgb, var(--text-muted) 40%, transparent);
@@ -3240,6 +3242,11 @@ h2 {
 }
 .board-tile-flash {
   box-shadow: 0 0 0 2px var(--accent);
+}
+/* A double-click on the title folds the tile; it does not select the word. */
+.board-tile-title,
+.board-tab {
+  user-select: none;
 }
 .board-tile-head {
   display: flex;
@@ -3341,6 +3348,11 @@ h2 {
 .board-tile-head {
   position: relative;
   z-index: 2;
+}
+/* Folded to its title bar (decision 244), which fills the tile where its row keeps its height. */
+.board-tile-folded .board-tile-head {
+  flex: 1;
+  border-bottom: 0;
 }
 .board-tile-shield {
   position: absolute;
