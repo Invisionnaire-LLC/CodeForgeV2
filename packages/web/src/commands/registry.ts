@@ -62,6 +62,7 @@ export const ACTIONS = {
   "board.layoutColumns": { label: "action.boardColumns", shortcut: null },
   "board.reset": { label: "action.resetBoard", shortcut: null },
   "todo.add": { label: "action.addTodo", shortcut: null },
+  "todo.search": { label: "action.searchTodo", shortcut: null },
   ...Object.fromEntries(
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
       `thread.jump${n}`,

@@ -7,6 +7,7 @@ import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { Markdown } from "../Markdown.tsx";
 import type { WorkspaceUi } from "./context.tsx";
+import { filterTodo } from "./todoFilter.ts";
 import { useCall } from "./useCall.ts";
 
 function Item(props: {
@@ -47,6 +48,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   const canEdit = useCan("files-write");
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const version = useStore(ui.store, (s) => s.workspaceVersion);
   // Bumped after each edit: the file is read again, and a reply from before the edit is dropped.
   const [edits, setEdits] = useState(0);
@@ -56,6 +58,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState(0);
+  const [query, setQuery] = useState("");
   useEffect(() => {
     if (read.data) setList(read.data);
   }, [read.data]);
@@ -75,6 +78,10 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
     }
   };
   const sections = list?.sections ?? [];
+  const hasItems = sections.some((section) => section.items.length > 0);
+  useAction("todo.search", () => searchInput.current?.focus(), { enabled: hasItems });
+  const searching = hasItems && query.trim() !== "";
+  const shown = searching ? filterTodo(sections, query) : sections;
   // The section is kept by its place: an added item moves the headings below it down a line.
   const target = sections[Math.min(chosen, sections.length - 1)];
   const add = async (event: FormEvent) => {
@@ -88,6 +95,25 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
 
   return (
     <div className="todo-panel">
+      {hasItems && (
+        <div className="panel-subhead">
+          <input
+            ref={searchInput}
+            className="input input-small"
+            type="search"
+            placeholder={t("todo.search")}
+            aria-label={t("todo.search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+          />
+        </div>
+      )}
       <div className="todo-scroll">
         {read.error && <p className="field-error small">{errorText(read.error.code)}</p>}
         {problem && (
@@ -98,10 +124,11 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         {list && list.file === null && (
           <p className="muted small">{t(canEdit ? "todo.noneAdd" : "todo.none")}</p>
         )}
-        {list?.file && sections.every((section) => section.items.length === 0) && (
+        {list?.file && !hasItems && (
           <p className="muted small">{t("todo.empty", { file: list.file })}</p>
         )}
-        {sections.map((section) => (
+        {searching && shown.length === 0 && <p className="muted small">{t("todo.noMatches")}</p>}
+        {shown.map((section) => (
           <section key={section.line ?? -1}>
             {section.title !== null && (
               <h3 className="todo-heading small muted">{section.title}</h3>

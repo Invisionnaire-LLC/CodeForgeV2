@@ -28,7 +28,6 @@ import { FileBrowser } from "../components/workspace/FileBrowser.tsx";
 import { GitControls } from "../components/workspace/GitControls.tsx";
 import { PreviewPanel } from "../components/workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "../components/workspace/ProjectActions.tsx";
-import { TodoPanel } from "../components/workspace/TodoPanel.tsx";
 import type { MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 
@@ -40,6 +39,11 @@ const TerminalDrawer = lazy(() =>
 
 const UsageGlance = lazy(() =>
   import("../components/UsageDialog.tsx").then((m) => ({ default: m.UsageGlance })),
+);
+
+// The To-do module shares the Usage chunk rather than adding a file to the packages (decision 262).
+const TodoPanel = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.TodoPanel })),
 );
 
 /** What every module gets from the thread page it sits on. */
@@ -144,7 +148,11 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     titleKey: "module.todo",
     icon: ListTodo,
     needsWorktree: true,
-    render: (ctx) => <TodoPanel ui={ctx.ui} />,
+    render: (ctx) => (
+      <Suspense fallback={null}>
+        <TodoPanel ui={ctx.ui} />
+      </Suspense>
+    ),
   },
 };
 

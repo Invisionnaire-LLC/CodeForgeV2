@@ -51,8 +51,8 @@ The earlier app gave agents a toolkit of about seventeen tools. They fall into f
     reply, `status` (queued, starting, running, waiting, completed, failed, cancelled,
     interrupted), `workState` (working, waiting for its own children, result available), the
     final `summary` once done, the model the provider actually ran, whether it has a pending
-    question or approval, and a `next` line for running tasks: *completion wakes this thread; do
-    not wait on it or poll it; carry on, and end your turn when nothing is left.*
+    question or approval, and a `next` line for running tasks: _completion wakes this thread; do
+    not wait on it or poll it; carry on, and end your turn when nothing is left._
 - **`task_status`**: read one task the agent started. The same shape as above. Reading a finished
   result marks it **delivered**, so the wake for it is not sent again.
 - **`task_cancel`**: stop one task. This stops its running and queued turns, **every task under

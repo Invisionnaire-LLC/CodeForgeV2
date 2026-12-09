@@ -2214,3 +2214,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      decide (no account picked), and a picked account's logo with its mark always on. The menu is
      unchanged (decision 249): it still checks the account a new thread would start on, and its
      tooltip names it. `Picker` takes a `buttonIcon` for an icon that is not the chosen option's.
+262. **The To-do module has a search.** Asked for: the user wanted to find items inside the module.
+     A field above the list (shown once the file has items) narrows it as you type, in the client
+     only (`web/src/components/workspace/todoFilter.ts`): every word must appear in an item's text,
+     in any case and order; a matching heading keeps its whole section; a nested match keeps the
+     items it sits under so it reads in its place; sections left empty drop out. Escape clears the
+     field, and the palette's "Search the to-do list" (`todo.search`) focuses it. Ticking a box
+     while searching works as before; the list is read again and stays filtered.
+     - **Budget.** The search took the entry script to 280.3 KB, over its 280 KB ceiling. The
+       To-do module's body now loads on demand from the Usage chunk (`UsageDialog.tsx` re-exports
+       `TodoPanel`, as it does `UsageGlance`), so no file is added to the packages (decision 258).
+       The entry script is 279.2 KB; the module shows a moment later on first load.
