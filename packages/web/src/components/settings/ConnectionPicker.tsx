@@ -1,0 +1,244 @@
+import type { RemoteAccess } from "@codeforge/contracts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useClient } from "../../client.tsx";
+import { t } from "../../i18n/t.ts";
+
+/**
+ * A command to run by hand, with a copy button. Pages on plain-HTTP network addresses have no
+ * clipboard access, so copying falls back to selecting the command for the user to copy.
+ */
+function CommandLine(props: { command: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "selected">("idle");
+  const code = useRef<HTMLElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.command);
+      setState("copied");
+    } catch {
+      if (code.current) window.getSelection()?.selectAllChildren(code.current);
+      setState("selected");
+    }
+    window.setTimeout(() => setState("idle"), 2500);
+  };
+  return (
+    <div className="remote-command">
+      <code ref={code} className="command-line">
+        {props.command}
+      </code>
+      <button type="button" className="button button-small" onClick={() => void copy()}>
+        {state === "copied"
+          ? t("remote.copied")
+          : state === "selected"
+            ? t("remote.selected")
+            : t("remote.copy")}
+      </button>
+    </div>
+  );
+}
+
+function Tailscale(props: { access: RemoteAccess }) {
+  const { access } = props;
+  const { tailscale } = access;
+  // Serve proxies to the loopback server; a TLS server has its own certificate, not a public one.
+  const target = `${access.tls ? "https+insecure" : "http"}://127.0.0.1:${access.port}`;
+  const servePort = tailscale.serveUrl ? new URL(tailscale.serveUrl).port || "443" : "443";
+  if (tailscale.state === "missing")
+    return (
+      <p className="small">
+        {t("remote.tailscaleMissing")}{" "}
+        <a href="https://tailscale.com/download" target="_blank" rel="noreferrer">
+          {t("remote.tailscaleInstall")}
+        </a>
+      </p>
+    );
+  if (tailscale.state === "stopped") return <p className="small">{t("remote.tailscaleStopped")}</p>;
+  if (!tailscale.serveUrl)
+    return (
+      <>
+        <p className="small">{t("remote.tailscaleServe")}</p>
+        <CommandLine command={`tailscale serve --bg ${target}`} />
+        {tailscale.dnsName && (
+          <p className="small muted">
+            {t("remote.tailscaleWillBe", { url: `https://${tailscale.dnsName}` })}
+          </p>
+        )}
+      </>
+    );
+  return (
+    <>
+      <p className="notice notice-info">
+        {t("remote.tailscaleServing", { url: tailscale.serveUrl })}
+      </p>
+      <p className="small">{t("remote.tailscaleStop")}</p>
+      <CommandLine command={`tailscale serve --https=${servePort} off`} />
+    </>
+  );
+}
+
+/**
+ * Twingate (no detection): its Connector reaches this computer over the network, so this says
+ * which addresses to give the Resource. Loopback names would point at each client's own device.
+ */
+function Twingate(props: { access: RemoteAccess }) {
+  const { access } = props;
+  const scheme = access.tls ? "https" : "http";
+  const addresses = [...access.lanAddresses, access.ssh.host];
+  return (
+    <>
+      {access.loopback ? (
+        <p className="notice notice-warning">{t("remote.twingateLoopback")}</p>
+      ) : access.lanAddresses.length === 0 ? (
+        <p className="notice notice-warning">{t("remote.twingateNoAddress")}</p>
+      ) : (
+        <>
+          <p className="small">{t("remote.twingateResource", { port: access.port })}</p>
+          {addresses.map((address) => (
+            <CommandLine key={address} command={address} />
+          ))}
+          <p className="small muted">{t("remote.twingateLoopbackName")}</p>
+          <p className="small">
+            {t("remote.twingateThen", {
+              url: `${scheme}://${access.lanAddresses[0]}:${access.port}`,
+            })}
+          </p>
+          {!access.tls && <p className="small muted">{t("remote.twingatePlain")}</p>}
+        </>
+      )}
+      <p className="small">
+        <a href="https://www.twingate.com/docs/resources" target="_blank" rel="noreferrer">
+          {t("remote.twingateDocs")}
+        </a>
+      </p>
+    </>
+  );
+}
+
+function Ssh(props: { access: RemoteAccess }) {
+  const { access } = props;
+  const port = access.port;
+  const local = `${access.tls ? "https" : "http"}://127.0.0.1:${port}`;
+  return (
+    <>
+      {!access.ssh.listening && <p className="notice notice-warning">{t("remote.sshOff")}</p>}
+      <p className="small">{t("remote.sshBody")}</p>
+      <CommandLine
+        command={`ssh -N -L ${port}:127.0.0.1:${port} ${access.ssh.user}@${access.ssh.host}`}
+      />
+      <p className="small">{t("remote.sshThen", { url: local })}</p>
+      <p className="small muted">{t("remote.sshHost", { host: access.ssh.host })}</p>
+    </>
+  );
+}
+
+type Way = "tailscale" | "twingate" | "ssh";
+
+/** One line under each way's name: where it stands on this computer. */
+function wayHint(way: Way, access: RemoteAccess): string {
+  if (way === "twingate")
+    return access.loopback ? t("remote.hint.twingateLoopback") : t("remote.hint.twingate");
+  if (way === "ssh") return access.ssh.listening ? t("remote.hint.ssh") : t("remote.hint.sshOff");
+  const { state, serveUrl } = access.tailscale;
+  if (state === "missing") return t("remote.hint.tailscaleMissing");
+  if (state === "stopped") return t("remote.hint.tailscaleStopped");
+  return serveUrl
+    ? t("remote.hint.tailscaleServing", { url: serveUrl })
+    : t("remote.hint.tailscale");
+}
+
+function Choice(props: { name: string; hint: string; onPick(): void }) {
+  return (
+    <li>
+      <button type="button" className="card-section remote-choice" onClick={props.onPick}>
+        <strong>{props.name}</strong>
+        <span className="small muted">{props.hint}</span>
+      </button>
+    </li>
+  );
+}
+
+/**
+ * The first step of pairing: how the new device will reach this server. It lists the ways in
+ * (this network, Tailscale Serve, Twingate, an SSH tunnel) with where each stands, and shows the
+ * steps for the one picked. CodeForge reads their state and shows the commands; the user runs
+ * them, so it never changes their network on its own (M8).
+ */
+export function ConnectionPicker(props: { onContinue(): void; onClose(): void }) {
+  const client = useClient();
+  const { onContinue } = props;
+  const [access, setAccess] = useState<RemoteAccess | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [way, setWay] = useState<Way | null>(null);
+  const answered = useRef(false);
+  const check = useCallback(() => {
+    setChecking(true);
+    client
+      .call("server.remoteAccess", {})
+      .then(
+        (r) => {
+          answered.current = true;
+          setAccess(r as RemoteAccess);
+        },
+        () => {
+          // With no answer there is nothing to choose from: go on to the code.
+          if (!answered.current) onContinue();
+        },
+      )
+      .finally(() => setChecking(false));
+  }, [client, onContinue]);
+  useEffect(check, [check]);
+  if (!access) return <p className="small muted">{t("remote.checking")}</p>;
+  if (way) {
+    return (
+      <>
+        <h3 className="section-title">{t(`remote.${way}`)}</h3>
+        {way === "tailscale" && <Tailscale access={access} />}
+        {way === "twingate" && <Twingate access={access} />}
+        {way === "ssh" && <Ssh access={access} />}
+        <div className="form-actions">
+          <button type="button" className="button button-quiet" onClick={() => setWay(null)}>
+            {t("remote.back")}
+          </button>
+          <button type="button" className="button" disabled={checking} onClick={check}>
+            {checking ? t("remote.checking") : t("remote.check")}
+          </button>
+          <button type="button" className="button button-primary" onClick={onContinue}>
+            {t("remote.continue")}
+          </button>
+        </div>
+      </>
+    );
+  }
+  const address = access.loopback ? undefined : access.lanAddresses[0];
+  return (
+    <>
+      <p className="small">
+        {access.loopback ? t("remote.introLoopback") : t("remote.introNetwork")}
+      </p>
+      <ul className="remote-choices">
+        {address && (
+          <Choice
+            name={t("remote.network")}
+            hint={t("remote.hint.network", {
+              url: `${access.tls ? "https" : "http"}://${address}:${access.port}`,
+            })}
+            onPick={onContinue}
+          />
+        )}
+        {(["tailscale", "twingate", "ssh"] as const).map((w) => (
+          <Choice
+            key={w}
+            name={t(`remote.${w}`)}
+            hint={wayHint(w, access)}
+            onPick={() => setWay(w)}
+          />
+        ))}
+        <Choice name={t("remote.other")} hint={t("remote.hint.other")} onPick={onContinue} />
+      </ul>
+      <div className="form-actions">
+        <button type="button" className="button button-quiet" onClick={props.onClose}>
+          {t("rollback.cancel")}
+        </button>
+      </div>
+    </>
+  );
+}

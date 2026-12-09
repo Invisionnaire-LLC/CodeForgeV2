@@ -860,12 +860,11 @@ export const en = {
   "devices.lanOn":
     "Remote access is on over plain HTTP: anyone on this network can reach the server at {addresses}. Only paired devices can use it.",
   "devices.lanOff":
-    "Network access is off: other devices reach this server only through a tunnel, below.",
-  "remote.title": "Reach CodeForge from other devices",
+    "Network access is off: other devices reach this server only through a tunnel. Pair a device shows how.",
   "remote.introLoopback":
-    "CodeForge listens only on this computer. Reach it from your other devices through whichever of these you already use.",
+    "CodeForge listens only on this computer. Pick how the new device will reach it.",
   "remote.introNetwork":
-    "CodeForge also listens on your network. For a private, encrypted way in from anywhere, use whichever of these you already have.",
+    "CodeForge also listens on your network. Pick how the new device will reach it.",
   "remote.check": "Check again",
   "remote.checking": "Checking…",
   "remote.copy": "Copy",
@@ -881,11 +880,9 @@ export const en = {
     "Run this on this computer to serve CodeForge on your tailnet with HTTPS. Only devices on your tailnet can reach it.",
   "remote.tailscaleWillBe": "It will be at {url}. Check again once it runs.",
   "remote.tailscaleServing":
-    "CodeForge is on your tailnet at {url}. Pair a device and its link uses this address.",
+    "CodeForge is on your tailnet at {url}. The pairing link in the next step uses this address.",
   "remote.tailscaleStop": "To stop serving it:",
   "remote.twingate": "Twingate",
-  "remote.twingateAbout":
-    "Twingate reaches this computer through a Connector you run on your network, so CodeForge has to listen on your network too.",
   "remote.twingateLoopback":
     "CodeForge listens only on this computer, so a Connector can't reach it. Turn on remote access in the desktop app, or start the server with --host 0.0.0.0 --allow-lan, then check again.",
   "remote.twingateResource":
@@ -895,7 +892,7 @@ export const en = {
   "remote.twingateLoopbackName":
     "Not 127.0.0.1 or localhost: Twingate clients take those to mean their own device.",
   "remote.twingateThen":
-    "Then open {url} on a device signed in to Twingate and pair it with a code from Pair a device.",
+    "Then open {url} on a device signed in to Twingate and pair it with the code from the next step.",
   "remote.twingatePlain":
     "Twingate encrypts the trip between your devices and the Connector; between the Connector and this computer, CodeForge speaks plain HTTP.",
   "remote.twingateDocs": "Twingate's guide to Resources",
@@ -903,9 +900,24 @@ export const en = {
   "remote.sshOff":
     "This computer is not accepting SSH connections. Turn on its SSH server first (on a Mac: Remote Login, in General → Sharing).",
   "remote.sshBody": "From another computer that can sign in to this one over SSH, run:",
-  "remote.sshThen": "Then open {url} on that computer and pair it with a code from Pair a device.",
+  "remote.sshThen":
+    "Then open {url} on that computer and pair it with the code from the next step.",
   "remote.sshHost":
     "If {host} is not found from the other computer, use this computer's address or its tailnet name instead.",
+  "remote.network": "This network",
+  "remote.other": "Another way",
+  "remote.back": "Back",
+  "remote.continue": "Continue to the code",
+  "remote.hint.network": "Devices on the same network open {url}.",
+  "remote.hint.tailscale": "Connected. One command puts CodeForge on your tailnet.",
+  "remote.hint.tailscaleServing": "On: CodeForge is at {url}.",
+  "remote.hint.tailscaleMissing": "Not installed on this computer.",
+  "remote.hint.tailscaleStopped": "Installed, but not connected.",
+  "remote.hint.twingate": "Through the Connector on your network.",
+  "remote.hint.twingateLoopback": "Needs CodeForge to listen on your network first.",
+  "remote.hint.ssh": "From a computer that can sign in to this one.",
+  "remote.hint.sshOff": "This computer is not accepting SSH connections.",
+  "remote.hint.other": "The device can already open CodeForge: go straight to the code.",
   "devices.openOffers":
     "{count, plural, one {# pairing code is waiting to be used.} other {# pairing codes are waiting to be used.}}",
   "scope.read": "Read",

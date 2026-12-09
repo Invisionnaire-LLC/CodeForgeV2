@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
-import { RemoteAccessSection } from "./RemoteAccessSection.tsx";
+import { ConnectionPicker } from "./ConnectionPicker.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -45,7 +45,10 @@ function Countdown(props: { until: number }) {
   );
 }
 
-/** A pairing offer: scopes and ceiling first, then the code, link and QR (S50). */
+/**
+ * Pairing in three steps: how the device will reach this server, its scopes and ceiling, then
+ * the code, link and QR (S50).
+ */
 function PairDialog(props: { onClose(): void }) {
   const client = useClient();
   const me = useWhoAmI();
@@ -54,6 +57,8 @@ function PairDialog(props: { onClose(): void }) {
   const [ceiling, setCeiling] = useState<RuntimeMode>("supervised");
   const [offer, setOffer] = useState<PairingOffer | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reached, setReached] = useState(false);
+  const toForm = useCallback(() => setReached(true), []);
   const create = async () => {
     try {
       setError(null);
@@ -71,7 +76,9 @@ function PairDialog(props: { onClose(): void }) {
   const held = (s: Scope) => me === null || me.scopes.includes(s);
   return (
     <Dialog title={t("devices.pairTitle")} onClose={props.onClose} wide>
-      {!offer ? (
+      {!reached ? (
+        <ConnectionPicker onContinue={toForm} onClose={props.onClose} />
+      ) : !offer ? (
         <>
           <p className="small">{t("devices.pairBody")}</p>
           <label className="field-label">
@@ -267,7 +274,6 @@ export function DevicesPage() {
         {list && list.pairings.length > 0 && (
           <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
         )}
-        {live && <RemoteAccessSection />}
       </div>
       {pairing && (
         <PairDialog

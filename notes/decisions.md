@@ -1968,6 +1968,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **A folded tile's module is not mounted,** as with a tab that is not showing.
        Anything that brings a module forward (`reveal`) opens its tile.
      - Stacked below 640 px, a folded tile is its bar and the tiles below move up.
+245. **How a device reaches this server is the first step of Pair a device.** Asked for: the
+     Devices page showed Tailscale, Twingate and the SSH tunnel all at once, each with its
+     steps. The page now lists devices only. Pair a device opens on the ways in, one line each
+     saying where it stands on this computer; picking one shows its steps alone, with Back,
+     Check again and Continue to the code (`web/src/components/settings/ConnectionPicker.tsx`).
+     My calls:
+     - **"This network" and "Another way" go straight to the code.** The first is listed only
+       when the server listens on the network and has an address; the second is for a device
+       that can already open CodeForge (a tunnel of the user's own, or one set up before).
+     - **If the server cannot say how it is reachable, the dialog goes to the code,** as
+       before the picker existed.
+     - Twingate's opening paragraph is gone; its one-line hint in the list says the same.
 246. **New threads start from defaults: a model, a mode and a folder, for the server and per
      project.** Asked for: the first item of the order taken from T3 Code's settings
      (`TODO.md`), built the way T3 Code does it (design in

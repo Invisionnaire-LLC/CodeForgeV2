@@ -881,12 +881,11 @@ export const es: Record<MessageKey, string> = {
   "devices.lanOn":
     "El acceso remoto está activado por HTTP sin cifrar: cualquiera en esta red puede llegar al servidor en {addresses}. Solo los dispositivos vinculados pueden usarlo.",
   "devices.lanOff":
-    "El acceso por la red está desactivado: otros dispositivos solo llegan a este servidor por un túnel, abajo.",
-  "remote.title": "Acceder a CodeForge desde otros dispositivos",
+    "El acceso por la red está desactivado: otros dispositivos solo llegan a este servidor por un túnel. Vincular un dispositivo muestra cómo.",
   "remote.introLoopback":
-    "CodeForge solo escucha en este equipo. Accede a él desde tus otros dispositivos con la opción de estas que ya uses.",
+    "CodeForge solo escucha en este equipo. Elige cómo llegará a él el nuevo dispositivo.",
   "remote.introNetwork":
-    "CodeForge también escucha en tu red. Para una entrada privada y cifrada desde cualquier lugar, usa la opción de estas que ya tengas.",
+    "CodeForge también escucha en tu red. Elige cómo llegará a él el nuevo dispositivo.",
   "remote.check": "Volver a comprobar",
   "remote.checking": "Comprobando…",
   "remote.copy": "Copiar",
@@ -902,11 +901,9 @@ export const es: Record<MessageKey, string> = {
     "Ejecuta esto en este equipo para servir CodeForge en tu tailnet con HTTPS. Solo los dispositivos de tu tailnet pueden llegar a él.",
   "remote.tailscaleWillBe": "Estará en {url}. Vuelve a comprobar cuando esté en marcha.",
   "remote.tailscaleServing":
-    "CodeForge está en tu tailnet en {url}. Vincula un dispositivo y su enlace usará esta dirección.",
+    "CodeForge está en tu tailnet en {url}. El enlace de vinculación del siguiente paso usa esta dirección.",
   "remote.tailscaleStop": "Para dejar de servirlo:",
   "remote.twingate": "Twingate",
-  "remote.twingateAbout":
-    "Twingate llega a este equipo a través de un Connector que ejecutas en tu red, así que CodeForge también tiene que escuchar en tu red.",
   "remote.twingateLoopback":
     "CodeForge solo escucha en este equipo, así que un Connector no puede llegar a él. Activa el acceso remoto en la app de escritorio, o inicia el servidor con --host 0.0.0.0 --allow-lan, y vuelve a comprobar.",
   "remote.twingateResource":
@@ -916,7 +913,7 @@ export const es: Record<MessageKey, string> = {
   "remote.twingateLoopbackName":
     "No uses 127.0.0.1 ni localhost: los clientes de Twingate los entienden como su propio dispositivo.",
   "remote.twingateThen":
-    "Luego abre {url} en un dispositivo con sesión iniciada en Twingate y vincúlalo con un código de Vincular un dispositivo.",
+    "Luego abre {url} en un dispositivo con sesión iniciada en Twingate y vincúlalo con el código del siguiente paso.",
   "remote.twingatePlain":
     "Twingate cifra el trayecto entre tus dispositivos y el Connector; entre el Connector y este equipo, CodeForge usa HTTP sin cifrar.",
   "remote.twingateDocs": "Guía de Twingate sobre Resources",
@@ -924,10 +921,23 @@ export const es: Record<MessageKey, string> = {
   "remote.sshOff":
     "Este equipo no acepta conexiones SSH. Activa primero su servidor SSH (en un Mac: Sesión remota, en General → Compartir).",
   "remote.sshBody": "Desde otro equipo que pueda iniciar sesión en este por SSH, ejecuta:",
-  "remote.sshThen":
-    "Luego abre {url} en ese equipo y vincúlalo con un código de Vincular un dispositivo.",
+  "remote.sshThen": "Luego abre {url} en ese equipo y vincúlalo con el código del siguiente paso.",
   "remote.sshHost":
     "Si no se encuentra {host} desde el otro equipo, usa la dirección de este equipo o su nombre en la tailnet.",
+  "remote.network": "Esta red",
+  "remote.other": "Otra forma",
+  "remote.back": "Atrás",
+  "remote.continue": "Continuar al código",
+  "remote.hint.network": "Los dispositivos de la misma red abren {url}.",
+  "remote.hint.tailscale": "Conectado. Un comando pone CodeForge en tu tailnet.",
+  "remote.hint.tailscaleServing": "Activo: CodeForge está en {url}.",
+  "remote.hint.tailscaleMissing": "No está instalado en este equipo.",
+  "remote.hint.tailscaleStopped": "Instalado, pero no conectado.",
+  "remote.hint.twingate": "A través del Connector de tu red.",
+  "remote.hint.twingateLoopback": "Antes, CodeForge tiene que escuchar en tu red.",
+  "remote.hint.ssh": "Desde un equipo que pueda iniciar sesión en este.",
+  "remote.hint.sshOff": "Este equipo no acepta conexiones SSH.",
+  "remote.hint.other": "El dispositivo ya puede abrir CodeForge: ve directo al código.",
   "devices.openOffers":
     "{count, plural, one {Hay # código de vinculación esperando a usarse.} other {Hay # códigos de vinculación esperando a usarse.}}",
   "scope.read": "Leer",

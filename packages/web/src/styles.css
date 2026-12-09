@@ -2999,17 +2999,22 @@ h2 {
   font-size: 14px;
   margin: 0 0 10px;
 }
-.remote-access {
-  margin-top: 28px;
+.remote-choices {
+  list-style: none;
+  padding: 0;
 }
-.remote-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.remote-choice {
+  display: grid;
+  width: 100%;
+  margin: 8px 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
 }
-.remote-head .section-title {
-  margin: 0;
+.remote-choice:hover {
+  border-color: var(--accent);
 }
 .remote-command {
   display: flex;
