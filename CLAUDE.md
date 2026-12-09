@@ -63,11 +63,11 @@ The package layout and commands are in `README.md`.
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).
-- CI runs on every push to `main` and mails the user when it fails, so check the run after a
-  push (`gh run list --limit 3`): `pnpm verify` on Windows does not cover Linux and macOS
-  (decisions 200–202). A push runs only the verify jobs; the desktop packages (payload budgets,
-  `--smoke`) build only in a run started by hand, `gh workflow run ci.yml` (decision 259). Start
-  one after changes to the desktop shell, lazy web chunks or dependencies.
+- CI runs only when started by hand, `gh workflow run ci.yml` (decision 260): the repository is
+  private and the user does not want to pay for Actions minutes, so never re-enable push or pull
+  request runs unless they ask. It runs verify on Linux, Windows and macOS and builds the three
+  desktop packages (payload budgets, `--smoke`). Without it, `pnpm verify` here covers only this
+  machine's platform (decisions 200–202); start a run only when the user asks.
 - The desktop `--smoke` test reads `data-connection` on the page's root element, which the web
   client's `AppShell` sets; it does not read text (decision 201). Without installing anything:
   `pnpm --filter @codeforge/desktop dist`, then `node scripts/smoke.ts --unpacked` in

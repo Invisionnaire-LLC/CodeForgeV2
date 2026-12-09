@@ -2201,3 +2201,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `gh workflow run ci.yml`. The cost: a package problem such as decision 258's file count shows
      only on such a run, so start one after changes to the desktop shell, lazy web chunks or
      dependencies, and before a release.
+260. **CI runs only when started by hand.** Asked for: the user does not want to pay for Actions.
+     The organization is on GitHub's Free plan with a $0 Actions budget that stops usage rather
+     than charges, so nothing was billed, but December's pushes had used about half the month's
+     free minutes in nine days (macOS and Windows runners count several times a Linux minute).
+     Pushes and pull requests no longer start the workflow; `gh workflow run ci.yml` runs all of
+     it, verify on three systems and the three desktop packages. This replaces decision 259's
+     on-demand packages. The workflow's header says what to add back to run on every push again.

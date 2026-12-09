@@ -1,10 +1,12 @@
 name: CI
 
+# Only by hand (`gh workflow run ci.yml`), so nothing spends Actions minutes on its own: the
+# repository is private and the user does not want to pay (decision 260). To run on every push
+# again, add back:
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # By hand (`gh workflow run ci.yml`): the only runs that also build the desktop packages.
   workflow_dispatch:
 
 concurrency:
@@ -46,14 +48,11 @@ jobs:
       # The client's download size (notes/budgets.md).
       - run: pnpm budgets:web
 
-  # The package jobs run only when started by hand (`gh workflow run ci.yml`): Actions minutes on
-  # a private repository are paid, and macOS and Windows runners use them fastest (decision 259).
   # The Windows installer: payload budget enforced, then installed and smoke-tested (11, M6).
   package-windows:
     name: package (windows)
     runs-on: windows-latest
     needs: verify
-    if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -77,7 +76,6 @@ jobs:
     name: package (macos)
     runs-on: macos-latest
     needs: verify
-    if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -97,7 +95,6 @@ jobs:
     name: package (linux)
     runs-on: ubuntu-latest
     needs: verify
-    if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
