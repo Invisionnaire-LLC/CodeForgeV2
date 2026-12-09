@@ -31,8 +31,8 @@ export const PRESETS: Readonly<Record<"tiles" | "panes" | "columns", Board>> = {
       tile("t_projects", ["projects"], [0, 0, 3, 12]),
       tile("t_chat", ["chat"], [3, 0, 5, 12]),
       tile("t_work", ["changes", "files", "preview"], [8, 0, 4, 6]),
-      tile("t_usage", ["usage"], [8, 6, 4, 2]),
-      tile("t_terminal", ["terminal"], [8, 8, 4, 4]),
+      tile("t_usage", ["usage"], [8, 6, 4, 3]),
+      tile("t_terminal", ["terminal"], [8, 9, 4, 3]),
     ],
   },
   // Every cell covered, like an editor.

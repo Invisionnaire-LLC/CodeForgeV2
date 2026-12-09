@@ -2120,3 +2120,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        stylesheet gained only the rule that drops the detail column under 240 px, paid for by
        two rules nothing used (`.provider-chip`, `.menu-field`). It loads with the board's other
        lazy modules, keeping the usage helpers out of the first load.
+253. **The module is called Usage & context, and its Context row always shows.** Asked for: the
+     module to read as usage and context both. Before the agent reports its context, the row
+     stands with an empty bar, a dash and "not reported yet" (`glance.contextNone`), so the
+     tile never looks like usage alone. The kind stays `usage`, so saved boards keep it. The Tiles
+     layout gives it three rows, so the Context row is in view, and the terminal one fewer.

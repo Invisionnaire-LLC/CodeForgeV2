@@ -114,8 +114,9 @@ function useDay(): UsageSummary | null {
 }
 
 /**
- * The Usage module (decision 252): what the agents cost over the past day with a small line of
- * it, which opens the Usage window, then the thread's context and its account's limits as bars.
+ * The Usage & context module (decisions 252, 253): what the agents cost over the past day with a
+ * small line of it, which opens the Usage window, then the thread's context, always, and its
+ * account's limits as bars.
  */
 export function UsageGlance(props: { thread: ThreadView; instance: InstanceView | undefined }) {
   const summary = useDay();
@@ -173,7 +174,8 @@ export function UsageGlance(props: { thread: ThreadView; instance: InstanceView 
           )}
         </span>
       </button>
-      {context && (
+      {/* Always a row: the module is the thread's context too, reported or not yet. */}
+      {context ? (
         <Row
           name={t("context.label")}
           used={share}
@@ -185,6 +187,14 @@ export function UsageGlance(props: { thread: ThreadView; instance: InstanceView 
             used: context.used.toLocaleString(),
             limit: context.limit ? context.limit.toLocaleString() : "?",
           })}
+        />
+      ) : (
+        <Row
+          name={t("context.label")}
+          used={0}
+          value="–"
+          detail={t("glance.contextNone")}
+          title={t("glance.contextNone")}
         />
       )}
       {limits.map((limit) => (

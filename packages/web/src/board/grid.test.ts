@@ -116,9 +116,9 @@ describe("board grid", () => {
       },
     );
     expect(free).not.toBeNull();
-    expect(moveTile(tiles, usage?.id ?? "", { x: 7, y: 10 })).toBeNull();
-    const moved = moveTile(tiles, usage?.id ?? "", { x: 8, y: 10 });
-    expect(tileOf(moved, "usage")).toMatchObject({ x: 8, y: 10 });
+    expect(moveTile(tiles, usage?.id ?? "", { x: 7, y: 9 })).toBeNull();
+    const moved = moveTile(tiles, usage?.id ?? "", { x: 8, y: 9 });
+    expect(tileOf(moved, "usage")).toMatchObject({ x: 8, y: 9 });
   });
 
   it("clamps a resize to the module's minimum and the board edge", () => {
