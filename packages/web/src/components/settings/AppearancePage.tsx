@@ -15,6 +15,7 @@ import { DARK, LIGHT } from "../../theme/builtin.ts";
 import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/importer.ts";
 import { Dialog } from "../Dialog.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
+import { RowIconsField } from "./RowIconsField.tsx";
 
 /** A theme's thumbnail: a swatch of its colors (10, themes). */
 export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
@@ -235,6 +236,9 @@ function TimelineOptions() {
             <span className="small muted setting-hint">{t("display.runUsageHint")}</span>
           </span>
         </label>
+      </li>
+      <li className="account-row">
+        <RowIconsField />
       </li>
       <li className="account-row">
         <label className="setting-toggle">

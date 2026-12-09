@@ -2165,3 +2165,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        share keeps the fetched share; one it does not name stays until it resets. Before, a
        turn's report replaced them all.
      - A failed or odd answer changes nothing and is logged at debug level.
+257. **Every timeline row starts with an icon, and Settings can change it.** Asked for: rows of
+     the agent's work all looked alike, and a command labelled with its description ("Map cap
+     report table state…") read like a subagent. Now each row wears an icon for its kind
+     (`web/src/components/rowIcons.ts`): a terminal for a command, a terminal window for
+     "Ran N commands", a light bulb for reasoning, a robot for a subagent, a file and pencil for
+     file edits, and for tool calls one per sort of tool by its name (`toolSlot`): reading,
+     searching text, finding files, web search and fetch, to-dos, plans, questions, skills, MCP
+     tools (`mcp__…`, Codex's `server: tool`), images, and a wrench for any other. My calls:
+     - **The icon comes first and the open/close chevron after the label,** so every row's icon
+       stands in one column whether it opens or not.
+     - **Settings → Appearance → Timeline → Row icons** lists the 17 kinds with their icons;
+       clicking one opens 24 icons to pick from, None and Default. The choice is this device's,
+       kept in the browser like the other timeline options (`codeforge.rowIcons`); unknown
+       entries are dropped when read.
+     - **The icon drawings load apart from the first script** (`RowGlyph.tsx`, lazily, as the
+       account icons do, decision 251): with them in it, the first load was 1.2 KB over its
+       budget. Until they arrive a row keeps an empty icon's room, so nothing shifts.
+     - Layout is inline styles, as the stylesheet is at its budget.

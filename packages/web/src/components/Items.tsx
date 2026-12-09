@@ -1,16 +1,7 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type { ItemView } from "@codeforge/contracts";
-import {
-  Check,
-  Circle,
-  CircleDot,
-  FilePen,
-  Globe,
-  type LucideIcon,
-  Search,
-  Wrench,
-} from "lucide-react";
-import { memo, useState } from "react";
+import { Check, Circle, CircleDot } from "lucide-react";
+import { lazy, memo, Suspense, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import type { StoreApi } from "zustand/vanilla";
@@ -21,6 +12,7 @@ import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import { type RowIconSlot, rowIcon, toolSlot } from "./rowIcons.ts";
 import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useRevealedText } from "./useRevealedText.ts";
@@ -65,6 +57,24 @@ const AssistantText = memo(function AssistantText(props: { store: Store; item: I
   );
 });
 
+const RowGlyph = lazy(() => import("./RowGlyph.tsx").then((m) => ({ default: m.RowGlyph })));
+/** Holds the icon's place while the icons load, so the row does not shift. */
+const GLYPH_ROOM = { flex: "none", width: 14, height: 14 } as const;
+
+/**
+ * The icon at the start of a timeline row, so a command, a group of them, the reasoning, a
+ * subagent and each sort of tool tell apart (decision 257). Settings may change or drop it.
+ */
+function RowIcon(props: { slot: RowIconSlot }) {
+  const name = useDisplayPrefs((s) => rowIcon(props.slot, s.rowIcons));
+  if (!name) return null;
+  return (
+    <Suspense fallback={<span style={GLYPH_ROOM} />}>
+      <RowGlyph name={name} size={14} className="work-icon" />
+    </Suspense>
+  );
+}
+
 function Reasoning(props: { store: Store; item: ItemView }) {
   const text = useStore(props.store, (s) => itemText(s, props.item.id));
   const streaming = props.item.status === "running";
@@ -73,8 +83,9 @@ function Reasoning(props: { store: Store; item: ItemView }) {
   return (
     <details className="work-row reasoning">
       <summary className="work-head">
-        <span className="work-chevron" aria-hidden="true" />
+        <RowIcon slot="reasoning" />
         <span className="work-label">{t("item.reasoning")}</span>
+        <span className="work-chevron" aria-hidden="true" />
         <StatusBadge item={props.item} />
       </summary>
       <div className="tool-body muted" data-streaming={streaming ? "" : undefined}>
@@ -107,12 +118,13 @@ function CommandItem(props: { item: ItemView }) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <span className="work-chevron" aria-hidden="true" />
+        <RowIcon slot="command" />
         {description ? (
           <span className="work-label">{description}</span>
         ) : (
           <code className="work-label work-command">{command}</code>
         )}
+        <span className="work-chevron" aria-hidden="true" />
         {running && <span className="chip">{t("item.commandRunning")}</span>}
         {item.status === "stopped" && <span className="chip">{t("run.interrupted")}</span>}
         {failed && (
@@ -160,8 +172,9 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
         aria-expanded={open}
         onClick={() => setChoice(!open)}
       >
-        <span className="work-chevron" aria-hidden="true" />
+        <RowIcon slot="commands" />
         <span className="work-label">{t("item.ranCommands", { count: commands.length })}</span>
+        <span className="work-chevron" aria-hidden="true" />
         {running && !open && <span className="chip">{t("item.commandRunning")}</span>}
         {failed && (
           <span className="work-failed" title={t("item.failed")}>
@@ -231,12 +244,13 @@ function FileChange(props: { item: ItemView }) {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <span className="work-chevron" aria-hidden="true" />
+          <RowIcon slot="file" />
           {line}
+          <span className="work-chevron" aria-hidden="true" />
         </button>
       ) : (
         <div className="work-head work-line">
-          <FilePen size={14} className="work-icon" aria-hidden="true" />
+          <RowIcon slot="file" />
           {line}
         </div>
       )}
@@ -276,12 +290,12 @@ function TodoList(props: { item: ItemView }) {
 }
 
 /** A tool the agent used, as one quiet line: its icon, its name and what it was used on. */
-function ToolCall(props: { item: ItemView; label: string; summary: string; icon: LucideIcon }) {
+function ToolCall(props: { item: ItemView; label: string; summary: string; slot: RowIconSlot }) {
   const p = props.item.payload as Payload;
   return (
     <div className={`work-row status-${props.item.status}`}>
       <div className="work-head work-line">
-        <props.icon size={14} className="work-icon" aria-hidden="true" />
+        <RowIcon slot={props.slot} />
         <span className="work-label work-tool">{props.label}</span>
         {props.summary && <span className="tool-summary">{props.summary}</span>}
         <StatusBadge item={props.item} />
@@ -310,6 +324,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
   return (
     <div className={`tool-card tool subagent status-${item.status}`}>
       <div className="tool-head">
+        <RowIcon slot="subagent" />
         <span className="tool-label">{t("item.subagent")}</span>
         <span className="tool-summary">{str(p.label)}</span>
         {str(p.agentType) && <span className="chip">{str(p.agentType)}</span>}
@@ -447,17 +462,19 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
       return (
         <ToolCall
           item={item}
-          icon={Wrench}
+          slot={toolSlot(str(p.name))}
           label={str(p.name) || t("item.tool")}
           summary={str(p.summary)}
         />
       );
     case "web-search":
       return (
-        <ToolCall item={item} icon={Search} label={t("item.webSearch")} summary={str(p.query)} />
+        <ToolCall item={item} slot="webSearch" label={t("item.webSearch")} summary={str(p.query)} />
       );
     case "web-fetch":
-      return <ToolCall item={item} icon={Globe} label={t("item.webFetch")} summary={str(p.url)} />;
+      return (
+        <ToolCall item={item} slot="webFetch" label={t("item.webFetch")} summary={str(p.url)} />
+      );
     case "subagent":
       return <Subagent store={props.store} item={item} />;
     case "usage":

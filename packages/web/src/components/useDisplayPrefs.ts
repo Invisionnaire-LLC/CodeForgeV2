@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { parseRowIcons, type RowIconChoice, type RowIconSlot } from "./rowIcons.ts";
 import { sidebarWidth } from "./sidebarWidth.ts";
 
 const RUN_USAGE = "codeforge.runUsageHidden";
@@ -7,6 +8,7 @@ const TOOL_CALLS = "codeforge.toolCallsFolded";
 const SETTLED_SHELF = "codeforge.settledShelf";
 const SIDEBAR_WIDTH = "codeforge.sidebarWidth";
 const SIDEBAR_RAIL = "codeforge.sidebarRail";
+const ROW_ICONS = "codeforge.rowIcons";
 
 interface DisplayPrefs {
   /** Tokens, cost and time under each reply; this device's choice, shown unless turned off. */
@@ -30,6 +32,10 @@ interface DisplayPrefs {
   /** The fixed sidebar folded to a rail of icons (decision 220). Open unless folded. */
   sidebarRail: boolean;
   setSidebarRail(on: boolean): void;
+  /** The timeline rows' icons this device changed (decision 257); the rest wear the default. */
+  rowIcons: Partial<Record<RowIconSlot, RowIconChoice>>;
+  /** Null puts the slot back to its default. */
+  setRowIcon(slot: RowIconSlot, choice: RowIconChoice | null): void;
 }
 
 /** What this device shows, and how: kept in the browser like the theme (decision 212). */
@@ -66,5 +72,17 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
   setSidebarRail(on) {
     localStorage.setItem(SIDEBAR_RAIL, on ? "1" : "0");
     set({ sidebarRail: on });
+  },
+  rowIcons: parseRowIcons(
+    typeof localStorage === "undefined" ? null : localStorage.getItem(ROW_ICONS),
+  ),
+  setRowIcon(slot, choice) {
+    set((state) => {
+      const rowIcons = { ...state.rowIcons };
+      if (choice === null) delete rowIcons[slot];
+      else rowIcons[slot] = choice;
+      localStorage.setItem(ROW_ICONS, JSON.stringify(rowIcons));
+      return { rowIcons };
+    });
   },
 }));
