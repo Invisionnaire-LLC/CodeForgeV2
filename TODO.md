@@ -2,6 +2,25 @@
 
 Work set aside for later. Decisions and what was done live in `notes/decisions.md`.
 
+## P0
+
+- [ ] **Agents start child tasks.** As the earlier CodeForge's orchestrator tools did: an agent
+      calls `delegate_task` with a self-contained brief, and a child agent runs in a thread of its
+      own, linked to the parent, on any account and model, in the parent's checkout or a new
+      worktree. The parent carries on and is woken when the child finishes, then reads the result
+      with `task_status`. `task_cancel` stops a child and everything under it. A child never runs
+      with broader modes than its parent, and its approvals reach the user, never the parent's
+      agent. The spec, with a first slice and open questions: `ideas/agent-child-tasks.md`.
+
+- [ ] **Fork a thread from a response.** As the earlier CodeForge's "Fork from this response": a
+      button on each finished reply makes a new thread holding the conversation up to that
+      reply, to try another direction without touching the original. The fork is linked to its
+      source, and once it has a finished run its result can be merged back into the source
+      thread. A fork is only made from a run that finished, failed or was stopped, not one still
+      running. The spec lists this under "Later"
+      (`Specs For building/01-product-and-scope.md`, "thread forking across providers"); it needs
+      a provider's `fork` capability (05) or a summarized handoff (S42) where there is none.
+
 ## Later
 
 - [ ] **Install themes from GitHub.** Built-in themes and editor-theme import work today. Installing
