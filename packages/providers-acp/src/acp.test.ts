@@ -668,6 +668,78 @@ describe("ACP sessions: resume and models", () => {
     ]);
   });
 
+  it("models sent only as the older models state are set with session/set_model, efforts folded", async () => {
+    // OpenCode's shape: an effort is a variant listed as its own model, `<model id>/<effort>`.
+    const t = setup((a) => {
+      a.handlers["session/new"] = () => ({
+        sessionId: "sess_1",
+        models: {
+          currentModelId: "cloud/b",
+          availableModels: [
+            { modelId: "cloud/a", name: "Cloud/A" },
+            { modelId: "cloud/a/low", name: "Cloud/A (low)" },
+            { modelId: "cloud/a/high", name: "Cloud/A (high)" },
+            { modelId: "cloud/b", name: "Cloud/B" },
+          ],
+        },
+      });
+    });
+    const { session } = await open(t);
+    expect(t.catalogs[0]).toEqual({
+      models: [
+        {
+          id: "cloud/a",
+          label: "Cloud/A",
+          isDefault: false,
+          efforts: ["low", "high"],
+          defaultEffort: null,
+        },
+        { id: "cloud/b", label: "Cloud/B", isDefault: true, efforts: [], defaultEffort: null },
+      ],
+      agentModes: [],
+      defaultAgentMode: null,
+    });
+    const turn = (attempt: number, model: string | null, effort: string | null) =>
+      session.startTurn({
+        ...ref,
+        attempt,
+        text: "go",
+        modelSelection: { model, effort, agentMode: null },
+      });
+    await turn(1, "cloud/a", "high");
+    await turn(2, "cloud/a", "high"); // already set: nothing sent
+    await turn(3, "cloud/a", null); // no effort: the model's own default
+    await turn(4, "unknown", null); // not offered: nothing sent
+    await turn(5, null, null); // cleared: back to the session's starting model
+    await turn(6, "cloud/b", "high"); // an effort the model lacks is ignored
+    expect(t.agent().calls("session/set_model")).toEqual([
+      { sessionId: "sess_1", modelId: "cloud/a/high" },
+      { sessionId: "sess_1", modelId: "cloud/a" },
+      { sessionId: "sess_1", modelId: "cloud/b" },
+    ]);
+    expect(t.agent().calls("session/set_config_option")).toEqual([]);
+  });
+
+  it("a config option for models wins over the older models state", async () => {
+    const t = setup((a) => {
+      a.handlers["session/new"] = () => ({
+        sessionId: "sess_1",
+        configOptions: [
+          {
+            id: "model",
+            category: "model",
+            type: "select",
+            currentValue: "new",
+            options: [{ value: "new", name: "New" }],
+          },
+        ],
+        models: { currentModelId: "old", availableModels: [{ modelId: "old", name: "Old" }] },
+      });
+    });
+    await open(t);
+    expect(t.catalogs[0]).toMatchObject({ models: [{ id: "new", label: "New" }] });
+  });
+
   it("the agent's own modes are offered, passed on by id, and restored when cleared", async () => {
     const modeOption = (mode: string) => [
       {

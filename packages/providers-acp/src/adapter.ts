@@ -269,10 +269,66 @@ function modeState(options: ConfigOption[], legacy: unknown): ModeState | null {
 }
 
 /**
- * Models are the agent's `model` option; efforts are its `thought_level` option, offered with
- * every model because ACP does not tie the two. Modes are the agent's own.
+ * The older `models` state (`availableModels`, set with `session/set_model`), which agents such as
+ * OpenCode send instead of a `model` config option. OpenCode lists each effort as a model of its
+ * own, `<model id>/<effort>`; those fold into their model's efforts so the picker lists models.
  */
-function catalogOf(options: ConfigOption[], modes: ModeState | null): AgentCatalog {
+interface ModelState {
+  /** The full id the session runs, an effort variant included. */
+  current: string | null;
+  models: { id: string; label: string; efforts: string[] }[];
+}
+
+function modelState(legacy: unknown): ModelState | null {
+  if (!isObject(legacy) || !Array.isArray(legacy.availableModels)) return null;
+  const listed = legacy.availableModels
+    .filter(isObject)
+    .map((m) => ({ id: str(m.modelId), label: str(m.name) || str(m.modelId) }))
+    .filter((m) => m.id && choosable({ value: m.id }));
+  const ids = new Set(listed.map((m) => m.id));
+  const models = listed
+    .filter((m) => !variantOf(m.id, ids))
+    .map((m) => ({ ...m, efforts: [] as string[] }));
+  for (const m of listed) {
+    const variant = variantOf(m.id, ids);
+    if (!variant) continue;
+    const base = models.find((b) => b.id === variant.model);
+    // A variant of a variant has no model to fold into; it stays a model of its own.
+    if (base) base.efforts.push(variant.effort);
+    else models.push({ ...m, efforts: [] });
+  }
+  if (models.length === 0) return null;
+  return { current: str(legacy.currentModelId) || null, models };
+}
+
+/** `<model>/<effort>` when the part before the last slash is itself a listed model. */
+function variantOf(id: string, ids: ReadonlySet<string>): { model: string; effort: string } | null {
+  const slash = id.lastIndexOf("/");
+  if (slash <= 0 || slash === id.length - 1) return null;
+  const model = id.slice(0, slash);
+  return ids.has(model) ? { model, effort: id.slice(slash + 1) } : null;
+}
+
+/** A full model id split into its model and effort, by the state's own models. */
+function splitModel(
+  state: ModelState,
+  id: string | null,
+): { model: string; effort: string | null } {
+  if (!id) return { model: "", effort: null };
+  const variant = variantOf(id, new Set(state.models.map((m) => m.id)));
+  return variant ?? { model: id, effort: null };
+}
+
+/**
+ * Models are the agent's `model` option, or the older models state when there is none; efforts
+ * are a model's own variants, else the `thought_level` option, offered with every model because
+ * ACP does not tie the two. Modes are the agent's own.
+ */
+function catalogOf(
+  options: ConfigOption[],
+  modes: ModeState | null,
+  legacyModels: ModelState | null,
+): AgentCatalog {
   const model = selectOf(options, "model");
   const thought = selectOf(options, "thought_level");
   const efforts = thought?.values.filter(choosable).map((v) => v.value) ?? [];
@@ -282,6 +338,25 @@ function catalogOf(options: ConfigOption[], modes: ModeState | null): AgentCatal
     choosable({ value: thought.currentValue })
       ? thought.currentValue
       : null;
+  const agentModes = modes?.modes ?? [];
+  const defaultAgentMode = modes?.current ?? null;
+  if (!model && legacyModels) {
+    const current = splitModel(legacyModels, legacyModels.current);
+    return {
+      models: legacyModels.models.map((m) => {
+        const own = m.efforts.length > 0;
+        return {
+          id: m.id,
+          label: m.label,
+          isDefault: m.id === current.model,
+          efforts: own ? m.efforts : efforts,
+          defaultEffort: own ? (m.id === current.model ? current.effort : null) : defaultEffort,
+        };
+      }),
+      agentModes,
+      defaultAgentMode,
+    };
+  }
   return {
     models: (model?.values ?? []).filter(choosable).map((v) => ({
       id: v.value,
@@ -290,8 +365,8 @@ function catalogOf(options: ConfigOption[], modes: ModeState | null): AgentCatal
       efforts,
       defaultEffort,
     })),
-    agentModes: modes?.modes ?? [],
-    defaultAgentMode: modes?.current ?? null,
+    agentModes,
+    defaultAgentMode,
   };
 }
 
@@ -314,18 +389,25 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
       /** The older `modes` state, for agents that send modes only that way. */
       let legacyModes: Json | null = null;
       let modes: ModeState | null = null;
+      /** The older `models` state, for agents that send models only that way (OpenCode). */
+      let legacyModels: ModelState | null = null;
       /** What the session started with, restored when a choice is cleared. */
       const starting = new Map<Category, string>();
+      let startingModel: string | null = null;
 
       const emit = (events: AdapterEvent[]) => {
         if (exited) return;
         for (const event of events) for (const listener of listeners) listener(event);
       };
-      const takeOptions = (value: unknown, legacy?: unknown) => {
+      const takeOptions = (value: unknown, legacy?: unknown, models?: unknown) => {
         if (Array.isArray(value)) options = configOptions(value);
         if (isObject(legacy)) legacyModes = legacy;
         modes = modeState(options, legacyModes);
+        const state = modelState(models);
+        if (state) legacyModels = state;
       };
+      /** Models come from the older state only when there is no `model` config option. */
+      const usesLegacyModels = () => legacyModels !== null && selectOf(options, "model") === null;
       const current = (category: Category): string | null => {
         if (category === "mode") return modes?.current ?? null;
         const value = selectOf(options, category)?.currentValue;
@@ -337,7 +419,8 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
           const value = current(category);
           if (value !== null) starting.set(category, value);
         }
-        const catalog = catalogOf(options, modes);
+        startingModel = legacyModels?.current ?? null;
+        const catalog = catalogOf(options, modes, legacyModels);
         if (fresh && (catalog.models.length > 0 || catalog.agentModes.length > 0)) {
           host.reportCatalog?.(catalog);
         }
@@ -364,7 +447,7 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
       };
       const openNew = async () => {
         const created = await rpc.request<Json>("session/new", setup);
-        takeOptions(created.configOptions, created.modes);
+        takeOptions(created.configOptions, created.modes, created.models);
         opened(true);
         return str(created.sessionId);
       };
@@ -376,7 +459,7 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
             // Resume skips the history replay; load replays it as updates, which no turn takes.
             const method = live.resume ? "session/resume" : "session/load";
             const resumed = await rpc.request<Json>(method, { sessionId: resumeRef, ...setup });
-            takeOptions(resumed?.configOptions, resumed?.modes);
+            takeOptions(resumed?.configOptions, resumed?.modes, resumed?.models);
             opened(false);
             agentSession = resumeRef;
           } catch (error) {
@@ -423,9 +506,34 @@ export function createAcpAdapter(host: AcpHost, probe: AcpProbe | null): Provide
         });
         takeOptions(result?.configOptions);
       };
+      /**
+       * The older models state: the model and its effort variant are one id, set together. No
+       * model means the session's starting one; no effort, that model's own default (its starting
+       * effort when it is the starting model). Returns whether the effort was taken here.
+       */
+      const applyLegacyModel = async (model: string | null, effort: string | null) => {
+        const state = legacyModels;
+        if (!state) return false;
+        const start = splitModel(state, startingModel);
+        const base = model ?? start.model;
+        const known = state.models.find((m) => m.id === base);
+        if (!known) return false;
+        const wanted = effort ?? (base === start.model ? start.effort : null);
+        const target = wanted && known.efforts.includes(wanted) ? `${base}/${wanted}` : base;
+        if (target !== state.current) {
+          await rpc.request("session/set_model", { sessionId: agentSession, modelId: target });
+          legacyModels = { ...state, current: target };
+        }
+        return known.efforts.length > 0;
+      };
       const applySelection = async (selection: ModelSelection) => {
-        await applyChoice("model", selection.model);
-        await applyChoice("thought_level", selection.effort);
+        let effortTaken = false;
+        if (usesLegacyModels()) {
+          effortTaken = await applyLegacyModel(selection.model, selection.effort);
+        } else {
+          await applyChoice("model", selection.model);
+        }
+        if (!effortTaken) await applyChoice("thought_level", selection.effort);
         await applyChoice("mode", selection.agentMode);
       };
       if (modelSelection) await applySelection(modelSelection).catch(() => {});

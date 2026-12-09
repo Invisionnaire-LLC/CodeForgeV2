@@ -2286,4 +2286,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Buckets carry `account`, the summary lists each account's sessions, and the breakdown has
        an Account choice beside Model and Day. A removed account, or one not known, shows as
        "Account not known".
-     The entry script is 279.7 KB of its 280 KB budget after these changes.
+       The entry script is 279.7 KB of its 280 KB budget after these changes.
+269. **ACP models also come from the older `models` state.** OpenCode (1.3.9) sends no `model`
+     config option: its models come as `models.availableModels` and are set with
+     `session/set_model`, a part of ACP still marked unstable. The adapter now reads that state
+     when there is no `model` config option (the option wins when both come). OpenCode lists each
+     effort as a model of its own, `<model id>/<effort>`; an id whose part before the last slash is
+     itself a listed model folds into that model's efforts, and choosing a model and effort sets
+     the joined id. No effort means the model's own default. Checked live against OpenCode with
+     Amazon Bedrock set up: 538 ids became 212 models (174 on Bedrock), and OpenCode confirmed
+     `set_model` with the model and its `high` variant.
