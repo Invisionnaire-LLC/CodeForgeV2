@@ -88,6 +88,8 @@ export function Picker(props: {
   hint?: string | undefined;
   /** Only the icon shows on the button; the name and the choice are its tooltip. */
   iconOnly?: boolean | undefined;
+  /** Something to do rather than choose, under a line after the options. */
+  extra?: { label: string; icon: ReactNode; run(): void } | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -105,7 +107,9 @@ export function Picker(props: {
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = [
-      ...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []),
+      ...(menu.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitemradio"], [role="menuitem"]',
+      ) ?? []),
     ];
     const row = document.activeElement?.closest(".picker-row");
     const at = items.findIndex((item) => item === document.activeElement || row?.contains(item));
@@ -205,6 +209,23 @@ export function Picker(props: {
                 </div>
               );
             })}
+            {props.extra && (
+              <>
+                <hr className="menu-separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item picker-option"
+                  onClick={() => {
+                    setOpen(false);
+                    props.extra?.run();
+                  }}
+                >
+                  {props.extra.icon}
+                  <span className="picker-option-label">{props.extra.label}</span>
+                </button>
+              </>
+            )}
           </div>,
           document.body,
         )}

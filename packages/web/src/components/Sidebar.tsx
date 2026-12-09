@@ -56,6 +56,11 @@ const AccountDialog = lazy(() =>
   import("./settings/AccountDialog.tsx").then((m) => ({ default: m.AccountDialog })),
 );
 
+// "Add Claude account" brings the sign-in terminal with it, so it too loads on demand.
+const AddClaudeAccount = lazy(() =>
+  import("./settings/AddClaudeAccount.tsx").then((m) => ({ default: m.AddClaudeAccount })),
+);
+
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
 /** The projects this browser has folded away; every project starts open (decision 185). */
 const COLLAPSED_KEY = "codeforge.collapsedProjects";
@@ -681,6 +686,7 @@ export function Sidebar(props: { docked?: boolean }) {
   const [adding, setAdding] = useState(false);
   // The account whose dialog is open (decision 226).
   const [viewing, setViewing] = useState<string | null>(null);
+  const [addingAccount, setAddingAccount] = useState(false);
   const instances = useShell((s) => s.instances);
   const [newThreadAccount, setNewThreadAccount] = useNewThreadAccount();
   const openInstance = params.threadId
@@ -773,6 +779,9 @@ export function Sidebar(props: { docked?: boolean }) {
   useAction("account.view", () => setViewing(openInstance ?? null), {
     enabled: openInstance !== undefined,
   });
+  // Another Claude sign-in needs Claude on this server and an admin to add it (decision 248).
+  const canAddClaude = admin && instances.some((i) => i.kind === "claude" && i.available);
+  useAction("account.addClaude", () => setAddingAccount(true), { enabled: canAddClaude });
   const currentProject =
     (params.threadId ? threads[params.threadId as ThreadView["id"]]?.projectId : undefined) ??
     groups[0]?.project.id;
@@ -850,6 +859,17 @@ export function Sidebar(props: { docked?: boolean }) {
       {viewing && (
         <Suspense fallback={null}>
           <AccountDialog instanceId={viewing} onClose={() => setViewing(null)} />
+        </Suspense>
+      )}
+      {addingAccount && (
+        <Suspense fallback={null}>
+          <AddClaudeAccount
+            onClose={() => setAddingAccount(false)}
+            onAdded={(id) => {
+              setNewThreadAccount(id);
+              setAddingAccount(false);
+            }}
+          />
         </Suspense>
       )}
       <div className="sidebar-scroll">
@@ -954,6 +974,15 @@ export function Sidebar(props: { docked?: boolean }) {
               })),
           ]}
           onChange={setNewThreadAccount}
+          extra={
+            canAddClaude
+              ? {
+                  label: t("accounts.addClaude"),
+                  icon: <Plus size={16} aria-hidden="true" />,
+                  run: () => setAddingAccount(true),
+                }
+              : undefined
+          }
         />
       </div>
     </nav>

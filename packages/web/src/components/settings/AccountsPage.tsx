@@ -82,19 +82,29 @@ export function Identity(props: { value: string | null }) {
 }
 
 /**
- * Setup: a terminal in the server's home with this account's environment and the login command
- * typed but not run. When it ends, the server checks sign-in passively (S41).
+ * An account's sign-in terminal: the server's home with this account's environment and the login
+ * command typed but not run. Where no terminal can open, the command to run by hand. When it goes,
+ * the terminal is closed (its scrollback may hold codes) and sign-in is checked passively (S41).
  */
-function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
+export function SignInTerminal(props: { instanceId: string }) {
   const client = useClient();
   const [setup, setSetup] = useState<InstanceSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { instance, onClose } = props;
+  const { instanceId } = props;
   useEffect(() => {
     let live = true;
-    client.call("instance.startSetup", { instanceId: instance.id }).then(
+    let terminalId: string | null = null;
+    const discard = (id: string) =>
+      void client.call("terminal.kill", { terminalId: id }).catch(() => {});
+    client.call("instance.startSetup", { instanceId }).then(
       (result) => {
-        if (live) setSetup(result as InstanceSetup);
+        const started = result as InstanceSetup;
+        if (!live) {
+          if (started.terminal) discard(started.terminal.id);
+          return;
+        }
+        terminalId = started.terminal?.id ?? null;
+        setSetup(started);
       },
       (e: unknown) => {
         if (live) setError(errorText(e instanceof ServiceCallError ? e.code : "internal"));
@@ -102,18 +112,12 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
     );
     return () => {
       live = false;
+      if (terminalId) discard(terminalId);
+      void client.call("instance.checkAuth", { instanceId }).catch(() => {});
     };
-  }, [client, instance.id]);
-  const close = () => {
-    // The setup terminal's scrollback may hold codes: it is discarded when the dialog closes.
-    if (setup?.terminal)
-      void client.call("terminal.kill", { terminalId: setup.terminal.id }).catch(() => {});
-    void client.call("instance.checkAuth", { instanceId: instance.id }).catch(() => {});
-    onClose();
-  };
+  }, [client, instanceId]);
   return (
-    <Dialog title={t("accounts.setupTitle", { account: instance.label })} onClose={close} wide>
-      <p className="small">{t("accounts.setupBody")}</p>
+    <>
       {error && <p className="field-error small">{error}</p>}
       {setup && !setup.terminal && (
         <>
@@ -133,8 +137,18 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
           </Suspense>
         </div>
       )}
+    </>
+  );
+}
+
+function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
+  const { instance, onClose } = props;
+  return (
+    <Dialog title={t("accounts.setupTitle", { account: instance.label })} onClose={onClose} wide>
+      <p className="small">{t("accounts.setupBody")}</p>
+      <SignInTerminal instanceId={instance.id} />
       <div className="form-actions">
-        <button type="button" className="button button-primary" onClick={close}>
+        <button type="button" className="button button-primary" onClick={onClose}>
           {t("accounts.setupDone")}
         </button>
       </div>

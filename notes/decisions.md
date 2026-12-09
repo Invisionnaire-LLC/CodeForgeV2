@@ -2024,3 +2024,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      afterwards (`groupOpen` lost its `running` argument). A folded group with a command still
      running shows the "running" chip on its line. "Keep tool calls expanded" stays on unless
      turned off: it lists the rows, it does not open their output.
+248. **"Add Claude account" is back in the sidebar's account menu.** Asked for: the account
+     switching of the earlier CodeForge. Most of it was already here: the "New threads use"
+     menu (decision 226) and moving a thread to another account (decision 89). What decision
+     226 left out was its "Add Claude account", which this brings back: under a line at the
+     foot of the menu, and in the palette (`account.addClaude`). A dialog asks for a name and
+     shows the config folder the account will get (`instance.proposeHome`). Continue adds it,
+     and the sign-in terminal opens with the login command typed. Once the sign-in check
+     passes, the dialog says who is signed in, and Done makes the account the one new threads
+     start on in this browser. My calls:
+     - **Only admins see it, and only while Claude is available on the server.** Adding an
+       account and its sign-in terminal are admin-only already.
+     - **"Finish later" keeps the account.** It stays on the Accounts page, where Set up signs
+       it in.
+     - **The dialog finds the new account by its config folder** (`addAccountStep`), since
+       the command's answer does not carry the new id.
+     - The terminal part of the Accounts page's Set up dialog is now `SignInTerminal`, shared
+       by both. It closes its terminal and checks sign-in when it goes, as Set up did.
+     - Codex and ACP agents still go through Settings → Accounts, as before.

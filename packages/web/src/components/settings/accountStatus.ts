@@ -22,3 +22,21 @@ export function accountStatus(instance: Account): {
       instance.authState === "ok" ? "ok" : instance.authState === "needs-login" ? "warn" : "muted",
   };
 }
+
+type Added = Pick<InstanceView, "kind" | "homeDir" | "authState"> & { id: string };
+
+/**
+ * Where "Add Claude account" stands: naming it, waiting for the new account to reach this
+ * client, signing it in, or signed in. The account is found by the config folder it was added
+ * with, which no other account shares.
+ */
+export function addAccountStep(
+  home: string | null,
+  instances: readonly Added[],
+): { step: "name" | "adding" } | { step: "sign-in" | "signed-in"; instanceId: string } {
+  if (home === null) return { step: "name" };
+  const folder = home.toLowerCase();
+  const account = instances.find((i) => i.kind === "claude" && i.homeDir?.toLowerCase() === folder);
+  if (!account) return { step: "adding" };
+  return { step: account.authState === "ok" ? "signed-in" : "sign-in", instanceId: account.id };
+}

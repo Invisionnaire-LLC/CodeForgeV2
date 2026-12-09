@@ -752,6 +752,15 @@ export const en = {
   "accounts.title": "Accounts",
   "accounts.intro":
     "Each account points its CLI at its own config folder, so sign-ins, models and history never mix.",
+  "accounts.addClaude": "Add Claude account",
+  "accounts.addClaudeBody":
+    "Each account gets its own Claude config folder and sign-in. On the sign-in page, choose the other account.",
+  "accounts.addClaudeFolder": "Its config folder: {folder}",
+  "accounts.addClaudeContinue": "Continue",
+  "accounts.addClaudeSignIn":
+    "Press Enter in the terminal, then finish signing in in your browser. If Claude asks for a code, paste it into the terminal.",
+  "accounts.addClaudeLater": "Finish later",
+  "accounts.addClaudeReady": "Done makes it the account new threads start on.",
   "accounts.add": "Add account",
   "accounts.edit": "Edit",
   "accounts.view": "View {account}",

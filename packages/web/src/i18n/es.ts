@@ -769,6 +769,15 @@ export const es: Record<MessageKey, string> = {
   "accounts.title": "Cuentas",
   "accounts.intro":
     "Cada cuenta apunta su CLI a su propia carpeta de configuración, así que los inicios de sesión, los modelos y el historial nunca se mezclan.",
+  "accounts.addClaude": "Añadir cuenta de Claude",
+  "accounts.addClaudeBody":
+    "Cada cuenta tiene su propia carpeta de configuración de Claude y su propio inicio de sesión. En la página de inicio de sesión, elige la otra cuenta.",
+  "accounts.addClaudeFolder": "Su carpeta de configuración: {folder}",
+  "accounts.addClaudeContinue": "Continuar",
+  "accounts.addClaudeSignIn":
+    "Pulsa Intro en la terminal y termina de iniciar sesión en el navegador. Si Claude pide un código, pégalo en la terminal.",
+  "accounts.addClaudeLater": "Terminar más tarde",
+  "accounts.addClaudeReady": "Al pulsar Hecho, los hilos nuevos empezarán con esta cuenta.",
   "accounts.add": "Añadir cuenta",
   "accounts.edit": "Editar",
   "accounts.view": "Ver {account}",
