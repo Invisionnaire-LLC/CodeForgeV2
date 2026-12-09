@@ -1902,7 +1902,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        `compact_result: "success"`, then `compact_boundary`. A test replays that order. An
        automatic compaction, the kind that stalled the thread, was not recorded: it needs a
        conversation near the window's limit.
-     - **Left out:** Codex and ACP agents (neither reports a compaction in progress), and the
-       turn's cost after a resume, which this thread also showed wrong (the CLI restores the
-       session's running cost on `--resume`, and the first turn of the new process is charged
-       all of it).
+     - **Left out:** Codex and ACP agents (neither reports a compaction in progress). The
+       turn's cost after a resume, which this thread also showed wrong, is decision 242.
+
+242. **A resumed conversation's first turn is charged its own cost only.** The same thread
+     showed "≈ $41.485" on a turn of one command. Claude Code's `total_cost_usd` is a running
+     total, and the adapter takes the difference between two results as the turn's cost. When
+     a process ends, the CLI appends a `cost-state` entry to the conversation's file, and the
+     next process to resume it starts counting from that figure; the adapter's last total
+     started at 0 with each process, so the first turn after an idle close, a restart or a
+     retry was charged everything the conversation had cost. Recorded with CLI 2.1.340: a
+     session that ended at $0.008532 reported $0.010721 after the first turn of the process
+     that resumed it. Now the server reads the last `cost-state` in the conversation's file
+     before it resumes one (`claudeRestoredCost` in `server/src/providers.ts`, through the
+     host's `restoredCost`), and the translator starts its last total there
+     (`restoredCostUsd`). My calls:
+     - **The CLI's file, not a figure of ours.** The baseline is read from where the CLI
+       restores it, so the two cannot drift, threads from before this fix are right at their
+       next resume, and nothing is stored. A rollback's fork has no `cost-state` and the CLI
+       restores nothing for it (recorded: a fork's first total was the turn's own), which the
+       same read gets right. The price is one more thing known about the file's format,
+       beside what the Usage window reads (decision 229): if the entry is renamed, the cost
+       is too high again after a resume and nothing else breaks.
+     - **A total below the last one counts in full.** If the CLI does not restore what was
+       read, its first total is the turn's own cost, not zero.
+     - **A read that fails is logged and the turn runs,** with the old, too-high figure.
+     - **Left out:** usage items already stored keep the figures they were given. In the
+       thread that showed this, turns 6, 7, 16, 26 and 28 hold a running total.

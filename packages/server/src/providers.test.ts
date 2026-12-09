@@ -6,6 +6,7 @@ import {
   acpLaunch,
   childEnvironment,
   claudeConversationExists,
+  claudeRestoredCost,
   instanceEnvironment,
   locate,
   loginCommand,
@@ -73,6 +74,38 @@ describe("claudeConversationExists (05 rule 15)", () => {
       await writeFile(path.join(config, "projects", "C--work-app", `${id}.jsonl`), "{}\n");
       expect(await claudeConversationExists(config, id)).toBe(true);
       expect(await claudeConversationExists(config, "../escape")).toBe(false);
+    } finally {
+      await rm(config, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("claudeRestoredCost (decision 242)", () => {
+  it("is the last running cost the CLI saved in the conversation, or nothing", async () => {
+    const config = await mkdtemp(path.join(tmpdir(), "codeforge-claude-home-"));
+    try {
+      const id = "0f1e2d3c-aaaa-bbbb-cccc-1234567890ab";
+      const file = path.join(config, "projects", "C--work-app", `${id}.jsonl`);
+      expect(await claudeRestoredCost(config, id)).toBeNull();
+      await mkdir(path.dirname(file), { recursive: true });
+      const line = (entry: unknown) => `${JSON.stringify(entry)}\n`;
+      // A long line, as an attached image makes, split across the reader's chunks.
+      const long = line({ type: "user", message: { content: "x".repeat(3 << 20) } });
+      await writeFile(file, line({ type: "user" }) + long);
+      expect(await claudeRestoredCost(config, id)).toBeNull();
+      await writeFile(
+        file,
+        line({ type: "cost-state", sessionId: id, totalCostUSD: 34.5 }) +
+          long +
+          // A message that only mentions the entry is not one.
+          line({ type: "user", message: { content: '{"type":"cost-state","totalCostUSD":99}' } }) +
+          line({ type: "cost-state", sessionId: id, totalCostUSD: 38.28 }) +
+          line({ type: "last-prompt" }) +
+          // Still being written: not an entry yet.
+          '{"type":"cost-state","totalCostUSD":40',
+      );
+      expect(await claudeRestoredCost(config, id)).toBe(38.28);
+      expect(await claudeRestoredCost(config, "../escape")).toBeNull();
     } finally {
       await rm(config, { recursive: true, force: true });
     }

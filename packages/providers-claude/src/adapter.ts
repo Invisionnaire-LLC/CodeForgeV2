@@ -54,6 +54,12 @@ export interface ClaudeHost {
    * a read error rejects, so the reference is kept for a later try (05 rule 15).
    */
   conversationExists?(nativeSessionId: string): Promise<boolean>;
+  /**
+   * The running cost the CLI saved in a stored conversation, which it restores when it resumes
+   * one; null when it saved none. Without it a resumed conversation's first turn is charged all
+   * the conversation cost before.
+   */
+  restoredCost?(nativeSessionId: string): Promise<number | null>;
   /** Receives fixture entries when recording is on. */
   record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
 }
@@ -214,7 +220,20 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       // the process starts, so one started below full access cannot enter it (decision 87).
       let currentMode = runtimeMode;
       const startedInFullAccess = runtimeMode === "full-access";
-      const translator = createTranslator({ cwd });
+      // Unknown is not fatal: the turn's cost is then too high, and the turn still runs.
+      const restoredCostUsd =
+        resume !== undefined && host.restoredCost !== undefined
+          ? await host.restoredCost(resume).catch((error: unknown) => {
+              host.logger.warn("the conversation's saved cost could not be read", {
+                error: error instanceof Error ? error.message : String(error),
+              });
+              return null;
+            })
+          : null;
+      const translator = createTranslator({
+        cwd,
+        ...(restoredCostUsd === null ? {} : { restoredCostUsd }),
+      });
       const listeners = new Set<(event: AdapterEvent) => void>();
       const exitListeners = new Set<(reason: string) => void>();
       const pending = new Map<

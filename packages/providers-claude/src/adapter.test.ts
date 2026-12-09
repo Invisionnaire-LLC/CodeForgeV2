@@ -127,3 +127,79 @@ describe("a mode chosen while a turn runs (decision 221)", () => {
     expect(sdk.modes).toEqual(["acceptEdits"]);
   });
 });
+
+describe("a turn's cost in a resumed conversation (decision 242)", () => {
+  /** A session whose CLI reports `total` as its running cost at the end of the first turn. */
+  async function firstTurnCost(resumeRef: string | undefined, total: number) {
+    let deliver: (message: unknown) => void = () => {};
+    const first = new Promise<unknown>((resolve) => {
+      deliver = resolve;
+    });
+    const never = new Promise<never>(() => {});
+    let sent = false;
+    const query = (() => ({
+      setPermissionMode: async () => undefined,
+      setModel: async () => {},
+      applyFlagSettings: async () => {},
+      interrupt: async () => {},
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          if (sent) return never;
+          sent = true;
+          return { done: false, value: await first };
+        },
+      }),
+    })) as unknown as Query;
+    const asked: string[] = [];
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query,
+      conversationExists: async () => true,
+      restoredCost: async (id) => {
+        asked.push(id);
+        return 38.28;
+      },
+    });
+    const session = await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+      resumeRef,
+    });
+    const events: AdapterEvent[] = [];
+    session.onEvent((e) => events.push(e));
+    await session.startTurn({
+      runId: "run_1" as never,
+      attempt: 1,
+      text: "go",
+      runtimeMode: "supervised",
+    });
+    deliver({ type: "result", subtype: "success", usage: {}, total_cost_usd: total });
+    await tick();
+    await tick();
+    const usage = events.find((e) => e.type === "item-updated" && e.kind === "usage");
+    const cost = (usage as unknown as { payload: { costUsd: number } } | undefined)?.payload
+      .costUsd;
+    return { cost, asked };
+  }
+
+  it("leaves out what the conversation cost before this process resumed it", async () => {
+    const { cost, asked } = await firstTurnCost("conv-1", 41.48);
+    expect(asked).toEqual(["conv-1"]);
+    expect(cost).toBeCloseTo(3.2);
+  });
+
+  it("is the CLI's whole total in a conversation that starts fresh", async () => {
+    const { cost, asked } = await firstTurnCost(undefined, 0.5);
+    expect(asked).toEqual([]);
+    expect(cost).toBeCloseTo(0.5);
+  });
+});

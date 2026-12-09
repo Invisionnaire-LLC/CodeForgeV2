@@ -69,6 +69,11 @@ function toolResultText(content: unknown): string {
 export interface TranslatorOptions {
   /** The session's working directory, to show paths relative to the project. */
   cwd: string;
+  /**
+   * What a resumed conversation had cost when its last process ended. The CLI restores that
+   * figure, so the totals it reports start from it.
+   */
+  restoredCostUsd?: number;
 }
 
 export interface Translator {
@@ -121,7 +126,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   let compacting = false;
   let nativeSessionId: string | null = null;
   let messageId = "";
-  let lastTotalCost = 0;
+  let lastTotalCost = options.restoredCostUsd ?? 0;
   let lastAssistantError: string | null = null;
   /**
    * The last main-chain transcript entry of the turn (assistant or user message). A rollback forks
@@ -426,8 +431,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
   function onResult(message: Json, out: AdapterEvent[], ref: TurnRef) {
     const usage = isObject(message.usage) ? message.usage : {};
     const totalCost = typeof message.total_cost_usd === "number" ? message.total_cost_usd : null;
-    // Cost is cumulative (and restored on resume): this turn's share is the difference.
-    const turnCost = totalCost === null ? null : Math.max(0, totalCost - lastTotalCost);
+    // Cost is cumulative (and restored on resume): this turn's share is the difference. A total
+    // below the last one is a count that started again, so all of it is this turn's.
+    const turnCost =
+      totalCost === null ? null : totalCost < lastTotalCost ? totalCost : totalCost - lastTotalCost;
     if (totalCost !== null) lastTotalCost = totalCost;
     out.push({
       type: "item-updated",

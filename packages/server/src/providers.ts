@@ -1,5 +1,11 @@
 import { execFile } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  type WriteStream,
+} from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
@@ -363,18 +369,69 @@ const capabilityView = (c: Capabilities): InstanceView["capabilities"] => ({
  * not gone (05 rule 15).
  */
 export async function claudeConversationExists(configDir: string, id: string): Promise<boolean> {
-  if (!/^[\w-]+$/.test(id)) return false;
+  return (await claudeConversationFile(configDir, id)) !== null;
+}
+
+async function claudeConversationFile(configDir: string, id: string): Promise<string | null> {
+  if (!/^[\w-]+$/.test(id)) return null;
   let projects: string[];
   try {
     projects = await readdir(path.join(configDir, "projects"));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
   for (const project of projects) {
-    if (existsSync(path.join(configDir, "projects", project, `${id}.jsonl`))) return true;
+    const file = path.join(configDir, "projects", project, `${id}.jsonl`);
+    if (existsSync(file)) return file;
   }
-  return false;
+  return null;
+}
+
+const COST_STATE = Buffer.from('"type":"cost-state"');
+const NEWLINE = 0x0a;
+
+/**
+ * The running cost Claude Code saved in a conversation: when a process ends it appends a
+ * `cost-state` entry, and the next process to resume the conversation starts its totals from the
+ * last one. Null when the conversation holds none, as a new one or a rollback's fork does.
+ * Read without holding the file, or its long lines, as text.
+ */
+export async function claudeRestoredCost(configDir: string, id: string): Promise<number | null> {
+  const file = await claudeConversationFile(configDir, id);
+  if (!file) return null;
+  let cost: number | null = null;
+  const take = (line: Buffer) => {
+    if (!line.includes(COST_STATE)) return;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line.toString("utf8"));
+    } catch {
+      return;
+    }
+    const state = entry as { type?: unknown; totalCostUSD?: unknown } | null;
+    if (state?.type !== "cost-state" || typeof state.totalCostUSD !== "number") return;
+    if (Number.isFinite(state.totalCostUSD) && state.totalCostUSD >= 0) cost = state.totalCostUSD;
+  };
+  let held: Buffer[] = [];
+  for await (const chunk of createReadStream(file, {
+    highWaterMark: 1 << 20,
+  }) as AsyncIterable<Buffer>) {
+    let start = 0;
+    for (;;) {
+      const end = chunk.indexOf(NEWLINE, start);
+      if (end === -1) break;
+      const piece = chunk.subarray(start, end);
+      if (held.length > 0) {
+        take(Buffer.concat([...held, piece]));
+        held = [];
+      } else take(piece);
+      start = end + 1;
+    }
+    if (start < chunk.length) held.push(chunk.subarray(start));
+  }
+  // A last line without its newline is still being written, and is not an entry yet.
+  return cost;
 }
 
 /** The built-in accounts a fresh install starts with. */
@@ -618,6 +675,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
       conversationExists: (id) =>
         claudeConversationExists(instance.homeDir ?? path.join(homedir(), ".claude"), id),
+      restoredCost: (id) =>
+        claudeRestoredCost(instance.homeDir ?? path.join(homedir(), ".claude"), id),
       killTree: (pid) => deps.processes.killTree(pid),
       spawn: (options) => {
         const child = deps.processes.spawn({

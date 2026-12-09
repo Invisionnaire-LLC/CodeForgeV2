@@ -426,6 +426,35 @@ describe("starting a turn", () => {
   });
 });
 
+describe("a turn's cost", () => {
+  /** One turn that ends with the CLI's running total, and the cost reported for it. */
+  const turnCost = (t: ReturnType<typeof createTranslator>, n: number, total: number) => {
+    t.beginTurn({ runId: `run_${n}` as RunId, attempt: 1 });
+    const end = t.message({ type: "result", subtype: "success", usage: {}, total_cost_usd: total });
+    const usage = end.find((e) => e.type === "item-updated" && e.kind === "usage");
+    return (usage as unknown as { payload: { costUsd: number } }).payload.costUsd;
+  };
+
+  it("is the difference between the CLI's running totals", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    expect(turnCost(t, 1, 0.5)).toBeCloseTo(0.5);
+    expect(turnCost(t, 2, 0.75)).toBeCloseTo(0.25);
+  });
+
+  it("leaves out what a resumed conversation had cost before this process", () => {
+    // The CLI restores the conversation's saved total, so its first total already holds it.
+    const t = createTranslator({ cwd: "/workspace", restoredCostUsd: 38.28 });
+    expect(turnCost(t, 1, 41.48)).toBeCloseTo(3.2);
+    expect(turnCost(t, 2, 41.67)).toBeCloseTo(0.19);
+  });
+
+  it("takes a total below the last one as a count that started again", () => {
+    const t = createTranslator({ cwd: "/workspace", restoredCostUsd: 38.28 });
+    expect(turnCost(t, 1, 0.4)).toBeCloseTo(0.4);
+    expect(turnCost(t, 2, 0.5)).toBeCloseTo(0.1);
+  });
+});
+
 describe("compacting the conversation", () => {
   const ref = { runId: "run_1" as RunId, attempt: 1 };
   const requesting = { type: "system", subtype: "status", status: "requesting" };
