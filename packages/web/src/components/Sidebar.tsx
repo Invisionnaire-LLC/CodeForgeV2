@@ -21,6 +21,7 @@ import {
   Settings,
   SquarePen,
   Trash2,
+  UsersRound,
 } from "lucide-react";
 import {
   lazy,
@@ -689,6 +690,7 @@ export function Sidebar(props: { docked?: boolean }) {
   const picked = instances.some((i) => i.id === newThreadAccount)
     ? (newThreadAccount as InstanceId)
     : null;
+  const pickedAccount = instances.find((i) => i.id === picked);
   const from: NewThreadFrom = picked
     ? { instanceId: picked }
     : openInstance
@@ -950,6 +952,15 @@ export function Sidebar(props: { docked?: boolean }) {
           iconOnly
           label={t("sidebar.newThreadsUse")}
           value={picked ?? fallsTo ?? ""}
+          // As in the earlier CodeForge (decision 261): one icon while the defaults decide, so
+          // it does not change from thread to thread; a picked account shows its logo and mark.
+          buttonIcon={
+            pickedAccount ? (
+              <AccountIcon account={pickedAccount} size={16} always />
+            ) : (
+              <UsersRound size={16} aria-hidden="true" />
+            )
+          }
           options={instances
             .filter((i) => i.enabled)
             .map((i) => ({

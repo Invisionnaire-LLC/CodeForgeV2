@@ -88,6 +88,8 @@ export function Picker(props: {
   hint?: string | undefined;
   /** Only the icon shows on the button; the name and the choice are its tooltip. */
   iconOnly?: boolean | undefined;
+  /** The button's icon, where it is not the chosen option's own. */
+  buttonIcon?: ReactNode;
   /** Something to do rather than choose, under a line after the options. */
   extra?: { label: string; icon: ReactNode; run(): void } | undefined;
 }) {
@@ -144,7 +146,7 @@ export function Picker(props: {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        {current?.icon}
+        {props.buttonIcon ?? current?.icon}
         {!props.iconOnly && (
           <>
             <span className="picker-value">{shown}</span>

@@ -2208,3 +2208,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      Pushes and pull requests no longer start the workflow; `gh workflow run ci.yml` runs all of
      it, verify on three systems and the three desktop packages. This replaces decision 259's
      on-demand packages. The workflow's header says what to add back to run on every push again.
+261. **The new-thread account button keeps one icon until an account is picked.** Asked for: the
+     user found the sidebar foot's button changing its logo from thread to thread, which the
+     earlier CodeForge never did. As there, the button shows a people icon while the defaults
+     decide (no account picked), and a picked account's logo with its mark always on. The menu is
+     unchanged (decision 249): it still checks the account a new thread would start on, and its
+     tooltip names it. `Picker` takes a `buttonIcon` for an icon that is not the chosen option's.
