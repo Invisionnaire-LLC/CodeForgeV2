@@ -12,6 +12,7 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
       S01) only walks through adding a project and an account. The new one asks a short series of
       questions and configures CodeForge from the answers: each answer picks a board layout and
       the modules on it, and later questions can set other defaults.
+
       - First question: **"Agentic coding style"**, how closely the user reads the code the agent
         writes. Three answers, with names still to settle. Candidates:
         - **Craftsman**: reads the code thoroughly. A board built around the diff and the files,
