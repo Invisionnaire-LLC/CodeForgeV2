@@ -109,6 +109,11 @@ describe("usage summary (decisions 227, 229)", () => {
       { provider: "claude", sessions: 2 },
       { provider: "codex", sessions: 1 },
     ]);
+    // An account's sessions are counted per provider too, so one not known keeps them apart.
+    expect(summary.accounts).toEqual([
+      { account: "", provider: "claude", sessions: 2 },
+      { account: "", provider: "codex", sessions: 1 },
+    ]);
   });
 
   it("starts a day at the user's midnight", () => {
@@ -280,8 +285,8 @@ describe("usage by account (decision 267)", () => {
     ]);
     const summary = summarizeUsage(byRun(history, runs, at), table, options);
     expect(summary.accounts).toEqual([
-      { account: "ins_personal", sessions: 1 },
-      { account: "ins_work", sessions: 1 },
+      { account: "ins_personal", provider: "claude", sessions: 1 },
+      { account: "ins_work", provider: "claude", sessions: 1 },
     ]);
   });
 

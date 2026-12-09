@@ -15,6 +15,7 @@ import {
   type UsageMetric,
   usageAccounts,
   usageColors,
+  usageForAccount,
   usageModels,
   usageProviders,
   usageSeries,
@@ -195,9 +196,14 @@ function ProviderValue(props: { color?: string | undefined; name: string; value:
   );
 }
 
-function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
+function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccount: boolean }) {
   const { summary, metric } = props;
-  const [split, setSplit] = useState<(typeof SPLITS)[number]>("model");
+  const [picked, setSplit] = useState<(typeof SPLITS)[number]>("model");
+  // One account's figures have no account to break down by.
+  const splits: readonly (typeof SPLITS)[number][] = props.oneAccount
+    ? SPLITS.filter((option) => option !== "account")
+    : SPLITS;
+  const split = splits.includes(picked) ? picked : "model";
   if (summary.buckets.length === 0) return <p className="muted small">{t("usage.empty")}</p>;
   const cost = metric === "cost";
   const hourly = summary.bucketMs < DAY;
@@ -316,7 +322,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric }) {
           <Choice<(typeof SPLITS)[number]>
             label={t("usage.by")}
             value={split}
-            options={SPLITS}
+            options={splits}
             text={(option) =>
               option === "model"
                 ? t("usage.by.model")
@@ -446,6 +452,43 @@ function AccountTable(props: {
 }
 
 /**
+ * Which account the window shows (decision 268): every account, or one of those with requests in
+ * the period, by name. Shown only when there is more than one to choose from.
+ */
+function AccountPicker(props: {
+  summary: UsageSummary;
+  value: string | null;
+  onChange(account: string | null): void;
+}) {
+  const instances = useShell((s) => s.instances);
+  const name = (account: string) =>
+    instances.find((i) => i.id === account)?.label ?? t("usage.unknownAccount");
+  const ids = new Set(props.summary.accounts.map((a) => a.account));
+  // A picked account keeps its place in a period where it did nothing.
+  if (props.value !== null) ids.add(props.value);
+  if (ids.size < 2 && props.value === null) return null;
+  const accounts = [...ids].sort((a, b) => name(a).localeCompare(name(b)));
+  return (
+    <select
+      className="input usage-account"
+      aria-label={t("usage.account")}
+      value={props.value ?? ALL}
+      onChange={(event) => props.onChange(event.target.value === ALL ? null : event.target.value)}
+    >
+      <option value={ALL}>{t("usage.allAccounts")}</option>
+      {accounts.map((account) => (
+        <option key={account} value={account}>
+          {name(account)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The picker's value for every account; no account id has this form. */
+const ALL = "*";
+
+/**
  * Usage (decisions 227, 229, 232): a window over the app with what the accounts' agents cost and
  * how many tokens they took over the past day, week, month or quarter, by provider, by kind of
  * token, by model and by day, and each account's limits. Its header picks the period and the
@@ -456,6 +499,7 @@ export function UsageDialog(props: { onClose(): void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("cost");
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Asking again reads what the agents wrote since: the refresh button, and the palette's entry.
   const [round, setRound] = useState(0);
@@ -490,6 +534,9 @@ export function UsageDialog(props: { onClose(): void }) {
       onClose={props.onClose}
       tools={
         <>
+          {tab !== "limits" && summary && (
+            <AccountPicker summary={summary} value={account} onChange={setAccount} />
+          )}
           {tab !== "limits" && (
             <Choice<(typeof PERIODS)[number]>
               label={t("usage.period")}
@@ -525,7 +572,11 @@ export function UsageDialog(props: { onClose(): void }) {
       ) : error ? (
         <p className="field-error small">{error}</p>
       ) : summary ? (
-        <Overview summary={summary} metric={tab} />
+        <Overview
+          summary={usageForAccount(summary, account)}
+          metric={tab}
+          oneAccount={account !== null}
+        />
       ) : (
         <p className="muted small">{t("git.working")}</p>
       )}

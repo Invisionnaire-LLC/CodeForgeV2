@@ -418,6 +418,8 @@ export const en = {
   "usage.col.total": "Total",
   "usage.noPrice": "No price",
   "usage.unknownModel": "Model not reported",
+  "usage.account": "Account shown",
+  "usage.allAccounts": "All accounts",
   "usage.unknownAccount": "Account not known",
   "usage.removedAccount": "Removed account",
   "usage.empty": "No activity in this period.",

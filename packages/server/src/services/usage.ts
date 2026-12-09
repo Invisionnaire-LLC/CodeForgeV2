@@ -144,10 +144,12 @@ export function summarizeUsage(
       sessions.set(record.provider, seen);
     }
     seen.add(record.session);
-    let used = accountSessions.get(account);
+    // An account not known can hold several providers' requests, so each is kept apart.
+    const owner = `${record.provider}|${account}`;
+    let used = accountSessions.get(owner);
     if (!used) {
       used = new Set();
-      accountSessions.set(account, used);
+      accountSessions.set(owner, used);
     }
     used.add(record.session);
   }
@@ -164,8 +166,11 @@ export function summarizeUsage(
       .map(([provider, seen]) => ({ provider, sessions: seen.size }))
       .sort((a, b) => a.provider.localeCompare(b.provider)),
     accounts: [...accountSessions]
-      .map(([account, seen]) => ({ account, sessions: seen.size }))
-      .sort((a, b) => a.account.localeCompare(b.account)),
+      .map(([owner, seen]) => {
+        const at = owner.indexOf("|");
+        return { account: owner.slice(at + 1), provider: owner.slice(0, at), sessions: seen.size };
+      })
+      .sort((a, b) => a.account.localeCompare(b.account) || a.provider.localeCompare(b.provider)),
   };
 }
 

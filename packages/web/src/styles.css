@@ -3257,6 +3257,11 @@ h2 {
   font-weight: 500;
   color: var(--text-muted);
 }
+.usage-account {
+  width: auto;
+  max-width: 220px;
+  padding: 4px 8px;
+}
 .board-tabs {
   display: flex;
   gap: 2px;

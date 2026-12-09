@@ -7,6 +7,7 @@ import {
   shortCount,
   usageAccounts,
   usageColors,
+  usageForAccount,
   usageModels,
   usageProviders,
   usageSeries,
@@ -66,8 +67,8 @@ const summary: UsageSummary = {
     { provider: "codex", sessions: 1 },
   ],
   accounts: [
-    { account: "ins_codex", sessions: 1 },
-    { account: "ins_work", sessions: 3 },
+    { account: "ins_codex", provider: "codex", sessions: 1 },
+    { account: "ins_work", provider: "claude", sessions: 3 },
   ],
 };
 
@@ -259,5 +260,35 @@ describe("usageAccounts (decision 267)", () => {
       },
     ]);
     expect(usageAccounts(summary, "tokens")[0]?.account).toBe("ins_codex");
+  });
+});
+
+describe("usageForAccount (decision 268)", () => {
+  it("narrows every figure to one account, and leaves them all for every account", () => {
+    expect(usageForAccount(summary, null)).toBe(summary);
+    const codex = usageForAccount(summary, "ins_codex");
+    expect(codex.buckets.map((b) => b.model)).toEqual(["gpt", "review"]);
+    expect(codex.providers).toEqual([{ provider: "codex", sessions: 1 }]);
+    expect(usageTotals(codex.buckets).costUsd).toBe(2);
+    expect(usageForAccount(summary, "ins_gone").buckets).toEqual([]);
+  });
+
+  it("keeps an unknown account's providers apart", () => {
+    const unknown = usageForAccount(
+      {
+        ...summary,
+        buckets: [bucket({ account: "" }), bucket({ account: "", provider: "codex" })],
+        accounts: [
+          { account: "", provider: "claude", sessions: 2 },
+          { account: "", provider: "codex", sessions: 1 },
+        ],
+      },
+      "",
+    );
+    expect(unknown.providers).toEqual([
+      { provider: "claude", sessions: 2 },
+      { provider: "codex", sessions: 1 },
+    ]);
+    expect(usageAccounts(unknown, "cost")[0]?.sessions).toBe(3);
   });
 });

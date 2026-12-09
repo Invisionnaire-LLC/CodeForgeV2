@@ -103,7 +103,9 @@ export function usageAccounts(
   tokens: number;
   share: number;
 }[] {
-  const sessions = new Map(summary.accounts.map((a) => [a.account, a.sessions]));
+  const sessions = new Map<string, number>();
+  for (const a of summary.accounts)
+    sessions.set(a.account, (sessions.get(a.account) ?? 0) + a.sessions);
   const rows = new Map<string, { provider: string; costUsd: number; tokens: number }>();
   for (const bucket of summary.buckets) {
     let row = rows.get(bucket.account);
@@ -127,6 +129,21 @@ export function usageAccounts(
       share: total > 0 ? of(row) / total : 0,
     }))
     .sort((a, b) => of(b) - of(a) || b.tokens - a.tokens || a.account.localeCompare(b.account));
+}
+
+/**
+ * The period as one account used it (decision 268): its requests only, and its sessions under
+ * its provider, so every figure of the window reads as that account's. `null` is every account.
+ */
+export function usageForAccount(summary: UsageSummary, account: string | null): UsageSummary {
+  if (account === null) return summary;
+  const accounts = summary.accounts.filter((a) => a.account === account);
+  return {
+    ...summary,
+    buckets: summary.buckets.filter((b) => b.account === account),
+    providers: accounts.map((a) => ({ provider: a.provider, sessions: a.sessions })),
+    accounts,
+  };
 }
 
 /**

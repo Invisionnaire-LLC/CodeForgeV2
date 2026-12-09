@@ -530,8 +530,12 @@ export const UsageSummary = z.object({
   buckets: z.array(UsageBucket),
   /** Sessions (or threads) with a request in the period, per provider. */
   providers: z.array(z.object({ provider: z.string(), sessions: z.number() })),
-  /** Sessions with a request in the period, per account (decision 267). */
-  accounts: z.array(z.object({ account: z.string(), sessions: z.number() })).default([]),
+  /** Sessions with a request in the period, per account and provider (decisions 267, 268). */
+  accounts: z
+    .array(
+      z.object({ account: z.string(), provider: z.string().default(""), sessions: z.number() }),
+    )
+    .default([]),
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 

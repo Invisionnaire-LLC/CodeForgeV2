@@ -2287,6 +2287,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        an Account choice beside Model and Day. A removed account, or one not known, shows as
        "Account not known".
        The entry script is 279.7 KB of its 280 KB budget after these changes.
+268. **The Usage window shows one account at a time when asked.** Decision 267's Account
+     breakdown listed each account's total, but the headline, chart, totals, cost by type and
+     model breakdown still added every account together. The window's header now has an account
+     picker ("All accounts", then each account with requests in the period, by name; shown only
+     when there is more than one). Picking one narrows every figure to that account's requests
+     (`usageForAccount`, done in the client from the same summary, so nothing is read again), and
+     the breakdown drops its Account choice. A picked account stays picked across periods, and
+     shows the empty note in one where it did nothing. So that its sessions sit under the right
+     provider, the summary's `accounts` now carry `provider`: a session is counted per account
+     and provider, which keeps an unknown account's Claude and Codex sessions apart.
 269. **ACP models also come from the older `models` state.** OpenCode (1.3.9) sends no `model`
      config option: its models come as `models.availableModels` and are set with
      `session/set_model`, a part of ACP still marked unstable. The adapter now reads that state

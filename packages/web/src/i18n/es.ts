@@ -429,6 +429,8 @@ export const es: Record<MessageKey, string> = {
   "usage.col.total": "Total",
   "usage.noPrice": "Sin precio",
   "usage.unknownModel": "Modelo no informado",
+  "usage.account": "Cuenta mostrada",
+  "usage.allAccounts": "Todas las cuentas",
   "usage.unknownAccount": "Cuenta desconocida",
   "usage.removedAccount": "Cuenta eliminada",
   "usage.empty": "Sin actividad en este periodo.",
