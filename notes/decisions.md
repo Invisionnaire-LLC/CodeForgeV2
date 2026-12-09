@@ -2309,3 +2309,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      shows a moment later the first time one is opened. The scripts in all are 398.7 KB of
      400 KB: splitting adds a little, and the total counts both language catalogs and the
      terminal (82.5 KB), which load only when needed.
+271. **Language catalogs are budgeted on their own.** Asked for: the total of all scripts was at
+     398.7 KB of 400 KB (decision 270), and it counted the Spanish catalog, which a client fetches
+     only when Spanish is chosen; English is in the entry script. `scripts/check-web-budget.ts`
+     now finds the catalogs from `web/src/i18n` (each `xx.ts` but `en.ts` becomes an `xx-<hash>.js`
+     chunk) and checks the largest against its own ceiling, 24 KB ("lang js"), as the code
+     highlighter and diagram renderer have theirs (decisions 235, 236). Measured: app scripts
+     382.2 KB of 400 KB, the Spanish catalog 16.5 KB.

@@ -14,6 +14,10 @@ const BUDGET = {
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,
+  // A language's catalog other than English (which is in the entry script), each one file a
+  // client fetches only when that language is chosen, so only one is ever loaded. The largest
+  // is checked, and none is part of `totalJs` (decision 271).
+  langJs: 24 * 1024,
   totalCss: 12 * 1024,
 };
 
@@ -21,26 +25,38 @@ const assets = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../packages/web/dist/assets",
 );
+// The catalogs' chunks are named after their files, `i18n/es.ts` → `es-<hash>.js`.
+const languages = readdirSync(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../packages/web/src/i18n"),
+)
+  .map((name) => name.match(/^([a-z]{2})\.ts$/)?.[1])
+  .filter((code): code is string => code !== undefined && code !== "en");
+const catalog = new RegExp(`^(${languages.join("|")})-[\\w-]+\\.js$`);
 const index = readFileSync(path.join(assets, "..", "index.html"), "utf8");
 const entry = index.match(/src="\/assets\/([^"]+\.js)"/)?.[1];
 let entryJs = 0;
 let totalJs = 0;
 let replyJs = 0;
+let langJs = 0;
 let totalCss = 0;
 for (const name of readdirSync(assets)) {
   const size = gzipSync(readFileSync(path.join(assets, name))).length;
   if (/^(highlightEngine|diagramEngine)-.*\.js$/.test(name)) replyJs += size;
+  else if (languages.length > 0 && catalog.test(name)) langJs = Math.max(langJs, size);
   else if (name.endsWith(".js")) totalJs += size;
   if (name.endsWith(".css")) totalCss += size;
   if (name === entry) entryJs = size;
 }
 if (!entry || entryJs === 0) throw new Error("no entry script found in dist/index.html");
 if (replyJs === 0) throw new Error("no highlightEngine or diagramEngine chunk in dist/assets");
+if (languages.length > 0 && langJs === 0)
+  throw new Error("no language catalog chunk in dist/assets");
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
 const rows = [
   ["entry js", entryJs, BUDGET.entryJs],
   ["app js", totalJs, BUDGET.totalJs],
   ["reply js", replyJs, BUDGET.replyJs],
+  ["lang js", langJs, BUDGET.langJs],
   ["all css", totalCss, BUDGET.totalCss],
 ] as const;
 for (const [name, actual, limit] of rows) {
