@@ -1,7 +1,7 @@
 import type { RuntimeMode } from "@codeforge/contracts";
 import type { AdapterEvent } from "@codeforge/core";
 import { noopLogger } from "@codeforge/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ClaudeHost, createClaudeAdapter } from "./adapter.ts";
 
 type Query = NonNullable<ClaudeHost["query"]>;
@@ -201,5 +201,77 @@ describe("a turn's cost in a resumed conversation (decision 242)", () => {
     const { cost, asked } = await firstTurnCost(undefined, 0.5);
     expect(asked).toEqual([]);
     expect(cost).toBeCloseTo(0.5);
+  });
+});
+
+describe("connectors (decision 272)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A session whose CLI lists `status` as its servers (or has no status call at all). */
+  async function withConnectors(
+    status: (() => Promise<unknown[]>) | null,
+    connectorsOff = { all: false, names: [] as string[] },
+  ) {
+    let options: Record<string, unknown> = {};
+    const never = new Promise<never>(() => {});
+    const query = ((args: Parameters<Query>[0]) => {
+      options = (args.options ?? {}) as Record<string, unknown>;
+      return {
+        setPermissionMode: async () => undefined,
+        setModel: async () => {},
+        applyFlagSettings: async () => {},
+        interrupt: async () => {},
+        ...(status ? { mcpServerStatus: status } : {}),
+        [Symbol.asyncIterator]: () => ({ next: () => never }),
+      };
+    }) as unknown as Query;
+    const reported: unknown[] = [];
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query,
+      connectorsOff: () => connectorsOff,
+      reportConnectors: (list) => reported.push(list),
+    });
+    const session = await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+    return { options: () => options, reported, session };
+  }
+
+  it("starts a session with the account's off connectors denied and reports the rest", async () => {
+    const { options, reported } = await withConnectors(
+      async () => [{ name: "claude.ai Slack", status: "connected", scope: "claudeai" }],
+      { all: false, names: ["claude.ai Gmail"] },
+    );
+    expect(options().settings).toEqual({ deniedMcpServers: [{ serverName: "claude.ai Gmail" }] });
+    // Settings from the user's files still stay out (05).
+    expect(options().settingSources).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(reported).toEqual([[{ name: "claude.ai Slack", status: "connected" }]]);
+  });
+
+  it("opens and runs when the status call fails or is missing", async () => {
+    for (const status of [
+      async () => {
+        throw new Error("no status");
+      },
+      null,
+    ]) {
+      const { reported, session } = await withConnectors(status);
+      expect(session.sessionId).toBe("ses_1");
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(reported).toEqual([]);
+    }
   });
 });

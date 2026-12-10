@@ -6,7 +6,7 @@ import {
   type SpawnedProcess,
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { AskAnswer, RuntimeMode } from "@codeforge/contracts";
+import type { AskAnswer, Connector, ConnectorsOff, RuntimeMode } from "@codeforge/contracts";
 import {
   type AdapterEvent,
   type Capabilities,
@@ -16,6 +16,7 @@ import {
   withFileList,
 } from "@codeforge/core";
 import type { Logger } from "@codeforge/shared";
+import { connectorSettings, watchConnectors } from "./connectors.ts";
 import {
   allowedUnasked,
   createTranslator,
@@ -65,6 +66,10 @@ export interface ClaudeHost {
    * the conversation cost before.
    */
   restoredCost?(nativeSessionId: string): Promise<number | null>;
+  /** The account's connectors turned off, read when a session opens (decision 272). */
+  connectorsOff?(): ConnectorsOff;
+  /** Receives the claude.ai connectors a session lists, by name and state only. */
+  reportConnectors?(list: Connector[]): void;
   /** Receives fixture entries when recording is on. */
   record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
 }
@@ -260,6 +265,9 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       const stderrTail: string[] = [];
       let childPid: number | null = null;
       const record = (entry: FixtureEntry) => host.record?.({ sessionId, cwd }, entry);
+      // The connectors this session runs without; the account may change them while it runs.
+      const appliedOff: ConnectorsOff = host.connectorsOff?.() ?? { all: false, names: [] };
+      const startSettings = connectorSettings(appliedOff);
       const emit = (events: AdapterEvent[]) => {
         for (const event of events) for (const listener of listeners) listener(event);
       };
@@ -290,6 +298,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           includePartialMessages: true,
           // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
           settingSources: [],
+          ...(Object.keys(startSettings).length > 0 ? { settings: startSettings } : {}),
           // CodeForge's own tools act on this thread only, so they run without asking (M8).
           ...(toolServer
             ? {
@@ -356,6 +365,17 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         );
       }
 
+      const { reportConnectors } = host;
+      const connectors = watchConnectors({
+        read:
+          reportConnectors && typeof session.mcpServerStatus === "function"
+            ? () => session.mcpServerStatus()
+            : undefined,
+        report: (list) => reportConnectors?.(list),
+        allOff: () => appliedOff.all,
+        logger: host.logger,
+      });
+
       // Pump the SDK's message stream into normalized events until the process ends.
       void (async () => {
         let reason = "ended";
@@ -363,6 +383,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           for await (const message of session) {
             record({ t: "msg", m: message });
             emit(translator.message(message));
+            if (message.type === "result") connectors.afterTurn();
           }
         } catch (error) {
           reason = error instanceof Error ? error.message : String(error);
@@ -370,6 +391,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           host.logger.warn("claude session ended with an error", { sessionId, error: reason });
         }
         record({ t: "exit", reason });
+        connectors.stop();
         withdrawPending();
         emit(translator.exit(reason));
         for (const listener of exitListeners) listener(reason);
