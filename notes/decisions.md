@@ -2326,3 +2326,30 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      chunk) and checks the largest against its own ceiling, 24 KB ("lang js"), as the code
      highlighter and diagram renderer have theirs (decisions 235, 236). Measured: app scripts
      382.2 KB of 400 KB, the Spanish catalog 16.5 KB.
+272. **Connectors: a Claude account's claude.ai connectors, listed and switched per account.**
+     Asked for: use the connectors the user has in Claude Desktop. They belong to the claude.ai
+     account and the Claude CLI fetches them itself, so Claude threads already had them (decision
+     43, `settingSources: []` notwithstanding); CodeForge showed nothing and could not turn one
+     off. This is decision 43's per-account setting. Design and plan:
+     `docs/superpowers/specs/2026-12-09-connectors-design.md`,
+     `docs/superpowers/plans/2026-12-09-connectors.md`.
+     - The user chose: on unless turned off. I recommended off until turned on, since in Full
+       access an agent calls them without asking; the section's hint says so.
+     - Checked live (CLI 2.1.341, SDK 0.3.337) before building: `deniedMcpServers` by
+       `serverName` at start leaves a connector out of the list; `disableClaudeAiConnectors` at
+       start leaves none; `mcpServerStatus()` answers empty at first and lists the connectors a
+       few seconds later, before any turn, with `scope` and `source` both `claudeai`;
+       `toggleMcpServer` turns one off (`disabled`) and on again in a running session.
+     - The account keeps `connectors` (name and state only, from its last session; the adapter
+       reads them at 3, 10 and 30 seconds and after every turn, reports an empty list only after
+       a turn and nothing while all are off) and `connectorsOff` (`instance.setConnectors`,
+       admin, Claude accounts only). Migration 24.
+     - Sessions start with the off ones denied. Open sessions are switched connector by
+       connector, all off and on included: the CLI reads its own all-off switch only at start.
+       A session that refuses a switch keeps its connectors until it ends; the hint says changes
+       may apply from the next session, where the design had a notice (notices belong to a
+       thread, a switch to an account).
+     - The account dialog shows the section for Claude accounts, built from existing classes:
+       the CSS budget had no room (12.0 of 12.0 KB).
+     - Not done: signing in to a connector (claude.ai), Codex and ACP agents, local MCP servers
+       from other apps' configs, reading the deny list in `~/.claude/settings.json`.
