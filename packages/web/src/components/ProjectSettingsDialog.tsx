@@ -8,10 +8,10 @@ import type {
 import { Server } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { useCan, useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
-import { Dialog } from "./Dialog.tsx";
 import { ModelDefaultPicker } from "./ModelDefaultPicker.tsx";
 import { Picker } from "./Picker.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
@@ -52,11 +52,8 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
   const serverIcon = <Server size={14} aria-hidden="true" />;
 
   return (
-    <Dialog
-      title={t("project.settingsTitle", { project: project.name })}
-      onClose={props.onClose}
-      wide
-    >
+    <Dialog onClose={props.onClose} size="wide">
+      <DialogTitle>{t("project.settingsTitle", { project: project.name })}</DialogTitle>
       {error && <FieldError>{error}</FieldError>}
       <ul className="account-list">
         <SettingRow title={t("threads.defaultModel")} hint={t("project.defaultModelHint")}>

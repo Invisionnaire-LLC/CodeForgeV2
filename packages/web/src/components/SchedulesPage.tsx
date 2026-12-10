@@ -8,12 +8,12 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useMemo, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
-import { Dialog } from "./Dialog.tsx";
 import { formatReset } from "./UsageLimits.tsx";
 
 /** Sunday first, as the schedule stores them; names come from the browser's locale. */
@@ -140,10 +140,10 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
   };
 
   return (
-    <Dialog
-      title={schedule ? t("schedules.editTitle", { label: schedule.label }) : t("schedules.new")}
-      onClose={props.onClose}
-    >
+    <Dialog onClose={props.onClose}>
+      <DialogTitle>
+        {schedule ? t("schedules.editTitle", { label: schedule.label }) : t("schedules.new")}
+      </DialogTitle>
       <FieldGroup as="form" onSubmit={(e) => void submit(e)}>
         <FieldLabel>
           {t("schedules.label")}

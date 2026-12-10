@@ -1,10 +1,10 @@
 import type { CheckpointPreview, RunView } from "@codeforge/contracts";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
-import { Dialog } from "../Dialog.tsx";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -65,7 +65,8 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
   }
 
   return (
-    <Dialog title={t("rollback.title")} onClose={props.onClose}>
+    <Dialog onClose={props.onClose}>
+      <DialogTitle>{t("rollback.title")}</DialogTitle>
       <fieldset className="radio-group">
         {(["before", "after"] as const).map((value) => (
           <label key={value} className="checkbox-label">

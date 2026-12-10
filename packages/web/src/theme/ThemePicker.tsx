@@ -1,4 +1,5 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useModalDialog } from "~/components/ui/dialog.tsx";
 import { useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
@@ -25,19 +26,13 @@ function PickerDialog(props: { onClose(): void }) {
   const list = useRef<HTMLUListElement>(null);
   const { onClose } = props;
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    list.current?.focus();
-    const cancel = (event: Event) => {
-      event.preventDefault();
-      setPreview(null);
-      onClose();
-    };
-    dialog.addEventListener("cancel", cancel);
-    return () => dialog.removeEventListener("cancel", cancel);
+  // Esc goes back to the theme from before.
+  const cancel = useCallback(() => {
+    setPreview(null);
+    onClose();
   }, [onClose, setPreview]);
+  useModalDialog(ref, cancel);
+  useEffect(() => list.current?.focus(), []);
 
   const move = (to: number) => {
     const next = (to + ids.length) % ids.length;

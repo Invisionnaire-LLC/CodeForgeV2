@@ -10,6 +10,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
 
 export interface PickerOption {
@@ -162,22 +168,20 @@ export function Picker(props: {
       </button>
       {open &&
         createPortal(
-          <div
+          <DropdownMenuContent
             ref={menu}
-            className="menu picker-menu"
-            role="menu"
+            className="picker-menu"
             aria-label={props.label}
             onKeyDown={onKey}
           >
-            <div className="picker-heading small muted">{props.label}</div>
+            <DropdownMenuLabel>{props.label}</DropdownMenuLabel>
             {props.options.map((option) => {
               const item = (
-                <button
+                <DropdownMenuItem
                   key={option.value}
-                  type="button"
                   role="menuitemradio"
                   aria-checked={option.value === props.value}
-                  className="menu-item picker-option"
+                  className="picker-option"
                   onClick={() => {
                     shut();
                     if (option.value !== props.value) props.onChange(option.value);
@@ -189,7 +193,7 @@ export function Picker(props: {
                     <span className="picker-option-hint small muted">{option.hint}</span>
                   )}
                   <Check size={14} className="picker-check" aria-hidden="true" />
-                </button>
+                </DropdownMenuItem>
               );
               // Where any option has an action, every row keeps its place for one, so the
               // checkmarks line up.
@@ -221,11 +225,9 @@ export function Picker(props: {
             })}
             {props.extra && (
               <>
-                <hr className="menu-separator" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item picker-option"
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="picker-option"
                   onClick={() => {
                     setOpen(false);
                     props.extra?.run();
@@ -233,10 +235,10 @@ export function Picker(props: {
                 >
                   {props.extra.icon}
                   <span className="picker-option-label">{props.extra.label}</span>
-                </button>
+                </DropdownMenuItem>
               </>
             )}
-          </div>,
+          </DropdownMenuContent>,
           document.body,
         )}
     </>

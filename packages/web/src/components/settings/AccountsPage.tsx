@@ -10,6 +10,7 @@ import {
 } from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import {
   FieldActions,
   FieldDescription,
@@ -22,7 +23,6 @@ import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
-import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
@@ -152,7 +152,8 @@ export function SignInTerminal(props: { instanceId: string }) {
 function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
   const { instance, onClose } = props;
   return (
-    <Dialog title={t("accounts.setupTitle", { account: instance.label })} onClose={onClose} wide>
+    <Dialog onClose={onClose} size="wide">
+      <DialogTitle>{t("accounts.setupTitle", { account: instance.label })}</DialogTitle>
       <p className="small">{t("accounts.setupBody")}</p>
       <SignInTerminal instanceId={instance.id} />
       <FieldActions>
@@ -612,10 +613,8 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
         )}
       </div>
       {editing && (
-        <Dialog
-          title={t("accounts.editTitle", { account: instance.label })}
-          onClose={() => setEditing(false)}
-        >
+        <Dialog onClose={() => setEditing(false)}>
+          <DialogTitle>{t("accounts.editTitle", { account: instance.label })}</DialogTitle>
           <AccountForm instance={instance} onDone={() => setEditing(false)} />
         </Dialog>
       )}

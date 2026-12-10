@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useModalDialog } from "~/components/ui/dialog.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { t } from "../i18n/t.ts";
 import { formatShortcut, matches, parseShortcut } from "./keys.ts";
@@ -140,23 +141,15 @@ export function Palette() {
 function PaletteDialog(props: { onClose(): void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { onClose } = props;
+  useModalDialog(ref, onClose);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    const cancel = (event: Event) => {
-      event.preventDefault();
-      onClose();
-    };
     const outside = (event: MouseEvent) => {
       if (event.target === dialog) onClose();
     };
-    dialog.addEventListener("cancel", cancel);
     dialog.addEventListener("mousedown", outside);
-    return () => {
-      dialog.removeEventListener("cancel", cancel);
-      dialog.removeEventListener("mousedown", outside);
-    };
+    return () => dialog.removeEventListener("mousedown", outside);
   }, [onClose]);
   return (
     <dialog ref={ref} className="palette card" aria-label={t("action.palette")}>

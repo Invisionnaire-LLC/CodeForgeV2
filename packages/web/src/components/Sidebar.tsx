@@ -35,6 +35,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
@@ -582,13 +583,10 @@ function ProjectGroup(props: {
         </span>
       </div>
       {menuOpen && (
-        <div className="menu" role="menu">
+        <DropdownMenuContent className="mx-2 mt-0.5 mb-1.5">
           {instances.map((instance) => (
-            <button
+            <DropdownMenuItem
               key={instance.id}
-              type="button"
-              role="menuitem"
-              className="menu-item"
               disabled={!instance.available || !instance.enabled}
               onClick={() => void newThread(instance.id)}
               title={instance.detail}
@@ -599,58 +597,45 @@ function ProjectGroup(props: {
                     provider: instance.label,
                     reason: instance.detail ?? "",
                   })}
-            </button>
+            </DropdownMenuItem>
           ))}
           {instances
             .filter((instance) => instance.available && instance.enabled)
             .map((instance) => (
-              <button
+              <DropdownMenuItem
                 key={`${instance.id}-branch`}
-                type="button"
-                role="menuitem"
-                className="menu-item"
                 onClick={() => void newThread(instance.id, "branch")}
               >
                 {t("sidebar.newThreadBranch", { provider: instance.label })}
-              </button>
+              </DropdownMenuItem>
             ))}
           {startIn === "worktree" && (
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item"
-              onClick={() => void newThread(null, "project")}
-            >
+            <DropdownMenuItem onClick={() => void newThread(null, "project")}>
               {t("sidebar.newThreadProjectFolder")}
-            </button>
+            </DropdownMenuItem>
           )}
           {admin && (
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item"
+            <DropdownMenuItem
               onClick={() => {
                 setMenuOpen(false);
                 setSettingsOpen(true);
               }}
             >
               {t("project.settings")}
-            </button>
+            </DropdownMenuItem>
           )}
           {admin && (
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item menu-item-danger"
+            <DropdownMenuItem
+              variant="destructive"
               onClick={() => {
                 setMenuOpen(false);
                 void remove();
               }}
             >
               {t("sidebar.removeProject", { project: project.name })}
-            </button>
+            </DropdownMenuItem>
           )}
-        </div>
+        </DropdownMenuContent>
       )}
       {settingsOpen && (
         <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />

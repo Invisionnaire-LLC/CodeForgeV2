@@ -20,12 +20,13 @@ import {
 } from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
+import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
 import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
-import { Dialog } from "../Dialog.tsx";
 import type { WorkspaceUi } from "./context.tsx";
 
 const ICONS: readonly ProjectActionIcon[] = ["play", "test", "lint", "configure", "build", "debug"];
@@ -102,10 +103,10 @@ function ActionDialog(props: {
     props.onClose();
   };
   return (
-    <Dialog
-      title={action ? t("actions.editTitle", { label: action.label }) : t("actions.addTitle")}
-      onClose={props.onClose}
-    >
+    <Dialog onClose={props.onClose}>
+      <DialogTitle>
+        {action ? t("actions.editTitle", { label: action.label }) : t("actions.addTitle")}
+      </DialogTitle>
       <FieldGroup as="form" onSubmit={(e) => void submit(e)}>
         <FieldLabel>
           {t("actions.label")}
@@ -377,6 +378,8 @@ export function ProjectActionsMenu(props: {
   useAction("actions.open", () => setOpen(true), { enabled: !docked });
   const imported = new Set(own.map((a) => a.label));
   const fileRows = (fileCommands?.commands ?? []).filter((c) => !imported.has(c.name));
+  // Docked in its module the list is plain; otherwise it opens as a menu under its button.
+  const List = docked ? "div" : DropdownMenuContent;
   return (
     <span className={docked ? "actions-docked" : "actions-menu"}>
       {canRun &&
@@ -396,7 +399,7 @@ export function ProjectActionsMenu(props: {
         </Button>
       )}
       {open && (
-        <div className={docked ? "actions-list-docked" : "menu actions-popover"} role="menu">
+        <List className={docked ? "actions-list-docked" : "actions-popover"} role="menu">
           {global.length + own.length === 0 && fileRows.length === 0 && (
             <p className="muted small panel-pad">{t("actions.none")}</p>
           )}
@@ -431,19 +434,16 @@ export function ProjectActionsMenu(props: {
           )}
           {fileCommands?.problem && <FieldError>{fileCommands.problem}</FieldError>}
           {admin && (
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item"
+            <DropdownMenuItem
               onClick={() => {
                 setEditing("new");
                 setOpen(false);
               }}
             >
               + {t("actions.add")}
-            </button>
+            </DropdownMenuItem>
           )}
-        </div>
+        </List>
       )}
       {problem && (
         <FieldError as="span" role="alert">

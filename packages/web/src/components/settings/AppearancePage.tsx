@@ -1,6 +1,7 @@
 import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
@@ -16,7 +17,6 @@ import { errorText, t } from "../../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
 import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/importer.ts";
 import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
-import { Dialog } from "../Dialog.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
 
@@ -81,7 +81,8 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
     close();
   };
   return (
-    <Dialog title={t("theme.importTitle")} onClose={close} wide>
+    <Dialog onClose={close} size="wide">
+      <DialogTitle>{t("theme.importTitle")}</DialogTitle>
       {!results && <p className="muted small">{t("theme.reading")}</p>}
       {results && (
         <ul className="account-list">

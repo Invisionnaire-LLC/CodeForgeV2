@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
-import { Dialog } from "../Dialog.tsx";
 import { Identity, SignInTerminal } from "./AccountsPage.tsx";
 import { addAccountStep } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
@@ -68,11 +68,8 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
   };
 
   return (
-    <Dialog
-      title={account ? account.label : t("accounts.addClaude")}
-      onClose={props.onClose}
-      wide={at.step === "sign-in"}
-    >
+    <Dialog onClose={props.onClose} size={at.step === "sign-in" ? "wide" : "default"}>
+      <DialogTitle>{account ? account.label : t("accounts.addClaude")}</DialogTitle>
       <p className="small">{t("accounts.addClaudeBody")}</p>
       {at.step === "name" && (
         <form className="form-grid" onSubmit={(e) => void add(e)}>

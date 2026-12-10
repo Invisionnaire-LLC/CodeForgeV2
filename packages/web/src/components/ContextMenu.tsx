@@ -1,5 +1,10 @@
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "~/components/ui/dropdown-menu.tsx";
 
 export interface ContextMenuItem {
   id: string;
@@ -71,10 +76,9 @@ export function ContextMenu(props: {
   };
 
   return createPortal(
-    <div
+    <DropdownMenuContent
       ref={menu}
-      className="menu context-menu"
-      role="menu"
+      className="context-menu"
       aria-label={props.label}
       style={{ left: place.x, top: place.y }}
       onContextMenu={(e) => e.preventDefault()}
@@ -100,11 +104,10 @@ export function ContextMenu(props: {
     >
       {props.items.map((item) => (
         <Fragment key={item.id}>
-          {item.separated && <hr className="menu-separator" />}
-          <button
-            type="button"
-            role="menuitem"
-            className={`menu-item context-item${item.danger ? " menu-item-danger" : ""}`}
+          {item.separated && <DropdownMenuSeparator />}
+          <DropdownMenuItem
+            variant={item.danger ? "destructive" : "default"}
+            className="context-item"
             onClick={() => {
               onClose();
               item.run();
@@ -114,10 +117,10 @@ export function ContextMenu(props: {
               {item.icon}
             </span>
             {item.label}
-          </button>
+          </DropdownMenuItem>
         </Fragment>
       ))}
-    </div>,
+    </DropdownMenuContent>,
     document.body,
   );
 }

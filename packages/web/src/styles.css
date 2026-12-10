@@ -1004,33 +1004,6 @@ h2 {
 .project-actions.is-open {
   opacity: 1;
 }
-.menu {
-  margin: 2px 8px 6px;
-  padding: 4px;
-  border: 1px solid var(--card-border);
-  border-radius: 10px;
-  background: var(--raised);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
-  display: flex;
-  flex-direction: column;
-}
-.menu-item {
-  text-align: left;
-  border: 0;
-  background: none;
-  padding: 6px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-}
-.menu-item:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-/* A menu sits on the raised surface, so its rows lighten from there, not to the page's hover. */
-.menu-item:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-}
 /* Files offered for an @ word, over the card's top edge (decision 210). */
 .mention-menu {
   position: absolute;
@@ -1738,26 +1711,6 @@ h2 {
   display: none;
 }
 
-.dialog {
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--text);
-  padding: 20px;
-  width: min(520px, 92vw);
-  max-height: 85vh;
-  overflow: auto;
-}
-.dialog-wide {
-  width: min(760px, 94vw);
-}
-.dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
-}
-.dialog-title {
-  font-size: 16px;
-  margin-bottom: 12px;
-}
 .radio-group {
   border: 0;
   padding: 0;
@@ -1855,9 +1808,6 @@ h2 {
   max-width: 360px;
   max-height: min(340px, calc(100vh - 16px));
   overflow-y: auto;
-}
-.picker-heading {
-  padding: 4px 8px 6px;
 }
 .picker-option {
   display: flex;
@@ -2335,9 +2285,6 @@ h2 {
   gap: 2px;
   padding: 6px 8px;
 }
-.menu-item-danger {
-  color: var(--danger);
-}
 /* A menu at the pointer (decision 215). */
 .context-menu {
   position: fixed;
@@ -2354,18 +2301,9 @@ h2 {
   font: inherit;
   font-size: 13px;
 }
-.context-item.menu-item-danger {
-  color: var(--danger);
-}
 .context-item:focus-visible {
   outline: 0;
   background: color-mix(in srgb, var(--text) 11%, transparent);
-}
-.menu-separator {
-  height: 1px;
-  margin: 4px 2px;
-  border: 0;
-  background: var(--card-border);
 }
 .context-icon {
   display: inline-flex;
@@ -2373,7 +2311,7 @@ h2 {
   width: 14px;
   color: var(--text-muted);
 }
-.context-item.menu-item-danger .context-icon {
+.context-item[data-variant="destructive"] .context-icon {
   color: inherit;
 }
 .diff-row {
@@ -3202,9 +3140,6 @@ h2 {
   z-index: 30;
   min-width: 200px;
   margin: 0;
-}
-.board-add-menu-title {
-  padding: 4px 8px 6px;
 }
 /* The board holds the pointer while dragging, so its cursor is the one shown. */
 .board-dragging {

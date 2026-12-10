@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { useModalDialog } from "~/components/ui/dialog.tsx";
 import { t } from "../i18n/t.ts";
 
 /** How much of a dragged window stays on the screen, so it can always be reached again. */
@@ -27,14 +28,10 @@ export function Window(props: {
     null,
   );
   const { onClose } = props;
+  useModalDialog(ref, onClose);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    const cancel = (event: Event) => {
-      event.preventDefault();
-      onClose();
-    };
     // A press on the page behind lands on the dialog itself: its backdrop covers the page.
     let outside = false;
     const press = (event: Event) => {
@@ -43,11 +40,9 @@ export function Window(props: {
     const click = (event: Event) => {
       if (outside && event.target === dialog) onClose();
     };
-    dialog.addEventListener("cancel", cancel);
     dialog.addEventListener("pointerdown", press);
     dialog.addEventListener("click", click);
     return () => {
-      dialog.removeEventListener("cancel", cancel);
       dialog.removeEventListener("pointerdown", press);
       dialog.removeEventListener("click", click);
     };

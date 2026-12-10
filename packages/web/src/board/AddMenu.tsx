@@ -1,5 +1,10 @@
 import type { Board, ModuleKind } from "@codeforge/contracts";
 import { useEffect, useRef } from "react";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+} from "~/components/ui/dropdown-menu.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { t } from "../i18n/t.ts";
 import { useAddable } from "./Arrange.tsx";
@@ -38,32 +43,25 @@ export function AddMenu(props: {
   const left = Math.min(props.at.x, window.innerWidth - 220);
   const top = Math.min(props.at.y, window.innerHeight - (addable.length * 32 + 60));
   return (
-    <div
+    <DropdownMenuContent
       ref={element}
-      className="menu board-add-menu"
-      role="menu"
+      className="board-add-menu"
       aria-label={t("action.addModule")}
       style={{ left: Math.max(8, left), top: Math.max(8, top) }}
     >
-      <div className="board-add-menu-title small muted">{t("action.addModule")}</div>
+      <DropdownMenuLabel>{t("action.addModule")}</DropdownMenuLabel>
       {addable.length === 0 && <p className="small muted panel-pad">{t("board.addNothing")}</p>}
       {addable.map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          role="menuitem"
-          className="menu-item icon-label"
-          onClick={() => props.onPick(kind)}
-        >
+        <DropdownMenuItem key={kind} className="icon-label" onClick={() => props.onPick(kind)}>
           <ModuleIcon kind={kind} />
           {moduleTitle(kind)}
-        </button>
+        </DropdownMenuItem>
       ))}
       {props.problem && (
         <FieldError className="panel-pad m-0" role="alert">
           {props.problem}
         </FieldError>
       )}
-    </div>
+    </DropdownMenuContent>
   );
 }

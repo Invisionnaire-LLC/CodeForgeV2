@@ -9,12 +9,12 @@ import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Textarea } from "~/components/ui/input.tsx";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
-import { Dialog } from "../Dialog.tsx";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -38,7 +38,8 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
     }
   };
   return (
-    <Dialog title={t("hooks.title")} onClose={props.onClose} wide>
+    <Dialog onClose={props.onClose} size="wide">
+      <DialogTitle>{t("hooks.title")}</DialogTitle>
       <p className="small">{t("hooks.body")}</p>
       {data?.hooks.length === 0 && <p className="muted small">{t("hooks.none")}</p>}
       {data?.hooks.map((hook) => (
@@ -100,7 +101,8 @@ function TextPrompt(props: {
     else props.onClose();
   };
   return (
-    <Dialog title={props.title} onClose={props.onClose}>
+    <Dialog onClose={props.onClose}>
+      <DialogTitle>{props.title}</DialogTitle>
       <form onSubmit={(e) => void submit(e)}>
         <FieldLabel>
           {props.label}

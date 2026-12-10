@@ -3,11 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Settings } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions } from "~/components/ui/field.tsx";
 import { useCan, useShell } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
-import { Dialog } from "../Dialog.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
 import { AccountForm, Identity, launchLine, statusText } from "./AccountsPage.tsx";
@@ -26,7 +26,8 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   const [editing, setEditing] = useState(false);
   if (!instance) {
     return (
-      <Dialog title={t("accounts.title")} onClose={props.onClose}>
+      <Dialog onClose={props.onClose}>
+        <DialogTitle>{t("accounts.title")}</DialogTitle>
         <p className="small muted">{t("accounts.gone")}</p>
         <FieldActions>
           <Button type="button" variant="primary" onClick={props.onClose}>
@@ -38,7 +39,8 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   }
   if (editing) {
     return (
-      <Dialog title={t("accounts.editTitle", { account: instance.label })} onClose={props.onClose}>
+      <Dialog onClose={props.onClose}>
+        <DialogTitle>{t("accounts.editTitle", { account: instance.label })}</DialogTitle>
         <AccountForm instance={instance} onDone={() => setEditing(false)} />
       </Dialog>
     );
@@ -46,7 +48,8 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   const acp = acpAgentId(instance.kind) !== null;
   const cli = instance.kind !== "replay";
   return (
-    <Dialog title={instance.label} onClose={props.onClose}>
+    <Dialog onClose={props.onClose}>
+      <DialogTitle>{instance.label}</DialogTitle>
       <dl className="account-facts account-view">
         <dt>{t("accounts.kind")}</dt>
         <dd className="icon-label">

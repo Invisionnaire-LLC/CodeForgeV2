@@ -1,6 +1,8 @@
 import type { FilesListResult, FilesSearchResult, ThreadId } from "@codeforge/contracts";
 import { File, Folder } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { DropdownMenuContent, dropdownMenuItemVariants } from "~/components/ui/dropdown-menu.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useClient } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import type { MentionFile } from "./mention.ts";
@@ -73,10 +75,10 @@ export function MentionMenu(props: {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [props.active]);
   return (
-    <div
+    <DropdownMenuContent
       ref={list}
       id="mention-menu"
-      className="menu mention-menu"
+      className="mention-menu"
       role="listbox"
       aria-label={t("composer.mentionFiles")}
     >
@@ -90,7 +92,7 @@ export function MentionMenu(props: {
             role="option"
             tabIndex={-1}
             aria-selected={index === props.active}
-            className="menu-item mention-option"
+            className={cn(dropdownMenuItemVariants(), "mention-option")}
             // The press must not take the focus from the text box.
             onPointerDown={(e) => e.preventDefault()}
             onPointerMove={() => props.onHover(index)}
@@ -105,6 +107,6 @@ export function MentionMenu(props: {
           </div>
         );
       })}
-    </div>
+    </DropdownMenuContent>
   );
 }

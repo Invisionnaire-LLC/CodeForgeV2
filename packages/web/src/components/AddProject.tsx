@@ -3,11 +3,11 @@ import type { FolderBrowse, InstanceId, ProjectId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { desktop, useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
-import { Dialog } from "./Dialog.tsx";
 
 /** A browse error in words: some codes mean something narrower here than elsewhere. */
 function browseError(e: unknown): string {
@@ -100,7 +100,8 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
   const alreadyProject = Object.values(projects).some((p) => p.rootPath === here);
 
   return (
-    <Dialog title={t("addProject.title")} onClose={props.onClose} wide>
+    <Dialog onClose={props.onClose} size="wide">
+      <DialogTitle>{t("addProject.title")}</DialogTitle>
       <p className="small muted">{t("addProject.intro")}</p>
       <form className="folder-path" onSubmit={go}>
         <label className="visually-hidden" htmlFor="add-project-path">

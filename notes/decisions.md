@@ -2408,3 +2408,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      taken the colour picker's frame, a select's group headings and a legend's padding; the
      base block gives them back. Compared on the account, schedule, project and key forms:
      the same.
+277. **Dialogs and menus are shadcn-shaped but built on the browser, not Base UI.** Part of
+     decision 276. shadcn's base-mira style, which T3 Code uses, builds them on Base UI, and the
+     two were shown side by side: Base UI's dialog, popover and menu together add 65 KB
+     (gzipped) to the entry script, which would put it about 41 KB over its 280 KB ceiling, for
+     animations, typeahead and its own focus handling. The user picked the browser's own.
+     `components/ui/dialog.tsx` has `Dialog` (a native `<dialog>` shown as a modal while
+     mounted; Esc calls `onClose`; its title names it) and `DialogTitle`, and `useModalDialog`,
+     which the large window, the palette and the theme picker share. The app's own `Dialog`
+     wrapper is gone: its 15 callers now write `<Dialog onClose size>` with a `<DialogTitle>`.
+     `components/ui/dropdown-menu.tsx` has `DropdownMenuContent`, `DropdownMenuItem` (with a
+     destructive variant), `DropdownMenuLabel` and `DropdownMenuSeparator`, and every menu uses
+     them: the context menu, the picker, the board's add menu, the project menu, the actions
+     list and the @ file list. Each menu keeps its own opening, placement and keys. Compared
+     with every menu and dialog open: the same.

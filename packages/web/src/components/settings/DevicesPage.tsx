@@ -10,11 +10,11 @@ import type {
 import qrcode from "qrcode-generator";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
-import { Dialog } from "../Dialog.tsx";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
@@ -78,7 +78,8 @@ function PairDialog(props: { onClose(): void }) {
   };
   const held = (s: Scope) => me === null || me.scopes.includes(s);
   return (
-    <Dialog title={t("devices.pairTitle")} onClose={props.onClose} wide>
+    <Dialog onClose={props.onClose} size="wide">
+      <DialogTitle>{t("devices.pairTitle")}</DialogTitle>
       {!reached ? (
         <ConnectionPicker onContinue={toForm} onClose={props.onClose} />
       ) : !offer ? (
