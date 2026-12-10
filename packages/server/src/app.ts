@@ -44,6 +44,7 @@ import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
 import { createStore, type Store } from "./db/store.ts";
 import { createEditorOpener } from "./editor.ts";
+import { localMcpFiles, readLocalMcp } from "./mcp/localServers.ts";
 import { type Connection, createConnection } from "./net/connection.ts";
 import { createHttpServer } from "./net/http.ts";
 import { createPages } from "./pages.ts";
@@ -99,6 +100,11 @@ export interface ServerOptions {
    * command line turns it on; tests leave it off, so they make no request.
    */
   claudeLimits?: boolean;
+  /**
+   * Read the MCP servers set up on this machine for Claude Code and the Claude desktop app
+   * (decision 280). The command line turns it on; tests leave it off.
+   */
+  localMcp?: boolean;
   /** Liveness bounds (04); tests shorten them. */
   watchdog?: {
     silenceMs?: number;
@@ -189,6 +195,23 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       processes,
       ids,
       appVersion: pkg.version,
+      ...(options.localMcp
+        ? {
+            localMcp: () =>
+              readLocalMcp({
+                files: localMcpFiles(homedir(), process.platform, process.env.APPDATA),
+                readFile: (file) => {
+                  try {
+                    return readFileSync(file, "utf8");
+                  } catch (error) {
+                    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+                    throw error;
+                  }
+                },
+                logger,
+              }),
+          }
+        : {}),
     });
     undo.push(() => providers.close());
     logger.info("providers", {
@@ -409,6 +432,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
           const { instanceId } = e.payload as { instanceId: InstanceId };
           providers.connectorsChanged(instanceId).catch((error: unknown) => {
             logger.warn("connectors not switched", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        }
+        // A local MCP server switched on or off reaches the account's open sessions (280).
+        if (e.type === "instance.localMcpOnChanged") {
+          const { instanceId } = e.payload as { instanceId: InstanceId };
+          providers.localMcpChanged(instanceId).catch((error: unknown) => {
+            logger.warn("local MCP servers not switched", {
               error: error instanceof Error ? error.message : String(error),
             });
           });
