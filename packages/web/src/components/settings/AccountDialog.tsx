@@ -37,7 +37,11 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   if (editing) {
     return (
       <Dialog title={t("accounts.editTitle", { account: instance.label })} onClose={props.onClose}>
-        <AccountForm instance={instance} onDone={() => setEditing(false)} />
+        <AccountForm
+          instance={instance}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
       </Dialog>
     );
   }

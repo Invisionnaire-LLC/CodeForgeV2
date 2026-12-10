@@ -4,8 +4,10 @@ import type { Scope } from "./domain.ts";
 import { RuntimeMode } from "./domain.ts";
 import {
   AccentColor,
+  AccountLogo,
   AccountMark,
   AskAnswer,
+  MAX_ACCOUNT_MODELS,
   ModelSelection,
   ProjectActionIcon,
   ProjectThreadDefaults,
@@ -120,14 +122,17 @@ const EnvAllowlist = z.nullable(
 /** Arguments for an ACP agent's command; an empty list clears them (the registry's own). */
 const LaunchArgs = z.nullable(z.array(z.string().check(z.maxLength(1000))).check(z.maxLength(50)));
 /** Model ids in place of the provider's list; an empty list goes back to it (decision 274). */
-const CustomModels = z
+const ModelIds = z
   .array(z.string().check(z.trim(), z.minLength(1), z.maxLength(200), z.regex(/^\S+$/)))
-  .check(z.maxLength(100));
+  .check(z.maxLength(MAX_ACCOUNT_MODELS));
 const InstanceOptions = {
   binaryPath: z.optional(BinaryPath),
   launchArgs: z.optional(LaunchArgs),
   envAllowlist: z.optional(EnvAllowlist),
-  customModels: z.optional(CustomModels),
+  customModels: z.optional(ModelIds),
+  /** Models left out of the picker; an empty list shows them all (decision 277). */
+  hiddenModels: z.optional(ModelIds),
+  logo: z.optional(z.nullable(AccountLogo)),
   accentColor: z.optional(z.nullable(AccentColor)),
   mark: z.optional(z.nullable(AccountMark)),
 };

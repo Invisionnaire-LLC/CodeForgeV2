@@ -149,6 +149,8 @@ const toInstance = (r: Row): InstanceView => ({
   authState: str(r.auth_state) as InstanceView["authState"],
   identity: (r.identity ?? null) as string | null,
   gateway: (r.gateway ?? null) as string | null,
+  hiddenModels: r.hidden_models ? json(r.hidden_models) : [],
+  logo: (r.logo ?? null) as InstanceView["logo"],
   cliVersion: (r.cli_version ?? null) as string | null,
   // Catalogs stored before agent modes (M8) have none.
   catalog: r.catalog
@@ -346,6 +348,8 @@ const instanceColumns: ColumnMap = {
   authState: ["auth_state", plain],
   identity: ["identity", plain],
   gateway: ["gateway", plain],
+  hiddenModels: ["hidden_models", asJson],
+  logo: ["logo", plain],
   cliVersion: ["cli_version", plain],
   catalog: ["catalog", asJson],
   capabilities: ["capabilities", asJson],

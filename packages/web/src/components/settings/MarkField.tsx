@@ -49,7 +49,10 @@ async function shrink(file: File): Promise<Blob> {
  * an emoji, an icon from the set, or an image, which is stored on the server when picked.
  */
 export function MarkField(props: {
-  account: Pick<InstanceView, "id" | "kind" | "label" | "enabled" | "accentColor" | "mark">;
+  account: Pick<
+    InstanceView,
+    "id" | "kind" | "label" | "enabled" | "accentColor" | "mark" | "logo"
+  >;
   value: MarkDraft;
   onChange(next: MarkDraft): void;
 }) {

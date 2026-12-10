@@ -63,6 +63,8 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   connectorsOff: { all: false, names: [] },
   customModels: [],
   gateway: null,
+  hiddenModels: [],
+  logo: null,
   ...overrides,
 });
 
@@ -507,6 +509,49 @@ describe("connectors (decision 272)", () => {
     h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, all: true } });
     await h.crashAndRestart();
     expect(h.store.read.instance(OTHER)?.connectorsOff.all).toBe(true);
+  });
+});
+
+describe("an account's logo and models switched off (decision 277)", () => {
+  it("keeps both, once each, through a restart, and clears them", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    expect(h.store.read.instance(OTHER)).toMatchObject({ hiddenModels: [], logo: null });
+    expect(
+      h.client({
+        type: "instance.update",
+        payload: { instanceId: OTHER, logo: "aws", hiddenModels: ["nova-pro", " nova-pro", "v3"] },
+      }).status,
+    ).toBe("accepted");
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)).toMatchObject({
+      hiddenModels: ["nova-pro", "v3"],
+      logo: "aws",
+    });
+    h.client({
+      type: "instance.update",
+      payload: { instanceId: OTHER, logo: null, hiddenModels: [] },
+    });
+    expect(h.store.read.instance(OTHER)).toMatchObject({ hiddenModels: [], logo: null });
+  });
+
+  it("refuses a logo it does not know, an id with a space, and more than 500 ids", () => {
+    const many = Array.from({ length: 501 }, (_, i) => `m${i}`);
+    for (const payload of [
+      { logo: "gcp" },
+      { hiddenModels: ["two words"] },
+      { hiddenModels: many },
+    ]) {
+      const parsed = InstanceUpdate.safeParse({
+        type: "instance.update",
+        payload: { instanceId: OTHER, ...payload },
+      });
+      expect(parsed.success, JSON.stringify(payload).slice(0, 40)).toBe(false);
+    }
+    const fine = InstanceUpdate.safeParse({
+      type: "instance.update",
+      payload: { instanceId: OTHER, logo: "bedrock", hiddenModels: many.slice(0, 500) },
+    });
+    expect(fine.success).toBe(true);
   });
 });
 

@@ -71,12 +71,22 @@ describe("a gateway's model list (decision 275)", () => {
     ).toEqual(["kimi-k3.1", "glm-5.3"]);
   });
 
-  it("keeps the account's default first and at most 100", async () => {
-    const ids = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}` }));
+  it("lists alphabetically, keeps the account's default first, and at most 500", async () => {
+    const ids = Array.from({ length: 520 }, (_, i) => ({ id: `m${519 - i}` }));
     const { fetchFn } = answering({ data: ids });
-    const models = await readGatewayModels(GATEWAY, ["m110", "m3"], fetchFn);
-    expect(models?.slice(0, 3)).toEqual(["m110", "m0", "m1"]);
-    expect(models).toHaveLength(100);
+    const models = await readGatewayModels(GATEWAY, ["m510", "m3"], fetchFn);
+    expect(models?.slice(0, 4)).toEqual(["m510", "m0", "m1", "m2"]);
+    expect(models).toHaveLength(500);
+    // Numbers in a name sort by value, and case is ignored (decision 277).
+    const names = answering({
+      data: ["glm-5.4", "Kimi-k3", "glm-10", "glm-5"].map((id) => ({ id })),
+    });
+    expect(await readGatewayModels(GATEWAY, [], names.fetchFn)).toEqual([
+      "glm-5",
+      "glm-5.4",
+      "glm-10",
+      "Kimi-k3",
+    ]);
     // A default the gateway dropped is not kept.
     const gone = answering({ data: [{ id: "glm-5.3" }] });
     expect(await readGatewayModels(GATEWAY, ["kimi-k3"], gone.fetchFn)).toEqual(["glm-5.3"]);
@@ -153,9 +163,10 @@ describe("Refresh models on a gateway account (decision 275)", () => {
     await reg.refreshCatalog("ins_gw" as never);
     expect(submitted.map((c) => c.type)).toEqual(["instance.update", "instance.catalog"]);
     expect(submitted[0]?.payload.customModels).toEqual(["kimi-k3.1", "glm-5.4", "grok-4.7"]);
+    // The picker lists them alphabetically; the default is still the account's (decision 277).
     expect(submitted[1]?.payload.catalog).toMatchObject({
       source: "account",
-      models: [{ id: "kimi-k3.1", isDefault: true }, { id: "glm-5.4" }, { id: "grok-4.7" }],
+      models: [{ id: "glm-5.4" }, { id: "grok-4.7" }, { id: "kimi-k3.1", isDefault: true }],
     });
   });
 

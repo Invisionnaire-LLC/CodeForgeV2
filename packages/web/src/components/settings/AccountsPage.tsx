@@ -1,8 +1,10 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import {
+  ACCOUNT_LOGOS,
   ACP_AGENTS,
   ACP_CUSTOM,
   type AccountEnvironment,
+  type AccountLogo,
   acpAgent,
   acpAgentId,
   acpKind,
@@ -17,6 +19,8 @@ import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
+import { AccountConnectors } from "./AccountConnectors.tsx";
+import { AccountModels } from "./AccountModels.tsx";
 import { AccountVariables } from "./AccountVariables.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
@@ -343,7 +347,12 @@ export function statusText(instance: InstanceView): string {
  * to the CLI's default home, the CLI on the PATH, the server's whole environment, or no color.
  * `onDone` is called once they are saved, and on Cancel.
  */
-export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
+export function AccountForm(props: {
+  instance: InstanceView;
+  onDone(): void;
+  /** Shown as Cancel; left out where the form stays on the page (decision 277). */
+  onCancel?: () => void;
+}) {
   const client = useClient();
   const { instance } = props;
   const cli = instance.kind !== "replay";
@@ -355,6 +364,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   const [allowlist, setAllowlist] = useState((instance.envAllowlist ?? []).join("\n"));
   const [accent, setAccent] = useState(instance.accentColor);
   const [mark, setMark] = useState<MarkDraft>(instance.mark);
+  const [logo, setLogo] = useState<AccountLogo | null>(instance.logo);
   const claude = instance.kind === "claude";
   const [models, setModels] = useState(instance.customModels.join("\n"));
   // Variables are read from the server, which never sends a secret's value (decision 274).
@@ -410,6 +420,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
       ...(claude ? { customModels: argLines(models) } : {}),
       accentColor: accent,
       mark,
+      logo,
     });
     if (result.status === "rejected")
       setError(result.error.message || errorText(result.error.code));
@@ -507,16 +518,34 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
         </span>
       </div>
+      <label className="field-label">
+        {t("accounts.logo")}
+        <select
+          className="input"
+          value={logo ?? ""}
+          onChange={(e) => setLogo((e.target.value || null) as AccountLogo | null)}
+        >
+          <option value="">{t("accounts.logo.agent")}</option>
+          {ACCOUNT_LOGOS.map((name) => (
+            <option key={name} value={name}>
+              {t(`accounts.logo.${name}`)}
+            </option>
+          ))}
+        </select>
+        <span className="small muted">{t("accounts.logoHint")}</span>
+      </label>
       <MarkField
-        account={{ ...instance, label, accentColor: accent }}
+        account={{ ...instance, label, accentColor: accent, logo }}
         value={mark}
         onChange={setMark}
       />
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onDone}>
-          {t("rollback.cancel")}
-        </button>
+        {props.onCancel && (
+          <button type="button" className="button button-quiet" onClick={props.onCancel}>
+            {t("rollback.cancel")}
+          </button>
+        )}
         <button type="submit" className="button button-primary">
           {t("accounts.save")}
         </button>
@@ -525,10 +554,28 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   );
 }
 
-function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
+/** What the form edits, so it starts over when the server changes one of them. */
+const formKey = (i: InstanceView) =>
+  JSON.stringify([
+    i.id,
+    i.label,
+    i.homeDir,
+    i.binaryPath,
+    i.launchArgs,
+    i.envAllowlist,
+    i.customModels,
+    i.accentColor,
+    i.mark,
+    i.logo,
+  ]);
+
+/**
+ * One account beside the list (decision 277): its status and actions, then its settings in place,
+ * its models with a switch each, and for Claude its connectors.
+ */
+function AccountDetail(props: { instance: InstanceView; onSetup(): void }) {
   const client = useClient();
   const { instance } = props;
-  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /** What the last action found, when it is not an error (Refresh models, decision 276). */
@@ -555,20 +602,15 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
   const { tone } = accountStatus(instance);
   const signIn = instance.kind !== "replay";
   return (
-    <li className="account-row">
+    <div style={{ flex: "999 1 420px", minWidth: 0 }}>
+      <div className="account-title">
+        <AccountIcon account={instance} size={28} always />
+        <h2 className="section-title" style={{ margin: 0, fontSize: 18 }}>
+          {instance.label}
+        </h2>
+        <span className={`chip account-status account-${tone}`}>{status}</span>
+      </div>
       <div className="account-main">
-        <div className="account-title">
-          {instance.accentColor && (
-            <span
-              className="accent-dot"
-              style={{ background: instance.accentColor }}
-              aria-hidden="true"
-            />
-          )}
-          <AccountIcon account={instance} size={18} always />
-          <strong>{instance.label}</strong>
-          <span className={`chip account-status account-${tone}`}>{status}</span>
-        </div>
         <dl className="account-facts small">
           {acp && (
             <>
@@ -627,7 +669,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
         {message && <p className="field-error small">{message}</p>}
         {note && <p className="small muted">{note}</p>}
       </div>
-      <div className="account-actions">
+      <div className="account-actions" style={{ maxWidth: "none", justifyContent: "flex-start" }}>
         {signIn && instance.available && (
           <>
             {!instance.gateway && (
@@ -678,23 +720,6 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
             {busy === "auth" ? t("git.working") : t("accounts.recheck")}
           </button>
         )}
-        <button type="button" className="button button-small" onClick={() => setEditing(true)}>
-          {t("accounts.edit")}
-        </button>
-        <button
-          type="button"
-          className="button button-small"
-          onClick={() =>
-            void act("enable", () =>
-              client.command("instance.setEnabled", {
-                instanceId: instance.id,
-                enabled: !instance.enabled,
-              }),
-            )
-          }
-        >
-          {instance.enabled ? t("accounts.disable") : t("accounts.enable")}
-        </button>
         {instance.kind !== "replay" && (
           <button
             type="button"
@@ -710,23 +735,73 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           </button>
         )}
       </div>
-      {editing && (
-        <Dialog
-          title={t("accounts.editTitle", { account: instance.label })}
-          onClose={() => setEditing(false)}
-        >
-          <AccountForm instance={instance} onDone={() => setEditing(false)} />
-        </Dialog>
-      )}
+      <section className="card-section">
+        <h3 className="section-title">{t("accounts.settings")}</h3>
+        <AccountForm
+          key={formKey(instance)}
+          instance={instance}
+          onDone={() => setNote(t("accounts.saved"))}
+        />
+      </section>
+      <AccountModels instance={instance} />
+      {instance.kind === "claude" && <AccountConnectors instance={instance} />}
+    </div>
+  );
+}
+
+/** An account in the list: its logo, name and status, and its on/off switch (decision 277). */
+function AccountItem(props: { instance: InstanceView; chosen: boolean; onChoose(): void }) {
+  const client = useClient();
+  const { instance } = props;
+  const [error, setError] = useState<string | null>(null);
+  const status = statusText(instance);
+  const line = instance.gateway ?? instance.cliVersion;
+  return (
+    <li
+      className={`account-row${props.chosen ? " theme-selected" : ""}`}
+      style={{ alignItems: "center", padding: "8px 10px", gap: 10 }}
+    >
+      <button
+        type="button"
+        className="link-button account-title"
+        aria-current={props.chosen}
+        style={{ flex: 1, minWidth: 0, padding: 0, color: "inherit", textAlign: "left" }}
+        onClick={props.onChoose}
+      >
+        <AccountIcon account={instance} size={20} />
+        <span style={{ minWidth: 0 }}>
+          <strong style={{ display: "block" }}>{instance.label}</strong>
+          <span className="small muted">{line ? `${status} · ${line}` : status}</span>
+          {error && <span className="field-error small setting-hint">{error}</span>}
+        </span>
+      </button>
+      <input
+        type="checkbox"
+        checked={instance.enabled}
+        aria-label={t("accounts.enabledSwitch", { account: instance.label })}
+        onChange={async () => {
+          setError(null);
+          const result = await client.command("instance.setEnabled", {
+            instanceId: instance.id,
+            enabled: !instance.enabled,
+          });
+          if (result.status === "rejected") setError(errorText(result.error.code));
+        }}
+      />
     </li>
   );
 }
 
-/** Accounts (provider instances): status, sign-in, models, and their own CLI homes (05). */
+/**
+ * Accounts (provider instances, 05): the list with a switch each, beside the chosen account's
+ * status, settings and models (decision 277).
+ */
 export function AccountsPage() {
   const instances = useShell((s) => s.instances);
   const [adding, setAdding] = useState(false);
   const [setupFor, setSetupFor] = useState<InstanceView | null>(null);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const chosen = instances.find((i) => i.id === chosenId) ?? instances[0];
   return (
     <div className="settings-page">
       <header className="thread-header">
@@ -738,18 +813,24 @@ export function AccountsPage() {
           </button>
         )}
       </header>
-      <div className="settings-body">
+      <div className="settings-body" style={{ maxWidth: 1200 }}>
         <p className="muted small">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}
-        <ul className="account-list">
-          {instances.map((instance) => (
-            <AccountRow
-              key={instance.id}
-              instance={instance}
-              onSetup={() => setSetupFor(instance)}
-            />
-          ))}
-        </ul>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+          <ul className="account-list" style={{ flex: "1 1 240px", maxWidth: 340 }}>
+            {instances.map((instance) => (
+              <AccountItem
+                key={instance.id}
+                instance={instance}
+                chosen={instance.id === chosen?.id}
+                onChoose={() => setChosenId(instance.id)}
+              />
+            ))}
+          </ul>
+          {chosen && (
+            <AccountDetail key={chosen.id} instance={chosen} onSetup={() => setSetupFor(chosen)} />
+          )}
+        </div>
       </div>
       {setupFor && <SetupDialog instance={setupFor} onClose={() => setSetupFor(null)} />}
     </div>

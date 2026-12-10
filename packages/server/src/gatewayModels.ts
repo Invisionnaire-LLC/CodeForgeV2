@@ -1,3 +1,5 @@
+import { MAX_ACCOUNT_MODELS } from "@codeforge/contracts";
+
 /**
  * The models a gateway offers, read when the user asks a gateway account to refresh its models
  * (decision 275). Claude Code reaches a gateway through `ANTHROPIC_BASE_URL`; the same address
@@ -5,8 +7,12 @@
  * objects with an `id`. Only the address and token the user set on the account are used.
  */
 
-/** The most ids an account keeps (`CustomModels` in the contracts). */
-const MAX_MODELS = 100;
+/** The most ids an account keeps (decision 277). */
+const MAX_MODELS = MAX_ACCOUNT_MODELS;
+
+/** Model ids in alphabetical order, numbers by value: glm-5 before glm-5.3 before glm-10. */
+export const byModelName = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
 /** A model list is small; a larger answer is refused rather than read. */
 const MAX_BYTES = 1024 * 1024;
 
@@ -79,8 +85,8 @@ export function modelIds(body: unknown): string[] {
 }
 
 /**
- * The ids a gateway lists, the account's current default first when the gateway still has it.
- * Null when the account has no gateway address. At most 100.
+ * The ids a gateway lists in alphabetical order, the account's current default first when the
+ * gateway still has it (decision 277). Null when the account has no gateway address.
  */
 export async function readGatewayModels(
   values: Readonly<Record<string, string>>,
@@ -127,7 +133,7 @@ export async function readGatewayModels(
   } catch {
     throw new GatewayModelsError("provider_error", "The gateway's model list is not JSON.");
   }
-  const ids = modelIds(body);
+  const ids = modelIds(body).sort(byModelName);
   if (ids.length === 0) {
     throw new GatewayModelsError("provider_error", "The gateway lists no models.");
   }

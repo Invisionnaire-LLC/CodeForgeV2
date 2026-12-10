@@ -67,11 +67,11 @@ describe("S40 — accounts never share state", () => {
 });
 
 describe("an account's own model list (decision 274)", () => {
-  it("becomes its catalog: ids as given, the first the default, no efforts", () => {
+  it("becomes its catalog: alphabetical, the first id the default, no efforts", () => {
     expect(accountCatalog(["kimi-k3.1", "glm-5.3"], 5)).toEqual({
       models: [
-        { id: "kimi-k3.1", label: "kimi-k3.1", isDefault: true, efforts: [], defaultEffort: null },
         { id: "glm-5.3", label: "glm-5.3", isDefault: false, efforts: [], defaultEffort: null },
+        { id: "kimi-k3.1", label: "kimi-k3.1", isDefault: true, efforts: [], defaultEffort: null },
       ],
       agentModes: [],
       defaultAgentMode: null,

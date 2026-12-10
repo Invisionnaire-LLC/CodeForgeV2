@@ -2436,3 +2436,33 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        others the count and where the list came from.
      - The gateway's address is shown to every device with the account list; it is no secret, as
        the token stays in the account's variables (decision 274).
+277. **The Accounts page is a list beside the chosen account, and each model has a switch.** Asked
+     by the user after trying a Bedrock gateway account, with T3 Code's Providers page as the
+     model. The layout follows it; the code is CodeForge's own (none of T3 Code's is copied).
+     - The page lists every account with its logo, name, status, CLI version or gateway, and an
+       on/off switch. Beside it, the chosen account (the first by default): its status and
+       actions (Set up, Check sign-in, Refresh models, Remove), its settings edited in place (the
+       same form as the dialog, without Cancel; it starts over when the server changes a field
+       it shows, so a refresh never leaves it holding an old model list), its models, and for
+       Claude its connectors. The dialog from the sidebar is unchanged. Turn on, Turn off and Edit
+       are gone from the page: the switch and the form replace them. The few new rules are
+       inline, as the stylesheet's budget is full.
+     - Models: each one in the account's catalog has a switch for whether the model pickers (the
+       thread's and the defaults') offer it, with All on, All off (palette actions too) and a
+       filter past eight models. The account's default cannot be switched off, so a picker always
+       has a model, and a model a thread or default already uses stays in its picker.
+       `hiddenModels` on the account (migration 27, `instance.update`), at most 500 ids; ids the
+       catalog stops listing are kept, so a model that comes back stays off. Any kind of account.
+     - An account's catalog of its own models is alphabetical, numbers by value (glm-5, glm-5.4,
+       glm-10), case ignored; the first of its `customModels` stays the default. Refresh models
+       on a gateway keeps the list in that order, default first. Bundled catalogs keep the CLI's
+       order.
+     - A logo: an account may show AWS or Amazon Bedrock in place of its agent's logo (`logo`,
+       chosen in the form), for an account whose models come from there. Path data from Lobe
+       Icons (MIT, @lobehub/icons-static-svg 1.107.0), like the others (decision 183).
+     - An account's model list may hold 500 ids (was 100): Bedrock alone offers 73 text models
+       to the user's account.
+     - Live check: the dev gateway (LiteLLM) now serves every Bedrock text model on the account,
+       73, each sent one tool-use request; 63 called the tool and 10 answered without it (Gemma
+       3, DeepSeek V3, Grok 4.6, Magistral, MiniMax M2, Palmyra Vision, Voxtral). TwelveLabs
+       Pegasus, a video model, refused text and is left out.

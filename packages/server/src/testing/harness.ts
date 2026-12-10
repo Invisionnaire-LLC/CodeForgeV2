@@ -272,6 +272,8 @@ export async function createHarness(options: HarnessOptions = {}) {
             mark: null,
             customModels: [],
             gateway: null,
+            hiddenModels: [],
+            logo: null,
           },
           ...(options.extraInstances ?? []),
         ],

@@ -259,9 +259,10 @@ model list and limits, and ACP agents with a custom command.
       binary path; home or config folder; launch arguments; environment variables.
 - [ ] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
 - [ ] **Update a provider's CLI from the page,** or copy the update command.
-- [ ] **Secret values.** API keys stored apart and never sent back to the app.
-- [ ] **Models.** Favorite, hide from the picker, reorder, and add custom models with their own
-      names and options.
+- [x] **Secret values.** API keys stored apart and never sent back to the app. (An account's
+      secret variables, decision 274.)
+- [ ] **Models.** Favorite, ~~hide from the picker~~, reorder, and add custom models with their own
+      names and options. (Hiding: a switch per model, decision 277.)
 - [ ] **Auto-compact after.** Compact a Claude thread after 100,000 to 1,000,000 tokens.
 - [ ] **Compact idle threads.** Compact an idle Claude thread over 200,000 tokens when you
       return, just before its prompt cache expires, or never.

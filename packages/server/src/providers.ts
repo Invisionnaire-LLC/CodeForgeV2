@@ -51,7 +51,7 @@ import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import type { AccountEnv } from "./accountEnv.ts";
 import { bundledCatalog } from "./catalog.ts";
 import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
-import { gatewayHost, readGatewayModels } from "./gatewayModels.ts";
+import { byModelName, gatewayHost, readGatewayModels } from "./gatewayModels.ts";
 import type { ProcessHost } from "./processes.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
@@ -322,11 +322,12 @@ export function claudeCatalogChange(
  * one the default, no effort levels (a gateway's models take none CodeForge can know).
  */
 export function accountCatalog(models: readonly string[], now: number): ModelCatalog {
+  // Listed alphabetically; the account's first model stays its default (decision 277).
   return {
-    models: models.map((id, i) => ({
+    models: [...models].sort(byModelName).map((id) => ({
       id,
       label: id,
-      isDefault: i === 0,
+      isDefault: id === models[0],
       efforts: [],
       defaultEffort: null,
     })),
@@ -530,6 +531,8 @@ export function builtinInstances(): InstanceView[] {
     connectorsOff: { all: false, names: [] },
     customModels: [],
     gateway: null,
+    hiddenModels: [],
+    logo: null,
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },

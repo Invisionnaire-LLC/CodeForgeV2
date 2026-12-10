@@ -35,6 +35,8 @@ export const ACTIONS = {
   "settings.accounts": { label: "action.accounts", shortcut: null },
   "account.view": { label: "action.viewAccount", shortcut: null },
   "account.toggleConnectors": { label: "action.toggleConnectors", shortcut: null },
+  "account.allModelsOn": { label: "action.allModelsOn", shortcut: null },
+  "account.allModelsOff": { label: "action.allModelsOff", shortcut: null },
   "account.addClaude": { label: "accounts.addClaude", shortcut: null },
   "usage.open": { label: "limits.label", shortcut: "Mod+U" },
   "usage.refresh": { label: "action.refreshUsage", shortcut: null },

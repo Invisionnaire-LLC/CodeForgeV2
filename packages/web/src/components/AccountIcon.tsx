@@ -7,7 +7,10 @@ import { kindLabel } from "./settings/kinds.ts";
 
 const Glyph = lazy(() => import("./iconSets.tsx").then((m) => ({ default: m.AccountIconGlyph })));
 
-type Account = Pick<InstanceView, "id" | "kind" | "label" | "enabled" | "accentColor" | "mark">;
+type Account = Pick<
+  InstanceView,
+  "id" | "kind" | "label" | "enabled" | "accentColor" | "mark" | "logo"
+>;
 
 /**
  * An account's logo with its mark on the lower-right corner (decision 251): letters from its
@@ -53,7 +56,7 @@ export function AccountIcon(props: {
       style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}
       aria-hidden="true"
     >
-      <ProviderIcon kind={account.kind} size={size} />
+      <ProviderIcon kind={account.kind} logo={account.logo} size={size} />
       {shown && (
         <span style={style}>
           {mark?.kind === "image" ? (

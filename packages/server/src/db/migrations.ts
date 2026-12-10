@@ -481,6 +481,16 @@ CREATE TABLE account_env (
 ALTER TABLE provider_instances ADD COLUMN gateway TEXT;
 `,
   },
+  {
+    version: 27,
+    name: "account logo and models switched off",
+    sql: `
+-- Model ids switched off for the picker, JSON; NULL switches none off (decision 277).
+ALTER TABLE provider_instances ADD COLUMN hidden_models TEXT;
+-- A logo shown in place of the agent's, such as aws; NULL shows the agent's (decision 277).
+ALTER TABLE provider_instances ADD COLUMN logo TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

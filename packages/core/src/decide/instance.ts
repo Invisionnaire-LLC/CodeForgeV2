@@ -248,6 +248,8 @@ export function decideInstanceAdd(
               accentColor: payload.accentColor ?? null,
               mark: payload.mark ?? null,
               customModels: uniqueModels(payload.customModels ?? []),
+              hiddenModels: uniqueModels(payload.hiddenModels ?? []),
+              logo: payload.logo ?? null,
               gateway: null,
             },
           },
@@ -346,6 +348,10 @@ export function decideInstanceUpdate(
           ...(payload.customModels === undefined
             ? {}
             : { customModels: uniqueModels(payload.customModels) }),
+          ...(payload.hiddenModels === undefined
+            ? {}
+            : { hiddenModels: uniqueModels(payload.hiddenModels) }),
+          ...(payload.logo === undefined ? {} : { logo: payload.logo }),
           ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
           ...(payload.mark === undefined ? {} : { mark: payload.mark }),
         },
