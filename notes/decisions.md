@@ -2411,3 +2411,29 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      use" in the tile's title bar (a module may now add to its title bar, `head` in `MODULES`),
      bold counts in the summary, tinted logos only for connected servers, and "off" for servers
      turned off.
+278. **The branch chip opens the repository's branches.** Asked for: click the branch in the
+     Changes module and see the other branches. The chip is a button now; its menu lists the
+     local branches, then the remote ones with no local branch of the same name, each newest
+     first with the age of its last commit, and a filter once there are more than eight. A
+     click checks the branch out (`git.switchBranch`, scope `run`); a remote one becomes a
+     local branch that tracks it. A switch is refused while a run is going or queued, with
+     uncommitted changes (the menu says to commit first rather than carry the agent's work to
+     another branch), during a merge or rebase, for a branch checked out in another worktree
+     ("in another worktree"), and in a thread's own worktree, which stays on its branch. Only
+     names the list holds are checked out, and the post-checkout hook is held to the same
+     approval as a commit's hooks. The thread gets a notice either way. The palette has
+     "Switch branch", which opens the menu.
+279. **The branch menu fetches, makes branches and commits before a switch.** Asked for: all
+     the improvements offered after decision 278, with the design kept good. A filter field and
+     a fetch button (`git.fetch`, `fetch --prune origin`, scope `run`) head the menu, and typing
+     anywhere in it goes to the filter; Enter there takes the first branch it leaves. The last
+     three branches checked out (from the reflog) come first under Recent, then Local and
+     Remote. Each row has its last commit's subject under the name, "↑2 ↓1" against its
+     upstream, and a "merged" tag when a merge brought it into the default branch (origin's
+     HEAD, else `main` or `master`); a branch whose tip is on the default branch's first-parent
+     line is only behind it, so it is not called merged. "New branch…" at the menu's foot names
+     a branch made where the folder stands (`git.createBranch`): uncommitted changes come
+     along, the usual way to move work begun on the wrong branch. With uncommitted changes,
+     picking a branch opens the commit box ("Commit, then switch to …") instead of refusing;
+     the switch follows the commit, and if it fails the commit stays made and the strip says
+     why. The palette has "New branch" and "Fetch branches".

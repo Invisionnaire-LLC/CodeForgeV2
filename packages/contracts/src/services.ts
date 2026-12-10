@@ -253,6 +253,46 @@ export const GitCommitResult = z.object({
 });
 export type GitCommitResult = z.infer<typeof GitCommitResult>;
 
+/** A branch the Changes module's branch menu lists. */
+export const GitBranch = z.object({
+  /** `feature/x` for a local branch, `origin/feature/x` for a remote one. */
+  name: z.string(),
+  remote: z.boolean(),
+  /** The tip's commit time, in ms. */
+  committedAt: z.number(),
+  subject: z.string(),
+  /** Checked out in another worktree, so it can't be checked out here. */
+  elsewhere: z.boolean(),
+  /** A local branch's upstream, and how far it is ahead of and behind it; null without one. */
+  upstream: z.nullable(z.string()),
+  ahead: z.nullable(z.int()),
+  behind: z.nullable(z.int()),
+  /** A local branch whose commits are all in the default branch. */
+  merged: z.boolean(),
+});
+export type GitBranch = z.infer<typeof GitBranch>;
+export const GitBranches = z.object({
+  current: z.nullable(z.string()),
+  /** What origin's HEAD names, else `main` or `master` where one exists. */
+  defaultBranch: z.nullable(z.string()),
+  /** Up to three local branches last checked out here, newest first, without the current one. */
+  recent: z.array(z.string()),
+  /** Local branches, then remote ones without a local branch of the same name; newest first. */
+  branches: z.array(GitBranch),
+  /** The thread works in a worktree of its own branch, so it doesn't switch. */
+  worktree: z.boolean(),
+});
+export type GitBranches = z.infer<typeof GitBranches>;
+export const GitSwitchBranchParams = z.object({
+  threadId: ThreadId,
+  branch: z.string().check(z.minLength(1), z.maxLength(500)),
+});
+
+export const GitCreateBranchParams = z.object({
+  threadId: ThreadId,
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(250)),
+});
+
 export const GitPushResult = z.object({ remote: z.string(), branch: z.string() });
 export type GitPushResult = z.infer<typeof GitPushResult>;
 
@@ -581,7 +621,11 @@ export const serviceScopes = {
   "git.diff": "read",
   "git.diffFile": "read",
   "checkpoint.preview": "read",
+  "git.branches": "read",
   "git.commit": "run",
+  "git.switchBranch": "run",
+  "git.createBranch": "run",
+  "git.fetch": "run",
   "git.push": "run",
   "git.createPullRequest": "run",
   "git.pullRequestStatus": "read",

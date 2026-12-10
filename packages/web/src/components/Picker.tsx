@@ -24,16 +24,19 @@ export interface PickerOption {
  * Places a floating panel by its button and closes it when the page moves on. The panel is drawn
  * over the page, so no tile clips it: beside the button, above it when there is more room there,
  * and always inside the window. A press outside, a scroll of the page or a resize closes it.
+ * `contents` stands for what the panel shows: a change places it again, for a list that loads.
  */
-function useFloating(
+export function useFloating(
   open: boolean,
   setOpen: (open: boolean) => void,
   button: RefObject<HTMLButtonElement | null>,
   panel: RefObject<HTMLDivElement | null>,
   onPlaced?: (panel: HTMLDivElement) => void,
+  contents?: unknown,
 ) {
   const placed = useRef(onPlaced);
   placed.current = onPlaced;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `contents` changes the panel's size.
   useLayoutEffect(() => {
     const from = button.current;
     const list = panel.current;
@@ -47,7 +50,7 @@ function useFloating(
     list.style.top = `${Math.max(8, top)}px`;
     list.style.left = `${Math.max(8, left)}px`;
     placed.current?.(list);
-  }, [open, button, panel]);
+  }, [open, button, panel, contents]);
 
   useEffect(() => {
     if (!open) return;

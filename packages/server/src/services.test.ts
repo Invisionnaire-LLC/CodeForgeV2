@@ -8,6 +8,7 @@ import type {
   FilesListResult,
   FilesReadResult,
   FilesSearchResult,
+  GitBranches,
   GitCommitResult,
   GitDiffResult,
   GitHooks,
@@ -235,6 +236,107 @@ describe("git status, commit, push and pull requests", () => {
       upstream: "origin/main",
       ahead: 0,
     });
+  });
+
+  it("lists branches and switches to a local or remote one (decision 278)", async () => {
+    const { threadId, call } = await setup();
+    const remote = path.join(base, "remote.git");
+    sh(base, "init", "-q", "--bare", remote);
+    sh(root, "remote", "add", "origin", remote);
+    sh(root, "branch", "feature/a");
+    sh(root, "push", "-q", "origin", "main", "feature/a");
+    sh(root, "push", "-q", "origin", "main:feature/remote-only");
+    sh(root, "fetch", "-q", "origin");
+    sh(root, "worktree", "add", "-q", path.join(base, "wt"), "-b", "busy");
+
+    const list = (await call.call("git.branches", { threadId })) as GitBranches;
+    expect(list.current).toBe("main");
+    expect(list.worktree).toBe(false);
+    const names = list.branches.map((b) => `${b.remote ? "r" : "l"}:${b.name}`);
+    expect(names.filter((n) => n.startsWith("l:")).sort()).toEqual([
+      "l:busy",
+      "l:feature/a",
+      "l:main",
+    ]);
+    // A remote branch with a local one of the same name is listed once, as the local one.
+    expect(names.filter((n) => n.startsWith("r:"))).toEqual(["r:origin/feature/remote-only"]);
+    expect(list.branches.find((b) => b.name === "busy")?.elsewhere).toBe(true);
+    expect(list.branches.find((b) => b.name === "main")?.subject).toBe("init");
+
+    await expect(call.call("git.switchBranch", { threadId, branch: "busy" })).rejects.toMatchObject(
+      { code: "git_failed" },
+    );
+    await expect(
+      call.call("git.switchBranch", { threadId, branch: "--orphan" }),
+    ).rejects.toMatchObject({ code: "not_found" });
+
+    await writeFile(path.join(root, "readme.md"), "edited\n");
+    await expect(
+      call.call("git.switchBranch", { threadId, branch: "feature/a" }),
+    ).rejects.toMatchObject({ code: "dirty_worktree" });
+    sh(root, "checkout", "--", "readme.md");
+
+    const local = (await call.call("git.switchBranch", {
+      threadId,
+      branch: "feature/a",
+    })) as GitStatus;
+    expect(local.branch).toBe("feature/a");
+    const tracked = (await call.call("git.switchBranch", {
+      threadId,
+      branch: "origin/feature/remote-only",
+    })) as GitStatus;
+    expect(tracked).toMatchObject({
+      branch: "feature/remote-only",
+      upstream: "origin/feature/remote-only",
+    });
+  });
+
+  it("tells upstream counts, merged and recent branches; fetches and makes branches (decision 279)", async () => {
+    const { threadId, call } = await setup();
+    const remote = path.join(base, "remote.git");
+    sh(base, "init", "-q", "--bare", remote);
+    sh(root, "remote", "add", "origin", remote);
+    sh(root, "push", "-q", "-u", "origin", "main");
+    sh(root, "switch", "-q", "-c", "done");
+    await writeFile(path.join(root, "done.txt"), "d\n");
+    sh(root, "add", "-A");
+    sh(root, "commit", "-q", "-m", "finished work");
+    sh(root, "switch", "-q", "main");
+    sh(root, "merge", "-q", "--no-ff", "-m", "merge done", "done");
+    sh(root, "branch", "behind", "main~1");
+    sh(root, "branch", "fresh");
+    sh(root, "switch", "-q", "fresh");
+    sh(root, "switch", "-q", "main");
+
+    const list = (await call.call("git.branches", { threadId })) as GitBranches;
+    const byName = (name: string) => list.branches.find((b) => b.name === name);
+    expect(list.defaultBranch).toBe("main");
+    expect(list.recent).toEqual(["fresh", "done"]);
+    // main is two commits ahead of origin/main (the work and its merge).
+    expect(byName("main")).toMatchObject({ upstream: "origin/main", ahead: 2, behind: 0 });
+    expect(byName("done")).toMatchObject({ merged: true, upstream: null, ahead: null });
+    // A branch just made from main, or only behind it, has nothing of its own: not "merged".
+    expect(byName("fresh")?.merged).toBe(false);
+    expect(byName("behind")?.merged).toBe(false);
+    expect(byName("main")?.merged).toBe(false);
+
+    sh(remote, "branch", "from/elsewhere", "main");
+    const fetched = (await call.call("git.fetch", { threadId })) as GitBranches;
+    expect(fetched.branches.map((b) => b.name)).toContain("origin/from/elsewhere");
+
+    await expect(
+      call.call("git.createBranch", { threadId, name: "bad..name" }),
+    ).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(call.call("git.createBranch", { threadId, name: "fresh" })).rejects.toMatchObject({
+      code: "validation_failed",
+    });
+    // Uncommitted changes come along to the new branch.
+    await writeFile(path.join(root, "readme.md"), "moved\n");
+    const made = (await call.call("git.createBranch", {
+      threadId,
+      name: "feature/new",
+    })) as GitStatus;
+    expect(made).toMatchObject({ branch: "feature/new", unstaged: 1 });
   });
 
   it("S39 — an unapproved hook is skipped in a supervised thread, then runs once approved", async () => {

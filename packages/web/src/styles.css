@@ -1628,6 +1628,134 @@ h2 {
   display: flex;
   align-items: center;
   gap: 2px;
+/* The branch chip opens the branch menu (decision 278). */
+.chip-button {
+  gap: 4px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.chip-button:hover,
+.chip-button[aria-expanded="true"] {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 30%, var(--card-border));
+}
+/* The menu is a filter and fetch over a list that scrolls, with "New branch…" kept at its foot
+   (decision 279). */
+.picker-menu.branch-menu {
+  width: 340px;
+  max-height: min(440px, calc(100vh - 16px));
+  overflow: hidden;
+}
+.branch-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 2px 4px;
+}
+.branch-filter {
+  flex: 1;
+  min-width: 0;
+}
+.is-spinning > svg {
+  animation: branch-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-spinning > svg {
+    animation: none;
+  }
+}
+@keyframes branch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.branch-note {
+  margin: 2px 8px 4px;
+}
+.branch-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.branch-option {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.branch-option-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.branch-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.branch-option-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.branch-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+.branch-track {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: var(--accent);
+}
+.branch-option-age {
+  flex: none;
+  margin-left: auto;
+}
+.branch-check {
+  flex: none;
+  visibility: hidden;
+}
+.branch-option[aria-checked="true"] .branch-check {
+  visibility: visible;
+}
+.branch-option:disabled .branch-tag,
+.branch-option:disabled .branch-track {
+  opacity: 0.6;
+}
+.branch-new {
+  flex: none;
+  margin-top: 4px;
+  border-top: 1px solid var(--card-border);
+  border-radius: 0 0 6px 6px;
+  padding-top: 8px;
+}
+.branch-create {
+  padding: 6px 6px 4px;
+}
+.branch-create .input {
+  margin-top: 4px;
+  font-family: var(--font-code);
+}
+.branch-create p {
+  margin: 6px 0 0;
+}
   padding: 4px 8px;
   border-bottom: 1px solid var(--card-border);
 }

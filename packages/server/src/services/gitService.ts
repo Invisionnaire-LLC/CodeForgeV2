@@ -5,6 +5,7 @@ import type {
   CheckpointPreview,
   DiffTarget,
   FilePatch,
+  GitBranches,
   GitCommitResult,
   GitDiffResult,
   GitHooks,
@@ -496,6 +497,232 @@ export function createGitService(deps: GitServiceDeps) {
     return { remote: "origin", branch: s.branch };
   }
 
+  /**
+   * The repository's branches for the branch menu: local ones, then remote ones with no local
+   * branch of the same name, each newest first, with how far each local one is from its
+   * upstream, whether it is merged into the default branch, and the last few checked out
+   * (decisions 278–279).
+   */
+  async function branches(threadId: ThreadId): Promise<GitBranches> {
+    const { thread, cwd } = placeOf(store, threadId);
+    const quiet = (args: string[]) =>
+      git(args, { cwd, readOnly: true, timeoutMs: 15_000 }).then(
+        (r) => r.stdout,
+        () => "",
+      );
+    try {
+      await requireRepo(cwd);
+      const [s, refs, top, originHead, reflog] = await Promise.all([
+        status(threadId),
+        git(
+          [
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)%00%(committerdate:unix)%00%(worktreepath)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(objectname)%00%(contents:subject)",
+            "refs/heads",
+            "refs/remotes",
+          ],
+          { cwd, readOnly: true, timeoutMs: 15_000 },
+        ),
+        git(["rev-parse", "--show-toplevel"], { cwd, readOnly: true }),
+        quiet(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]),
+        quiet(["reflog", "show", "--format=%gs", "-n", "300", "HEAD", "--"]),
+      ]);
+      const here = await realpath(top.stdout.trim()).catch(() => top.stdout.trim());
+      const local: GitBranches["branches"] = [];
+      const remote: GitBranches["branches"] = [];
+      const tips = new Map<string, string>();
+      for (const line of refs.stdout.split("\n")) {
+        const [
+          ref = "",
+          time = "0",
+          worktree = "",
+          upstream = "",
+          track = "",
+          tip = "",
+          subject = "",
+        ] = line.split("\0");
+        const isLocal = ref.startsWith("refs/heads/");
+        const name = ref.replace(/^refs\/(heads|remotes)\//, "");
+        if (!name || name === ref || (!isLocal && name.endsWith("/HEAD"))) continue;
+        tips.set(ref, tip);
+        const elsewhere =
+          worktree !== "" && (await realpath(worktree).catch(() => worktree)) !== here;
+        // An upstream that was deleted on the remote is "gone": no counts to show.
+        const tracked = isLocal && upstream !== "" && track !== "gone";
+        (isLocal ? local : remote).push({
+          name,
+          remote: !isLocal,
+          committedAt: Number(time) * 1000,
+          subject,
+          elsewhere,
+          upstream: tracked ? upstream : null,
+          ahead: tracked ? Number(/ahead (\d+)/.exec(track)?.[1] ?? 0) : null,
+          behind: tracked ? Number(/behind (\d+)/.exec(track)?.[1] ?? 0) : null,
+          merged: false,
+        });
+      }
+      const names = new Set(local.map((b) => b.name));
+      const fromOrigin = originHead.trim().replace(/^origin\//, "");
+      const defaultBranch =
+        [fromOrigin, "main", "master"].find((n) => n !== "" && names.has(n)) || fromOrigin || null;
+      // Merged: a local branch brought into the default branch by a merge. A branch whose tip
+      // is on the default branch's own line (one just made from it, or only behind it) has no
+      // work of its own that was merged.
+      const mergeRef = defaultBranch
+        ? [`refs/heads/${defaultBranch}`, `refs/remotes/origin/${defaultBranch}`].find((r) =>
+            tips.has(r),
+          )
+        : undefined;
+      if (mergeRef) {
+        const [mergedOut, lineOut] = await Promise.all([
+          quiet(["for-each-ref", "--merged", mergeRef, "--format=%(refname)", "refs/heads"]),
+          quiet(["rev-list", "--first-parent", "-n", "20000", mergeRef]),
+        ]);
+        const merged = new Set(mergedOut.split("\n").filter(Boolean));
+        const line = new Set(lineOut.split("\n").filter(Boolean));
+        for (const b of local) {
+          const ref = `refs/heads/${b.name}`;
+          const tip = tips.get(ref) ?? "";
+          b.merged = b.name !== defaultBranch && merged.has(ref) && !line.has(tip);
+        }
+      }
+      const recent: string[] = [];
+      for (const entry of reflog.split("\n")) {
+        const moved = /^checkout: moving from (.+) to (.+)$/.exec(entry);
+        for (const name of moved ? [moved[2], moved[1]] : []) {
+          if (name && names.has(name) && name !== s.branch && !recent.includes(name)) {
+            recent.push(name);
+          }
+        }
+        if (recent.length >= 3) break;
+      }
+      const onlyRemote = remote.filter((b) => !names.has(b.name.slice(b.name.indexOf("/") + 1)));
+      return {
+        current: s.branch,
+        defaultBranch,
+        recent: recent.slice(0, 3),
+        branches: [...local, ...onlyRemote].slice(0, 500),
+        worktree: thread.worktree !== null,
+      };
+    } catch (error) {
+      return asService(error);
+    }
+  }
+
+  /** A branch change is refused in a thread's own worktree and while a run is going or queued. */
+  function canMoveBranch(thread: ThreadView): void {
+    if (thread.worktree) {
+      throw new ServiceError("validation_failed", "A worktree thread stays on its own branch.");
+    }
+    if (store.read.activeRun(thread.id) || store.read.nextQueuedRun(thread.id)) {
+      throw new ServiceError("thread_busy", "Wait for the current and queued runs.");
+    }
+  }
+
+  /**
+   * Makes a branch where the folder stands and checks it out. Uncommitted changes come along,
+   * which is how work started on the wrong branch moves to its own (decision 279).
+   */
+  async function createBranch(threadId: ThreadId, name: string): Promise<GitStatus> {
+    const { thread, cwd } = placeOf(store, threadId);
+    canMoveBranch(thread);
+    await requireRepo(cwd).catch(asService);
+    const valid =
+      !name.startsWith("-") &&
+      (await git(["check-ref-format", "--branch", name], { cwd, readOnly: true }).then(
+        () => true,
+        () => false,
+      ));
+    if (!valid) throw new ServiceError("validation_failed", "That isn't a valid branch name.");
+    const exists = await git(["show-ref", "--verify", "--quiet", `refs/heads/${name}`], {
+      cwd,
+      readOnly: true,
+      okCodes: [0, 1],
+    });
+    if (exists.code === 0) {
+      throw new ServiceError("validation_failed", "A branch with that name already exists.");
+    }
+    const guard = await hookArgs(threadId);
+    try {
+      await git([...guard.args, "switch", "--no-guess", "-c", name], { cwd, timeoutMs: 120_000 });
+    } catch (error) {
+      notice(threadId, "error", "git_failed", "notice.switchFailed", {
+        branch: name,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return asService(error);
+    }
+    notice(threadId, "info", "branch_created", "notice.branchCreated", { branch: name });
+    if (guard.skipped) {
+      notice(threadId, "warning", "hooks_skipped", "notice.hooksSkipped", {}, "review-hooks");
+    }
+    return status(threadId);
+  }
+
+  /** Fetches from origin, dropping branches deleted there, and lists the branches again. */
+  async function fetch(threadId: ThreadId): Promise<GitBranches> {
+    const { cwd } = placeOf(store, threadId);
+    const s = await status(threadId);
+    if (!s.repo) throw new ServiceError("not_a_git_repo", "This folder is not a git repository.");
+    if (!s.remote) {
+      throw new ServiceError("git_failed", "This repository has no remote named origin.");
+    }
+    const guard = await hookArgs(threadId);
+    try {
+      await git([...guard.args, "fetch", "--prune", "origin"], { cwd, timeoutMs: 120_000 });
+    } catch (error) {
+      const stderr = error instanceof GitError ? error.stderr : "";
+      const code = /authentication|could not read username|permission denied|403/i.test(stderr)
+        ? "auth_required"
+        : "git_failed";
+      throw new ServiceError(code, error instanceof Error ? error.message : String(error));
+    }
+    return branches(threadId);
+  }
+
+  /**
+   * Checks out another branch in the thread's folder: a remote one becomes a local branch that
+   * tracks it. Refused while a run is going, with uncommitted changes, and in a thread's own
+   * worktree (decision 278).
+   */
+  async function switchBranch(threadId: ThreadId, branch: string): Promise<GitStatus> {
+    const { thread, cwd } = placeOf(store, threadId);
+    canMoveBranch(thread);
+    const list = await branches(threadId);
+    const target = list.branches.find((b) => b.name === branch);
+    if (!target) throw new ServiceError("not_found", "No such branch.");
+    if (target.elsewhere) {
+      throw new ServiceError("git_failed", "That branch is checked out in another worktree.");
+    }
+    const s = await status(threadId);
+    if (s.busy) throw new ServiceError("git_failed", `Finish the ${s.busy} first.`);
+    if (s.staged + s.unstaged + s.untracked > 0) {
+      throw new ServiceError("dirty_worktree", "Commit the changes before switching branches.");
+    }
+    const local = target.remote ? branch.slice(branch.indexOf("/") + 1) : branch;
+    if (local === list.current) return s;
+    // A checkout runs the post-checkout hook, so it is held to the same approval as a commit.
+    const guard = await hookArgs(threadId);
+    const args = target.remote
+      ? ["switch", "--no-guess", "-c", local, "--track", branch]
+      : ["switch", "--no-guess", branch];
+    try {
+      await git([...guard.args, ...args], { cwd, timeoutMs: 120_000 });
+    } catch (error) {
+      notice(threadId, "error", "git_failed", "notice.switchFailed", {
+        branch: local,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return asService(error);
+    }
+    notice(threadId, "info", "switched", "notice.switchedBranch", { branch: local });
+    if (guard.skipped) {
+      notice(threadId, "warning", "hooks_skipped", "notice.hooksSkipped", {}, "review-hooks");
+    }
+    return status(threadId);
+  }
+
   /** What a host calls its requests and how to sign in to it, for notices and errors. */
   const HOST_TEXT: Record<
     GitHostKind,
@@ -589,6 +816,10 @@ export function createGitService(deps: GitServiceDeps) {
     approveHooks,
     commit,
     suggestCommitMessage,
+    branches,
+    switchBranch,
+    createBranch,
+    fetch,
     push,
     pullRequestStatus,
     createPullRequest,

@@ -12,6 +12,7 @@ import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
+import { BranchMenu } from "./BranchMenu.tsx";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -152,12 +153,21 @@ export function GitControls(props: { ui: WorkspaceUi }) {
     status?.remote ? `pr:${ui.gitVersion}` : null,
   ).data;
   const [dialog, setDialog] = useState<"commit" | "pr" | null>(null);
+  /** The branch to switch to once the commit box's commit is made (decision 279). */
+  const [switchAfter, setSwitchAfter] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const pending = status ? status.staged + status.unstaged + status.untracked : 0;
-  useAction("git.commit", () => setDialog("commit"), {
-    enabled: status?.repo === true && pending > 0 && !busy,
-  });
+  useAction(
+    "git.commit",
+    () => {
+      setSwitchAfter(null);
+      setDialog("commit");
+    },
+    {
+      enabled: status?.repo === true && pending > 0 && !busy,
+    },
+  );
   useAction("git.push", () => void pushRef.current(), {
     enabled: status?.repo === true && !!status.remote && !busy,
   });
@@ -190,9 +200,17 @@ export function GitControls(props: { ui: WorkspaceUi }) {
 
   return (
     <div className="git-controls">
-      <span className="chip" title={status.upstream ?? undefined}>
-        {status.branch ? t("git.branch", { branch: status.branch }) : t("git.detached")}
-      </span>
+      <BranchMenu
+        ui={ui}
+        branch={status.branch}
+        upstream={status.upstream}
+        changed={changed}
+        hasRemote={!!status.remote}
+        onCommitFirst={(branch) => {
+          setSwitchAfter(branch);
+          setDialog("commit");
+        }}
+      />
       {changed > 0 && (
         <span className="chip chip-warning">{t("git.changes", { count: changed })}</span>
       )}
@@ -222,7 +240,10 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         type="button"
         className="button button-small"
         disabled={changed === 0 || busy}
-        onClick={() => setDialog("commit")}
+        onClick={() => {
+          setSwitchAfter(null);
+          setDialog("commit");
+        }}
       >
         {t("git.commit")}
       </button>
@@ -262,11 +283,24 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       {dialog === "commit" && (
         <TextPrompt
-          title={t("git.commitTitle")}
+          title={
+            switchAfter
+              ? t("branches.commitThenSwitch", { branch: switchAfter })
+              : t("git.commitTitle")
+          }
           label={t("git.commitMessage")}
-          submit={t("git.commitSubmit")}
-          onSubmit={(text) => run("git.commit", text ? { message: text } : {})}
-          onClose={() => setDialog(null)}
+          submit={switchAfter ? t("branches.commitAndSwitch") : t("git.commitSubmit")}
+          onSubmit={async (text) => {
+            const failed = await run("git.commit", text ? { message: text } : {});
+            if (failed || !switchAfter) return failed;
+            // The commit is made, so a switch that fails says so here, not in the commit box.
+            setMessage(await run("git.switchBranch", { branch: switchAfter }));
+            return null;
+          }}
+          onClose={() => {
+            setDialog(null);
+            setSwitchAfter(null);
+          }}
           suggest={async () => {
             try {
               const r = (await client.call("git.suggestCommitMessage", {
