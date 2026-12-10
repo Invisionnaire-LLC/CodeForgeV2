@@ -877,7 +877,7 @@ export const en = {
   "accounts.customModels": "Models",
   "accounts.customModelsPlaceholder": "kimi-k3.1\nglm-5.3",
   "accounts.customModelsHint":
-    "Leave empty for Claude Code's own models. To run other models through Claude Code, list their ids as your gateway names them, one per line; the first is the default and also writes thread titles. Point Claude Code at the gateway under Variables, with ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN.",
+    "Leave empty for Claude Code's own models. To run other models through Claude Code, point Claude Code at a gateway under Variables, with ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN, then use Refresh models to list the gateway's models here, or type their ids, one per line. The first is the default and also writes thread titles.",
   "accounts.variables": "Variables",
   "accounts.variablesHint":
     "Set for this account's CLI only, over the server's own. A secret's value stays on the server: it is never shown again, and leaving it empty keeps it.",

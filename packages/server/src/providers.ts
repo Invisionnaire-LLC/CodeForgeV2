@@ -51,6 +51,7 @@ import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import type { AccountEnv } from "./accountEnv.ts";
 import { bundledCatalog } from "./catalog.ts";
 import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
+import { readGatewayModels } from "./gatewayModels.ts";
 import type { ProcessHost } from "./processes.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
@@ -567,6 +568,8 @@ export interface RegistryDeps {
   engine?: Engine;
   /** Variables set on each account (decision 274); none when left out. */
   accountEnv?: Pick<AccountEnv, "values" | "digest">;
+  /** Reads a gateway's model list (decision 275); the global `fetch` when left out. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -1090,10 +1093,19 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       const instance = read.instance(id);
       if (!instance) return;
       if (instance.kind === "claude") {
+        // A gateway account lists the gateway's own models (decision 275): they become its list,
+        // which the user can still trim or reorder in the account form.
+        const listed = await readGatewayModels(
+          valuesOf(instance),
+          instance.customModels,
+          deps.fetch,
+        );
+        const models = listed ?? instance.customModels;
+        if (listed && JSON.stringify(listed) !== JSON.stringify(instance.customModels)) {
+          submit({ type: "instance.update", payload: { instanceId: id, customModels: listed } });
+        }
         const catalog =
-          instance.customModels.length > 0
-            ? accountCatalog(instance.customModels, Date.now())
-            : bundledCatalog("claude");
+          models.length > 0 ? accountCatalog(models, Date.now()) : bundledCatalog("claude");
         submit({ type: "instance.catalog", payload: { instanceId: id, catalog } });
         return;
       }

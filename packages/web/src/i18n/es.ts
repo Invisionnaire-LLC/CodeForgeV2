@@ -894,7 +894,7 @@ export const es: Record<MessageKey, string> = {
   "accounts.customModels": "Modelos",
   "accounts.customModelsPlaceholder": "kimi-k3.1\nglm-5.3",
   "accounts.customModelsHint":
-    "Déjalo vacío para usar los modelos de Claude Code. Para usar otros modelos con Claude Code, escribe sus ids tal como los nombra tu gateway, uno por línea; el primero es el predeterminado y también escribe los títulos de los hilos. Apunta Claude Code al gateway en Variables, con ANTHROPIC_BASE_URL y ANTHROPIC_AUTH_TOKEN.",
+    "Déjalo vacío para usar los modelos de Claude Code. Para usar otros modelos con Claude Code, apunta Claude Code a un gateway en Variables, con ANTHROPIC_BASE_URL y ANTHROPIC_AUTH_TOKEN, y usa Actualizar los modelos para listar aquí los modelos del gateway, o escribe sus ids, uno por línea. El primero es el predeterminado y también escribe los títulos de los hilos.",
   "accounts.variables": "Variables",
   "accounts.variablesHint":
     "Solo para la CLI de esta cuenta, por encima de las del servidor. El valor de un secreto se queda en el servidor: no se vuelve a mostrar, y dejarlo vacío lo conserva.",

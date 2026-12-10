@@ -8,6 +8,7 @@ import {
 import { REPLAY_INSTANCE_ID } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
 import { createAccountEnv } from "./accountEnv.ts";
+import { GatewayModelsError } from "./gatewayModels.ts";
 import { createHarness } from "./testing/harness.ts";
 
 const OTHER = "ins_01a24900-0000-7000-8000-000000000009" as InstanceId;
@@ -598,6 +599,22 @@ describe("gateway accounts (decision 274)", () => {
     await expect(
       services.call("instance.setEnvironment", { instanceId: REPLAY_INSTANCE_ID, entries: [] }),
     ).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("tells the client why a gateway did not list its models (decision 275)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const services = h.services({
+      providers: {
+        checkAuth: async () => {},
+        refreshCatalog: async () => {
+          throw new GatewayModelsError("auth_required", "The gateway refused the account's token.");
+        },
+        setup: () => null,
+      },
+    });
+    await expect(
+      services.call("instance.refreshCatalog", { instanceId: OTHER }),
+    ).rejects.toMatchObject({ code: "auth_required" });
   });
 
   it("drops the variables of accounts that are gone", async () => {

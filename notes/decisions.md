@@ -2402,3 +2402,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        Code prices an unknown model at Anthropic's rates, so its cost figure is wrong for them);
        usage windows, which are Anthropic's alone; secrets at rest are plain text in the data
        folder's database, as the CLIs keep their own tokens in their config folders.
+275. **Refresh models reads a gateway account's models from the gateway.** Asked for: the
+     account's model list typed by hand (decision 274) showed only what was typed, while the
+     user's Bedrock account offers dozens of models. A Claude account whose variables set
+     `ANTHROPIC_BASE_URL` now asks `<base>/v1/models` when the user clicks Refresh models, with the
+     account's own `ANTHROPIC_AUTH_TOKEN` (bearer), `ANTHROPIC_API_KEY` (`x-api-key`) and
+     `ANTHROPIC_CUSTOM_HEADERS`, as Claude Code itself would (`server/src/gatewayModels.ts`).
+     - Anthropic's answer and LiteLLM's (OpenAI's) are both a `data` list of objects with an
+       `id`: ids are kept in the gateway's order, once each, without wildcard routes such as
+       `bedrock/*`, at most 100. The account's current default stays first if the gateway still
+       lists it.
+     - The list becomes the account's `customModels` (an `instance.update`, so the user can still
+       trim or reorder it in the form) and its catalog. An account without a gateway address
+       refreshes as before and asks nothing.
+     - Only when the user clicks: no request on start, on a timer or on saving the variables. Ten
+       seconds at most, no redirects, at most 1 MB. A 401 or 403 reaches the client as
+       `auth_required`, anything else as `provider_error`.
+     - The gateway decides what it lists: LiteLLM lists the models in its config file, so a model
+       Bedrock offers but the config does not name is not listed.

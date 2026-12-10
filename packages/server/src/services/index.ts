@@ -59,6 +59,7 @@ import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
+import { GatewayModelsError } from "../gatewayModels.ts";
 import type { Pages } from "../pages.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
 import type { RemoteAccessHelpers } from "../remoteAccess.ts";
@@ -417,7 +418,13 @@ export function createServices(deps: ServicesDeps): Services {
     },
     "instance.refreshCatalog": async (p) => {
       const { instanceId } = parse(InstanceParams, p);
-      await deps.providers?.refreshCatalog(instanceId);
+      try {
+        await deps.providers?.refreshCatalog(instanceId);
+      } catch (e) {
+        // A gateway that did not list its models (decision 275).
+        if (e instanceof GatewayModelsError) throw new ServiceError(e.code, e.message);
+        throw e;
+      }
       return store.read.instance(instanceId)?.catalog ?? null;
     },
     "instance.environment": (p): AccountEnvironment => {
