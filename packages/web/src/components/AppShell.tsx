@@ -1,6 +1,8 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Bell, LayoutGrid, Settings } from "lucide-react";
 import { type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 import { boardOf } from "../board/grid.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useSides } from "../board/useSides.ts";
@@ -35,10 +37,10 @@ function NotifyButton() {
   useAction("notifications.enable", ask, { enabled: permission === "default" });
   if (permission !== "default") return null;
   return (
-    <button type="button" className="link-button small icon-label" onClick={ask}>
+    <Button type="button" variant="link" size="sm" className="icon-label" onClick={ask}>
       <Bell size={14} aria-hidden="true" />
       {t("notify.enable")}
-    </button>
+    </Button>
   );
 }
 
@@ -52,16 +54,18 @@ function EditLayoutButton() {
   if (!arrange) return null;
   const label = t("action.arrangeBoard");
   return (
-    <button
+    <Button
       type="button"
-      className="icon-button topbar-icon"
+      variant="ghost"
+      size="icon"
+      className="text-foreground aria-pressed:bg-secondary"
       aria-label={label}
       title={label}
       aria-pressed={arranging}
       onClick={() => arrange.run()}
     >
       <LayoutGrid size={16} aria-hidden="true" />
-    </button>
+    </Button>
   );
 }
 
@@ -72,9 +76,9 @@ function ConnectionBadge() {
     return (
       <div className="banner banner-error" role="alert">
         {t("connection.versionMismatch")}
-        <button type="button" className="link-button" onClick={() => window.location.reload()}>
+        <Button type="button" variant="link" onClick={() => window.location.reload()}>
           {t("connection.reload")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -86,9 +90,9 @@ function ConnectionBadge() {
       <span className="connection-dot" aria-hidden="true" />
       {label}
       {status === "offline" && (
-        <button type="button" className="link-button" onClick={() => client.reconnectNow()}>
+        <Button type="button" variant="link" onClick={() => client.reconnectNow()}>
           {t("connection.retry")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -223,7 +227,10 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             {!fixedSidebar && !inSettings && (
               <Link
                 to="/settings/general"
-                className="icon-button topbar-icon"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "icon" }),
+                  "text-foreground aria-pressed:bg-secondary",
+                )}
                 aria-label={t("settings.title")}
                 title={t("settings.title")}
               >

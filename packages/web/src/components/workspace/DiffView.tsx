@@ -3,6 +3,7 @@ import type { DiffTarget, FilePatch, GitDiffResult, RunId } from "@codeforge/con
 import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useStore } from "zustand";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -96,17 +97,18 @@ function CommentBox(props: { onSave(text: string): void; onCancel(): void }) {
         autoFocus
       />
       <div className="form-actions">
-        <button type="button" className="button button-quiet button-small" onClick={props.onCancel}>
+        <Button type="button" variant="quiet" size="sm" onClick={props.onCancel}>
           {t("rollback.cancel")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button button-primary button-small"
+          variant="primary"
+          size="sm"
           disabled={!text.trim()}
           onClick={() => props.onSave(text.trim())}
         >
           {t("diff.commentAdd")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -267,27 +269,33 @@ function FileDiff(props: {
   return (
     <div className="diff-file">
       <div className="panel-subhead">
-        <button type="button" className="link-button small icon-label" onClick={props.onBack}>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="icon-label"
+          onClick={props.onBack}
+        >
           <ArrowLeft size={13} aria-hidden="true" />
           {t("diff.back")}
-        </button>
+        </Button>
         <code className="diff-file-path">{props.path}</code>
         <span className="thread-header-spacer" />
-        <button type="button" className="link-button small" onClick={toggleSplit}>
+        <Button type="button" variant="link" size="sm" onClick={toggleSplit}>
           {split ? t("diff.unified") : t("diff.split")}
-        </button>
+        </Button>
         {canEdit && (
-          <button type="button" className="link-button small" onClick={() => void openInEditor()}>
+          <Button type="button" variant="link" size="sm" onClick={() => void openInEditor()}>
             {t("files.openInEditor")}
-          </button>
+          </Button>
         )}
       </div>
       {comments.length > 0 && (
         <div className="panel-subhead diff-comments-bar">
           <span className="small">{t("diff.commentCount", { count: comments.length })}</span>
-          <button type="button" className="button button-small" onClick={send}>
+          <Button type="button" size="sm" onClick={send}>
             {t("diff.commentsSend")}
-          </button>
+          </Button>
         </div>
       )}
       {note && <p className="muted small panel-pad">{note}</p>}

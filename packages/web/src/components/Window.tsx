@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type PointerEvent, type ReactNode, useEffect, useRef } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { t } from "../i18n/t.ts";
 
 /** How much of a dragged window stays on the screen, so it can always be reached again. */
@@ -95,15 +96,16 @@ export function Window(props: {
         <h2 className="window-title">{props.title}</h2>
         <span className="window-note small muted">{props.note}</span>
         {props.tools}
-        <button
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon"
           title={t("window.close")}
           aria-label={t("window.close")}
           onClick={onClose}
         >
           <X size={16} aria-hidden="true" />
-        </button>
+        </Button>
       </header>
       <div className="window-body">
         <div className="window-page">{props.children}</div>

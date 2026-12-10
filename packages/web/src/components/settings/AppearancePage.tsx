@@ -1,5 +1,6 @@
 import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
 import {
@@ -106,13 +107,13 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                 </span>
               </span>
               <span className="account-actions">
-                <button
+                <Button
                   type="button"
-                  className="button button-small"
+                  size="sm"
                   onClick={() => setPreview(`preview:${item.theme.id}`)}
                 >
                   {t("theme.preview")}
-                </button>
+                </Button>
               </span>
             </li>
           ))}
@@ -128,17 +129,17 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
       )}
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={close}>
+        <Button type="button" variant="quiet" onClick={close}>
           {t("rollback.cancel")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button button-primary"
+          variant="primary"
           disabled={!results || results.ok.length === 0 || busy}
           onClick={() => void install()}
         >
           {t("theme.install", { count: results?.ok.length ?? 0 })}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -246,13 +247,9 @@ export function AppearancePage() {
         <h1 className="thread-heading">{t("theme.title")}</h1>
         <span className="thread-header-spacer" />
         {admin && (
-          <button
-            type="button"
-            className="button button-small"
-            onClick={() => input.current?.click()}
-          >
+          <Button type="button" size="sm" onClick={() => input.current?.click()}>
             {t("theme.import")}
-          </button>
+          </Button>
         )}
         <input
           ref={input}
@@ -294,13 +291,14 @@ export function AppearancePage() {
                 </label>
                 {theme && admin && (
                   <span className="account-actions">
-                    <button
+                    <Button
                       type="button"
-                      className="button button-small button-danger"
+                      variant="destructive"
+                      size="sm"
                       onClick={() => void uninstall(theme)}
                     >
                       {t("theme.uninstall")}
-                    </button>
+                    </Button>
                   </span>
                 )}
               </li>

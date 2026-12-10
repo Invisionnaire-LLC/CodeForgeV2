@@ -7,6 +7,7 @@ import type {
 } from "@codeforge/contracts";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useMemo, useState } from "react";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -288,25 +289,17 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
         {error && <p className="field-error small">{error}</p>}
         <div className="form-actions">
           {schedule && (
-            <button
-              type="button"
-              className="button button-small button-danger"
-              onClick={() => void remove()}
-            >
+            <Button type="button" variant="destructive" size="sm" onClick={() => void remove()}>
               {t("schedules.delete")}
-            </button>
+            </Button>
           )}
           <span className="thread-header-spacer" />
-          <button type="button" className="button button-quiet" onClick={props.onClose}>
+          <Button type="button" variant="quiet" onClick={props.onClose}>
             {t("rollback.cancel")}
-          </button>
-          <button
-            type="submit"
-            className="button"
-            disabled={!label.trim() || !prompt.trim() || !projectId}
-          >
+          </Button>
+          <Button type="submit" disabled={!label.trim() || !prompt.trim() || !projectId}>
             {t("schedules.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -385,7 +378,7 @@ function ScheduleRow(props: {
                   <Link
                     to="/thread/$threadId"
                     params={{ threadId: last.id }}
-                    className="link-button small"
+                    className={buttonVariants({ variant: "link", size: "sm" })}
                   >
                     {t("schedules.openLast")}
                   </Link>
@@ -407,14 +400,14 @@ function ScheduleRow(props: {
       </div>
       <span className="schedule-buttons">
         {props.canRun && (
-          <button type="button" className="button button-small" onClick={() => void runNow()}>
+          <Button type="button" size="sm" onClick={() => void runNow()}>
             {t("schedules.runNow")}
-          </button>
+          </Button>
         )}
         {props.admin && (
-          <button type="button" className="button button-small button-quiet" onClick={props.onEdit}>
+          <Button type="button" variant="quiet" size="sm" onClick={props.onEdit}>
             {t("schedules.edit")}
-          </button>
+          </Button>
         )}
       </span>
     </li>
@@ -442,14 +435,9 @@ export function SchedulesPage() {
         <h1 className="thread-heading">{t("schedules.title")}</h1>
         <span className="thread-header-spacer" />
         {admin && (
-          <button
-            type="button"
-            className="button button-small"
-            disabled={!hasProjects}
-            onClick={() => setEditing("new")}
-          >
+          <Button type="button" size="sm" disabled={!hasProjects} onClick={() => setEditing("new")}>
             {t("schedules.new")}
-          </button>
+          </Button>
         )}
       </header>
       <div className="settings-body">

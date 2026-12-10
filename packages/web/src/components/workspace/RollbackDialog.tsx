@@ -1,5 +1,6 @@
 import type { CheckpointPreview, RunView } from "@codeforge/contracts";
 import { useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -115,27 +116,27 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
       )}
       {failure && <p className="field-error small">{failure}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onClose}>
+        <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("rollback.cancel")}
-        </button>
+        </Button>
         {canRollback ? (
-          <button
+          <Button
             type="button"
-            className="button button-danger"
+            variant="destructive"
             disabled={!ready}
             onClick={() => void confirm(false)}
           >
             {busy ? t("rollback.started") : t("rollback.confirm")}
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
-            className="button button-danger"
+            variant="destructive"
             disabled={!ready || !p?.checkpointId}
             onClick={() => void confirm(true)}
           >
             {t("rollback.restoreOnly")}
-          </button>
+          </Button>
         )}
       </div>
     </Dialog>

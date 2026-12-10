@@ -9,6 +9,7 @@ import {
   type InstanceView,
 } from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -74,9 +75,9 @@ export function Identity(props: { value: string | null }) {
   return shown ? (
     <span>{props.value}</span>
   ) : (
-    <button type="button" className="link-button" onClick={() => setShown(true)}>
+    <Button type="button" variant="link" onClick={() => setShown(true)}>
       {t("accounts.showIdentity")}
-    </button>
+    </Button>
   );
 }
 
@@ -147,9 +148,9 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
       <p className="small">{t("accounts.setupBody")}</p>
       <SignInTerminal instanceId={instance.id} />
       <div className="form-actions">
-        <button type="button" className="button button-primary" onClick={onClose}>
+        <Button type="button" variant="primary" onClick={onClose}>
           {t("accounts.setupDone")}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -285,12 +286,12 @@ function AddAccount(props: { onDone(): void }) {
       </div>
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onDone}>
+        <Button type="button" variant="quiet" onClick={props.onDone}>
           {t("addProject.cancel")}
-        </button>
-        <button type="submit" className="button button-primary">
+        </Button>
+        <Button type="submit" variant="primary">
           {t("accounts.addSubmit", { label })}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -413,9 +414,9 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
             value={accent ?? "#7c8cff"}
             onChange={(e) => setAccent(e.target.value)}
           />
-          <button type="button" className="link-button small" onClick={() => setAccent(null)}>
+          <Button type="button" variant="link" size="sm" onClick={() => setAccent(null)}>
             {t("accounts.noAccent")}
-          </button>
+          </Button>
           <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
         </span>
       </div>
@@ -426,12 +427,12 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
       />
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onDone}>
+        <Button type="button" variant="quiet" onClick={props.onDone}>
           {t("rollback.cancel")}
-        </button>
-        <button type="submit" className="button button-primary">
+        </Button>
+        <Button type="submit" variant="primary">
           {t("accounts.save")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -541,12 +542,12 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
       <div className="account-actions">
         {signIn && instance.available && (
           <>
-            <button type="button" className="button button-small" onClick={props.onSetup}>
+            <Button type="button" size="sm" onClick={props.onSetup}>
               {t("accounts.setup")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="button button-small"
+              size="sm"
               disabled={busy !== null}
               onClick={() =>
                 void act("auth", () =>
@@ -555,11 +556,11 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
               }
             >
               {busy === "auth" ? t("git.working") : t("accounts.checkAuth")}
-            </button>
+            </Button>
             {!acp && (
-              <button
+              <Button
                 type="button"
-                className="button button-small"
+                size="sm"
                 disabled={busy !== null}
                 onClick={() =>
                   void act("catalog", () =>
@@ -568,28 +569,28 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
                 }
               >
                 {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}
-              </button>
+              </Button>
             )}
           </>
         )}
         {acp && !instance.available && instance.enabled && (
-          <button
+          <Button
             type="button"
-            className="button button-small"
+            size="sm"
             disabled={busy !== null}
             onClick={() =>
               void act("auth", () => client.call("instance.checkAuth", { instanceId: instance.id }))
             }
           >
             {busy === "auth" ? t("git.working") : t("accounts.recheck")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button button-small" onClick={() => setEditing(true)}>
+        <Button type="button" size="sm" onClick={() => setEditing(true)}>
           {t("accounts.edit")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button button-small"
+          size="sm"
           onClick={() =>
             void act("enable", () =>
               client.command("instance.setEnabled", {
@@ -600,11 +601,12 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           }
         >
           {instance.enabled ? t("accounts.disable") : t("accounts.enable")}
-        </button>
+        </Button>
         {instance.kind !== "replay" && (
-          <button
+          <Button
             type="button"
-            className="button button-small button-danger"
+            variant="destructive"
+            size="sm"
             onClick={() => {
               if (!window.confirm(t("accounts.removeConfirm", { account: instance.label }))) return;
               void act("remove", () =>
@@ -613,7 +615,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
             }}
           >
             {t("accounts.remove")}
-          </button>
+          </Button>
         )}
       </div>
       {editing && (
@@ -639,9 +641,9 @@ export function AccountsPage() {
         <h1 className="thread-heading">{t("accounts.title")}</h1>
         <span className="thread-header-spacer" />
         {!adding && (
-          <button type="button" className="button button-small" onClick={() => setAdding(true)}>
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>
             {t("accounts.add")}
-          </button>
+          </Button>
         )}
       </header>
       <div className="settings-body">

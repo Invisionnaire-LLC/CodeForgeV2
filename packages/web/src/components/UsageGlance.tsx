@@ -1,4 +1,5 @@
 import type { InstanceView, ThreadView, UsageLimit } from "@codeforge/contracts";
+import { Button } from "~/components/ui/button.tsx";
 import { useRegistry } from "../commands/registry.ts";
 import { compactCount, t } from "../i18n/t.ts";
 import { currentLimits, formatReset, usePassed, windowName } from "./UsageLimits.tsx";
@@ -149,14 +150,15 @@ export function UsageGlance(props: { thread: ThreadView; instance: InstanceView 
         <LimitBar key={limit.id} limit={limit} />
       ))}
       {open && (
-        <button
+        <Button
           type="button"
-          className="link-button small"
+          variant="link"
+          size="sm"
           style={{ alignSelf: "flex-start", padding: 0 }}
           onClick={() => open.run()}
         >
           {t("glance.open")}
-        </button>
+        </Button>
       )}
     </div>
   );

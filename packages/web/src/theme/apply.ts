@@ -65,6 +65,14 @@ export function resolveTheme(
 }
 
 /**
+ * Whether the page shows dark: Tailwind's `dark:` variant reads it as a class on the root
+ * (index.css). A theme without a mode follows the system (decision 276).
+ */
+export function showsDark(mode: "light" | "dark" | null, prefersDark: boolean): boolean {
+  return (mode ?? (prefersDark ? "dark" : "light")) === "dark";
+}
+
+/**
  * Applies the selected (or previewed) theme to the page: token variables on the root, the color
  * scheme, and the theme's custom CSS. An uninstalled theme falls back to the default (10).
  */
@@ -85,6 +93,7 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
       else root.style.removeProperty(`--${token}`);
     }
     root.style.colorScheme = mode ?? "";
+    root.classList.toggle("dark", showsDark(mode, prefersDark));
     let style = document.getElementById("codeforge-theme-css");
     if (css) {
       if (!style) {

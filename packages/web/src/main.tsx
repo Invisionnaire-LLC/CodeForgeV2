@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { ClientProvider, createAppClient, desktop } from "./client.tsx";
 import { loadLanguage } from "./i18n/locale.ts";
 import { router } from "./router.tsx";
-import "./styles.css";
+import "./index.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html is missing #root");

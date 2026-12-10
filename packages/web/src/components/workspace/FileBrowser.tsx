@@ -8,6 +8,7 @@ import type {
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "zustand";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -106,16 +107,22 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
   return (
     <div className="file-preview">
       <div className="panel-subhead">
-        <button type="button" className="link-button small icon-label" onClick={props.onBack}>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="icon-label"
+          onClick={props.onBack}
+        >
           <ArrowLeft size={13} aria-hidden="true" />
           {t("files.back")}
-        </button>
+        </Button>
         <code className="diff-file-path">{props.path}</code>
         <span className="thread-header-spacer" />
         {canEdit && (
-          <button type="button" className="link-button small" onClick={() => void openInEditor()}>
+          <Button type="button" variant="link" size="sm" onClick={() => void openInEditor()}>
             {t("files.openInEditor")}
-          </button>
+          </Button>
         )}
       </div>
       {problem && <p className="field-error small panel-pad">{problem}</p>}

@@ -1,6 +1,6 @@
 import type { ThemeView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { resolveTheme } from "./apply.ts";
+import { resolveTheme, showsDark } from "./apply.ts";
 import { DARK, LIGHT } from "./builtin.ts";
 
 const theme = (light: boolean, dark: boolean): ThemeView => ({
@@ -23,5 +23,12 @@ describe("resolving a theme (10)", () => {
 
   it("marks an uninstalled theme as unknown so the client falls back", () => {
     expect(resolveTheme("gone", [], false)).toMatchObject({ known: false, tokens: null });
+  });
+
+  it("marks the page dark from the theme's mode, or the system's when it has none (decision 276)", () => {
+    expect(showsDark("dark", false)).toBe(true);
+    expect(showsDark("light", true)).toBe(false);
+    expect(showsDark(null, true)).toBe(true);
+    expect(showsDark(null, false)).toBe(false);
   });
 });

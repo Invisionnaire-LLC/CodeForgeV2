@@ -1,6 +1,7 @@
 import { redeemPairing } from "@codeforge/client-runtime";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { deviceToken, useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 
@@ -60,13 +61,9 @@ function PairForm(props: { initialCode?: string; onPaired(): void }) {
       </label>
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button
-          type="submit"
-          className="button button-primary"
-          disabled={busy || code.trim().length < 4}
-        >
+        <Button type="submit" variant="primary" disabled={busy || code.trim().length < 4}>
           {busy ? t("pair.pairing") : t("pair.submit")}
-        </button>
+        </Button>
       </div>
     </form>
   );

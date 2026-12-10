@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan } from "../../client.tsx";
 import type { MessageKey } from "../../i18n/en.ts";
 import { t } from "../../i18n/t.ts";
@@ -44,14 +45,16 @@ export function SettingsNav(props: { back: string }) {
   const navigate = useNavigate();
   return (
     <nav className="sidebar settings-nav" aria-label={t("settings.title")}>
-      <button
+      <Button
         type="button"
-        className="link-button small icon-label settings-back"
+        variant="link"
+        size="sm"
+        className="icon-label settings-back"
         onClick={() => void navigate({ to: props.back })}
       >
         <ArrowLeft size={14} aria-hidden="true" />
         {t("settings.back")}
-      </button>
+      </Button>
       <h2 className="sidebar-title settings-nav-title">{t("settings.title")}</h2>
       <ul className="settings-nav-list">
         {SECTIONS.filter((s) => admin || !s.admin).map((section) => (

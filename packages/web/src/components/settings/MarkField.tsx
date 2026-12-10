@@ -6,6 +6,8 @@ import {
   type InstanceView,
 } from "@codeforge/contracts";
 import { lazy, Suspense, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
@@ -132,19 +134,21 @@ export function MarkField(props: {
           {ACCOUNT_ICONS.map((name: AccountIconName) => {
             const chosen = current?.kind === "icon" && current.name === name;
             return (
-              <button
+              <Button
                 key={name}
                 type="button"
                 aria-pressed={chosen}
                 aria-label={t(`accountIcon.${name}`)}
                 title={t(`accountIcon.${name}`)}
-                className={`icon-button${chosen ? " board-tab-active" : ""}`}
+                variant="ghost"
+                size="icon"
+                className={cn(chosen && "bg-secondary text-foreground")}
                 onClick={() => props.onChange({ kind: "icon", name })}
               >
                 <Suspense fallback={null}>
                   <Glyph name={name} size={16} />
                 </Suspense>
-              </button>
+              </Button>
             );
           })}
         </span>

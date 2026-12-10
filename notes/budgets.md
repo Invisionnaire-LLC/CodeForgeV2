@@ -24,7 +24,8 @@ reply scripts 303.7 KB, all CSS 11.6 KB. With Settings and Schedules loading on 
 all CSS 12.0 KB. A language catalog other than English is budgeted on its own and is not part of
 the app scripts (decision 271): the Spanish one is 16.5 KB against 24 KB, and the app scripts are
 382.2 KB. With the shared schemas on zod/mini (decision 273): entry script 245.6 KB, app scripts
-365.2 KB.
+365.2 KB. With Tailwind and the first shadcn component, the button (decision 276): entry
+script 255.3 KB, app scripts 374.9 KB, all CSS 14.7 KB against a ceiling raised to 16 KB.
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

@@ -2377,3 +2377,23 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `refreshCatalog` do nothing) and an exiting process stays recorded (the next boot's
      `reapSurvivors` forgets it). A normal shutdown closes both too. The server now prints
      `listen EADDRINUSE …` and exits with code 1 at once.
+275. **The web client is styled as T3 Code's is: Tailwind, shadcn components and its own CSS
+     where needed.** Asked for. `index.css` loads Tailwind v4 (through `@tailwindcss/vite`) and
+     the older `styles.css` into Tailwind's `components` layer, so a utility always wins over an
+     older rule and screens move over one at a time. The theme system is unchanged: themes set
+     the same tokens, and `@theme inline` gives each one the name shadcn components use
+     (`bg-primary` is `--accent`, `text-muted-foreground` is `--text-muted`, `border-border` is
+     `--card-border`; shadcn's `accent` is a hover surface, `--hover`). Tailwind's `dark:` reads
+     a `dark` class that `theme/apply.ts` sets from the chosen theme's mode. Tailwind's reset
+     would have changed paragraph, heading, list, link and checkbox spacing all over the app, so
+     a block in `@layer base` gives those back the browser's own; it keeps the reset's zero
+     button padding, which had squeezed the icons in fixed-size icon buttons. Components live in
+     `components/ui/` in shadcn's shape (`components.json`, style `base-mira`, the `~/` alias,
+     `cn()` in `lib/utils.ts` joining classes with tailwind-merge). The first is `Button`: a
+     plain `<button>` (a form's buttons keep submitting) with the looks of the older `.button`,
+     `.button-primary`, `.button-quiet`, `.button-danger`, `.link-button` and `.icon-button`
+     as variants, and `buttonVariants()` for a link drawn as a button. Every button uses it, and
+     those rules are gone. Checked by comparing every element's computed style on 15 screens
+     before and after: the same, but for the squeezed icons, now square. The CSS ceiling goes
+     from 12 to 16 KB while both stylesheets ship; tailwind-merge and class-variance-authority
+     add 9.7 KB to the entry script.

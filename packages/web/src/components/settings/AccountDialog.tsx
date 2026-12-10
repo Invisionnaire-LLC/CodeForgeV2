@@ -2,6 +2,7 @@ import { acpAgentId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Settings } from "lucide-react";
 import { useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useShell } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -27,9 +28,9 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
       <Dialog title={t("accounts.title")} onClose={props.onClose}>
         <p className="small muted">{t("accounts.gone")}</p>
         <div className="form-actions">
-          <button type="button" className="button button-primary" onClick={props.onClose}>
+          <Button type="button" variant="primary" onClick={props.onClose}>
             {t("hooks.close")}
-          </button>
+          </Button>
         </div>
       </Dialog>
     );
@@ -106,9 +107,10 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
       {instance.kind === "claude" && <AccountConnectors instance={instance} />}
       <div className="form-actions">
         {admin && (
-          <button
+          <Button
             type="button"
-            className="button button-quiet icon-label account-all"
+            variant="quiet"
+            className="icon-label account-all"
             onClick={() => {
               props.onClose();
               void navigate({ to: "/settings/accounts" });
@@ -116,20 +118,21 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
           >
             <Settings size={14} aria-hidden="true" />
             {t("accounts.allSettings")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button button-quiet" onClick={props.onClose}>
+        <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("hooks.close")}
-        </button>
+        </Button>
         {admin && (
-          <button
+          <Button
             type="button"
-            className="button button-primary icon-label"
+            variant="primary"
+            className="icon-label"
             onClick={() => setEditing(true)}
           >
             <Pencil size={14} aria-hidden="true" />
             {t("accounts.edit")}
-          </button>
+          </Button>
         )}
       </div>
     </Dialog>

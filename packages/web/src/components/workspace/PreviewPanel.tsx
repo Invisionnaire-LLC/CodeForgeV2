@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { useClient } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -60,19 +61,20 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <button type="submit" className="button button-small">
+        <Button type="submit" size="sm">
           {t("preview.go")}
-        </button>
+        </Button>
         {props.url && (
           <>
-            <button
-              type="button"
-              className="button button-small"
-              onClick={() => setReloads((n) => n + 1)}
-            >
+            <Button type="button" size="sm" onClick={() => setReloads((n) => n + 1)}>
               {t("preview.reload")}
-            </button>
-            <a className="button button-small" href={props.url} target="_blank" rel="noreferrer">
+            </Button>
+            <a
+              className={buttonVariants({ size: "sm" })}
+              href={props.url}
+              target="_blank"
+              rel="noreferrer"
+            >
               {t("preview.openBrowser")}
             </a>
           </>

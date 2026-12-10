@@ -8,6 +8,7 @@ import type {
 import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -49,13 +50,13 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
       {data?.approved && data.hooks.length > 0 && <p className="small">{t("hooks.approved")}</p>}
       {error && <p className="field-error small">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onClose}>
+        <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("hooks.close")}
-        </button>
+        </Button>
         {data && !data.approved && data.hooks.length > 0 && (
-          <button type="button" className="button button-primary" onClick={() => void approve()}>
+          <Button type="button" variant="primary" onClick={() => void approve()}>
             {t("hooks.approve")}
-          </button>
+          </Button>
         )}
       </div>
     </Dialog>
@@ -112,21 +113,21 @@ function TextPrompt(props: {
         {error && <p className="field-error small">{error}</p>}
         <div className="form-actions">
           {props.suggest && (
-            <button
+            <Button
               type="button"
-              className="button button-quiet"
+              variant="quiet"
               disabled={suggesting || busy}
               onClick={() => void suggest()}
             >
               {suggesting ? t("git.suggesting") : t("git.suggest")}
-            </button>
+            </Button>
           )}
-          <button type="button" className="button button-quiet" onClick={props.onClose}>
+          <Button type="button" variant="quiet" onClick={props.onClose}>
             {t("rollback.cancel")}
-          </button>
-          <button type="submit" className="button button-primary" disabled={busy}>
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy}>
             {busy ? t("git.working") : props.submit}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -218,28 +219,23 @@ export function GitControls(props: { ui: WorkspaceUi }) {
           )}
         </a>
       )}
-      <button
+      <Button
         type="button"
-        className="button button-small"
+        size="sm"
         disabled={changed === 0 || busy}
         onClick={() => setDialog("commit")}
       >
         {t("git.commit")}
-      </button>
+      </Button>
       {status.remote && (
-        <button
-          type="button"
-          className="button button-small"
-          disabled={busy}
-          onClick={() => void push()}
-        >
+        <Button type="button" size="sm" disabled={busy} onClick={() => void push()}>
           {busy ? t("git.working") : t("git.push")}
-        </button>
+        </Button>
       )}
       {status.remote && !pr?.pr && (
-        <button
+        <Button
           type="button"
-          className="button button-small"
+          size="sm"
           disabled={busy || !canOpenPr}
           title={
             pr?.host === "unsupported"
@@ -253,7 +249,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
           onClick={() => setDialog("pr")}
         >
           {t(mr ? "git.mr" : "git.pr")}
-        </button>
+        </Button>
       )}
       {message && (
         <span className="field-error small" role="alert">

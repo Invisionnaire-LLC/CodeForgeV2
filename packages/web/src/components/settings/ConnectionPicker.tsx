@@ -1,5 +1,6 @@
 import type { RemoteAccess } from "@codeforge/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 
@@ -25,13 +26,13 @@ function CommandLine(props: { command: string }) {
       <code ref={code} className="command-line">
         {props.command}
       </code>
-      <button type="button" className="button button-small" onClick={() => void copy()}>
+      <Button type="button" size="sm" onClick={() => void copy()}>
         {state === "copied"
           ? t("remote.copied")
           : state === "selected"
             ? t("remote.selected")
             : t("remote.copy")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -195,15 +196,15 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
         {way === "twingate" && <Twingate access={access} />}
         {way === "ssh" && <Ssh access={access} />}
         <div className="form-actions">
-          <button type="button" className="button button-quiet" onClick={() => setWay(null)}>
+          <Button type="button" variant="quiet" onClick={() => setWay(null)}>
             {t("remote.back")}
-          </button>
-          <button type="button" className="button" disabled={checking} onClick={check}>
+          </Button>
+          <Button type="button" disabled={checking} onClick={check}>
             {checking ? t("remote.checking") : t("remote.check")}
-          </button>
-          <button type="button" className="button button-primary" onClick={onContinue}>
+          </Button>
+          <Button type="button" variant="primary" onClick={onContinue}>
             {t("remote.continue")}
-          </button>
+          </Button>
         </div>
       </>
     );
@@ -235,9 +236,9 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
         <Choice name={t("remote.other")} hint={t("remote.hint.other")} onPick={onContinue} />
       </ul>
       <div className="form-actions">
-        <button type="button" className="button button-quiet" onClick={props.onClose}>
+        <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("rollback.cancel")}
-        </button>
+        </Button>
       </div>
     </>
   );

@@ -2,6 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import type { FolderBrowse, InstanceId, ProjectId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { desktop, useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -110,27 +111,27 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           spellCheck={false}
           onChange={(e) => setTyped(e.target.value)}
         />
-        <button type="submit" className="button button-small">
+        <Button type="submit" size="sm">
           {t("addProject.go")}
-        </button>
+        </Button>
       </form>
       <div className="folder-nav">
-        <button
+        <Button
           type="button"
-          className="button button-small"
+          size="sm"
           disabled={!listing?.parent}
           onClick={() => listing?.parent && void browse(listing.parent, showHidden)}
         >
           {t("addProject.up")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button button-small"
+          size="sm"
           disabled={!listing}
           onClick={() => listing && void browse(listing.home, showHidden)}
         >
           {t("addProject.home")}
-        </button>
+        </Button>
         {listing && listing.roots.length > 1 && (
           <select
             className="input input-small folder-drive"
@@ -186,28 +187,29 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
       )}
       <div className="form-actions folder-actions">
         {desktop?.pickFolder && (
-          <button
+          <Button
             type="button"
-            className="button button-quiet folder-system"
+            variant="quiet"
+            className="folder-system"
             disabled={busy}
             onClick={() => void pickWithSystem()}
           >
             {t("addProject.system")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button button-quiet" onClick={props.onClose}>
+        <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("addProject.cancel")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button button-primary"
+          variant="primary"
           disabled={busy || !listing}
           onClick={() => void add(here)}
         >
           {alreadyProject
             ? t("addProject.openExisting", { name })
             : t("addProject.addFolder", { name })}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

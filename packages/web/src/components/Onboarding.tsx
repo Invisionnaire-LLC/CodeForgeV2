@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Circle, CircleCheck } from "lucide-react";
 import { useState } from "react";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { useCan, useShell } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { bindingOf, useRegistry } from "../commands/registry.ts";
@@ -48,9 +49,9 @@ export function Onboarding() {
           <Step done={hasProject} title={t("onboarding.projectTitle")}>
             <p className="small muted">{t("onboarding.projectBody")}</p>
             {admin && (
-              <button type="button" className="button button-small" onClick={() => setAdding(true)}>
+              <Button type="button" size="sm" onClick={() => setAdding(true)}>
                 {t("sidebar.addProject")}
-              </button>
+              </Button>
             )}
             {adding && <AddProjectDialog onClose={() => setAdding(false)} />}
           </Step>
@@ -71,7 +72,7 @@ export function Onboarding() {
               ))}
             </ul>
             {admin && (
-              <Link to="/settings/accounts" className="button button-small">
+              <Link to="/settings/accounts" className={buttonVariants({ size: "sm" })}>
                 {t("onboarding.setUp")}
               </Link>
             )}

@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -89,12 +90,12 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
           </label>
           {error && <p className="field-error small form-wide">{error}</p>}
           <div className="form-actions form-wide">
-            <button type="button" className="button button-quiet" onClick={props.onClose}>
+            <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("addProject.cancel")}
-            </button>
-            <button type="submit" className="button button-primary" disabled={busy || !proposed}>
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy || !proposed}>
               {t("accounts.addClaudeContinue")}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -104,12 +105,12 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
           <p className="small">{t("accounts.addClaudeSignIn")}</p>
           <SignInTerminal instanceId={account.id} />
           <div className="form-actions">
-            <button type="button" className="button button-quiet" onClick={props.onClose}>
+            <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("accounts.addClaudeLater")}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void check()}>
+            </Button>
+            <Button type="button" disabled={busy} onClick={() => void check()}>
               {busy ? t("git.working") : t("accounts.checkAuth")}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -120,13 +121,9 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
           </p>
           <p className="small muted">{t("accounts.addClaudeReady")}</p>
           <div className="form-actions">
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => props.onAdded(account.id)}
-            >
+            <Button type="button" variant="primary" onClick={() => props.onAdded(account.id)}>
               {t("accounts.setupDone")}
-            </button>
+            </Button>
           </div>
         </>
       )}

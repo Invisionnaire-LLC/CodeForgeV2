@@ -18,7 +18,9 @@ const BUDGET = {
   // client fetches only when that language is chosen, so only one is ever loaded. The largest
   // is checked, and none is part of `totalJs` (decision 271).
   langJs: 24 * 1024,
-  totalCss: 12 * 1024,
+  // Tailwind's base styles and utilities sit beside the older stylesheet while screens move over
+  // to it (decision 276); the older one shrinks as they do.
+  totalCss: 16 * 1024,
 };
 
 const assets = path.resolve(

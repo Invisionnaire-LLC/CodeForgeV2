@@ -1,5 +1,6 @@
 import type { RuntimeMode, StartIn } from "@codeforge/contracts";
 import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ModelDefaultPicker } from "../ModelDefaultPicker.tsx";
@@ -79,13 +80,13 @@ export function ThreadsPage() {
                   aria-label={t("threads.worktreeDir")}
                   onChange={(e) => setFolder(e.target.value)}
                 />
-                <button
+                <Button
                   type="submit"
-                  className="button button-small"
+                  size="sm"
                   disabled={!admin || folder.trim() === (settings.worktreeBaseDir ?? "")}
                 >
                   {t("threads.save")}
-                </button>
+                </Button>
               </form>
             </SettingRow>
           </ul>

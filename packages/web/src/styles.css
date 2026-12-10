@@ -224,79 +224,6 @@ h2 {
   color: var(--danger);
 }
 
-/* Buttons and fields */
-
-.button {
-  border: 1px solid var(--card-border);
-  background: var(--card);
-  border-radius: var(--radius-small);
-  padding: 5px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 120ms;
-}
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.button:hover:not(:disabled) {
-  background: var(--hover);
-}
-/* The main button is the text colour on the page's own, like the composer's send. */
-.button-primary {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--card);
-  font-weight: 600;
-}
-.button-primary:hover:not(:disabled) {
-  background: var(--text);
-  opacity: 0.88;
-}
-.button-quiet {
-  border-color: transparent;
-}
-.button-small {
-  padding: 3px 10px;
-  font-size: 12px;
-}
-.link-button {
-  border: 0;
-  background: none;
-  color: var(--accent);
-  cursor: pointer;
-  padding: 0 4px;
-  font-size: inherit;
-}
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  transition:
-    background-color 120ms,
-    color 120ms;
-}
-.icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.icon-button:hover:not(:disabled),
-.icon-button[aria-expanded="true"] {
-  background: var(--hover);
-  color: var(--text);
-}
-
 .input {
   width: 100%;
   padding: 6px 10px;
@@ -1451,14 +1378,6 @@ h2 {
   padding-left: 10px;
   border-left: 2px solid var(--card-border);
 }
-.button-danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-.button-danger:hover:not(:disabled) {
-  background: var(--danger-soft);
-}
-
 /* Queue, steer and notices */
 
 .queue-bar {
@@ -1669,9 +1588,6 @@ h2 {
   flex: 1 1 160px;
   min-width: 0;
 }
-.preview-bar a.button {
-  text-decoration: none;
-}
 .preview-frame {
   flex: 1;
   width: 100%;
@@ -1704,11 +1620,6 @@ h2 {
   padding: 4px 8px;
   font-size: 13px;
   width: 100%;
-}
-.icon-button-small {
-  width: 24px;
-  height: 24px;
-  font-size: 13px;
 }
 .checkbox-label {
   display: inline-flex;
@@ -1934,13 +1845,6 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-}
-/* The top bar's buttons are icons alone, in the text colour (decision 204). */
-.topbar-icon {
-  color: var(--text);
-}
-.topbar-icon[aria-pressed="true"] {
-  background: var(--active);
 }
 /* A choice as a small button with an icon, and its menu of options (decision 206). */
 .picker {
@@ -3603,7 +3507,6 @@ h2 {
 }
 /* A module in the Add bar is picked up and dragged onto the board (decision 228). */
 .arrange-chip {
-  cursor: grab;
   touch-action: none;
 }
 /* Its label beside the pointer while it is dragged; the ghost on the board shows where it lands. */

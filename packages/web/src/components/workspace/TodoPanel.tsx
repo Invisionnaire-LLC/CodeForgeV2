@@ -2,6 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import type { TodoItem, TodoList } from "@codeforge/contracts";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -174,9 +175,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
               ))}
             </select>
           )}
-          <button type="submit" className="button button-small" disabled={adding || !text.trim()}>
+          <Button type="submit" size="sm" disabled={adding || !text.trim()}>
             {t("todo.addButton")}
-          </button>
+          </Button>
         </form>
       )}
     </div>

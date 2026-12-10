@@ -1,6 +1,7 @@
 import { type Board, MODULE_KINDS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
 import { LayoutGrid, Plus } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useWhoAmI } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { addModule, newId } from "./grid.ts";
@@ -62,9 +63,10 @@ function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }
     props.onDrag(props.kind, e);
   };
   return (
-    <button
+    <Button
       type="button"
-      className="button button-small icon-label arrange-chip"
+      size="sm"
+      className="icon-label arrange-chip cursor-grab"
       title={t("board.addHint")}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -85,7 +87,7 @@ function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }
     >
       <ModuleIcon kind={props.kind} size={13} />
       {t(MODULES[props.kind].titleKey)}
-    </button>
+    </Button>
   );
 }
 
@@ -129,14 +131,14 @@ export function ArrangeBar(props: {
         {t("board.layouts")}
       </span>
       {(["tiles", "panes", "columns", "reset"] as const).map((layout) => (
-        <button
+        <Button
           key={layout}
           type="button"
-          className="button button-small"
+          size="sm"
           onClick={() => applyLayout(layout, props.change)}
         >
           {t(`board.layout.${layout}`)}
-        </button>
+        </Button>
       ))}
       {problem && (
         <span className="field-error small" role="alert">
@@ -144,9 +146,9 @@ export function ArrangeBar(props: {
         </span>
       )}
       <span className="thread-header-spacer" />
-      <button type="button" className="button button-small button-primary" onClick={onDone}>
+      <Button type="button" variant="primary" size="sm" onClick={onDone}>
         {t("board.done")}
-      </button>
+      </Button>
     </div>
   );
 }

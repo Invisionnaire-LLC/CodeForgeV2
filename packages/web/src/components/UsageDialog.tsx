@@ -2,6 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import type { UsageSummary } from "@codeforge/contracts";
 import { RefreshCw } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -554,15 +555,16 @@ export function UsageDialog(props: { onClose(): void }) {
             onChange={setTab}
           />
           {tab !== "limits" && (
-            <button
+            <Button
               type="button"
-              className="icon-button"
+              variant="ghost"
+              size="icon"
               title={t("action.refreshUsage")}
               aria-label={t("action.refreshUsage")}
               onClick={refresh}
             >
               <RefreshCw size={15} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </>
       }

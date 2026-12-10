@@ -19,6 +19,7 @@ import {
   SpellCheck,
 } from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -182,25 +183,17 @@ function ActionDialog(props: {
         {error && <p className="field-error small">{error}</p>}
         <div className="form-actions">
           {action && (
-            <button
-              type="button"
-              className="button button-small button-danger"
-              onClick={() => void remove()}
-            >
+            <Button type="button" variant="destructive" size="sm" onClick={() => void remove()}>
               {t("actions.delete")}
-            </button>
+            </Button>
           )}
           <span className="thread-header-spacer" />
-          <button type="button" className="button button-quiet" onClick={props.onClose}>
+          <Button type="button" variant="quiet" onClick={props.onClose}>
             {t("rollback.cancel")}
-          </button>
-          <button
-            type="submit"
-            className="button button-primary"
-            disabled={!label.trim() || !command.trim()}
-          >
+          </Button>
+          <Button type="submit" variant="primary" disabled={!label.trim() || !command.trim()}>
             {t("accounts.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -367,21 +360,23 @@ export function ProjectActionsMenu(props: {
           {live && <span className="action-running" role="img" aria-label={t("actions.running")} />}
         </button>
         {live && canRun && (
-          <button type="button" className="link-button small" onClick={() => void stop(action)}>
+          <Button type="button" variant="link" size="sm" onClick={() => void stop(action)}>
             {t("actions.stop")}
-          </button>
+          </Button>
         )}
         {admin && (
-          <button
+          <Button
             type="button"
-            className="link-button small action-edit"
+            variant="link"
+            size="sm"
+            className="action-edit"
             onClick={() => {
               setEditing(action);
               setOpen(false);
             }}
           >
             {t("accounts.edit")}
-          </button>
+          </Button>
         )}
       </li>
     );
@@ -396,16 +391,17 @@ export function ProjectActionsMenu(props: {
         !docked &&
         [...global, ...own].map((a) => <PaletteEntry key={a.id} action={a} run={run} />)}
       {!docked && (
-        <button
+        <Button
           type="button"
-          className="button button-small icon-label"
+          size="sm"
+          className="icon-label"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           {t("actions.title")}
           <ChevronDown size={13} aria-hidden="true" />
-        </button>
+        </Button>
       )}
       {open && (
         <div className={docked ? "actions-list-docked" : "menu actions-popover"} role="menu">
@@ -428,13 +424,14 @@ export function ProjectActionsMenu(props: {
                     <span className="chip">{t("actions.tagFile")}</span>
                   </span>
                   {admin && (
-                    <button
+                    <Button
                       type="button"
-                      className="link-button small"
+                      variant="link"
+                      size="sm"
                       onClick={() => void importCommand(c.name)}
                     >
                       {t("actions.import")}
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

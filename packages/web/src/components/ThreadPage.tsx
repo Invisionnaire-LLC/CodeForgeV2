@@ -42,6 +42,7 @@ import {
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { Button } from "~/components/ui/button.tsx";
 import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { useFolds } from "../board/folds.ts";
@@ -105,25 +106,27 @@ function RunWorkspace(props: { run: RunView }) {
   if (run.checkpointState !== "captured") return null;
   return (
     <span className="run-workspace">
-      <button
+      <Button
         type="button"
-        className="icon-button"
+        variant="ghost"
+        size="icon"
         aria-label={t("run.changes")}
         title={t("run.changes")}
         onClick={() => ui.showDiff({ kind: "run", runId: run.id })}
       >
         <FileDiff size={15} aria-hidden="true" />
-      </button>
+      </Button>
       {canRestore && (
-        <button
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon"
           aria-label={t("run.rollback")}
           title={t("run.rollback")}
           onClick={() => ui.openRollback(run)}
         >
           <Undo2 size={15} aria-hidden="true" />
-        </button>
+        </Button>
       )}
     </span>
   );
@@ -143,9 +146,10 @@ function CopyReply(props: { store: Store; run: RunView; latest: boolean }) {
   const label =
     state === "copied" ? t("run.copied") : state === "failed" ? t("run.copyFailed") : t("run.copy");
   return (
-    <button
+    <Button
       type="button"
-      className="icon-button"
+      variant="ghost"
+      size="icon"
       aria-label={label}
       title={label}
       onClick={() => void copy()}
@@ -155,7 +159,7 @@ function CopyReply(props: { store: Store; run: RunView; latest: boolean }) {
       ) : (
         <Copy size={15} aria-hidden="true" />
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -226,13 +230,9 @@ function RunFooter(props: {
           run.failure && <span>{errorText(run.failure.code)}</span>
         )}
         {notStarted && props.userText !== null && (
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => setDraft(props.userText ?? "")}
-          >
+          <Button type="button" variant="link" onClick={() => setDraft(props.userText ?? "")}>
             {t("run.editResend")}
-          </button>
+          </Button>
         )}
         {props.latest && !notStarted && (
           <RetryControls run={run} resetAt={resetAt} instanceId={instanceId} />
@@ -247,13 +247,13 @@ function RunFooter(props: {
       <div className="run-footer" role="status">
         <span className="chip">{run.recoveries > 0 ? t("run.recovering") : t("run.queued")}</span>
         {run.attempt === 0 && (
-          <button
+          <Button
             type="button"
-            className="link-button"
+            variant="link"
             onClick={() => void client.command("run.cancelQueued", { runId: run.id })}
           >
             {t("run.cancel")}
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -289,9 +289,9 @@ function FixPathButton(props: { threadId: Thread["id"] }) {
   };
   return (
     <>
-      <button type="button" className="link-button" onClick={() => void fix()}>
+      <Button type="button" variant="link" onClick={() => void fix()}>
         {t("project.fixPath")}
-      </button>
+      </Button>
       {error && <span className="field-error small">{error}</span>}
     </>
   );
@@ -308,44 +308,44 @@ function RetryControls(props: { run: RunView; resetAt: number | null; instanceId
   const elsewhere = useRetryElsewhere(run, props.instanceId);
   // Another account that is not limited can go on now (decision 264).
   const goOn = !reset && elsewhere.target && (
-    <button type="button" className="link-button" onClick={elsewhere.go}>
+    <Button type="button" variant="link" onClick={elsewhere.go}>
       {t("run.retryOn", { account: elsewhere.target.label })}
-    </button>
+    </Button>
   );
   if (run.retryAt !== null && !reset) {
     return (
       <>
         {goOn}
         <span className="chip">{t("run.retryScheduled", { time: formatReset(run.retryAt) })}</span>
-        <button
+        <Button
           type="button"
-          className="link-button"
+          variant="link"
           onClick={() => void client.command("run.cancelRetryAtReset", { runId: run.id })}
         >
           {t("run.stopWaiting")}
-        </button>
+        </Button>
       </>
     );
   }
   return (
     <>
-      <button
+      <Button
         type="button"
-        className="link-button"
+        variant="link"
         disabled={!reset}
         title={reset ? undefined : t("run.retryAfterReset")}
         onClick={() => void client.command("run.retry", { runId: run.id })}
       >
         {t("run.retry")}
-      </button>
+      </Button>
       {!reset && (
-        <button
+        <Button
           type="button"
-          className="link-button"
+          variant="link"
           onClick={() => void client.command("run.retryAtReset", { runId: run.id })}
         >
           {t("run.retryAtReset")}
-        </button>
+        </Button>
       )}
       {goOn}
     </>
@@ -612,9 +612,9 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
       <div className="timeline-content" ref={contentRef}>
         {hasOlder && (
           <p className="center">
-            <button
+            <Button
               type="button"
-              className="button button-small"
+              size="sm"
               disabled={loadingOlder}
               onClick={() => {
                 pinned.current = false;
@@ -622,20 +622,21 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
               }}
             >
               {loadingOlder ? t("thread.loadingOlder") : t("thread.loadOlder")}
-            </button>
+            </Button>
           </p>
         )}
         {rolledBack > 0 && (
           <p className="center">
-            <button
+            <Button
               type="button"
-              className="link-button small"
+              variant="link"
+              size="sm"
               onClick={() => setShowRolledBack(!showRolledBack)}
             >
               {showRolledBack
                 ? t("run.hideRolledBack")
                 : t("run.showRolledBack", { count: rolledBack })}
-            </button>
+            </Button>
           </p>
         )}
         {blocks.length === 0 && pendingSends.length === 0 && (
@@ -676,13 +677,13 @@ function QueueBar(props: { thread: Thread; waiting: number }) {
   return (
     <div className="queue-bar" role="status">
       <span>{t("queue.paused", { count: props.waiting })}</span>
-      <button
+      <Button
         type="button"
-        className="button button-small"
+        size="sm"
         onClick={() => void client.command("run.resumeQueue", { threadId: props.thread.id })}
       >
         {t("queue.resume")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -870,30 +871,34 @@ function Composer(props: {
                   e.target.value = "";
                 }}
               />
-              <button
+              <Button
                 type="button"
-                className="icon-button composer-attach"
+                variant="ghost"
+                size="icon"
+                className="composer-attach"
                 aria-label={t("attach.add")}
                 title={t("attach.add")}
                 onClick={() => picker.current?.click()}
               >
                 <Paperclip size={16} aria-hidden="true" />
-              </button>
+              </Button>
             </>
           )}
           <div className="composer-settings">{props.settings}</div>
           <span className="composer-actions">
             {steerable && (
-              <button
+              <Button
                 type="button"
-                className="button button-small button-quiet icon-label"
+                variant="quiet"
+                size="sm"
+                className="icon-label"
                 disabled={!text.trim()}
                 onClick={steer}
                 title={t("composer.steerHint")}
               >
                 <CornerDownRight size={14} aria-hidden="true" />
                 {t("composer.steer")}
-              </button>
+              </Button>
             )}
             {activeRun && (
               <button
@@ -1166,9 +1171,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             createPortal(
               <>
                 <span className="thread-header-spacer" />
-                <button
+                <Button
                   type="button"
-                  className="icon-button"
+                  variant="ghost"
+                  size="icon"
                   aria-pressed={thread.settledAt !== null}
                   aria-label={
                     thread.settledAt !== null ? t("sidebar.unsettle") : t("sidebar.settle")
@@ -1181,7 +1187,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                   ) : (
                     <Check size={16} aria-hidden="true" />
                   )}
-                </button>
+                </Button>
                 {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
               </>,
               slot,
@@ -1226,9 +1232,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                 <div className="side-panel-tabs">
                   <span className="board-tile-title">{moduleTitle(drawer)}</span>
                   <span className="terminal-tabs-spacer" />
-                  <button
+                  <Button
                     type="button"
-                    className="link-button small"
+                    variant="link"
+                    size="sm"
                     onClick={() => {
                       changeBoard(
                         addModule(board, drawer, { tile: newId("t"), module: newId("m") }),
@@ -1237,15 +1244,16 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                     }}
                   >
                     {t("board.drawer.add")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="icon-button icon-button-small"
+                    variant="ghost"
+                    size="icon-sm"
                     aria-label={t("panel.close")}
                     onClick={() => setDrawer(null)}
                   >
                     <X size={14} aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
                 <div className="side-panel-body">
                   <ModuleBody module={{ id: "drawer", kind: drawer }} ctx={moduleContext} />

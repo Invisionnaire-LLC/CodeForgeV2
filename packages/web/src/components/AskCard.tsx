@@ -1,6 +1,7 @@
 import type { AskAnswer, AskView } from "@codeforge/contracts";
 import { CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { type AskPick, answerText, NO_PICK, pickOption, typeOther } from "./askAnswers.ts";
@@ -146,51 +147,48 @@ function OpenAsk(props: { ask: AskView }) {
             onChange={(e) => setFeedback(e.target.value)}
           />
           <div className="form-actions">
-            <button
-              type="button"
-              className="button button-quiet"
-              onClick={() => setDeclining(false)}
-            >
+            <Button type="button" variant="quiet" onClick={() => setDeclining(false)}>
               {t("ask.cancel")}
-            </button>
-            <button type="submit" className="button button-danger" disabled={busy}>
+            </Button>
+            <Button type="submit" variant="destructive" disabled={busy}>
               {t("ask.declineSend")}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
         <div className="ask-actions">
           {ask.kind === "question" ? (
-            <button
+            <Button
               type="button"
-              className="button button-primary"
+              variant="primary"
               disabled={busy || ask.questions.some((q) => !answers[q.question])}
               onClick={() => void respond({ answers })}
             >
               {t("ask.submit")}
-            </button>
+            </Button>
           ) : (
             ask.options.map((option) => (
-              <button
+              <Button
                 key={option.id}
                 type="button"
-                className={`button ${option.tone === "approve" ? "button-primary" : option.tone === "deny" ? "button-danger" : ""}`}
+                variant={
+                  option.tone === "approve"
+                    ? "primary"
+                    : option.tone === "deny"
+                      ? "destructive"
+                      : "default"
+                }
                 disabled={busy}
                 title={option.description}
                 onClick={() => void respond({ optionId: option.id })}
               >
                 {option.label}
-              </button>
+              </Button>
             ))
           )}
-          <button
-            type="button"
-            className="button button-quiet"
-            disabled={busy}
-            onClick={() => setDeclining(true)}
-          >
+          <Button type="button" variant="quiet" disabled={busy} onClick={() => setDeclining(true)}>
             {t("ask.decline")}
-          </button>
+          </Button>
         </div>
       )}
     </section>

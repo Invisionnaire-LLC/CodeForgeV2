@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { AddMenu } from "./AddMenu.tsx";
@@ -795,14 +796,16 @@ function Tile(props: {
 function RemoveButton(props: { kind: string; onClick(): void }) {
   const label = t("board.remove", { name: moduleTitle(props.kind) });
   return (
-    <button
+    <Button
       type="button"
-      className="icon-button icon-button-small board-remove"
+      variant="ghost"
+      size="icon-sm"
+      className="board-remove"
       aria-label={label}
       title={label}
       onClick={props.onClick}
     >
       <X size={14} aria-hidden="true" />
-    </button>
+    </Button>
   );
 }

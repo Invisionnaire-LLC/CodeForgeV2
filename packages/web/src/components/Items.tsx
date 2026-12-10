@@ -5,6 +5,7 @@ import { lazy, memo, Suspense, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import type { StoreApi } from "zustand/vanilla";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
@@ -330,14 +331,15 @@ function Subagent(props: { store: Store; item: ItemView }) {
         {str(p.agentType) && <span className="chip">{str(p.agentType)}</span>}
         <StatusBadge item={item} />
         {children.length > 0 && (
-          <button
+          <Button
             type="button"
-            className="link-button small"
+            variant="link"
+            size="sm"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
             {open ? t("item.subagentHide") : t("item.subagentShow", { count: children.length })}
-          </button>
+          </Button>
         )}
       </div>
       {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
@@ -388,9 +390,10 @@ function Notice(props: { item: ItemView }) {
     <div className={`notice notice-${level}`} role={level === "error" ? "alert" : "status"}>
       <span>{text}</span>
       {p.action === "force-stop" && (
-        <button
+        <Button
           type="button"
-          className="button button-small button-danger"
+          variant="destructive"
+          size="sm"
           onClick={() =>
             void client.command("run.interrupt", {
               threadId: props.item.threadId,
@@ -400,12 +403,12 @@ function Notice(props: { item: ItemView }) {
           }
         >
           {t("notice.forceStop")}
-        </button>
+        </Button>
       )}
       {p.action === "review-hooks" && ui && (
-        <button type="button" className="button button-small" onClick={ui.openHooks}>
+        <Button type="button" size="sm" onClick={ui.openHooks}>
           {t("notice.reviewHooks")}
-        </button>
+        </Button>
       )}
       {p.action === "apply-theme" && <ApplyTheme themeId={str(params.themeId)} />}
     </div>
@@ -418,14 +421,9 @@ function ApplyTheme(props: { themeId: string }) {
   if (!props.themeId) return null;
   const applied = selected === props.themeId;
   return (
-    <button
-      type="button"
-      className="button button-small"
-      disabled={applied}
-      onClick={() => select(props.themeId)}
-    >
+    <Button type="button" size="sm" disabled={applied} onClick={() => select(props.themeId)}>
       {applied ? t("notice.themeApplied") : t("notice.applyTheme")}
-    </button>
+    </Button>
   );
 }
 

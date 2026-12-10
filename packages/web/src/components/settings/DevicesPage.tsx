@@ -9,6 +9,7 @@ import type {
 } from "@codeforge/contracts";
 import qrcode from "qrcode-generator";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -131,12 +132,12 @@ function PairDialog(props: { onClose(): void }) {
           )}
           {error && <p className="field-error small">{error}</p>}
           <div className="form-actions">
-            <button type="button" className="button button-quiet" onClick={props.onClose}>
+            <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("rollback.cancel")}
-            </button>
-            <button type="button" className="button button-primary" onClick={() => void create()}>
+            </Button>
+            <Button type="button" variant="primary" onClick={() => void create()}>
               {t("devices.createOffer")}
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -160,19 +161,19 @@ function PairDialog(props: { onClose(): void }) {
             </div>
           </div>
           <div className="form-actions">
-            <button
+            <Button
               type="button"
-              className="button button-quiet"
+              variant="quiet"
               onClick={() => {
                 void client.call("device.cancelPairing", { pairingId: offer.id }).catch(() => {});
                 props.onClose();
               }}
             >
               {t("devices.cancelOffer")}
-            </button>
-            <button type="button" className="button button-primary" onClick={props.onClose}>
+            </Button>
+            <Button type="button" variant="primary" onClick={props.onClose}>
               {t("accounts.setupDone")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -213,13 +214,9 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
       </div>
       <div className="account-actions">
         {!device.current && device.kind !== "local" && (
-          <button
-            type="button"
-            className="button button-small button-danger"
-            onClick={() => void revoke()}
-          >
+          <Button type="button" variant="destructive" size="sm" onClick={() => void revoke()}>
             {t("devices.revoke")}
-          </button>
+          </Button>
         )}
       </div>
     </li>
@@ -252,9 +249,9 @@ export function DevicesPage() {
       <header className="thread-header">
         <h1 className="thread-heading">{t("devices.title")}</h1>
         <span className="thread-header-spacer" />
-        <button type="button" className="button button-small" onClick={() => setPairing(true)}>
+        <Button type="button" size="sm" onClick={() => setPairing(true)}>
           {t("devices.pair")}
-        </button>
+        </Button>
       </header>
       <div className="settings-body">
         {network &&

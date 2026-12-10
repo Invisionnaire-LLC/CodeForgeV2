@@ -34,6 +34,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
@@ -318,9 +319,11 @@ function ThreadRow(props: {
         <span className="thread-age">{shortAge(thread.lastActivityAt, props.now)}</span>
       </Link>
       <span className="thread-actions">
-        <button
+        <Button
           type="button"
-          className="icon-button icon-button-small thread-settle"
+          variant="ghost"
+          size="icon-sm"
+          className="thread-settle"
           aria-label={settleLabel}
           title={settleLabel}
           onClick={() => settle(thread)}
@@ -330,17 +333,19 @@ function ThreadRow(props: {
           ) : (
             <Check size={14} aria-hidden="true" />
           )}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="icon-button icon-button-small thread-pin"
+          variant="ghost"
+          size="icon-sm"
+          className="thread-pin"
           aria-pressed={thread.pinned}
           aria-label={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           title={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           onClick={pin}
         >
           <Pin size={13} aria-hidden="true" fill={thread.pinned ? "currentColor" : "none"} />
-        </button>
+        </Button>
       </span>
       {menu}
     </li>
@@ -408,13 +413,15 @@ function SettledShelf(props: {
         </ul>
       )}
       {hidden > 0 && (
-        <button
+        <Button
           type="button"
-          className="link-button small settled-more"
+          variant="link"
+          size="sm"
+          className="settled-more"
           onClick={() => setLimit(limit + SETTLED_STEP)}
         >
           {t("sidebar.settledMore", { count: hidden })}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -550,18 +557,20 @@ function ProjectGroup(props: {
         <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
           {/* Plus makes the thread straight away, on the account new threads use here; the
               other accounts, a new branch and the project's own settings are under More. */}
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             onClick={() => void newThread(null)}
             aria-label={t("sidebar.newThread", { project: project.name })}
             title={t("sidebar.newThread", { project: project.name })}
           >
             <Plus size={15} aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
@@ -569,7 +578,7 @@ function ProjectGroup(props: {
             title={t("sidebar.projectMenu", { project: project.name })}
           >
             <Ellipsis size={15} aria-hidden="true" />
-          </button>
+          </Button>
         </span>
       </div>
       {menuOpen && (
@@ -803,9 +812,10 @@ export function Sidebar(props: { docked?: boolean }) {
               {t("module.projects")}
             </span>
           )}
-          <button
+          <Button
             type="button"
-            className="icon-button icon-button-small"
+            variant="ghost"
+            size="icon-sm"
             aria-label={rail ? t("sidebar.expand") : t("sidebar.collapse")}
             title={rail ? t("sidebar.expand") : t("sidebar.collapse")}
             onClick={toggleRail}
@@ -815,7 +825,7 @@ export function Sidebar(props: { docked?: boolean }) {
             ) : (
               <PanelLeftClose size={15} aria-hidden="true" />
             )}
-          </button>
+          </Button>
         </div>
       )}
       <div className="sidebar-header">
@@ -837,26 +847,28 @@ export function Sidebar(props: { docked?: boolean }) {
           </label>
         )}
         {admin && !rail && (
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             aria-label={t("sidebar.addProject")}
             title={t("sidebar.addProject")}
             onClick={() => setAdding(true)}
           >
             <FolderPlus size={16} aria-hidden="true" />
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon"
           aria-label={t("action.newThread")}
           title={t("action.newThread")}
           disabled={!newThread}
           onClick={() => newThread?.run()}
         >
           <SquarePen size={16} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       {adding && <AddProjectDialog onClose={() => setAdding(false)} from={from} />}
       {viewing && (
@@ -931,23 +943,24 @@ export function Sidebar(props: { docked?: boolean }) {
         {!props.docked && (
           <Link
             to="/settings/general"
-            className="icon-button"
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
             aria-label={t("settings.title")}
             title={t("settings.title")}
           >
             <Settings size={16} aria-hidden="true" />
           </Link>
         )}
-        <button
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon"
           aria-label={t("limits.label")}
           title={t("limits.label")}
           disabled={!openUsage}
           onClick={() => openUsage?.run()}
         >
           <ChartNoAxesColumn size={16} aria-hidden="true" />
-        </button>
+        </Button>
         <Picker
           iconOnly
           label={t("sidebar.newThreadsUse")}

@@ -1,5 +1,6 @@
 import type { InstanceView } from "@codeforge/contracts";
 import { useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -40,9 +41,9 @@ export function AccountConnectors(props: { instance: InstanceView }) {
       <div className="account-title">
         <h3 className="section-title account-all">{t("connectors.title")}</h3>
         {admin && rows.length > 0 && (
-          <button type="button" className="button button-small" onClick={toggleAll}>
+          <Button type="button" size="sm" onClick={toggleAll}>
             {allOff ? t("connectors.allOn") : t("connectors.allOff")}
-          </button>
+          </Button>
         )}
       </div>
       {rows.length === 0 ? (

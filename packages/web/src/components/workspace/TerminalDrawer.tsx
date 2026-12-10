@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -202,34 +203,36 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
             >
               {term.title}
             </button>
-            <button
+            <Button
               type="button"
-              className="icon-button icon-button-small"
+              variant="ghost"
+              size="icon-sm"
               aria-label={t("terminal.kill", { title: term.title })}
               title={t("terminal.kill", { title: term.title })}
               onClick={() => void kill(term.id)}
             >
               <X size={13} aria-hidden="true" />
-            </button>
+            </Button>
           </span>
         ))}
-        <button
+        <Button
           type="button"
-          className="icon-button icon-button-small"
+          variant="ghost"
+          size="icon-sm"
           aria-label={t("terminal.new")}
           title={t("terminal.new")}
           onClick={() => void open()}
         >
           <Plus size={14} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div className="terminal-body">
         {loaded && terminals.length === 0 && (
           <p className="muted small panel-pad">
             {t("terminal.none")}{" "}
-            <button type="button" className="link-button small" onClick={() => void open()}>
+            <Button type="button" variant="link" size="sm" onClick={() => void open()}>
               {t("terminal.new")}
-            </button>
+            </Button>
           </p>
         )}
         {terminals.map((term) => (

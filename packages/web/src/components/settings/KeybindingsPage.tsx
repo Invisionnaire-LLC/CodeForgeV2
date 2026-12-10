@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { formatShortcut, shortcutFromEvent } from "../../commands/keys.ts";
 import { ACTIONS, bindingOf, conflicts, useRegistry } from "../../commands/registry.ts";
 import { t } from "../../i18n/t.ts";
@@ -92,30 +93,28 @@ export function KeybindingsPage() {
                     )}
                   </td>
                   <td className="keybinding-buttons">
-                    <button
-                      type="button"
-                      className="link-button small"
-                      onClick={() => setRecording(id)}
-                    >
+                    <Button type="button" variant="link" size="sm" onClick={() => setRecording(id)}>
                       {t("keybindings.change")}
-                    </button>
+                    </Button>
                     {binding && (
-                      <button
+                      <Button
                         type="button"
-                        className="link-button small"
+                        variant="link"
+                        size="sm"
                         onClick={() => setOverride(id, null)}
                       >
                         {t("keybindings.unbind")}
-                      </button>
+                      </Button>
                     )}
                     {id in overrides && (
-                      <button
+                      <Button
                         type="button"
-                        className="link-button small"
+                        variant="link"
+                        size="sm"
                         onClick={() => setOverride(id, undefined)}
                       >
                         {t("keybindings.reset")}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>

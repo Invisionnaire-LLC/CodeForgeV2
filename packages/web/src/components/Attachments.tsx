@@ -8,6 +8,7 @@ import {
 } from "@codeforge/contracts";
 import { FileText, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { desktop, deviceToken, useClient, useConnection } from "../client.tsx";
 import { errorText, formatBytes, t } from "../i18n/t.ts";
 
@@ -150,15 +151,16 @@ export function AttachmentChips(props: {
                   : formatBytes(item.size)}
             </span>
           </span>
-          <button
+          <Button
             type="button"
-            className="icon-button icon-button-small"
+            variant="ghost"
+            size="icon-sm"
             aria-label={t("attach.remove", { name: item.name })}
             title={t("attach.remove", { name: item.name })}
             onClick={() => props.onRemove(item.key)}
           >
             <X size={14} aria-hidden="true" />
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

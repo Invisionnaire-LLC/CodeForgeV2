@@ -1,4 +1,6 @@
 import { lazy, Suspense, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 import { t } from "../../i18n/t.ts";
 import {
   DEFAULT_ROW_ICONS,
@@ -40,9 +42,11 @@ export function RowIconsField() {
           const name = rowIcon(slot, choices);
           return (
             <span key={slot} style={SLOT}>
-              <button
+              <Button
                 type="button"
-                className={`icon-button${open === slot ? " board-tab-active" : ""}`}
+                variant="ghost"
+                size="icon"
+                className={cn(open === slot && "bg-secondary text-foreground")}
                 aria-expanded={open === slot}
                 aria-label={t("display.rowIconChange", { kind: t(`rowSlot.${slot}`) })}
                 title={t("display.rowIconChange", { kind: t(`rowSlot.${slot}`) })}
@@ -55,7 +59,7 @@ export function RowIconsField() {
                 ) : (
                   <span className="small">–</span>
                 )}
-              </button>
+              </Button>
               <span className="small">{t(`rowSlot.${slot}`)}</span>
             </span>
           );
@@ -66,10 +70,12 @@ export function RowIconsField() {
         <div role="group" aria-label={t(`rowSlot.${open}`)} style={PICKER}>
           {ROW_ICON_NAMES.map((name) => {
             return (
-              <button
+              <Button
                 key={name}
                 type="button"
-                className={`icon-button${current === name ? " board-tab-active" : ""}`}
+                variant="ghost"
+                size="icon"
+                className={cn(current === name && "bg-secondary text-foreground")}
                 aria-pressed={current === name}
                 aria-label={t(`rowIconName.${name}`)}
                 title={t(`rowIconName.${name}`)}
@@ -78,7 +84,7 @@ export function RowIconsField() {
                 <Suspense fallback={null}>
                   <RowGlyph name={name} size={16} />
                 </Suspense>
-              </button>
+              </Button>
             );
           })}
           <button
@@ -89,13 +95,9 @@ export function RowIconsField() {
           >
             {t("rowIcon.none")}
           </button>
-          <button
-            type="button"
-            className="link-button small"
-            onClick={() => setRowIcon(open, null)}
-          >
+          <Button type="button" variant="link" size="sm" onClick={() => setRowIcon(open, null)}>
             {t("rowIcon.default")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

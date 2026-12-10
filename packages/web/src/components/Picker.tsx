@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 
 export interface PickerOption {
   value: string;
@@ -138,7 +140,11 @@ export function Picker(props: {
       <button
         ref={button}
         type="button"
-        className={props.iconOnly ? "icon-button picker-icon" : "picker"}
+        className={
+          props.iconOnly
+            ? cn(buttonVariants({ variant: "ghost", size: "icon" }), "picker-icon")
+            : "picker"
+        }
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${props.label}: ${shown}`}
@@ -193,9 +199,11 @@ export function Picker(props: {
                 <div key={option.value} className="picker-row">
                   {item}
                   {action ? (
-                    <button
+                    <Button
                       type="button"
-                      className="icon-button icon-button-small picker-action"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="picker-action"
                       aria-label={action.label}
                       title={action.label}
                       onClick={() => {
@@ -204,7 +212,7 @@ export function Picker(props: {
                       }}
                     >
                       {action.icon}
-                    </button>
+                    </Button>
                   ) : (
                     <span className="picker-action" aria-hidden="true" />
                   )}

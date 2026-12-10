@@ -1,0 +1,121 @@
+/* The web client's styles, laid out as T3 Code's are (decision 276): Tailwind for layout and
+   components, shadcn components on Base UI in `components/ui`, and hand-written CSS where
+   utilities fall short (the board's drag states, streaming text, code colours, the terminal).
+   Later layers win: utilities override components, and the theme's own CSS (added unlayered by
+   `theme/apply.ts`) overrides everything. */
+@layer theme, base, components, utilities;
+@import "tailwindcss";
+
+/* The rules the app was built with before Tailwind; screens move out of it as they are rewritten
+   with utilities, and what stays is the custom CSS that utilities cannot say well. */
+@import "./styles.css" layer(components);
+
+/* The browser defaults the stylesheet was written against, which Tailwind's reset removes:
+   spacing of text blocks and lists, headings, links, dialogs, check boxes, rules and tables
+   (replies render Markdown into these). A screen rewritten with utilities no longer needs them;
+   the block goes once none does. Buttons keep the reset's zero padding: the browser's squeezed
+   icons in the small fixed-size icon buttons. */
+@layer base {
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  ul,
+  ol,
+  dl,
+  dd,
+  blockquote,
+  figure,
+  pre,
+  dialog {
+    margin: revert;
+  }
+  ul,
+  ol,
+  menu {
+    list-style: revert;
+    padding: revert;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: revert;
+    font-weight: revert;
+  }
+  a {
+    color: revert;
+    text-decoration: revert;
+  }
+  hr {
+    margin: revert;
+    border: revert;
+    color: revert;
+    height: revert;
+  }
+  table {
+    border-collapse: revert;
+    border-color: revert;
+    text-indent: revert;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    margin: revert;
+  }
+  img,
+  svg,
+  video,
+  canvas,
+  iframe {
+    display: revert;
+    vertical-align: revert;
+  }
+}
+
+/* `dark:` follows the theme the user picked (`theme/apply.ts` sets the class), not only the
+   system setting. */
+@custom-variant dark (&:is(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  /* CodeForge's theme tokens (contracts `THEME_TOKENS`) under the names shadcn components use.
+     Themes keep setting the tokens; these names follow them. Note shadcn's `accent` is a hover
+     surface, while CodeForge's `--accent` is the main colour (`primary` here). */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--card);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-text);
+  --color-secondary: var(--active);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--danger);
+  --color-destructive-surface: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-idle: var(--idle);
+  --color-message: var(--user-bubble);
+  --color-border: var(--card-border);
+  --color-input: var(--card-border);
+  --color-ring: var(--focus);
+
+  /* CodeForge's corners: 12px cards, 8px controls. */
+  --radius-sm: var(--radius-small);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
