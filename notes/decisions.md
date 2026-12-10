@@ -2365,3 +2365,40 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      classic import loads zod's English locale for both. The package boundary check refuses
      classic `zod` in `contracts`, `core`, `client-runtime` and `web`. Measured: entry script
      263.4 → 245.6 KB, app scripts 382.2 → 365.2 KB.
+274. **Gateway accounts: Claude Code runs other models through a gateway.** Asked for: run the
+     user's Bedrock models (Kimi, GLM, DeepSeek, Qwen) with Claude Code as the harness, so they get
+     the Claude adapter's rollback, usage figures and permission modes, which ACP agents lack; a
+     choice of harness per model comes later (TODO, "Pick the harness for a model"). Tried by hand
+     first: Claude Code through a local LiteLLM in front of Bedrock passed a small coding task with
+     Kimi K3.1 and GLM 5.3, every request answered 200. A gateway account is an ordinary Claude
+     account with two new settings, both in the account form:
+     - **Variables**, set for this account's CLI only (`instance.environment` and
+       `instance.setEnvironment`, admin). They go over the server's own and past the account's
+       allowlist, since the user set them for this account. A name is a shell name; the account's
+       config-folder variables and `CODEFORGE_*` are refused, and so is a name twice. A variable
+       marked secret is never sent back: the form shows it as saved, and sending it back empty
+       keeps it. They are stored in table `account_env` (migration 25), outside the event log, so
+       no event, snapshot or client ever carries a value; removing the account drops its rows.
+       They reach every process that runs the account (sessions, side calls, the sign-in check,
+       Codex's and ACP agents' too) but not a sign-in terminal, which the user reads. A change
+       restarts the account's adapter (a digest of the rows is part of its key) and checks the
+       sign-in again.
+     - **Models**, Claude accounts only (`customModels`, evented on the account, at most 100 ids
+       without spaces). While set they are the account's catalog (source "account") in place of
+       the bundled `opus`, `sonnet` and `haiku`; the first is the default, for threads that pick
+       none and for the small jobs that would run on `haiku` (thread titles, commit messages).
+       Ids are passed to the CLI as typed, so they are whatever the gateway calls its models.
+       Clearing the list brings the bundled catalog back.
+     - No preset for LiteLLM or any gateway: the variables are Claude Code's own
+       (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_DEFAULT_*_MODEL`), and the
+       Models hint names the first two.
+     - Checked live through CodeForge (CLI 2.1.341, LiteLLM in front of Bedrock): a Claude
+       account with the gateway's address and token as variables and `kimi-k3.1`, `glm-5.3` as
+       its models read as signed in; a Supervised thread on its default model asked before
+       writing and before running the tests, wrote and passed them in 47 s, and every response
+       in the session, the thread's title included, came from `kimi-k3.1`. The token was in
+       `account_env` only: not in an event, a log or the page.
+     - Not done: reading the models from the gateway's `/v1/models`; pricing these models (Claude
+       Code prices an unknown model at Anthropic's rates, so its cost figure is wrong for them);
+       usage windows, which are Anthropic's alone; secrets at rest are plain text in the data
+       folder's database, as the CLIs keep their own tokens in their config folders.

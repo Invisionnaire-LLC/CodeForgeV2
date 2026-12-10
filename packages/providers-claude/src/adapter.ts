@@ -72,6 +72,11 @@ export interface ClaudeHost {
   reportConnectors?(list: Connector[]): void;
   /** Receives fixture entries when recording is on. */
   record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
+  /**
+   * The model used when none is chosen, and for one-shot calls, in place of the CLI's own default
+   * and `haiku`: a gateway account's first model, which the gateway knows (decision 274).
+   */
+  defaultModel?: string;
 }
 
 const capabilities: Capabilities = {
@@ -201,7 +206,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
             pathToClaudeCodeExecutable: host.executablePath,
             env: host.env,
             spawnClaudeCodeProcess: (options) => host.spawn(options),
-            model: "haiku",
+            model: host.defaultModel ?? "haiku",
             tools: [],
             maxTurns: 1,
             persistSession: false,
@@ -297,7 +302,9 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
             return child;
           },
           ...(resume ? { resume } : {}),
-          ...(currentModel ? { model: currentModel } : {}),
+          ...((currentModel ?? host.defaultModel)
+            ? { model: currentModel ?? host.defaultModel }
+            : {}),
           ...(currentEffort && isEffort(currentEffort) ? { effort: currentEffort } : {}),
           abortController: abort,
           includePartialMessages: true,
@@ -472,7 +479,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           // Model and mode changes apply from this turn on, without a new session (04).
           const model = selection?.model ?? null;
           if (selection && model !== currentModel) {
-            await session.setModel(model ?? undefined);
+            await session.setModel(model ?? host.defaultModel);
             currentModel = model;
           }
           // Effort changes live too; null returns to the model's default (05 rule 7).

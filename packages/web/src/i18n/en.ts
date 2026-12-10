@@ -874,6 +874,19 @@ export const en = {
   "pair.codePlaceholder": "ABCDE-FGHJK",
   "accounts.envAllowlistHint":
     "Leave empty to pass the server's environment. Otherwise only the system's essentials and these variables reach the CLI; end a name with * to match a prefix.",
+  "accounts.customModels": "Models",
+  "accounts.customModelsPlaceholder": "kimi-k3.1\nglm-5.3",
+  "accounts.customModelsHint":
+    "Leave empty for Claude Code's own models. To run other models through Claude Code, list their ids as your gateway names them, one per line; the first is the default and also writes thread titles. Point Claude Code at the gateway under Variables, with ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN.",
+  "accounts.variables": "Variables",
+  "accounts.variablesHint":
+    "Set for this account's CLI only, over the server's own. A secret's value stays on the server: it is never shown again, and leaving it empty keeps it.",
+  "accounts.variableName": "Name",
+  "accounts.variableValue": "Value",
+  "accounts.variableKept": "Saved; type to replace",
+  "accounts.variableSecret": "Secret",
+  "accounts.variableAdd": "Add variable",
+  "accounts.variableRemove": "Remove {name}",
   "accounts.accent": "Accent color",
   "accounts.noAccent": "No color",
   "accounts.noAccentSet": "None",
@@ -904,6 +917,7 @@ export const en = {
   "accounts.modelCount": "{count} ({source})",
   "accounts.source.bundled": "bundled list",
   "accounts.source.provider": "from the CLI",
+  "accounts.source.account": "the account's own list",
   "accounts.auth.ok": "Signed in",
   "accounts.ready": "Ready",
   "accounts.auth.needs-login": "Needs sign-in",

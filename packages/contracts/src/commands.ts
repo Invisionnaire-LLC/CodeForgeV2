@@ -119,10 +119,15 @@ const EnvAllowlist = z.nullable(
 );
 /** Arguments for an ACP agent's command; an empty list clears them (the registry's own). */
 const LaunchArgs = z.nullable(z.array(z.string().check(z.maxLength(1000))).check(z.maxLength(50)));
+/** Model ids in place of the provider's list; an empty list goes back to it (decision 274). */
+const CustomModels = z
+  .array(z.string().check(z.trim(), z.minLength(1), z.maxLength(200), z.regex(/^\S+$/)))
+  .check(z.maxLength(100));
 const InstanceOptions = {
   binaryPath: z.optional(BinaryPath),
   launchArgs: z.optional(LaunchArgs),
   envAllowlist: z.optional(EnvAllowlist),
+  customModels: z.optional(CustomModels),
   accentColor: z.optional(z.nullable(AccentColor)),
   mark: z.optional(z.nullable(AccountMark)),
 };

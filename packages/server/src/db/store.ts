@@ -169,6 +169,7 @@ const toInstance = (r: Row): InstanceView => ({
   mark: r.mark ? json(r.mark) : null,
   connectors: r.connectors ? json(r.connectors) : [],
   connectorsOff: r.connectors_off ? json(r.connectors_off) : { ...NO_CONNECTORS_OFF },
+  customModels: r.custom_models ? json(r.custom_models) : [],
 });
 
 const toCheckpoint = (r: Row): CheckpointRecord => ({
@@ -355,6 +356,7 @@ const instanceColumns: ColumnMap = {
   mark: ["mark", asJson],
   connectors: ["connectors", asJson],
   connectorsOff: ["connectors_off", asJson],
+  customModels: ["custom_models", asJson],
 };
 const checkpointColumns: ColumnMap = {
   threadId: ["thread_id", plain],

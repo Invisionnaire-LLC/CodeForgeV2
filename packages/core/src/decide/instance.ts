@@ -201,6 +201,9 @@ export function decideInstanceAdd(
   const binaryPath = payload.binaryPath?.trim() || null;
   const refused = addable(payload.kind, binaryPath);
   if (refused) return reject("kind_unknown", refused);
+  if (payload.customModels?.length && !takesCustomModels(payload.kind)) {
+    return reject("validation_failed", "Only Claude accounts take their own model list.");
+  }
   if (nameTaken(read, payload.kind, payload.label, null)) return takenName();
   const homeDir = payload.homeDir?.trim() || null;
   if (homeTaken(read, payload.kind, homeDir, null)) return takenHome();
@@ -244,6 +247,7 @@ export function decideInstanceAdd(
                 payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               accentColor: payload.accentColor ?? null,
               mark: payload.mark ?? null,
+              customModels: uniqueModels(payload.customModels ?? []),
             },
           },
         },
@@ -253,6 +257,12 @@ export function decideInstanceAdd(
     [id],
   );
 }
+
+/** Model ids once each, in the order given (decision 274). */
+const uniqueModels = (models: readonly string[]) => [...new Set(models.map((m) => m.trim()))];
+
+/** Only Claude accounts take their own model list for now (decision 274). */
+const takesCustomModels = (kind: string) => kind === "claude";
 
 /** Two accounts of one provider never share a name, whatever its letter case (decision 251). */
 function nameTaken(read: ReadModel, kind: string, label: string, self: string | null): boolean {
@@ -303,6 +313,9 @@ export function decideInstanceUpdate(
   ) {
     return reject("validation_failed", "A custom agent needs its command.");
   }
+  if (payload.customModels?.length && !takesCustomModels(instance.kind)) {
+    return reject("validation_failed", "Only Claude accounts take their own model list.");
+  }
   return accept([
     {
       event: {
@@ -329,6 +342,9 @@ export function decideInstanceUpdate(
                 launchArgs:
                   payload.launchArgs && payload.launchArgs.length > 0 ? payload.launchArgs : null,
               }),
+          ...(payload.customModels === undefined
+            ? {}
+            : { customModels: uniqueModels(payload.customModels) }),
           ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
           ...(payload.mark === undefined ? {} : { mark: payload.mark }),
         },

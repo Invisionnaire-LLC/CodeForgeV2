@@ -21,7 +21,25 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
       (`Specs For building/01-product-and-scope.md`, "thread forking across providers"); it needs
       a provider's `fork` capability (05) or a summarized handoff (S42) where there is none.
 
+- [ ] **Every model through Claude Code.** Claude Code is the harness for every model, not only
+      Anthropic's. An account points it at a gateway with `ANTHROPIC_BASE_URL`: LiteLLM, or a
+      provider's own Anthropic-style endpoint (Kimi's, GLM's). Bedrock models (Kimi, GLM,
+      DeepSeek, Qwen) and others then get the Claude adapter's rollback, usage and permission
+      modes, which ACP agents lack. Tried by hand on 9 December 2026: Claude Code through a local
+      LiteLLM in front of Bedrock wrote, tested and passed a small task with Kimi K3.1 (18 s) and
+      GLM 5.3 (100 s), with no tool errors. Some Claude Code features do not work on other models:
+      web search runs on Anthropic's side, and prompt caching and effort depend on the model. - [x] Per-account variables (base URL, token, model names), secrets kept on the server
+      (decision 274). - [x] A model list for the account, in place of the bundled `opus`, `sonnet` and `haiku`;
+      the first also does `haiku`'s small jobs (decision 274). - [ ] Read the model list from the gateway (`/v1/models`) instead of typing it. - [ ] Price gateway models: Claude Code prices unknown models at Anthropic's rates, so its
+      cost figure is wrong for them. LiteLLM's table (decision 229) has Bedrock prices.
+
 ## Later
+
+- [ ] **Pick the harness for a model.** For now every model runs through Claude Code (P0, "Every
+      model through Claude Code"). Later the user chooses which agent runs a model: Claude Code,
+      OpenCode, Codex or another ACP agent. OpenCode works today through ACP, with its models in
+      the picker (decision 269) but no usage, undo or permission modes; a dedicated adapter over
+      `opencode serve` would add them.
 
 - [ ] **Install themes from GitHub.** Built-in themes and editor-theme import work today. Installing
       a theme from a GitHub repository needs a sandboxed JavaScript engine to run its code safely

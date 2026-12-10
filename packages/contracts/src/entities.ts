@@ -485,8 +485,11 @@ export const ModelCatalog = z.object({
   agentModes: z._default(z.array(AgentMode), []),
   /** The mode a new session starts in, as the agent reported it. */
   defaultAgentMode: z._default(z.nullable(z.string()), null),
-  /** `bundled`: the shipped manifest; `provider`: read from the installed CLI. */
-  source: z.enum(["bundled", "provider"]),
+  /**
+   * `bundled`: the shipped manifest; `provider`: read from the installed CLI; `account`: the
+   * account's own list (a gateway account, decision 274).
+   */
+  source: z.enum(["bundled", "provider", "account"]),
   updatedAt: EpochMs,
 });
 export type ModelCatalog = z.infer<typeof ModelCatalog>;
@@ -637,6 +640,11 @@ export const InstanceView = z.object({
   /** The claude.ai connectors the account's last session reported, by name (decision 272). */
   connectors: z._default(z.array(Connector).check(z.maxLength(100)), []),
   connectorsOff: z._default(ConnectorsOff, NO_CONNECTORS_OFF),
+  /**
+   * Model ids the account offers in place of its provider's list, in order, the first being its
+   * default; empty keeps the provider's (a Claude account behind a gateway, decision 274).
+   */
+  customModels: z._default(z.array(z.string()).check(z.maxLength(100)), []),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

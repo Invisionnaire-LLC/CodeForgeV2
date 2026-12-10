@@ -891,6 +891,19 @@ export const es: Record<MessageKey, string> = {
   "pair.codePlaceholder": "ABCDE-FGHJK",
   "accounts.envAllowlistHint":
     "Déjalo vacío para pasar el entorno del servidor. Si no, solo lo esencial del sistema y estas variables llegan a la CLI; termina un nombre con * para que coincida con un prefijo.",
+  "accounts.customModels": "Modelos",
+  "accounts.customModelsPlaceholder": "kimi-k3.1\nglm-5.3",
+  "accounts.customModelsHint":
+    "Déjalo vacío para usar los modelos de Claude Code. Para usar otros modelos con Claude Code, escribe sus ids tal como los nombra tu gateway, uno por línea; el primero es el predeterminado y también escribe los títulos de los hilos. Apunta Claude Code al gateway en Variables, con ANTHROPIC_BASE_URL y ANTHROPIC_AUTH_TOKEN.",
+  "accounts.variables": "Variables",
+  "accounts.variablesHint":
+    "Solo para la CLI de esta cuenta, por encima de las del servidor. El valor de un secreto se queda en el servidor: no se vuelve a mostrar, y dejarlo vacío lo conserva.",
+  "accounts.variableName": "Nombre",
+  "accounts.variableValue": "Valor",
+  "accounts.variableKept": "Guardado; escribe para reemplazarlo",
+  "accounts.variableSecret": "Secreto",
+  "accounts.variableAdd": "Añadir variable",
+  "accounts.variableRemove": "Quitar {name}",
   "accounts.accent": "Color de acento",
   "accounts.noAccent": "Sin color",
   "accounts.noAccentSet": "Ninguno",
@@ -921,6 +934,7 @@ export const es: Record<MessageKey, string> = {
   "accounts.modelCount": "{count} ({source})",
   "accounts.source.bundled": "lista incluida",
   "accounts.source.provider": "de la CLI",
+  "accounts.source.account": "lista propia de la cuenta",
   "accounts.auth.ok": "Sesión iniciada",
   "accounts.ready": "Lista",
   "accounts.auth.needs-login": "Hay que iniciar sesión",

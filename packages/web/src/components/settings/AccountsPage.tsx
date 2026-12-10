@@ -2,6 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import {
   ACP_AGENTS,
   ACP_CUSTOM,
+  type AccountEnvironment,
   acpAgent,
   acpAgentId,
   acpKind,
@@ -15,7 +16,9 @@ import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { LimitMeters } from "../UsageLimits.tsx";
+import { AccountVariables } from "./AccountVariables.tsx";
 import { accountStatus } from "./accountStatus.ts";
+import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
 
@@ -322,7 +325,27 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   const [allowlist, setAllowlist] = useState((instance.envAllowlist ?? []).join("\n"));
   const [accent, setAccent] = useState(instance.accentColor);
   const [mark, setMark] = useState<MarkDraft>(instance.mark);
+  const claude = instance.kind === "claude";
+  const [models, setModels] = useState(instance.customModels.join("\n"));
+  // Variables are read from the server, which never sends a secret's value (decision 274).
+  const [variables, setVariables] = useState<VariableRow[] | null>(null);
+  const [variablesEdited, setVariablesEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!cli) return;
+    let live = true;
+    client.call("instance.environment", { instanceId: instance.id }).then(
+      (r) => {
+        if (live) setVariables(variableRows((r as AccountEnvironment).entries));
+      },
+      () => {
+        if (live) setVariables([]);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, cli, instance.id]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (mark === "invalid") {
@@ -333,6 +356,17 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
       .split(/[\s,]+/)
       .map((n) => n.trim())
       .filter(Boolean);
+    if (variables && variablesEdited) {
+      try {
+        await client.call("instance.setEnvironment", {
+          instanceId: instance.id,
+          entries: variableEntries(variables),
+        });
+      } catch (e) {
+        setError(e instanceof ServiceCallError ? e.message : String(e));
+        return;
+      }
+    }
     const result = await client.command("instance.update", {
       instanceId: instance.id,
       label: label.trim(),
@@ -343,6 +377,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
             envAllowlist: names.length > 0 ? names : null,
           }
         : {}),
+      ...(claude ? { customModels: argLines(models) } : {}),
       accentColor: accent,
       mark,
     });
@@ -402,6 +437,29 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
             />
             <span className="small muted">{t("accounts.envAllowlistHint")}</span>
           </label>
+          {claude && (
+            <label className="field-label">
+              {t("accounts.customModels")}
+              <textarea
+                className="input"
+                rows={3}
+                value={models}
+                spellCheck={false}
+                placeholder={t("accounts.customModelsPlaceholder")}
+                onChange={(e) => setModels(e.target.value)}
+              />
+              <span className="small muted">{t("accounts.customModelsHint")}</span>
+            </label>
+          )}
+          {variables && (
+            <AccountVariables
+              rows={variables}
+              onChange={(rows) => {
+                setVariables(rows);
+                setVariablesEdited(true);
+              }}
+            />
+          )}
         </>
       )}
       <div className="field-label">

@@ -454,6 +454,24 @@ ALTER TABLE provider_instances ADD COLUMN connectors TEXT;
 ALTER TABLE provider_instances ADD COLUMN connectors_off TEXT;
 `,
   },
+  {
+    version: 25,
+    name: "gateway accounts",
+    sql: `
+-- The models an account offers in place of its provider's list, JSON ids; NULL keeps the
+-- provider's (gateway accounts).
+ALTER TABLE provider_instances ADD COLUMN custom_models TEXT;
+-- Variables an account's CLI gets, set on the account. Written outside the event log, so a secret
+-- value is never in an event or sent to a client; only the server reads it.
+CREATE TABLE account_env (
+  instance_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  value TEXT NOT NULL,
+  secret INTEGER NOT NULL,
+  PRIMARY KEY (instance_id, name)
+);
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;
