@@ -2437,3 +2437,40 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      picking a branch opens the commit box ("Commit, then switch to …") instead of refusing;
      the switch follows the commit, and if it fails the commit stays made and the strip says
      why. The palette has "New branch" and "Fetch branches".
+280. **Local MCP servers: a Claude account uses the servers set up here for Claude Code and the
+     Claude desktop app.** Asked for: a Unity project's thread could not reach the Unity editor,
+     whose MCP server is set up only in the Claude desktop app; CodeForge's sessions start with
+     `settingSources: []` and only their own tool server, so no server from any file reached them.
+     The user chose to read both apps' files where they are, and off until turned on (local servers
+     start a program in every session). Design and plan:
+     `docs/superpowers/specs/2026-12-10-local-mcp-servers-design.md`,
+     `docs/superpowers/plans/2026-12-10-local-mcp-servers.md`.
+     - Read only, on the server's machine: the top-level `mcpServers` of `~/.claude.json` (the
+       machine user's home, not an account's `homeDir`) and of `claude_desktop_config.json` (macOS
+       `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`, Linux
+       `~/.config/Claude/`). Read at startup and whenever a Claude session opens, so an edit shows
+       from the next thread (`server/src/mcp/localServers.ts`). stdio, http and sse entries; what
+       cannot run is dropped; a broken file gives none and one warning naming the file.
+     - A desktop server whose name Claude Code uses gets `_desktop` (`scialign_desktop`); a server
+       named `codeforge` is dropped. At most 100, by name.
+     - Accounts keep `localMcp` (name, source, local or remote, and the state their sessions last
+       read) and `localMcpOn` (`instance.setLocalMcp`, admin, Claude accounts only). Migration 25.
+       Commands, URLs, env values and headers stay in the server's memory
+       (`server/src/mcp/localMcpState.ts`) and go only to the CLI.
+     - Checked live (CLI 2.1.341, SDK 0.3.337) before building: servers passed in `mcpServers`
+       list with `scope: "dynamic"` and read `connected` at once; `toggleMcpServer` turns one off
+       and on; `setMcpServers` adds one to a running session and leaves the start-time servers,
+       CodeForge's included; a server whose program is missing reads `failed` and the session goes
+       on. So an open session turns a server off or back on by name and adds a new one with
+       `setMcpServers` (the set of servers added that way, which the SDK replaces whole), one
+       switch at a time with the connector switches.
+     - Their tools ask before they run, like any tool; only CodeForge's own are allowed up front.
+     - A server removed from its file is not started and not listed, and stays turned on, so it is
+       on again if it comes back.
+     - The account dialog has "MCP servers on this computer" under Connectors; the MCP module
+       lists the on ones as "this computer". No new CSS.
+     - My calls: the registry's bookkeeping is a module of its own with its own tests, since no
+       test builds the registry; the app takes `localMcp: true` (like `claudeLimits`) and builds
+       the reader itself; the MCP panel keeps its letter badge for these.
+     - Not done: project-level servers (`projects.*.mcpServers`, a repository's `.mcp.json`),
+       Codex and ACP accounts, other apps' files, editing either file, per-thread switches.

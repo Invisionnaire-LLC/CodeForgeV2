@@ -258,10 +258,13 @@ model list and limits, and ACP agents with a custom command.
 ### Tools
 
 Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: a Claude account's
-claude.ai connectors (decision 272).
+claude.ai connectors (decision 272), and the MCP servers set up here for Claude Code and the
+Claude desktop app (decision 280).
 
 - [x] **Connectors.** A Claude account lists its claude.ai connectors with their state, and turns
       one or all of them off (decision 272).
+- [x] **This computer's MCP servers.** A Claude account lists the servers set up for Claude Code
+      and the Claude desktop app, off until turned on (decision 280).
 - [ ] **MCP servers.** Add, edit, remove, sign in to and sign out of HTTP MCP servers once, and
       every agent gets them.
 - [ ] **Found in your agents.** Lists the MCP servers in each agent's own config and copies one
