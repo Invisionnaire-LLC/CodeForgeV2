@@ -398,6 +398,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       for (const e of events) {
         // A deleted thread's terminals end with it.
         if (e.type === "thread.deleted" && e.threadId) terminals.killThread(e.threadId);
+        // A connector switched off or on reaches the account's open sessions (decision 272).
+        if (e.type === "instance.connectorsOffChanged") {
+          const { instanceId } = e.payload as { instanceId: InstanceId };
+          providers.connectorsChanged(instanceId).catch((error: unknown) => {
+            logger.warn("connectors not switched", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        }
         // Project actions that run on their own (07): setup once a worktree is ready, and the
         // on-settle ones when a run ends. They never block the agent.
         if (e.type === "thread.worktreeUpdated" && e.threadId) {

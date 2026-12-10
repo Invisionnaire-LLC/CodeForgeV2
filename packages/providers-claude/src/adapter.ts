@@ -16,7 +16,7 @@ import {
   withFileList,
 } from "@codeforge/core";
 import type { Logger } from "@codeforge/shared";
-import { connectorSettings, watchConnectors } from "./connectors.ts";
+import { connectorSettings, connectorsFrom, watchConnectors } from "./connectors.ts";
 import {
   allowedUnasked,
   createTranslator,
@@ -155,6 +155,8 @@ function withConfigDir<T>(dir: string | undefined, fn: () => Promise<T>): Promis
 
 export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
   const startQuery = host.query ?? query;
+  /** Each open session's switch for its connectors (decision 272). */
+  const liveConnectors = new Set<(off: ConnectorsOff) => Promise<void>>();
   /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
   const carry = async (id: string) => {
     await host.carryConversation?.(id).catch((error: unknown) => {
@@ -166,6 +168,9 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
   return {
     kind: "claude",
     capabilities,
+    async applyConnectors(off) {
+      await Promise.all([...liveConnectors].map((apply) => apply(off)));
+    },
     async rollbackConversation({ cwd, resumeRef, toTurnRef }) {
       // A fork keeps the original transcript intact and is addressed by an absolute entry id, so
       // a retried rollback never rewinds further (07).
@@ -266,7 +271,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       let childPid: number | null = null;
       const record = (entry: FixtureEntry) => host.record?.({ sessionId, cwd }, entry);
       // The connectors this session runs without; the account may change them while it runs.
-      const appliedOff: ConnectorsOff = host.connectorsOff?.() ?? { all: false, names: [] };
+      let appliedOff: ConnectorsOff = host.connectorsOff?.() ?? { all: false, names: [] };
       const startSettings = connectorSettings(appliedOff);
       const emit = (events: AdapterEvent[]) => {
         for (const event of events) for (const listener of listeners) listener(event);
@@ -376,6 +381,43 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         logger: host.logger,
       });
 
+      /**
+       * Brings this session to the account's new off-list, connector by connector: all off and on
+       * again go by name too, since the CLI's own switch for all of them is only read at start.
+       */
+      const applyConnectors = async (off: ConnectorsOff) => {
+        if (typeof session.toggleMcpServer !== "function") return;
+        try {
+          let changes: [string, boolean][];
+          if (off.all !== appliedOff.all) {
+            const listed = connectorsFrom(await session.mcpServerStatus()).map((c) => c.name);
+            changes = off.all
+              ? listed.map((name) => [name, false])
+              : listed.filter((name) => !off.names.includes(name)).map((name) => [name, true]);
+          } else if (off.all) {
+            changes = [];
+          } else {
+            const before = new Set(appliedOff.names);
+            const after = new Set(off.names);
+            changes = [...new Set([...before, ...after])]
+              .filter((name) => before.has(name) !== after.has(name))
+              .sort()
+              .map((name) => [name, !after.has(name)]);
+          }
+          for (const [name, on] of changes) await session.toggleMcpServer(name, on);
+          appliedOff = off;
+        } catch (error) {
+          host.logger.warn("connectors not switched in an open session", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      };
+      liveConnectors.add(applyConnectors);
+      const forget = () => {
+        liveConnectors.delete(applyConnectors);
+        connectors.stop();
+      };
+
       // Pump the SDK's message stream into normalized events until the process ends.
       void (async () => {
         let reason = "ended";
@@ -391,7 +433,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           host.logger.warn("claude session ended with an error", { sessionId, error: reason });
         }
         record({ t: "exit", reason });
-        connectors.stop();
+        forget();
         withdrawPending();
         emit(translator.exit(reason));
         for (const listener of exitListeners) listener(reason);
@@ -486,12 +528,14 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           throw new Error("steering is not supported by this adapter");
         },
         async kill() {
+          forget();
           withdrawPending();
           input.end();
           if (childPid !== null) await host.killTree(childPid);
           abort.abort();
         },
         async close() {
+          forget();
           withdrawPending();
           input.end();
           abort.abort();

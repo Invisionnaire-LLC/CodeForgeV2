@@ -4,6 +4,7 @@ import type {
   AskKind,
   AskOption,
   AskQuestion,
+  ConnectorsOff,
   ErrorCode,
   ItemKind,
   ItemPayload,
@@ -201,6 +202,11 @@ export interface ProviderAdapter {
    * conversation; the account's own settings still apply. Resolves to the model's text.
    */
   sideCall?(input: SideCallInput): Promise<string>;
+  /**
+   * Claude: turns the account's claude.ai connectors off or on in every session open on this
+   * adapter (decision 272). A session that refuses keeps them as they were until it ends.
+   */
+  applyConnectors?(off: ConnectorsOff): Promise<void>;
 }
 
 interface SideCallInput {

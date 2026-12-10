@@ -204,6 +204,88 @@ describe("a turn's cost in a resumed conversation (decision 242)", () => {
   });
 });
 
+describe("switching connectors in open sessions (decision 272)", () => {
+  function fakeToggling(refuse = false) {
+    const toggles: [string, boolean][] = [];
+    const never = new Promise<never>(() => {});
+    const query = (() => ({
+      setPermissionMode: async () => undefined,
+      setModel: async () => {},
+      applyFlagSettings: async () => {},
+      interrupt: async () => {},
+      mcpServerStatus: async () => [
+        { name: "claude.ai Gmail", status: "connected", scope: "claudeai" },
+        { name: "claude.ai Slack", status: "connected", scope: "claudeai" },
+        { name: "codeforge", status: "connected", scope: "dynamic" },
+      ],
+      toggleMcpServer: async (name: string, on: boolean) => {
+        if (refuse) throw new Error("refused");
+        toggles.push([name, on]);
+      },
+      [Symbol.asyncIterator]: () => ({ next: () => never }),
+    })) as unknown as Query;
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query,
+      connectorsOff: () => ({ all: false, names: [] }),
+      reportConnectors: () => {},
+    });
+    return { adapter, toggles };
+  }
+  const open = (adapter: ReturnType<typeof createClaudeAdapter>) =>
+    adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+
+  it("switches one connector, then all of them, in a session that is open", async () => {
+    const { adapter, toggles } = fakeToggling();
+    await open(adapter);
+    await adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] });
+    expect(toggles).toEqual([["claude.ai Gmail", false]]);
+    await adapter.applyConnectors?.({ all: false, names: [] });
+    expect(toggles.at(-1)).toEqual(["claude.ai Gmail", true]);
+    toggles.length = 0;
+    // All off and on again go connector by connector, leaving CodeForge's own tools alone.
+    await adapter.applyConnectors?.({ all: true, names: [] });
+    expect(toggles).toEqual([
+      ["claude.ai Gmail", false],
+      ["claude.ai Slack", false],
+    ]);
+    toggles.length = 0;
+    await adapter.applyConnectors?.({ all: false, names: ["claude.ai Slack"] });
+    expect(toggles).toEqual([["claude.ai Gmail", true]]);
+  });
+
+  it("keeps going when a session refuses the switch, and does nothing with no session open", async () => {
+    const idle = fakeToggling();
+    await idle.adapter.applyConnectors?.({ all: true, names: [] });
+    expect(idle.toggles).toEqual([]);
+    const { adapter } = fakeToggling(true);
+    await open(adapter);
+    await expect(
+      adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("forgets a session once it is closed", async () => {
+    const { adapter, toggles } = fakeToggling();
+    const session = await open(adapter);
+    await session.close();
+    await adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] });
+    expect(toggles).toEqual([]);
+  });
+});
+
 describe("connectors (decision 272)", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

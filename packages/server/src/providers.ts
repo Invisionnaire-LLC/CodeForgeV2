@@ -498,6 +498,8 @@ export interface ProviderRegistry {
   refreshCatalog(id: InstanceId): Promise<void>;
   /** A Codex account's usage windows, read between turns (decision 265); null when it cannot. */
   readLimits(id: InstanceId): Promise<UsageLimit[] | null>;
+  /** Brings the account's open sessions to its connectors' new off-list (decision 272). */
+  connectorsChanged(id: InstanceId): Promise<void>;
   /** The environment and login command for an account's setup terminal. */
   setup(id: InstanceId): { command: string; env: Record<string, string | undefined> } | null;
 }
@@ -717,6 +719,10 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
       conversationExists: (id) => claudeConversationExists(homeOf("claude", instance.homeDir), id),
       restoredCost: (id) => claudeRestoredCost(homeOf("claude", instance.homeDir), id),
+      // Read when each session opens, so a session started after a switch has it (decision 272).
+      connectorsOff: () => read.instance(instance.id)?.connectorsOff ?? { all: false, names: [] },
+      reportConnectors: (connectors) =>
+        submit({ type: "instance.connectors", payload: { instanceId: instance.id, connectors } }),
       carryConversation: async (id) => {
         await carryConversation({
           target: homeOf("claude", instance.homeDir),
@@ -921,6 +927,12 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       engine = e;
     },
     adapterFor,
+    async connectorsChanged(id) {
+      const instance = read.instance(id);
+      const adapter = adapters.get(id)?.adapter;
+      if (instance && adapter?.applyConnectors)
+        await adapter.applyConnectors(instance.connectorsOff);
+    },
     lookup: {
       get(id) {
         const instance = read.instance(id);
