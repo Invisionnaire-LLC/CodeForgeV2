@@ -53,6 +53,13 @@ describe("extractImports", () => {
 });
 
 describe("checkImport", () => {
+  it("keeps classic zod out of code the web client bundles", () => {
+    expect(checkImport("contracts", "src/a.ts", "zod", builtins)?.message).toContain("zod/mini");
+    expect(checkImport("web", "src/a.ts", "zod/v4", builtins)).not.toBeNull();
+    expect(checkImport("contracts", "src/a.ts", "zod/mini", builtins)).toBeNull();
+    expect(checkImport("server", "src/a.ts", "zod", builtins)).toBeNull();
+  });
+
   it("rejects web importing core", () => {
     expect(checkImport("web", "src/a.ts", "@codeforge/core", builtins)?.message).toBe(
       "may not import @codeforge/core",
@@ -79,7 +86,7 @@ describe("checkImport", () => {
   });
 
   it("allows third-party packages", () => {
-    expect(checkImport("core", "src/a.ts", "zod", builtins)).toBeNull();
+    expect(checkImport("core", "src/a.ts", "zod/mini", builtins)).toBeNull();
   });
 });
 

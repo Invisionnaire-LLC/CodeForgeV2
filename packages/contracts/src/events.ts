@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { Board } from "./board.ts";
 import { EpochMs, ItemStatus, RunStartup, RuntimeMode, ThreadStatus } from "./domain.ts";
 import {
@@ -43,14 +43,14 @@ import {
   ThreadId,
 } from "./ids.ts";
 
-function event<const T extends string, P extends z.ZodType>(type: T, payload: P) {
+function event<const T extends string, P extends z.ZodMiniType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
 }
 
 const AskClosed = z.object({
   askId: AskId,
   threadId: ThreadId,
-  answer: AskAnswer.nullable(),
+  answer: z.nullable(AskAnswer),
   resolvedAt: EpochMs,
 });
 
@@ -58,7 +58,7 @@ const RunEnded = z.object({
   runId: RunId,
   threadId: ThreadId,
   endedAt: EpochMs,
-  failure: RunFailure.nullable(),
+  failure: z.nullable(RunFailure),
 });
 
 /** Domain events: past-tense facts. Each has exactly one reducer on the server. */
@@ -77,7 +77,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
       threadId: ThreadId,
       title: z.string(),
       /** Generated titles never replace one the user chose; absent means the user's. */
-      source: z.enum(["auto", "user"]).optional(),
+      source: z.optional(z.enum(["auto", "user"])),
     }),
   ),
   event("thread.archived", z.object({ threadId: ThreadId, archivedAt: EpochMs })),
@@ -101,14 +101,14 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "instance.updated",
     z.object({
       instanceId: InstanceId,
-      label: z.string().optional(),
-      homeDir: z.string().nullable().optional(),
-      enabled: z.boolean().optional(),
-      binaryPath: z.string().nullable().optional(),
-      envAllowlist: z.array(z.string()).nullable().optional(),
-      launchArgs: z.array(z.string()).nullable().optional(),
-      accentColor: z.string().nullable().optional(),
-      mark: AccountMark.nullable().optional(),
+      label: z.optional(z.string()),
+      homeDir: z.optional(z.nullable(z.string())),
+      enabled: z.optional(z.boolean()),
+      binaryPath: z.optional(z.nullable(z.string())),
+      envAllowlist: z.optional(z.nullable(z.array(z.string()))),
+      launchArgs: z.optional(z.nullable(z.array(z.string()))),
+      accentColor: z.optional(z.nullable(z.string())),
+      mark: z.optional(z.nullable(AccountMark)),
     }),
   ),
   event("projectAction.created", z.object({ action: ProjectActionView })),
@@ -116,13 +116,13 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "projectAction.updated",
     z.object({
       actionId: ProjectActionId,
-      patch: ProjectActionView.omit({ id: true, projectId: true, sortOrder: true }).partial(),
+      patch: z.partial(z.omit(ProjectActionView, { id: true, projectId: true, sortOrder: true })),
     }),
   ),
   event(
     "projectAction.reordered",
     z.object({
-      projectId: ProjectId.nullable(),
+      projectId: z.nullable(ProjectId),
       orderedActionIds: z.array(ProjectActionId),
     }),
   ),
@@ -132,7 +132,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "schedule.updated",
     z.object({
       scheduleId: ScheduleId,
-      patch: ScheduleView.omit({ id: true, projectId: true, createdAt: true }).partial(),
+      patch: z.partial(z.omit(ScheduleView, { id: true, projectId: true, createdAt: true })),
     }),
   ),
   event("schedule.deleted", z.object({ scheduleId: ScheduleId })),
@@ -142,10 +142,10 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       scheduleId: ScheduleId,
       at: EpochMs,
-      threadId: ThreadId.nullable(),
-      runId: RunId.nullable(),
-      error: ErrorCode.nullable(),
-      nextRunAt: EpochMs.nullable(),
+      threadId: z.nullable(ThreadId),
+      runId: z.nullable(RunId),
+      error: z.nullable(ErrorCode),
+      nextRunAt: z.nullable(EpochMs),
       enabled: z.boolean(),
     }),
   ),
@@ -153,14 +153,14 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event("theme.uninstalled", z.object({ themeId: z.string() })),
   event(
     "project.defaultInstanceChanged",
-    z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
+    z.object({ projectId: ProjectId, instanceId: z.nullable(InstanceId) }),
   ),
   event(
     "project.threadDefaultsChanged",
     z.object({
       projectId: ProjectId,
-      instanceId: InstanceId.nullable(),
-      threadDefaults: ProjectThreadDefaults.nullable(),
+      instanceId: z.nullable(InstanceId),
+      threadDefaults: z.nullable(ProjectThreadDefaults),
     }),
   ),
   // Per-project boards before decision 190; kept so stored events still read.
@@ -169,7 +169,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",
-    z.object({ instanceId: InstanceId, authState: AuthState, identity: z.string().nullable() }),
+    z.object({ instanceId: InstanceId, authState: AuthState, identity: z.nullable(z.string()) }),
   ),
   event(
     "instance.limitsUpdated",
@@ -189,15 +189,15 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       instanceId: InstanceId,
       available: z.boolean(),
-      detail: z.string().nullable(),
-      cliVersion: z.string().nullable(),
+      detail: z.nullable(z.string()),
+      cliVersion: z.nullable(z.string()),
       capabilities: InstanceCapabilities,
     }),
   ),
   // A null worktree: a defaulted one that could not be made, so the thread works in the project.
   event(
     "thread.worktreeUpdated",
-    z.object({ threadId: ThreadId, worktree: ThreadWorktree.nullable() }),
+    z.object({ threadId: ThreadId, worktree: z.nullable(ThreadWorktree) }),
   ),
   event(
     "thread.statusChanged",
@@ -206,27 +206,27 @@ export const DomainEvent = z.discriminatedUnion("type", [
       status: ThreadStatus,
       lastActivityAt: EpochMs,
       /** A run settled or an ask opened: the thread is unread until a client shows it. */
-      attention: z.boolean().optional(),
+      attention: z.optional(z.boolean()),
     }),
   ),
   event("thread.read", z.object({ threadId: ThreadId, at: EpochMs })),
   event("thread.pinned", z.object({ threadId: ThreadId, pinned: z.boolean() })),
   /** The thread was put away as done (a time) or brought back (null); decision 214. */
-  event("thread.settled", z.object({ threadId: ThreadId, settledAt: EpochMs.nullable() })),
-  event("thread.previewChanged", z.object({ threadId: ThreadId, url: z.string().nullable() })),
+  event("thread.settled", z.object({ threadId: ThreadId, settledAt: z.nullable(EpochMs) })),
+  event("thread.previewChanged", z.object({ threadId: ThreadId, url: z.nullable(z.string()) })),
   event(
     "thread.queuePaused",
     z.object({ threadId: ThreadId, reason: z.enum(["stop", "recovery"]) }),
   ),
   event("thread.queueResumed", z.object({ threadId: ThreadId })),
-  event("run.queued", z.object({ run: RunView, message: MessageView.nullable() })),
+  event("run.queued", z.object({ run: RunView, message: z.nullable(MessageView) })),
   /** A queued run was cancelled before it started; its text goes back to the composer. */
   event(
     "run.dequeued",
     z.object({
       runId: RunId,
       threadId: ThreadId,
-      messageId: MessageId.nullable(),
+      messageId: z.nullable(MessageId),
       text: z.string(),
     }),
   ),
@@ -237,7 +237,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
   /** The run's process was lost and the run will continue (by resuming) as a new attempt. */
   event(
     "run.recovering",
-    z.object({ runId: RunId, threadId: ThreadId, recoveries: z.number().int().positive() }),
+    z.object({ runId: RunId, threadId: ThreadId, recoveries: z.int().check(z.positive()) }),
   ),
   event(
     "message.steered",
@@ -254,7 +254,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       threadId: ThreadId,
       instanceId: InstanceId,
-      nativeSessionId: z.string().nullable(),
+      nativeSessionId: z.nullable(z.string()),
     }),
   ),
   event("checkpoint.pending", z.object({ checkpoint: CheckpointView })),
@@ -263,9 +263,9 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       checkpointId: CheckpointId,
       threadId: ThreadId,
-      runId: RunId.nullable(),
+      runId: z.nullable(RunId),
       /** The checkpoint the workspace matched before this one: the base of the run's diff. */
-      parentId: CheckpointId.nullable(),
+      parentId: z.nullable(CheckpointId),
       commit: z.string(),
       tree: z.string(),
       skipped: z.array(SkippedFile),
@@ -277,8 +277,8 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       checkpointId: CheckpointId,
       threadId: ThreadId,
-      written: z.number().int().nonnegative(),
-      deleted: z.number().int().nonnegative(),
+      written: z.int().check(z.nonnegative()),
+      deleted: z.int().check(z.nonnegative()),
     }),
   ),
   event(
@@ -286,7 +286,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({
       checkpointId: CheckpointId,
       threadId: ThreadId,
-      runId: RunId.nullable(),
+      runId: z.nullable(RunId),
       error: z.string(),
       /** The workspace cannot be checkpointed at all (not a git repository): not an error. */
       unavailable: z.boolean(),
@@ -299,12 +299,12 @@ export const DomainEvent = z.discriminatedUnion("type", [
   ),
   event(
     "run.attemptStarted",
-    z.object({ runId: RunId, threadId: ThreadId, attempt: z.number().int().positive() }),
+    z.object({ runId: RunId, threadId: ThreadId, attempt: z.int().check(z.positive()) }),
   ),
   event("run.started", z.object({ runId: RunId, threadId: ThreadId, startedAt: EpochMs })),
   event(
     "run.startupChanged",
-    z.object({ runId: RunId, threadId: ThreadId, startup: RunStartup.nullable() }),
+    z.object({ runId: RunId, threadId: ThreadId, startup: z.nullable(RunStartup) }),
   ),
   event("run.waiting", z.object({ runId: RunId, threadId: ThreadId, reason: z.enum(["ask"]) })),
   event("run.resumed", z.object({ runId: RunId, threadId: ThreadId })),

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { Board } from "./board.ts";
 import {
   AskKind,
@@ -33,8 +33,8 @@ import {
 /** A model for new threads: an account, and its model and effort (null: the provider's default). */
 export const ModelDefault = z.object({
   instanceId: InstanceId,
-  model: z.string().min(1).nullable(),
-  effort: z.string().min(1).nullable(),
+  model: z.nullable(z.string().check(z.minLength(1))),
+  effort: z.nullable(z.string().check(z.minLength(1))),
 });
 export type ModelDefault = z.infer<typeof ModelDefault>;
 
@@ -47,10 +47,10 @@ export type StartIn = z.infer<typeof StartIn>;
  * project's `defaultInstanceId`, and the model and effort apply to it.
  */
 export const ProjectThreadDefaults = z.object({
-  model: z.string().min(1).nullable(),
-  effort: z.string().min(1).nullable(),
-  runtimeMode: RuntimeMode.nullable(),
-  startIn: StartIn.nullable(),
+  model: z.nullable(z.string().check(z.minLength(1))),
+  effort: z.nullable(z.string().check(z.minLength(1))),
+  runtimeMode: z.nullable(RuntimeMode),
+  startIn: z.nullable(StartIn),
 });
 export type ProjectThreadDefaults = z.infer<typeof ProjectThreadDefaults>;
 
@@ -59,13 +59,13 @@ export const ProjectView = z.object({
   name: z.string(),
   /** Absolute path on the environment; shown as-is. */
   rootPath: z.string(),
-  sortOrder: z.number().int(),
+  sortOrder: z.int(),
   /** The account new threads here use, over each client's own default (05). */
-  defaultInstanceId: InstanceId.nullable().default(null),
+  defaultInstanceId: z._default(z.nullable(InstanceId), null),
   /** The module board its threads show; null is the default board (decision 182). */
-  board: Board.nullable().default(null),
+  board: z._default(z.nullable(Board), null),
   /** Its own defaults for new threads; null uses the server's throughout. */
-  threadDefaults: ProjectThreadDefaults.nullable().default(null),
+  threadDefaults: z._default(z.nullable(ProjectThreadDefaults), null),
   createdAt: EpochMs,
   updatedAt: EpochMs,
 });
@@ -90,18 +90,18 @@ export const THEME_TOKENS = [
   "idle",
   "focus",
 ] as const;
-const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const HexColor = z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/));
 export const ThemeTokens = z.record(z.enum(THEME_TOKENS), HexColor);
 export type ThemeTokens = z.infer<typeof ThemeTokens>;
 
 /** An installed theme, shared by every client of the environment; each picks its own (10). */
 export const ThemeView = z.object({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-  name: z.string().min(1).max(80),
+  id: z.string().check(z.regex(/^[a-z0-9][a-z0-9-]{0,63}$/)),
+  name: z.string().check(z.minLength(1), z.maxLength(80)),
   /** One mode or both; a one-mode theme switches the app to that mode. */
-  light: ThemeTokens.nullable(),
-  dark: ThemeTokens.nullable(),
-  customCss: z.string().max(100_000),
+  light: z.nullable(ThemeTokens),
+  dark: z.nullable(ThemeTokens),
+  customCss: z.string().check(z.maxLength(100_000)),
   source: z.enum(["codeforge", "vscode"]),
 });
 export type ThemeView = z.infer<typeof ThemeView>;
@@ -113,45 +113,45 @@ export type ProjectActionIcon = z.infer<typeof ProjectActionIcon>;
 export const ProjectActionView = z.object({
   id: ProjectActionId,
   /** Null for a global action. */
-  projectId: ProjectId.nullable(),
+  projectId: z.nullable(ProjectId),
   label: z.string(),
   command: z.string(),
   icon: ProjectActionIcon,
-  sortOrder: z.number().int(),
+  sortOrder: z.int(),
   runOnWorktreeCreate: z.boolean(),
   runOnSettle: z.boolean(),
   stopOnSettle: z.boolean(),
   background: z.boolean(),
-  previewUrl: z.string().nullable(),
+  previewUrl: z.nullable(z.string()),
   openPreviewOnRun: z.boolean(),
 });
 export type ProjectActionView = z.infer<typeof ProjectActionView>;
 
 /** Wall-clock time of day, 24-hour "HH:MM". */
-export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const TimeOfDay = z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/));
 
 /** An IANA time zone the runtime knows, such as "Europe/Paris". */
-export const TimeZone = z
-  .string()
-  .min(1)
-  .max(64)
-  .refine((zone) => {
+export const TimeZone = z.string().check(
+  z.minLength(1),
+  z.maxLength(64),
+  z.refine((zone) => {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: zone });
       return true;
     } catch {
       return false;
     }
-  }, "unknown time zone");
+  }, "unknown time zone"),
+);
 
 /** When a scheduled task runs (M8). Days are 0 (Sunday) to 6, in the schedule's time zone. */
 export const ScheduleRecurrence = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("once"), at: EpochMs }),
-  z.object({ kind: z.literal("interval"), everyMinutes: z.number().int().min(5).max(43_200) }),
+  z.object({ kind: z.literal("interval"), everyMinutes: z.int().check(z.gte(5), z.lte(43_200)) }),
   z.object({
     kind: z.literal("daily"),
     time: TimeOfDay,
-    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    days: z.array(z.int().check(z.gte(0), z.lte(6))).check(z.minLength(1), z.maxLength(7)),
   }),
 ]);
 export type ScheduleRecurrence = z.infer<typeof ScheduleRecurrence>;
@@ -168,34 +168,34 @@ export const ScheduleView = z.object({
   recurrence: ScheduleRecurrence,
   timeZone: z.string(),
   /** Null: a new thread each time. */
-  threadId: ThreadId.nullable(),
+  threadId: z.nullable(ThreadId),
   /** The account for new threads; null: the project's default, as for any new thread. */
-  instanceId: InstanceId.nullable(),
+  instanceId: z.nullable(InstanceId),
   enabled: z.boolean(),
   /** Null when disabled or when a one-time schedule has run. */
-  nextRunAt: EpochMs.nullable(),
-  lastRunAt: EpochMs.nullable(),
+  nextRunAt: z.nullable(EpochMs),
+  lastRunAt: z.nullable(EpochMs),
   /** The thread the last run went to. */
-  lastThreadId: ThreadId.nullable(),
+  lastThreadId: z.nullable(ThreadId),
   /** Why the last run could not start; null when it did. */
-  lastError: ErrorCode.nullable(),
+  lastError: z.nullable(ErrorCode),
   createdAt: EpochMs,
 });
 export type ScheduleView = z.infer<typeof ScheduleView>;
 
 /** The model a thread uses; `model: null` is the provider's default ("default" is never sent). */
 export const ModelSelection = z.object({
-  model: z.string().min(1).nullable(),
-  effort: z.string().min(1).nullable().default(null),
+  model: z.nullable(z.string().check(z.minLength(1))),
+  effort: z._default(z.nullable(z.string().check(z.minLength(1))), null),
   /** An agent's own session mode (ACP), passed on as offered; null keeps the agent's default. */
-  agentMode: z.string().min(1).nullable().default(null),
+  agentMode: z._default(z.nullable(z.string().check(z.minLength(1))), null),
 });
 export type ModelSelection = z.infer<typeof ModelSelection>;
 
 /** How full the provider's context window is, as last reported. */
 export const ContextUsage = z.object({
-  used: z.number().int().nonnegative(),
-  limit: z.number().int().positive().nullable(),
+  used: z.int().check(z.nonnegative()),
+  limit: z.nullable(z.int().check(z.positive())),
 });
 export type ContextUsage = z.infer<typeof ContextUsage>;
 
@@ -205,7 +205,7 @@ export const ThreadWorktree = z.object({
   path: z.string(),
   branch: z.string(),
   state: z.enum(["creating", "ready", "failed"]),
-  error: z.string().optional(),
+  error: z.optional(z.string()),
 });
 export type ThreadWorktree = z.infer<typeof ThreadWorktree>;
 
@@ -217,31 +217,31 @@ export const ThreadView = z.object({
   runtimeMode: RuntimeMode,
   interactionMode: InteractionMode,
   status: ThreadStatus,
-  archivedAt: EpochMs.nullable(),
+  archivedAt: z.nullable(EpochMs),
   pinned: z.boolean(),
   /**
    * When the user put the thread away as done; null while it is in the main list. The user's next
    * message brings it back (decision 214). This is the thread's own state, not a run's.
    */
-  settledAt: EpochMs.nullable().default(null),
+  settledAt: z._default(z.nullable(EpochMs), null),
   /** After a Stop or a recovery, queued runs wait until the user resumes the queue. */
   queuePaused: z.boolean(),
-  worktree: ThreadWorktree.nullable(),
-  modelSelection: ModelSelection.default({ model: null, effort: null, agentMode: null }),
-  context: ContextUsage.nullable().default(null),
+  worktree: z.nullable(ThreadWorktree),
+  modelSelection: z._default(ModelSelection, { model: null, effort: null, agentMode: null }),
+  context: z._default(z.nullable(ContextUsage), null),
   /**
    * The next turn starts a fresh provider conversation seeded with a summary of the thread, because
    * the account changed or the old conversation could not be resumed (05 rule 15).
    */
-  handoffPending: z.boolean().default(false),
+  handoffPending: z._default(z.boolean(), false),
   /** The page the thread's preview panel shows (M8, built-in preview); null for none. */
-  previewUrl: z.string().nullable().default(null),
+  previewUrl: z._default(z.nullable(z.string()), null),
   /** Where the title came from: the placeholder, generated from the conversation, or the user. */
-  titleSource: z.enum(["default", "auto", "user"]).default("default"),
+  titleSource: z._default(z.enum(["default", "auto", "user"]), "default"),
   /** When something last needed the user's eyes: a run settled or an ask opened (03, unread). */
-  attentionAt: EpochMs.nullable().default(null),
+  attentionAt: z._default(z.nullable(EpochMs), null),
   /** When a client last showed the thread to the user; unread while before `attentionAt`. */
-  lastReadAt: EpochMs.nullable().default(null),
+  lastReadAt: z._default(z.nullable(EpochMs), null),
   lastActivityAt: EpochMs,
   createdAt: EpochMs,
   updatedAt: EpochMs,
@@ -251,33 +251,33 @@ export type ThreadView = z.infer<typeof ThreadView>;
 export const RunFailure = z.object({
   code: ErrorCode,
   message: z.string(),
-  resetAt: EpochMs.optional(),
+  resetAt: z.optional(EpochMs),
 });
 export type RunFailure = z.infer<typeof RunFailure>;
 
 export const RunView = z.object({
   id: RunId,
   threadId: ThreadId,
-  ordinal: z.number().int().positive(),
+  ordinal: z.int().check(z.positive()),
   author: RunAuthor,
-  userMessageId: MessageId.nullable(),
+  userMessageId: z.nullable(MessageId),
   status: RunStatus,
-  attempt: z.number().int().nonnegative(),
-  startedAt: EpochMs.nullable(),
-  endedAt: EpochMs.nullable(),
-  failure: RunFailure.nullable(),
+  attempt: z.int().check(z.nonnegative()),
+  startedAt: z.nullable(EpochMs),
+  endedAt: z.nullable(EpochMs),
+  failure: z.nullable(RunFailure),
   /** Set once a Stop is accepted: the run then ends interrupted, whatever the provider reports. */
-  stopRequestedAt: EpochMs.nullable(),
+  stopRequestedAt: z.nullable(EpochMs),
   /** Times this run was continued after its process was lost (capped). */
-  recoveries: z.number().int().nonnegative(),
+  recoveries: z.int().check(z.nonnegative()),
   /** The workspace snapshot taken after the run's provider turn ended (07). */
   checkpointState: z.enum(["none", "pending", "captured", "failed"]),
   /** Set when a rollback removed this run from the conversation; the run stays, hidden. */
-  rolledBackAt: EpochMs.nullable(),
+  rolledBackAt: z.nullable(EpochMs),
   /** A usage-limited run the user chose to retry once the limit resets (05 rule 17). */
-  retryAt: EpochMs.nullable().default(null),
+  retryAt: z._default(z.nullable(EpochMs), null),
   /** The step the provider reported before its first output; read only while the run is running. */
-  startup: RunStartup.nullable().default(null),
+  startup: z._default(z.nullable(RunStartup), null),
   createdAt: EpochMs,
 });
 export type RunView = z.infer<typeof RunView>;
@@ -293,10 +293,10 @@ export const CheckpointView = z.object({
   id: CheckpointId,
   threadId: ThreadId,
   /** Null for the baseline. */
-  runId: RunId.nullable(),
+  runId: z.nullable(RunId),
   status: z.enum(["pending", "captured", "failed", "unavailable"]),
   skipped: z.array(SkippedFile),
-  error: z.string().nullable(),
+  error: z.nullable(z.string()),
   createdAt: EpochMs,
 });
 export type CheckpointView = z.infer<typeof CheckpointView>;
@@ -309,7 +309,7 @@ export const AttachmentRef = z.object({
   id: AttachmentId,
   name: z.string(),
   mime: z.string(),
-  size: z.number().int().nonnegative(),
+  size: z.int().check(z.nonnegative()),
   kind: z.enum(["image", "file"]),
 });
 export type AttachmentRef = z.infer<typeof AttachmentRef>;
@@ -380,8 +380,8 @@ export const MessageView = z.object({
   role: MessageRole,
   text: z.string(),
   /** Set for a message sent into a running turn. */
-  steer: z.enum(["pending", "delivered", "requeued"]).nullable(),
-  attachments: z.array(AttachmentRef).default([]),
+  steer: z.nullable(z.enum(["pending", "delivered", "requeued"])),
+  attachments: z._default(z.array(AttachmentRef), []),
   createdAt: EpochMs,
 });
 export type MessageView = z.infer<typeof MessageView>;
@@ -395,52 +395,52 @@ export const ItemView = z.object({
   threadId: ThreadId,
   runId: RunId,
   /** Stable and monotonic per thread. */
-  sequence: z.number().int().positive(),
+  sequence: z.int().check(z.positive()),
   kind: ItemKind,
   status: ItemStatus,
   startedAt: EpochMs,
-  endedAt: EpochMs.nullable(),
+  endedAt: z.nullable(EpochMs),
   payload: ItemPayload,
   /** The subagent item this one belongs to; null for the main agent's own work (05 rule 14). */
-  parentItemId: ItemId.nullable().default(null),
+  parentItemId: z._default(z.nullable(ItemId), null),
 });
 export type ItemView = z.infer<typeof ItemView>;
 
 /** An option as the provider offers it; `id` is passed back to the provider unchanged. */
 export const AskOption = z.object({
-  id: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
   label: z.string(),
-  description: z.string().optional(),
+  description: z.optional(z.string()),
   /** How the UI styles it; never changes what is sent. */
-  tone: z.enum(["approve", "approve-always", "deny", "neutral"]).default("neutral"),
+  tone: z._default(z.enum(["approve", "approve-always", "deny", "neutral"]), "neutral"),
 });
 export type AskOption = z.infer<typeof AskOption>;
 
 export const AskQuestion = z.object({
   question: z.string(),
-  header: z.string().optional(),
-  multiSelect: z.boolean().default(false),
-  options: z.array(z.object({ label: z.string(), description: z.string().optional() })),
+  header: z.optional(z.string()),
+  multiSelect: z._default(z.boolean(), false),
+  options: z.array(z.object({ label: z.string(), description: z.optional(z.string()) })),
   /** Whether a free-text answer is accepted besides the options. */
-  allowOther: z.boolean().default(true),
+  allowOther: z._default(z.boolean(), true),
 });
 export type AskQuestion = z.infer<typeof AskQuestion>;
 
 /** What the agent wants to do, shown exactly in the approval card. */
 export const AskDetail = z.object({
-  toolName: z.string().optional(),
-  command: z.string().optional(),
-  path: z.string().optional(),
+  toolName: z.optional(z.string()),
+  command: z.optional(z.string()),
+  path: z.optional(z.string()),
   /** Text diff or file content preview, already bounded in size. */
-  preview: z.string().optional(),
+  preview: z.optional(z.string()),
 });
 export type AskDetail = z.infer<typeof AskDetail>;
 
 export const AskAnswer = z.union([
-  z.object({ optionId: z.string().min(1) }),
+  z.object({ optionId: z.string().check(z.minLength(1)) }),
   /** One answer per question, keyed by the question text. */
   z.object({ answers: z.record(z.string(), z.string()) }),
-  z.object({ decline: z.object({ feedback: z.string().max(4000).optional() }) }),
+  z.object({ decline: z.object({ feedback: z.optional(z.string().check(z.maxLength(4000))) }) }),
 ]);
 export type AskAnswer = z.infer<typeof AskAnswer>;
 
@@ -454,37 +454,37 @@ export const AskView = z.object({
   options: z.array(AskOption),
   questions: z.array(AskQuestion),
   status: AskStatus,
-  answer: AskAnswer.nullable(),
+  answer: z.nullable(AskAnswer),
   createdAt: EpochMs,
-  resolvedAt: EpochMs.nullable(),
+  resolvedAt: z.nullable(EpochMs),
 });
 export type AskView = z.infer<typeof AskView>;
 
 /** A model as a provider offers it; `id` is passed to the provider unchanged. */
 export const CatalogModel = z.object({
-  id: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
   label: z.string(),
-  isDefault: z.boolean().default(false),
+  isDefault: z._default(z.boolean(), false),
   /** Reasoning effort levels the model accepts; empty when it has none to choose. */
-  efforts: z.array(z.string()).default([]),
-  defaultEffort: z.string().nullable().default(null),
+  efforts: z._default(z.array(z.string()), []),
+  defaultEffort: z._default(z.nullable(z.string()), null),
 });
 export type CatalogModel = z.infer<typeof CatalogModel>;
 
 /** A session mode an agent defines and enforces itself (ACP session modes). */
 export const AgentMode = z.object({
-  id: z.string().min(1),
+  id: z.string().check(z.minLength(1)),
   label: z.string(),
-  description: z.string().default(""),
+  description: z._default(z.string(), ""),
 });
 export type AgentMode = z.infer<typeof AgentMode>;
 
 export const ModelCatalog = z.object({
   models: z.array(CatalogModel),
   /** The agent's own modes; empty for accounts without them. */
-  agentModes: z.array(AgentMode).default([]),
+  agentModes: z._default(z.array(AgentMode), []),
   /** The mode a new session starts in, as the agent reported it. */
-  defaultAgentMode: z.string().nullable().default(null),
+  defaultAgentMode: z._default(z.nullable(z.string()), null),
   /** `bundled`: the shipped manifest; `provider`: read from the installed CLI. */
   source: z.enum(["bundled", "provider"]),
   updatedAt: EpochMs,
@@ -497,15 +497,16 @@ export const InstanceCapabilities = z.object({
   rollback: z.enum(["none", "conversation"]),
   runtimeModes: z.array(RuntimeMode),
   /** The model can change between turns without a new session. */
-  liveModelChange: z.boolean().default(false),
+  liveModelChange: z._default(z.boolean(), false),
   /** Token usage and context window size are reported. */
-  usage: z.boolean().default(false),
+  usage: z._default(z.boolean(), false),
   /** What a message may carry to this provider. */
-  attachments: z
-    .object({ images: z.boolean(), files: z.boolean() })
-    .default({ images: false, files: false }),
+  attachments: z._default(z.object({ images: z.boolean(), files: z.boolean() }), {
+    images: false,
+    files: false,
+  }),
   /** A conversation rollback may reach back past a compaction (04, compaction). */
-  rollbackPastCompaction: z.boolean().default(false),
+  rollbackPastCompaction: z._default(z.boolean(), false),
 });
 export type InstanceCapabilities = z.infer<typeof InstanceCapabilities>;
 
@@ -513,7 +514,7 @@ export const AuthState = z.enum(["unknown", "ok", "needs-login"]);
 export type AuthState = z.infer<typeof AuthState>;
 
 /** A configured provider (an "account"), as the shell lists it. */
-export const AccentColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const AccentColor = z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/));
 
 /** The line icons an account's mark may be, by name (decision 251). */
 export const ACCOUNT_ICONS = [
@@ -552,22 +553,22 @@ const graphemes = (text: string) =>
  * icon from the set, or an image the server keeps under the name of its own SHA-256.
  */
 export const AccountMark = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("letters"), text: z.string().regex(/^[\p{L}\p{N}]{1,2}$/u) }),
+  z.object({ kind: z.literal("letters"), text: z.string().check(z.regex(/^[\p{L}\p{N}]{1,2}$/u)) }),
   z.object({
     kind: z.literal("emoji"),
-    text: z
-      .string()
-      .max(32)
-      .refine(
+    text: z.string().check(
+      z.maxLength(32),
+      z.refine(
         (text) =>
           graphemes(text) === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text),
         "One emoji.",
       ),
+    ),
   }),
   z.object({ kind: z.literal("icon"), name: z.enum(ACCOUNT_ICONS) }),
   z.object({
     kind: z.literal("image"),
-    file: z.string().regex(/^[0-9a-f]{64}\.(png|jpg|webp|gif)$/),
+    file: z.string().check(z.regex(/^[0-9a-f]{64}\.(png|jpg|webp|gif)$/)),
   }),
 ]);
 export type AccountMark = z.infer<typeof AccountMark>;
@@ -579,25 +580,25 @@ export type AccountMark = z.infer<typeof AccountMark>;
 export const UsageLimit = z.object({
   id: z.string(),
   /** The window's length in minutes, when known; clients name it ("5-hour", "Weekly"). */
-  windowMinutes: z.number().int().positive().nullable(),
+  windowMinutes: z.nullable(z.int().check(z.positive())),
   /** Null when the provider says only whether the limit is reached. */
-  usedPercent: z.number().min(0).max(100).nullable(),
+  usedPercent: z.nullable(z.number().check(z.gte(0), z.lte(100))),
   exceeded: z.boolean(),
-  resetAt: EpochMs.nullable(),
+  resetAt: z.nullable(EpochMs),
 });
 export type UsageLimit = z.infer<typeof UsageLimit>;
 
 /** A claude.ai connector's state, as the CLI reports it (decision 272). */
 export const ConnectorStatus = z.enum(["connected", "needs-auth", "pending", "failed", "disabled"]);
 export type ConnectorStatus = z.infer<typeof ConnectorStatus>;
-const ConnectorName = z.string().min(1).max(200);
+const ConnectorName = z.string().check(z.minLength(1), z.maxLength(200));
 /** Only a connector's name and state are kept: no URL, tools or token. */
 export const Connector = z.object({ name: ConnectorName, status: ConnectorStatus });
 export type Connector = z.infer<typeof Connector>;
 /** The connectors the user turned off for an account; every other one is on. */
 export const ConnectorsOff = z.object({
   all: z.boolean(),
-  names: z.array(ConnectorName).max(100),
+  names: z.array(ConnectorName).check(z.maxLength(100)),
 });
 export type ConnectorsOff = z.infer<typeof ConnectorsOff>;
 export const NO_CONNECTORS_OFF: ConnectorsOff = { all: false, names: [] };
@@ -609,41 +610,41 @@ export const InstanceView = z.object({
   enabled: z.boolean(),
   /** False when the provider's CLI was not found or is too old. */
   available: z.boolean(),
-  detail: z.string().optional(),
+  detail: z.optional(z.string()),
   /** The CLI's own config home for this account; null means the provider's default. */
-  homeDir: z.string().nullable().default(null),
-  authState: AuthState.default("unknown"),
+  homeDir: z._default(z.nullable(z.string()), null),
+  authState: z._default(AuthState, "unknown"),
   /** Who is signed in (an email or plan), shown masked until clicked. */
-  identity: z.string().nullable().default(null),
-  cliVersion: z.string().nullable().default(null),
-  catalog: ModelCatalog.nullable().default(null),
+  identity: z._default(z.nullable(z.string()), null),
+  cliVersion: z._default(z.nullable(z.string()), null),
+  catalog: z._default(z.nullable(ModelCatalog), null),
   capabilities: InstanceCapabilities,
-  sortOrder: z.number().int().default(0),
-  limits: z.array(UsageLimit).default([]),
+  sortOrder: z._default(z.int(), 0),
+  limits: z._default(z.array(UsageLimit), []),
   /** The CLI this account runs; null is the one found on the PATH. */
-  binaryPath: z.string().nullable().default(null),
+  binaryPath: z._default(z.nullable(z.string()), null),
   /**
    * Environment variables the CLI may see besides the system's essentials (a trailing `*` matches
    * a prefix); null passes the server's environment, cleaned (05 rule 5).
    */
-  envAllowlist: z.array(z.string()).nullable().default(null),
+  envAllowlist: z._default(z.nullable(z.array(z.string())), null),
   /** An ACP agent's arguments, passed as they are; null uses the agent registry's (05, ACP). */
-  launchArgs: z.array(z.string()).nullable().default(null),
+  launchArgs: z._default(z.nullable(z.array(z.string())), null),
   /** Marks the account's threads so mixed accounts stand out (05). */
-  accentColor: AccentColor.nullable().default(null),
+  accentColor: z._default(z.nullable(AccentColor), null),
   /** On the corner of the logo; null shows letters from the account's name (decision 251). */
-  mark: AccountMark.nullable().default(null),
+  mark: z._default(z.nullable(AccountMark), null),
   /** The claude.ai connectors the account's last session reported, by name (decision 272). */
-  connectors: z.array(Connector).max(100).default([]),
-  connectorsOff: ConnectorsOff.default(NO_CONNECTORS_OFF),
+  connectors: z._default(z.array(Connector).check(z.maxLength(100)), []),
+  connectorsOff: z._default(ConnectorsOff, NO_CONNECTORS_OFF),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 
 export const HistoryPageParams = z.object({
   threadId: ThreadId,
   /** Return runs with an ordinal below this one. */
-  beforeOrdinal: z.number().int().positive(),
-  limit: z.number().int().min(1).max(100).default(20),
+  beforeOrdinal: z.int().check(z.positive()),
+  limit: z._default(z.int().check(z.gte(1), z.lte(100)), 20),
 });
 export type HistoryPageParams = z.infer<typeof HistoryPageParams>;
 

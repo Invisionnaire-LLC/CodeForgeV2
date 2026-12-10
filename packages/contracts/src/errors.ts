@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 /** Stable and additive: never rename or remove a code. */
 export const errorCodes = [
@@ -75,6 +75,6 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export const WireError = z.object({
   code: ErrorCode,
   message: z.string(),
-  details: z.record(z.string(), z.unknown()).optional(),
+  details: z.optional(z.record(z.string(), z.unknown())),
 });
 export type WireError = z.infer<typeof WireError>;

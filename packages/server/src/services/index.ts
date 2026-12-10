@@ -51,7 +51,7 @@ import {
 } from "@codeforge/contracts";
 import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
-import type { z } from "zod";
+import { z } from "zod/mini";
 import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
@@ -115,8 +115,8 @@ export interface Services {
   terminals: TerminalManager;
 }
 
-const parse = <S extends z.ZodType>(schema: S, params: unknown): z.infer<S> => {
-  const result = schema.safeParse(params);
+const parse = <S extends z.core.$ZodType>(schema: S, params: unknown): z.infer<S> => {
+  const result = z.safeParse(schema, params);
   if (!result.success) throw new ServiceError("validation_failed", "Bad parameters.");
   return result.data;
 };

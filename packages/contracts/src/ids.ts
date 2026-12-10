@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export const idPrefixes = {
   project: "prj",
@@ -26,7 +26,7 @@ const uuidV7Pattern = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 function prefixedId<const B extends string>(prefix: string, _brand: B) {
   return z
     .string()
-    .regex(new RegExp(`^${prefix}_${uuidV7Pattern}$`), `expected a ${prefix}_ id`)
+    .check(z.regex(new RegExp(`^${prefix}_${uuidV7Pattern}$`), `expected a ${prefix}_ id`))
     .brand<B>();
 }
 
@@ -64,7 +64,7 @@ export const idSchemas = {
   device: DeviceId,
   attachment: AttachmentId,
   command: CommandId,
-} as const satisfies Record<IdKind, z.ZodType>;
+} as const satisfies Record<IdKind, z.ZodMiniType>;
 
 export type IdOf<K extends IdKind> = z.infer<(typeof idSchemas)[K]>;
 

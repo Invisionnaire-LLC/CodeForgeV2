@@ -2353,3 +2353,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        the CSS budget had no room (12.0 of 12.0 KB).
      - Not done: signing in to a connector (claude.ai), Codex and ACP agents, local MCP servers
        from other apps' configs, reading the deny list in `~/.claude/settings.json`.
+273. **The shared schemas use zod/mini.** Asked for, to make room in the web client's scripts.
+     Classic zod's schemas carry every method (`.optional()`, `.min()`, `.extend()` …) whether
+     used or not, so a bundler cannot drop them: it was 25 KB of the entry script. zod/mini has
+     the same schemas and checks as functions (`z.optional(s)`, `s.check(z.minLength(1))`,
+     `z.extend(s, {…})`), which the bundler keeps only when used. Every schema in `contracts`
+     was rewritten by a codemod; what they accept is unchanged, and all tests pass unedited.
+     The server keeps classic zod for its own schemas (config, data folder); its helpers that
+     take a contracts schema now type it as `z.core.$ZodType` and parse with `z.safeParse`.
+     Error messages the server returns (an agent tool's bad arguments) stay English, since its
+     classic import loads zod's English locale for both. The package boundary check refuses
+     classic `zod` in `contracts`, `core`, `client-runtime` and `web`. Measured: entry script
+     263.4 → 245.6 KB, app scripts 382.2 → 365.2 KB.

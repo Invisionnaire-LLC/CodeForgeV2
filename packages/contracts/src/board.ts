@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 /**
  * The module board: tiles on a fixed snap grid, each showing one module or several as tabs
@@ -48,36 +48,31 @@ export function isModuleKind(kind: string): kind is ModuleKind {
   return (MODULE_KINDS as readonly string[]).includes(kind);
 }
 
-const BoardItemId = z.string().min(1).max(64);
+const BoardItemId = z.string().check(z.minLength(1), z.maxLength(64));
 
 /** The kind stays a plain string so a board saved by a newer client still parses. */
-export const BoardModule = z.object({ id: BoardItemId, kind: z.string().min(1).max(64) });
+export const BoardModule = z.object({
+  id: BoardItemId,
+  kind: z.string().check(z.minLength(1), z.maxLength(64)),
+});
 export type BoardModule = z.infer<typeof BoardModule>;
 
 export const BoardTile = z.object({
   id: BoardItemId,
-  x: z
-    .number()
-    .int()
-    .min(0)
-    .max(BOARD_COLUMNS - 1),
-  y: z
-    .number()
-    .int()
-    .min(0)
-    .max(BOARD_ROWS - 1),
-  w: z.number().int().min(1).max(BOARD_COLUMNS),
-  h: z.number().int().min(1).max(BOARD_ROWS),
+  x: z.int().check(z.gte(0), z.lte(BOARD_COLUMNS - 1)),
+  y: z.int().check(z.gte(0), z.lte(BOARD_ROWS - 1)),
+  w: z.int().check(z.gte(1), z.lte(BOARD_COLUMNS)),
+  h: z.int().check(z.gte(1), z.lte(BOARD_ROWS)),
   /** Shown as tabs, in this order. */
-  modules: z.array(BoardModule).min(1).max(8),
+  modules: z.array(BoardModule).check(z.minLength(1), z.maxLength(8)),
   /** The tab showing. */
-  active: z.number().int().nonnegative(),
+  active: z.int().check(z.nonnegative()),
 });
 export type BoardTile = z.infer<typeof BoardTile>;
 
 export const Board = z.object({
   version: z.literal(1),
-  tiles: z.array(BoardTile).max(MAX_TILES),
+  tiles: z.array(BoardTile).check(z.maxLength(MAX_TILES)),
 });
 export type Board = z.infer<typeof Board>;
 

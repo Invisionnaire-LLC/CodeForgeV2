@@ -118,7 +118,7 @@ export function loadServerConfig(inputs: ConfigInputs): Result<ServerConfig, Con
   });
 }
 
-function parse<T>(schema: z.ZodType<T>, raw: unknown): Result<T, z.ZodError> {
-  const result = schema.safeParse(raw);
+function parse<T>(schema: z.core.$ZodType<T>, raw: unknown): Result<T, z.ZodError> {
+  const result = z.safeParse(schema, raw);
   return result.success ? ok(result.data) : err(result.error);
 }

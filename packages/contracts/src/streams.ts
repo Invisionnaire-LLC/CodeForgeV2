@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { Board } from "./board.ts";
 import { EpochMs } from "./domain.ts";
 import {
@@ -28,7 +28,7 @@ import { Handshake } from "./protocol.ts";
 
 export const ServerInfo = z.object({
   appVersion: z.string(),
-  protocolVersion: z.number().int().positive(),
+  protocolVersion: z.int().check(z.positive()),
   platform: z.string(),
   buildKind: z.enum(["dev", "installed"]),
 });
@@ -39,11 +39,11 @@ export const ShellSnapshot = z.object({
   projects: z.array(ProjectView),
   threads: z.array(ThreadView),
   instances: z.array(InstanceView),
-  actions: z.array(ProjectActionView).default([]),
-  themes: z.array(ThemeView).default([]),
-  schedules: z.array(ScheduleView).default([]),
+  actions: z._default(z.array(ProjectActionView), []),
+  themes: z._default(z.array(ThemeView), []),
+  schedules: z._default(z.array(ScheduleView), []),
   /** The module board every thread shows; null is the default board (decision 190). */
-  board: Board.nullable().default(null),
+  board: z._default(z.nullable(Board), null),
 });
 export type ShellSnapshot = z.infer<typeof ShellSnapshot>;
 
@@ -58,7 +58,7 @@ export const ThreadSnapshot = z.object({
 });
 export type ThreadSnapshot = z.infer<typeof ThreadSnapshot>;
 
-const SubscriptionId = z.string().min(1).max(64);
+const SubscriptionId = z.string().check(z.minLength(1), z.maxLength(64));
 
 // Client → server
 
@@ -78,12 +78,12 @@ export const ClientMessage = z.discriminatedUnion("type", [
     subscriptionId: SubscriptionId,
     target: StreamTarget,
     /** Last sequence the client applied; the server replays from there or sends a reset. */
-    afterSequence: Sequence.optional(),
+    afterSequence: z.optional(Sequence),
   }),
   z.object({ type: z.literal("unsubscribe"), subscriptionId: SubscriptionId }),
   z.object({ type: z.literal("call"), call: ServiceCall }),
   /** Liveness probe: the server answers with `pong` at once. */
-  z.object({ type: z.literal("ping"), id: z.string().max(64) }),
+  z.object({ type: z.literal("ping"), id: z.string().check(z.maxLength(64)) }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -111,7 +111,7 @@ export const ServerMessage = z.discriminatedUnion("type", [
     subscriptionId: SubscriptionId,
     itemId: ItemId,
     /** UTF-16 offset in the item's text where `text` starts; item text only ever grows. */
-    offset: z.number().int().nonnegative(),
+    offset: z.int().check(z.nonnegative()),
     text: z.string(),
   }),
   z.object({ type: z.literal("resync-item"), subscriptionId: SubscriptionId, itemId: ItemId }),
@@ -127,11 +127,11 @@ export const ServerMessage = z.discriminatedUnion("type", [
     type: z.literal("terminal-exit"),
     subscriptionId: SubscriptionId,
     terminalId: TerminalId,
-    exitCode: z.number().int().nullable(),
+    exitCode: z.nullable(z.int()),
   }),
   z.object({ type: z.literal("heartbeat"), at: EpochMs }),
   z.object({ type: z.literal("reply"), reply: ServiceReply }),
-  z.object({ type: z.literal("pong"), id: z.string().max(64) }),
+  z.object({ type: z.literal("pong"), id: z.string().check(z.maxLength(64)) }),
   z.object({
     type: z.literal("subscriptionError"),
     subscriptionId: SubscriptionId,

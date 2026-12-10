@@ -1,7 +1,7 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 /** UTC epoch milliseconds. */
-export const EpochMs = z.number().int().nonnegative();
+export const EpochMs = z.int().check(z.nonnegative());
 export type EpochMs = z.infer<typeof EpochMs>;
 
 export const RuntimeMode = z.enum(["supervised", "auto-edit", "full-access"]);

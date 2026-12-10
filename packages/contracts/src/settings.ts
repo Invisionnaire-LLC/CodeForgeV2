@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { RuntimeMode } from "./domain.ts";
 import { ModelDefault, StartIn } from "./entities.ts";
 
@@ -10,34 +10,30 @@ export type LogLevel = z.infer<typeof LogLevel>;
  * reset key behave the same. Defaults are starting numbers to measure against (see notes/).
  */
 export const EnvironmentSettings = z.object({
-  remoteAccessEnabled: z.boolean().default(false),
-  bindAddress: z.string().min(1).default("127.0.0.1"),
-  port: z.number().int().min(0).max(65535).default(4319),
-  tlsCertPath: z.string().min(1).nullable().default(null),
-  tlsKeyPath: z.string().min(1).nullable().default(null),
-  defaultInstanceId: z.string().nullable().default(null),
+  remoteAccessEnabled: z._default(z.boolean(), false),
+  bindAddress: z._default(z.string().check(z.minLength(1)), "127.0.0.1"),
+  port: z._default(z.int().check(z.gte(0), z.lte(65535)), 4319),
+  tlsCertPath: z._default(z.nullable(z.string().check(z.minLength(1))), null),
+  tlsKeyPath: z._default(z.nullable(z.string().check(z.minLength(1))), null),
+  defaultInstanceId: z._default(z.nullable(z.string()), null),
   /** Folder new worktrees go in, a folder per project; null is beside the project. */
-  worktreeBaseDir: z.string().min(1).nullable().default(null),
+  worktreeBaseDir: z._default(z.nullable(z.string().check(z.minLength(1))), null),
   /** What new threads start with (decision 246); null keeps the provider's default. */
-  newThreadModel: ModelDefault.nullable().default(null),
+  newThreadModel: z._default(z.nullable(ModelDefault), null),
   /** Taken instead when the default's account is out of usage. */
-  fallbackModel: ModelDefault.nullable().default(null),
-  newThreadRuntimeMode: RuntimeMode.default("supervised"),
-  newThreadStartIn: StartIn.default("project"),
-  titleGeneration: z.boolean().default(true),
-  commitMessageGeneration: z.boolean().default(true),
-  sessionIdleTimeoutMinutes: z.number().int().positive().default(30),
-  jobConcurrencyCap: z.number().int().positive().default(4),
-  maxAttachmentBytes: z
-    .number()
-    .int()
-    .positive()
-    .default(20 * 1024 * 1024),
-  eventRetentionCount: z.number().int().positive().default(100_000),
-  eventRetentionDays: z.number().int().positive().default(14),
-  receiptRetentionHours: z.number().int().positive().default(72),
-  deletedThreadGraceDays: z.number().int().positive().default(7),
-  logLevel: LogLevel.default("info"),
+  fallbackModel: z._default(z.nullable(ModelDefault), null),
+  newThreadRuntimeMode: z._default(RuntimeMode, "supervised"),
+  newThreadStartIn: z._default(StartIn, "project"),
+  titleGeneration: z._default(z.boolean(), true),
+  commitMessageGeneration: z._default(z.boolean(), true),
+  sessionIdleTimeoutMinutes: z._default(z.int().check(z.positive()), 30),
+  jobConcurrencyCap: z._default(z.int().check(z.positive()), 4),
+  maxAttachmentBytes: z._default(z.int().check(z.positive()), 20 * 1024 * 1024),
+  eventRetentionCount: z._default(z.int().check(z.positive()), 100_000),
+  eventRetentionDays: z._default(z.int().check(z.positive()), 14),
+  receiptRetentionHours: z._default(z.int().check(z.positive()), 72),
+  deletedThreadGraceDays: z._default(z.int().check(z.positive()), 7),
+  logLevel: z._default(LogLevel, "info"),
 });
 export type EnvironmentSettings = z.infer<typeof EnvironmentSettings>;
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 /** Bump on any wire change a peer must know about; additive field changes do not need it. */
 export const PROTOCOL_VERSION = 1;
@@ -6,9 +6,9 @@ export const PROTOCOL_VERSION = 1;
 export const MIN_PEER_PROTOCOL_VERSION = 1;
 
 export const Handshake = z.object({
-  protocolVersion: z.number().int().positive(),
-  minPeerProtocolVersion: z.number().int().positive(),
-  appVersion: z.string().min(1),
+  protocolVersion: z.int().check(z.positive()),
+  minPeerProtocolVersion: z.int().check(z.positive()),
+  appVersion: z.string().check(z.minLength(1)),
   capabilityFlags: z.array(z.string()),
 });
 export type Handshake = z.infer<typeof Handshake>;

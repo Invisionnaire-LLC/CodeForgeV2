@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { RuntimeMode, Scope } from "./domain.ts";
 import {
   CheckpointId,
@@ -16,17 +16,17 @@ import {
  * params schema; results are typed here so clients and server agree.
  */
 
-const RelPath = z.string().max(4096);
+const RelPath = z.string().check(z.maxLength(4096));
 
 // Files
 
-export const FilesListParams = z.object({ threadId: ThreadId, dir: RelPath.default("") });
+export const FilesListParams = z.object({ threadId: ThreadId, dir: z._default(RelPath, "") });
 export const FileEntry = z.object({
   name: z.string(),
   /** Relative to the thread's folder, slash-separated. */
   path: z.string(),
   kind: z.enum(["file", "dir", "symlink"]),
-  size: z.number().nullable(),
+  size: z.nullable(z.number()),
   /** Heavy or ignored folders are listed but not expanded by default. */
   ignored: z.boolean(),
 });
@@ -37,14 +37,14 @@ export type FilesListResult = z.infer<typeof FilesListResult>;
 /** Folders on the server's machine, for picking a project's folder (`folders.browse`). */
 export const FoldersBrowseParams = z.object({
   /** An absolute path; the user's home folder when left out. */
-  path: z.string().max(4096).optional(),
-  showHidden: z.boolean().default(false),
+  path: z.optional(z.string().check(z.maxLength(4096))),
+  showHidden: z._default(z.boolean(), false),
 });
 export const FolderBrowse = z.object({
   /** The folder listed, absolute. */
   path: z.string(),
   /** Its parent, or null at the top of a drive. */
-  parent: z.string().nullable(),
+  parent: z.nullable(z.string()),
   home: z.string(),
   /** Where folders start: "/" on macOS and Linux, each drive on Windows. */
   roots: z.array(z.string()),
@@ -58,22 +58,22 @@ export type FolderBrowse = z.infer<typeof FolderBrowse>;
 /** An image a reply names: a path in the thread's folder or a temporary one, or a `file:` URL. */
 export const FilesImageParams = z.object({
   threadId: ThreadId,
-  path: z.string().min(1).max(4096),
+  path: z.string().check(z.minLength(1), z.maxLength(4096)),
 });
 /** A short-lived address the image can be shown from. */
 export const FilesImageResult = z.object({ url: z.string() });
 export type FilesImageResult = z.infer<typeof FilesImageResult>;
 
 /** A page an agent showed in a thread, named by the `page` of its item. */
-export const PageUrlParams = z.object({ page: z.string().regex(/^[0-9a-f]{64}$/) });
+export const PageUrlParams = z.object({ page: z.string().check(z.regex(/^[0-9a-f]{64}$/)) });
 /** A short-lived address for a sandboxed frame to load the page from. */
 export const PageUrlResult = z.object({ url: z.string() });
 export type PageUrlResult = z.infer<typeof PageUrlResult>;
 
 export const FilesReadParams = z.object({
   threadId: ThreadId,
-  path: RelPath.min(1),
-  maxBytes: z.number().int().positive().max(5_000_000).default(1_000_000),
+  path: RelPath.check(z.minLength(1)),
+  maxBytes: z._default(z.int().check(z.positive(), z.lte(5_000_000)), 1_000_000),
 });
 export const FilesReadResult = z.discriminatedUnion("kind", [
   z.object({
@@ -89,15 +89,15 @@ export type FilesReadResult = z.infer<typeof FilesReadResult>;
 
 export const FilesSearchParams = z.object({
   threadId: ThreadId,
-  query: z.string().min(1).max(500),
-  mode: z.enum(["name", "content"]).default("name"),
-  limit: z.number().int().min(1).max(500).default(100),
+  query: z.string().check(z.minLength(1), z.maxLength(500)),
+  mode: z._default(z.enum(["name", "content"]), "name"),
+  limit: z._default(z.int().check(z.gte(1), z.lte(500)), 100),
 });
 export const SearchMatch = z.object({
   path: z.string(),
-  line: z.number().int().positive().optional(),
-  column: z.number().int().positive().optional(),
-  text: z.string().optional(),
+  line: z.optional(z.int().check(z.positive())),
+  column: z.optional(z.int().check(z.positive())),
+  text: z.optional(z.string()),
 });
 export type SearchMatch = z.infer<typeof SearchMatch>;
 export const FilesSearchResult = z.object({
@@ -110,40 +110,40 @@ export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
 
 export const TodoItem = z.object({
   /** The item's first line in the file, from 0. */
-  line: z.number().int().nonnegative(),
+  line: z.int().check(z.nonnegative()),
   /** That line as written; an edit sends it back so a file that changed since is noticed. */
   raw: z.string(),
   /** The item's markdown, its continuation lines joined. */
   text: z.string(),
   /** Ticked or not; null for a bullet with no box. */
-  done: z.boolean().nullable(),
+  done: z.nullable(z.boolean()),
   /** 0 for a bullet at the top, 1 for one nested under it, and so on. */
-  depth: z.number().int().nonnegative(),
+  depth: z.int().check(z.nonnegative()),
 });
 export type TodoItem = z.infer<typeof TodoItem>;
 export const TodoSection = z.object({
   /** The heading's text and line; null for the items before the first heading. */
-  title: z.string().nullable(),
-  line: z.number().int().nonnegative().nullable(),
+  title: z.nullable(z.string()),
+  line: z.nullable(z.int().check(z.nonnegative())),
   items: z.array(TodoItem),
 });
 export type TodoSection = z.infer<typeof TodoSection>;
 export const TodoList = z.object({
   /** The file's name in the folder; null when there is none yet. */
-  file: z.string().nullable(),
+  file: z.nullable(z.string()),
   sections: z.array(TodoSection),
 });
 export type TodoList = z.infer<typeof TodoList>;
 export const TodoAddParams = z.object({
   threadId: ThreadId,
-  text: z.string().trim().min(1).max(500),
+  text: z.string().check(z.trim(), z.minLength(1), z.maxLength(500)),
   /** The heading to add under, by its line; the first section when absent. */
-  section: z.number().int().nonnegative().nullable().default(null),
+  section: z._default(z.nullable(z.int().check(z.nonnegative())), null),
 });
 export const TodoSetDoneParams = z.object({
   threadId: ThreadId,
-  line: z.number().int().nonnegative(),
-  raw: z.string().max(10_000),
+  line: z.int().check(z.nonnegative()),
+  raw: z.string().check(z.maxLength(10_000)),
   done: z.boolean(),
 });
 
@@ -153,17 +153,17 @@ export const ThreadParams = z.object({ threadId: ThreadId });
 
 export const GitStatus = z.object({
   repo: z.boolean(),
-  branch: z.string().nullable(),
-  upstream: z.string().nullable(),
-  ahead: z.number().int(),
-  behind: z.number().int(),
-  staged: z.number().int(),
-  unstaged: z.number().int(),
-  untracked: z.number().int(),
+  branch: z.nullable(z.string()),
+  upstream: z.nullable(z.string()),
+  ahead: z.int(),
+  behind: z.int(),
+  staged: z.int(),
+  unstaged: z.int(),
+  untracked: z.int(),
   detached: z.boolean(),
   /** A merge or rebase is in progress. */
-  busy: z.enum(["merge", "rebase"]).nullable(),
-  remote: z.string().nullable(),
+  busy: z.nullable(z.enum(["merge", "rebase"])),
+  remote: z.nullable(z.string()),
 });
 export type GitStatus = z.infer<typeof GitStatus>;
 
@@ -181,8 +181,8 @@ export const GitDiffParams = z.object({ threadId: ThreadId, target: DiffTarget }
 export const DiffFile = z.object({
   path: z.string(),
   change: z.enum(["added", "modified", "deleted", "type-changed"]),
-  additions: z.number().int(),
-  deletions: z.number().int(),
+  additions: z.int(),
+  deletions: z.int(),
   binary: z.boolean(),
 });
 export type DiffFile = z.infer<typeof DiffFile>;
@@ -193,14 +193,14 @@ export const GitDiffResult = z.object({
 });
 export type GitDiffResult = z.infer<typeof GitDiffResult>;
 
-export const GitDiffFileParams = GitDiffParams.extend({ path: RelPath.min(1) });
+export const GitDiffFileParams = z.extend(GitDiffParams, { path: RelPath.check(z.minLength(1)) });
 export const FilePatch = z.object({
   path: z.string(),
   binary: z.boolean(),
-  patch: z.string().nullable(),
+  patch: z.nullable(z.string()),
   tooLarge: z.boolean(),
-  oldSize: z.number().nullable(),
-  newSize: z.number().nullable(),
+  oldSize: z.nullable(z.number()),
+  newSize: z.nullable(z.number()),
 });
 export type FilePatch = z.infer<typeof FilePatch>;
 
@@ -210,22 +210,22 @@ export const CheckpointPreviewParams = z.union([
 ]);
 /** What a rollback or restore would do, for the confirmation dialog (S33). */
 export const CheckpointPreview = z.object({
-  checkpointId: CheckpointId.nullable(),
+  checkpointId: z.nullable(CheckpointId),
   /** Runs that would leave the conversation. */
-  runsHidden: z.number().int(),
+  runsHidden: z.int(),
   written: z.array(z.string()),
   deleted: z.array(z.string()),
   /** Edits made after the latest checkpoint, which the restore would discard. */
   dirty: z.array(z.string()),
   /** Why it cannot happen, if it cannot. */
-  blocked: z.object({ code: z.string(), message: z.string() }).nullable(),
+  blocked: z.nullable(z.object({ code: z.string(), message: z.string() })),
 });
 export type CheckpointPreview = z.infer<typeof CheckpointPreview>;
 
 export const GitCommitParams = z.object({
   threadId: ThreadId,
   /** Generated from the changes when absent. */
-  message: z.string().trim().min(1).max(10_000).optional(),
+  message: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(10_000))),
 });
 export const GitCommitResult = z.object({
   commit: z.string(),
@@ -240,14 +240,14 @@ export type GitPushResult = z.infer<typeof GitPushResult>;
 
 export const GitPullRequestParams = z.object({
   threadId: ThreadId,
-  title: z.string().trim().min(1).max(256).optional(),
-  body: z.string().max(60_000).optional(),
-  baseBranch: z.string().trim().min(1).max(200).optional(),
-  draft: z.boolean().default(false),
+  title: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(256))),
+  body: z.optional(z.string().check(z.maxLength(60_000))),
+  baseBranch: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(200))),
+  draft: z._default(z.boolean(), false),
 });
 export const PullRequest = z.object({
   url: z.string(),
-  number: z.number().int(),
+  number: z.int(),
   state: z.string(),
   checks: z.object({ passed: z.number(), failed: z.number(), pending: z.number() }),
 });
@@ -262,8 +262,8 @@ export const PullRequestStatus = z.object({
    */
   host: z.enum(["ok", "cli_missing", "auth_required", "no_remote", "unsupported"]),
   /** Which host the remote is on; null when there is no remote or it is not supported. */
-  kind: GitHostKind.nullable().default(null),
-  pr: PullRequest.nullable(),
+  kind: z._default(z.nullable(GitHostKind), null),
+  pr: z.nullable(PullRequest),
 });
 export type PullRequestStatus = z.infer<typeof PullRequestStatus>;
 
@@ -277,38 +277,41 @@ export const GitHooks = z.object({
   willSkip: z.boolean(),
 });
 export type GitHooks = z.infer<typeof GitHooks>;
-export const GitApproveHooksParams = z.object({ threadId: ThreadId, digest: z.string().min(1) });
+export const GitApproveHooksParams = z.object({
+  threadId: ThreadId,
+  digest: z.string().check(z.minLength(1)),
+});
 
 // Terminals
 
 export const TerminalOpenParams = z.object({
   threadId: ThreadId,
-  cols: z.number().int().min(2).max(1000).default(80),
-  rows: z.number().int().min(2).max(500).default(24),
-  title: z.string().max(100).optional(),
+  cols: z._default(z.int().check(z.gte(2), z.lte(1000)), 80),
+  rows: z._default(z.int().check(z.gte(2), z.lte(500)), 24),
+  title: z.optional(z.string().check(z.maxLength(100))),
 });
 export const TerminalView = z.object({
   id: TerminalId,
   /** Null for an account's setup terminal, which belongs to no thread. */
-  threadId: ThreadId.nullable(),
+  threadId: z.nullable(ThreadId),
   title: z.string(),
   running: z.boolean(),
-  exitCode: z.number().int().nullable(),
+  exitCode: z.nullable(z.int()),
 });
 export type TerminalView = z.infer<typeof TerminalView>;
 export const TerminalInputParams = z.object({
   terminalId: TerminalId,
-  data: z.string().max(64 * 1024),
+  data: z.string().check(z.maxLength(64 * 1024)),
 });
 export const TerminalResizeParams = z.object({
   terminalId: TerminalId,
-  cols: z.number().int().min(2).max(1000),
-  rows: z.number().int().min(2).max(500),
+  cols: z.int().check(z.gte(2), z.lte(1000)),
+  rows: z.int().check(z.gte(2), z.lte(500)),
 });
 export const TerminalIdParams = z.object({ terminalId: TerminalId });
 export const TerminalRenameParams = z.object({
   terminalId: TerminalId,
-  title: z.string().trim().min(1).max(100),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(100)),
 });
 export const TerminalList = z.object({ terminals: z.array(TerminalView) });
 export type TerminalList = z.infer<typeof TerminalList>;
@@ -318,17 +321,20 @@ export type TerminalList = z.infer<typeof TerminalList>;
 export const InstanceParams = z.object({ instanceId: InstanceId });
 export const InstanceSetupParams = z.object({
   instanceId: InstanceId,
-  cols: z.number().int().min(2).max(1000).default(100),
-  rows: z.number().int().min(2).max(500).default(24),
+  cols: z._default(z.int().check(z.gte(2), z.lte(1000)), 100),
+  rows: z._default(z.int().check(z.gte(2), z.lte(500)), 24),
 });
 export const InstanceSetup = z.object({
   /** Null when no terminal could open: show `command` to run by hand instead. */
-  terminal: z.lazy(() => TerminalView).nullable(),
+  terminal: z.nullable(z.lazy(() => TerminalView)),
   command: z.string(),
   env: z.record(z.string(), z.string()),
 });
 export type InstanceSetup = z.infer<typeof InstanceSetup>;
-export const ProposeHomeParams = z.object({ kind: z.string().min(1), label: z.string().min(1) });
+export const ProposeHomeParams = z.object({
+  kind: z.string().check(z.minLength(1)),
+  label: z.string().check(z.minLength(1)),
+});
 
 // Devices and pairing (08)
 
@@ -341,7 +347,7 @@ export const DeviceView = z.object({
   /** The highest thread mode this device may act on (send, steer, answer asks). */
   modeCeiling: RuntimeMode,
   createdAt: z.number(),
-  lastSeenAt: z.number().nullable(),
+  lastSeenAt: z.nullable(z.number()),
   /** The device making this call. */
   current: z.boolean(),
 });
@@ -349,7 +355,7 @@ export type DeviceView = z.infer<typeof DeviceView>;
 
 export const PairingView = z.object({
   id: z.string(),
-  label: z.string().nullable(),
+  label: z.nullable(z.string()),
   scopes: z.array(Scope),
   modeCeiling: RuntimeMode,
   expiresAt: z.number(),
@@ -363,13 +369,13 @@ export const DeviceList = z.object({
 export type DeviceList = z.infer<typeof DeviceList>;
 
 export const CreatePairingParams = z.object({
-  label: z.string().trim().max(80).optional(),
-  scopes: z.array(Scope).min(1).default(["read", "run"]),
-  modeCeiling: RuntimeMode.default("supervised"),
-  ttlSeconds: z.number().int().min(30).max(600).default(300),
+  label: z.optional(z.string().check(z.trim(), z.maxLength(80))),
+  scopes: z._default(z.array(Scope).check(z.minLength(1)), ["read", "run"]),
+  modeCeiling: z._default(RuntimeMode, "supervised"),
+  ttlSeconds: z._default(z.int().check(z.gte(30), z.lte(600)), 300),
 });
 /** The code is shown once, here; the server keeps only its hash. */
-export const PairingOffer = PairingView.extend({
+export const PairingOffer = z.extend(PairingView, {
   code: z.string(),
   /** Pairing links for each address this server answers on; the code travels in the fragment. */
   urls: z.array(z.string()),
@@ -378,11 +384,11 @@ export const PairingOffer = PairingView.extend({
 });
 export type PairingOffer = z.infer<typeof PairingOffer>;
 
-export const PairingIdParams = z.object({ pairingId: z.string().min(1) });
+export const PairingIdParams = z.object({ pairingId: z.string().check(z.minLength(1)) });
 export const DeviceIdParams = z.object({ deviceId: DeviceId });
 export const SetScopesParams = z.object({
   deviceId: DeviceId,
-  scopes: z.array(Scope).min(1),
+  scopes: z.array(Scope).check(z.minLength(1)),
   modeCeiling: RuntimeMode,
 });
 
@@ -407,17 +413,17 @@ export type NetworkInfo = z.infer<typeof NetworkInfo>;
 
 /** Ways other devices can reach this server through a tunnel (M8, `server.remoteAccess`). */
 export const RemoteAccess = z.object({
-  port: z.number().int(),
+  port: z.int(),
   /** Listens on loopback only; a tunnel or Tailscale Serve reaches it from elsewhere. */
   loopback: z.boolean(),
   tls: z.boolean(),
   tailscale: z.object({
     state: z.enum(["missing", "stopped", "running"]),
     /** This computer's MagicDNS name on the tailnet. */
-    dnsName: z.string().nullable(),
+    dnsName: z.nullable(z.string()),
     ips: z.array(z.string()),
     /** The tailnet HTTPS address Tailscale Serve forwards to this server, when it does. */
-    serveUrl: z.string().nullable(),
+    serveUrl: z.nullable(z.string()),
   }),
   /** For an SSH tunnel from another computer: who and where to connect to. */
   ssh: z.object({ user: z.string(), host: z.string(), listening: z.boolean() }),
@@ -428,13 +434,13 @@ export type RemoteAccess = z.infer<typeof RemoteAccess>;
 
 /** Pairing redemption over HTTP (`POST /api/pair`). */
 export const RedeemPairing = z.object({
-  code: z.string().trim().min(4).max(40),
-  label: z.string().trim().min(1).max(80),
+  code: z.string().check(z.trim(), z.minLength(4), z.maxLength(40)),
+  label: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
 });
 export const RedeemedPairing = z.object({ token: z.string(), deviceId: DeviceId });
 
 export const AttachmentUrlsParams = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(50),
+  ids: z.array(z.string().check(z.minLength(1))).check(z.minLength(1), z.maxLength(50)),
 });
 /** Short-lived signed URLs for `<img>`, which cannot send a token (08). */
 export const AttachmentUrls = z.object({ urls: z.record(z.string(), z.string()) });
@@ -458,26 +464,26 @@ export type ProjectActionStatus = z.infer<typeof ProjectActionStatus>;
 export const FileCommand = z.object({
   name: z.string(),
   command: z.string(),
-  icon: z.string().nullable(),
+  icon: z.nullable(z.string()),
 });
 export type FileCommand = z.infer<typeof FileCommand>;
 export const FileCommands = z.object({
   commands: z.array(FileCommand),
   /** Why the file could not be read, when it exists but is not valid. */
-  problem: z.string().nullable(),
+  problem: z.nullable(z.string()),
 });
 export type FileCommands = z.infer<typeof FileCommands>;
 export const ProjectParams = z.object({ projectId: ProjectId });
 export const ProjectActionImportParams = z.object({
   projectId: ProjectId,
-  name: z.string().min(1),
+  name: z.string().check(z.minLength(1)),
 });
 
 /** Opens a file of the thread's folder in the editor on the server's machine (10). */
 export const OpenInEditorParams = z.object({
   threadId: ThreadId,
-  path: RelPath.min(1),
-  line: z.number().int().positive().optional(),
+  path: RelPath.check(z.minLength(1)),
+  line: z.optional(z.int().check(z.positive())),
 });
 
 export const SuggestCommitMessageParams = z.object({ threadId: ThreadId });
@@ -496,7 +502,7 @@ export const UsageSummaryParams = z.object({
   /** 1 covers the past 24 hours by the hour; a longer period, whole days of the user's calendar. */
   days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]),
   /** The client's `Date.getTimezoneOffset()`, so a day is the user's own day. */
-  tzOffsetMinutes: z.number().int().min(-900).max(900).default(0),
+  tzOffsetMinutes: z._default(z.int().check(z.gte(-900), z.lte(900)), 0),
 });
 const UsageBucket = z.object({
   /** When the hour or day begins. */
@@ -504,9 +510,9 @@ const UsageBucket = z.object({
   /** The kind of account: "claude", "codex", an ACP agent's kind; empty for a removed account. */
   provider: z.string(),
   /** The account that made the requests (decision 267); empty when it is not known. */
-  account: z.string().default(""),
+  account: z._default(z.string(), ""),
   /** Null when no model is known. */
-  model: z.string().nullable(),
+  model: z.nullable(z.string()),
   /** Input neither read from nor written to the provider's cache. */
   inputTokens: z.number(),
   cacheReadTokens: z.number(),
@@ -531,11 +537,12 @@ export const UsageSummary = z.object({
   /** Sessions (or threads) with a request in the period, per provider. */
   providers: z.array(z.object({ provider: z.string(), sessions: z.number() })),
   /** Sessions with a request in the period, per account and provider (decisions 267, 268). */
-  accounts: z
-    .array(
-      z.object({ account: z.string(), provider: z.string().default(""), sessions: z.number() }),
-    )
-    .default([]),
+  accounts: z._default(
+    z.array(
+      z.object({ account: z.string(), provider: z._default(z.string(), ""), sessions: z.number() }),
+    ),
+    [],
+  ),
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 

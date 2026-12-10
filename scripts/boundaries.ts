@@ -73,6 +73,9 @@ export function checkManifest(
   return out;
 }
 
+/** Packages bundled into the web client. */
+const CLIENT_PACKAGES = new Set(["contracts", "core", "client-runtime", "web"]);
+
 const IMPORT_PATTERN =
   /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g;
 
@@ -117,6 +120,11 @@ export function checkImport(
 
   const bare = specifier.startsWith("node:") ? specifier.slice(5) : specifier;
   const root = bare.split("/")[0] ?? bare;
+  // Code that reaches the browser uses zod/mini: one import of classic zod brings ~18 KB back
+  // into the web client's entry script (decision 273).
+  if (CLIENT_PACKAGES.has(pkg) && root === "zod" && specifier !== "zod/mini") {
+    return { pkg, where, message: `client code imports zod from "zod/mini", not ${specifier}` };
+  }
   if (rule.pure && (specifier.startsWith("node:") || builtins.has(root))) {
     return { pkg, where, message: `pure package may not import ${specifier}` };
   }

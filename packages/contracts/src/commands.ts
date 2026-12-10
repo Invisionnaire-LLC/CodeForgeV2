@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { Board } from "./board.ts";
 import type { Scope } from "./domain.ts";
 import { RuntimeMode } from "./domain.ts";
@@ -25,21 +25,27 @@ import {
   ThreadId,
 } from "./ids.ts";
 
-function command<const T extends string, P extends z.ZodType>(type: T, payload: P) {
+function command<const T extends string, P extends z.ZodMiniType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
 }
 
-const Title = z.string().trim().min(1).max(200);
+const Title = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
 
 export const ProjectCreate = command(
   "project.create",
-  z.object({ rootPath: z.string().min(1).max(4096), name: Title.optional() }),
+  z.object({
+    rootPath: z.string().check(z.minLength(1), z.maxLength(4096)),
+    name: z.optional(Title),
+  }),
 );
 export const ProjectRemove = command("project.remove", z.object({ projectId: ProjectId }));
 /** The project's folder moved: point the project at its new place (S03 "fix path"). */
 export const ProjectRelocate = command(
   "project.relocate",
-  z.object({ projectId: ProjectId, rootPath: z.string().trim().min(1).max(4096) }),
+  z.object({
+    projectId: ProjectId,
+    rootPath: z.string().check(z.trim(), z.minLength(1), z.maxLength(4096)),
+  }),
 );
 /** Git's ref-name rules that matter as the user types; git checks the rest when it creates it. */
 function isBranchName(name: string): boolean {
@@ -56,10 +62,12 @@ function isBranchName(name: string): boolean {
 
 export const BranchName = z
   .string()
-  .trim()
-  .min(1)
-  .max(200)
-  .refine(isBranchName, "not a valid branch name");
+  .check(
+    z.trim(),
+    z.minLength(1),
+    z.maxLength(200),
+    z.refine(isBranchName, "not a valid branch name"),
+  );
 
 export const ThreadBinding = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("project-root") }),
@@ -67,7 +75,7 @@ export const ThreadBinding = z.discriminatedUnion("kind", [
     kind: z.literal("new-worktree"),
     branchName: BranchName,
     /** What the branch starts from; the project's current HEAD when absent. */
-    baseRef: z.string().trim().min(1).max(200).optional(),
+    baseRef: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(200))),
   }),
 ]);
 export type ThreadBinding = z.infer<typeof ThreadBinding>;
@@ -76,13 +84,13 @@ export const ThreadCreate = command(
   "thread.create",
   z.object({
     projectId: ProjectId,
-    instanceId: InstanceId.optional(),
-    title: Title.optional(),
-    binding: ThreadBinding.optional(),
+    instanceId: z.optional(InstanceId),
+    title: z.optional(Title),
+    binding: z.optional(ThreadBinding),
     /** The open thread's account: used when no default and no explicit account apply. */
-    openInstanceId: InstanceId.optional(),
+    openInstanceId: z.optional(InstanceId),
     /** The highest mode the thread may start in; the server sets it to the device's ceiling. */
-    modeCeiling: RuntimeMode.optional(),
+    modeCeiling: z.optional(RuntimeMode),
   }),
 );
 export const ThreadSetModel = command(
@@ -98,36 +106,32 @@ export const ThreadSetInstance = command(
   z.object({ threadId: ThreadId, instanceId: InstanceId }),
 );
 
-const InstanceLabel = z.string().trim().min(1).max(80);
+const InstanceLabel = z.string().check(z.trim(), z.minLength(1), z.maxLength(80));
 /** An absolute folder; empty clears the setting (the provider's default home). */
-const HomeDir = z.string().trim().max(4096);
+const HomeDir = z.string().check(z.trim(), z.maxLength(4096));
 /** A CLI path; empty clears the setting (the CLI found on the PATH). */
-const BinaryPath = z.string().trim().max(4096);
+const BinaryPath = z.string().check(z.trim(), z.maxLength(4096));
 /** Variable names, or prefixes ending in `*`; null clears the list (05 rule 5). */
-const EnvAllowlist = z
-  .array(
-    z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z_][A-Za-z0-9_]*\*?$/),
-  )
-  .max(200)
-  .nullable();
+const EnvAllowlist = z.nullable(
+  z
+    .array(z.string().check(z.trim(), z.regex(/^[A-Za-z_][A-Za-z0-9_]*\*?$/)))
+    .check(z.maxLength(200)),
+);
 /** Arguments for an ACP agent's command; an empty list clears them (the registry's own). */
-const LaunchArgs = z.array(z.string().max(1000)).max(50).nullable();
+const LaunchArgs = z.nullable(z.array(z.string().check(z.maxLength(1000))).check(z.maxLength(50)));
 const InstanceOptions = {
-  binaryPath: BinaryPath.optional(),
-  launchArgs: LaunchArgs.optional(),
-  envAllowlist: EnvAllowlist.optional(),
-  accentColor: AccentColor.nullable().optional(),
-  mark: AccountMark.nullable().optional(),
+  binaryPath: z.optional(BinaryPath),
+  launchArgs: z.optional(LaunchArgs),
+  envAllowlist: z.optional(EnvAllowlist),
+  accentColor: z.optional(z.nullable(AccentColor)),
+  mark: z.optional(z.nullable(AccountMark)),
 };
 export const InstanceAdd = command(
   "instance.add",
   z.object({
-    kind: z.string().min(1).max(40),
+    kind: z.string().check(z.minLength(1), z.maxLength(40)),
     label: InstanceLabel,
-    homeDir: HomeDir.optional(),
+    homeDir: z.optional(HomeDir),
     ...InstanceOptions,
   }),
 );
@@ -135,8 +139,8 @@ export const InstanceUpdate = command(
   "instance.update",
   z.object({
     instanceId: InstanceId,
-    label: InstanceLabel.optional(),
-    homeDir: HomeDir.optional(),
+    label: z.optional(InstanceLabel),
+    homeDir: z.optional(HomeDir),
     ...InstanceOptions,
   }),
 );
@@ -145,42 +149,42 @@ export const ThemeInstall = command("theme.install", z.object({ theme: ThemeView
 export const ThemeUninstall = command("theme.uninstall", z.object({ themeId: z.string() }));
 
 const ActionFields = {
-  label: z.string().trim().min(1).max(80),
-  command: z.string().trim().min(1).max(4000),
-  icon: ProjectActionIcon.default("play"),
-  runOnWorktreeCreate: z.boolean().default(false),
-  runOnSettle: z.boolean().default(false),
-  stopOnSettle: z.boolean().default(false),
-  background: z.boolean().default(false),
-  previewUrl: z.url().max(2000).nullable().default(null),
-  openPreviewOnRun: z.boolean().default(false),
+  label: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
+  command: z.string().check(z.trim(), z.minLength(1), z.maxLength(4000)),
+  icon: z._default(ProjectActionIcon, "play"),
+  runOnWorktreeCreate: z._default(z.boolean(), false),
+  runOnSettle: z._default(z.boolean(), false),
+  stopOnSettle: z._default(z.boolean(), false),
+  background: z._default(z.boolean(), false),
+  previewUrl: z._default(z.nullable(z.url().check(z.maxLength(2000))), null),
+  openPreviewOnRun: z._default(z.boolean(), false),
 };
 /** A global action (no projectId) or one for a project (03, project action). */
 export const ProjectActionCreate = command(
   "projectAction.create",
-  z.object({ projectId: ProjectId.nullable().default(null), ...ActionFields }),
+  z.object({ projectId: z._default(z.nullable(ProjectId), null), ...ActionFields }),
 );
 export const ProjectActionUpdate = command(
   "projectAction.update",
   z.object({
     actionId: ProjectActionId,
-    label: ActionFields.label.optional(),
-    command: ActionFields.command.optional(),
-    icon: ProjectActionIcon.optional(),
-    runOnWorktreeCreate: z.boolean().optional(),
-    runOnSettle: z.boolean().optional(),
-    stopOnSettle: z.boolean().optional(),
-    background: z.boolean().optional(),
-    previewUrl: z.url().max(2000).nullable().optional(),
-    openPreviewOnRun: z.boolean().optional(),
+    label: z.optional(ActionFields.label),
+    command: z.optional(ActionFields.command),
+    icon: z.optional(ProjectActionIcon),
+    runOnWorktreeCreate: z.optional(z.boolean()),
+    runOnSettle: z.optional(z.boolean()),
+    stopOnSettle: z.optional(z.boolean()),
+    background: z.optional(z.boolean()),
+    previewUrl: z.optional(z.nullable(z.url().check(z.maxLength(2000)))),
+    openPreviewOnRun: z.optional(z.boolean()),
   }),
 );
 /** The new order of one list: the global actions, or one project's (07, reorder). */
 export const ProjectActionReorder = command(
   "projectAction.reorder",
   z.object({
-    projectId: ProjectId.nullable(),
-    orderedActionIds: z.array(ProjectActionId).max(500),
+    projectId: z.nullable(ProjectId),
+    orderedActionIds: z.array(ProjectActionId).check(z.maxLength(500)),
   }),
 );
 export const ProjectActionDelete = command(
@@ -189,12 +193,12 @@ export const ProjectActionDelete = command(
 );
 
 const ScheduleFields = {
-  label: z.string().trim().min(1).max(80),
-  prompt: z.string().trim().min(1).max(100_000),
+  label: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
+  prompt: z.string().check(z.trim(), z.minLength(1), z.maxLength(100_000)),
   recurrence: ScheduleRecurrence,
   timeZone: TimeZone,
-  threadId: ThreadId.nullable(),
-  instanceId: InstanceId.nullable(),
+  threadId: z.nullable(ThreadId),
+  instanceId: z.nullable(InstanceId),
 };
 /** A scheduled task (M8). Starts enabled. */
 export const ScheduleCreate = command(
@@ -205,12 +209,12 @@ export const ScheduleUpdate = command(
   "schedule.update",
   z.object({
     scheduleId: ScheduleId,
-    label: ScheduleFields.label.optional(),
-    prompt: ScheduleFields.prompt.optional(),
-    recurrence: ScheduleFields.recurrence.optional(),
-    timeZone: ScheduleFields.timeZone.optional(),
-    threadId: ScheduleFields.threadId.optional(),
-    instanceId: ScheduleFields.instanceId.optional(),
+    label: z.optional(ScheduleFields.label),
+    prompt: z.optional(ScheduleFields.prompt),
+    recurrence: z.optional(ScheduleFields.recurrence),
+    timeZone: z.optional(ScheduleFields.timeZone),
+    threadId: z.optional(ScheduleFields.threadId),
+    instanceId: z.optional(ScheduleFields.instanceId),
   }),
 );
 export const ScheduleSetEnabled = command(
@@ -224,14 +228,14 @@ export const ScheduleRunNow = command("schedule.runNow", z.object({ scheduleId: 
 /** The account new threads in this project use; null clears it (05). */
 export const ProjectSetDefaultInstance = command(
   "project.setDefaultInstance",
-  z.object({ projectId: ProjectId, instanceId: InstanceId.nullable() }),
+  z.object({ projectId: ProjectId, instanceId: z.nullable(InstanceId) }),
 );
 /** A project's defaults for new threads: its account and the rest at once (decision 246). */
 export const ProjectSetThreadDefaults = command(
   "project.setThreadDefaults",
   z.object({
     projectId: ProjectId,
-    instanceId: InstanceId.nullable(),
+    instanceId: z.nullable(InstanceId),
     threadDefaults: ProjectThreadDefaults,
   }),
 );
@@ -246,8 +250,10 @@ export const InstanceSetConnectors = command(
   "instance.setConnectors",
   z.object({
     instanceId: InstanceId,
-    all: z.boolean().optional(),
-    connector: z.object({ name: z.string().min(1).max(200), off: z.boolean() }).optional(),
+    all: z.optional(z.boolean()),
+    connector: z.optional(
+      z.object({ name: z.string().check(z.minLength(1), z.maxLength(200)), off: z.boolean() }),
+    ),
   }),
 );
 export const InstanceRemove = command("instance.remove", z.object({ instanceId: InstanceId }));
@@ -256,9 +262,9 @@ export const ThreadDelete = command(
   "thread.delete",
   z.object({
     threadId: ThreadId,
-    removeWorktree: z.boolean().default(false),
+    removeWorktree: z._default(z.boolean(), false),
     /** Remove the worktree even with uncommitted changes (the confirmation lists them). */
-    force: z.boolean().default(false),
+    force: z._default(z.boolean(), false),
   }),
 );
 export const ThreadRename = command(
@@ -270,13 +276,15 @@ export const ThreadMarkRead = command("thread.markRead", z.object({ threadId: Th
 /** A page an http(s) URL names, for the built-in preview (M8). */
 export const PreviewUrl = z
   .string()
-  .trim()
-  .max(2000)
-  .regex(/^https?:\/\/[^\s/?#]+[^\s]*$/i, "Use an http:// or https:// address.");
+  .check(
+    z.trim(),
+    z.maxLength(2000),
+    z.regex(/^https?:\/\/[^\s/?#]+[^\s]*$/i, "Use an http:// or https:// address."),
+  );
 /** Shows a page in the thread's preview panel; null clears it. */
 export const ThreadSetPreview = command(
   "thread.setPreview",
-  z.object({ threadId: ThreadId, url: PreviewUrl.nullable() }),
+  z.object({ threadId: ThreadId, url: z.nullable(PreviewUrl) }),
 );
 export const ThreadSetPinned = command(
   "thread.setPinned",
@@ -291,25 +299,29 @@ export const RunSend = command(
   "run.send",
   z.object({
     threadId: ThreadId,
-    text: z.string().trim().min(1).max(100_000),
-    attachmentIds: z.array(AttachmentId).default([]),
+    text: z.string().check(z.trim(), z.minLength(1), z.maxLength(100_000)),
+    attachmentIds: z._default(z.array(AttachmentId), []),
   }),
 );
 
 export const RunInterrupt = command(
   "run.interrupt",
-  z.object({ threadId: ThreadId, runId: RunId, force: z.boolean().default(false) }),
+  z.object({ threadId: ThreadId, runId: RunId, force: z._default(z.boolean(), false) }),
 );
 export const RunCancelQueued = command("run.cancelQueued", z.object({ runId: RunId }));
 export const RunResumeQueue = command("run.resumeQueue", z.object({ threadId: ThreadId }));
 export const RunSteer = command(
   "run.steer",
-  z.object({ threadId: ThreadId, runId: RunId, text: z.string().trim().min(1).max(100_000) }),
+  z.object({
+    threadId: ThreadId,
+    runId: RunId,
+    text: z.string().check(z.trim(), z.minLength(1), z.maxLength(100_000)),
+  }),
 );
 /** `instanceId` moves the idle thread to another account first, as `thread.setInstance` does. */
 export const RunRetry = command(
   "run.retry",
-  z.object({ runId: RunId, instanceId: InstanceId.optional() }),
+  z.object({ runId: RunId, instanceId: z.optional(InstanceId) }),
 );
 /** Retry a usage-limited run by itself once the limit resets, or stop waiting (05 rule 17). */
 export const RunRetryAtReset = command("run.retryAtReset", z.object({ runId: RunId }));
@@ -323,7 +335,7 @@ export const CheckpointRollback = command(
     /** Back to the state before that run, or the state at its end. */
     position: z.enum(["before", "after"]),
     /** The user confirmed discarding edits made after the latest checkpoint. */
-    discardLocalChanges: z.boolean().default(false),
+    discardLocalChanges: z._default(z.boolean(), false),
   }),
 );
 export const CheckpointRestoreFiles = command(
@@ -331,7 +343,7 @@ export const CheckpointRestoreFiles = command(
   z.object({
     threadId: ThreadId,
     checkpointId: CheckpointId,
-    discardLocalChanges: z.boolean().default(false),
+    discardLocalChanges: z._default(z.boolean(), false),
   }),
 );
 
