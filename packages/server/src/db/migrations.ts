@@ -454,6 +454,16 @@ ALTER TABLE provider_instances ADD COLUMN connectors TEXT;
 ALTER TABLE provider_instances ADD COLUMN connectors_off TEXT;
 `,
   },
+  {
+    version: 25,
+    name: "local mcp",
+    sql: `
+-- The MCP servers set up on this machine for Claude, by name, source, transport and state only,
+-- and the ones turned on for the account (decision 280), JSON; NULL is none.
+ALTER TABLE provider_instances ADD COLUMN local_mcp TEXT;
+ALTER TABLE provider_instances ADD COLUMN local_mcp_on TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

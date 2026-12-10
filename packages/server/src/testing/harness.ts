@@ -263,6 +263,8 @@ export async function createHarness(options: HarnessOptions = {}) {
             sortOrder: 0,
             connectors: [],
             connectorsOff: { all: false, names: [] },
+            localMcp: [],
+            localMcpOn: [],
             limits: [],
             binaryPath: null,
             envAllowlist: null,

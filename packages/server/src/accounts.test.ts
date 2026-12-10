@@ -58,6 +58,8 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   mark: null,
   connectors: [],
   connectorsOff: { all: false, names: [] },
+  localMcp: [],
+  localMcpOn: [],
   ...overrides,
 });
 
@@ -502,5 +504,60 @@ describe("connectors (decision 272)", () => {
     h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, all: true } });
     await h.crashAndRestart();
     expect(h.store.read.instance(OTHER)?.connectorsOff.all).toBe(true);
+  });
+});
+
+describe("local MCP servers (decision 280)", () => {
+  const unity = { name: "unityMCP", source: "claude-desktop", transport: "local" } as const;
+  const godot = { name: "godot", source: "claude-code", transport: "local" } as const;
+
+  it("a Claude account starts with no local servers on", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    expect(h.store.read.instance(OTHER)?.localMcp).toEqual([]);
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([]);
+  });
+
+  it("turns a server on and off", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const set = (name: string, on: boolean) =>
+      h.client({ type: "instance.setLocalMcp", payload: { instanceId: OTHER, name, on } });
+    set("unityMCP", true);
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual(["unityMCP"]);
+    const before = h.count("events");
+    set("unityMCP", true);
+    expect(h.count("events")).toBe(before);
+    set("unityMCP", false);
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([]);
+  });
+
+  it("refuses accounts that are not Claude, and survives a restart", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    expect(
+      h.client({
+        type: "instance.setLocalMcp",
+        payload: { instanceId: REPLAY_INSTANCE_ID, name: "unityMCP", on: true },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "local_mcp_unsupported" } });
+    h.client({
+      type: "instance.setLocalMcp",
+      payload: { instanceId: OTHER, name: "godot", on: true },
+    });
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual(["godot"]);
+  });
+
+  it("keeps a reported list sorted and drops an unchanged one", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    h.submit({
+      type: "instance.localMcp",
+      payload: { instanceId: OTHER, servers: [unity, godot] },
+    });
+    expect(h.store.read.instance(OTHER)?.localMcp).toEqual([godot, unity]);
+    const before = h.count("events");
+    h.submit({
+      type: "instance.localMcp",
+      payload: { instanceId: OTHER, servers: [godot, unity] },
+    });
+    expect(h.count("events")).toBe(before);
   });
 });

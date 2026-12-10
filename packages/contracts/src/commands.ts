@@ -256,6 +256,15 @@ export const InstanceSetConnectors = command(
     ),
   }),
 );
+/** Turns one of this machine's MCP servers on or off for a Claude account (decision 280). */
+export const InstanceSetLocalMcp = command(
+  "instance.setLocalMcp",
+  z.object({
+    instanceId: InstanceId,
+    name: z.string().check(z.minLength(1), z.maxLength(200)),
+    on: z.boolean(),
+  }),
+);
 export const InstanceRemove = command("instance.remove", z.object({ instanceId: InstanceId }));
 
 export const ThreadDelete = command(
@@ -380,6 +389,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThemeUninstall,
   InstanceSetEnabled,
   InstanceSetConnectors,
+  InstanceSetLocalMcp,
   InstanceRemove,
   RunSend,
   RunInterrupt,
@@ -439,6 +449,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "instance.update": "admin",
   "instance.setEnabled": "admin",
   "instance.setConnectors": "admin",
+  "instance.setLocalMcp": "admin",
   "instance.remove": "admin",
   "run.send": "run",
   "run.interrupt": "run",

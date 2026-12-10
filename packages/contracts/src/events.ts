@@ -14,6 +14,7 @@ import {
   InstanceView,
   ItemPayload,
   ItemView,
+  LocalMcpServer,
   MessageView,
   ModelCatalog,
   ModelSelection,
@@ -183,6 +184,14 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event(
     "instance.connectorsOffChanged",
     z.object({ instanceId: InstanceId, connectorsOff: ConnectorsOff }),
+  ),
+  event(
+    "instance.localMcpChanged",
+    z.object({ instanceId: InstanceId, servers: z.array(LocalMcpServer) }),
+  ),
+  event(
+    "instance.localMcpOnChanged",
+    z.object({ instanceId: InstanceId, on: z.array(z.string()) }),
   ),
   event(
     "instance.healthChanged",

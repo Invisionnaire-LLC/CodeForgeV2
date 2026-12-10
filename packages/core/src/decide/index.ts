@@ -18,6 +18,7 @@ import {
   decideInstanceReport,
   decideInstanceSetConnectors,
   decideInstanceSetEnabled,
+  decideInstanceSetLocalMcp,
   decideInstanceUpdate,
   decideThreadSetInstance,
   decideThreadSetModel,
@@ -142,6 +143,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideInstanceSetEnabled(command.payload, read);
     case "instance.setConnectors":
       return decideInstanceSetConnectors(command.payload, read);
+    case "instance.setLocalMcp":
+      return decideInstanceSetLocalMcp(command.payload, read);
     case "instance.remove":
       return decideInstanceRemove(command.payload, read);
     case "instance.seed":
@@ -149,6 +152,7 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
     case "instance.auth":
     case "instance.catalog":
     case "instance.connectors":
+    case "instance.localMcp":
     case "instance.limits":
       return decideInstanceReport(command, read);
     case "thread.handoffDone":

@@ -2,6 +2,7 @@ export type {
   AdapterEvent,
   Capabilities,
   ConversationRollback,
+  LocalMcpConfig,
   ProviderAdapter,
   ProviderSession,
   ToolServer,
