@@ -106,6 +106,24 @@ export const FilesSearchResult = z.object({
 });
 export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
 
+// MCP calls across a thread's project, for the MCP module's breakdown (decision 276)
+
+/**
+ * The project's tool calls that name an MCP server, by tool name as the provider gave it. `codex`
+ * says the thread runs on a Codex account, whose calls read `server: tool`.
+ */
+export const McpUsage = z.object({
+  calls: z.array(
+    z.object({
+      name: z.string(),
+      codex: z.boolean(),
+      count: z.int().check(z.nonnegative()),
+      failed: z.int().check(z.nonnegative()),
+    }),
+  ),
+});
+export type McpUsage = z.infer<typeof McpUsage>;
+
 // To-do list: the TODO.md at the top of the thread's folder (decision 240)
 
 export const TodoItem = z.object({
@@ -556,6 +574,7 @@ export const serviceScopes = {
   "page.url": "read",
   "files.search": "read",
   "todo.read": "read",
+  "mcp.usage": "read",
   "todo.add": "files-write",
   "todo.setDone": "files-write",
   "git.status": "read",

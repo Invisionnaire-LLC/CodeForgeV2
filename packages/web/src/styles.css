@@ -3734,3 +3734,224 @@ h2 {
     padding: 0 6px;
   }
 }
+/* The MCP module (decision 275): one row per server; the one in use glows and a light crosses it. */
+.mcp-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+.mcp-head-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.mcp-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.mcp-sum > span,
+.mcp-name,
+.mcp-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mcp-sum strong {
+  margin-right: -2px;
+  color: var(--text);
+  font-weight: 600;
+}
+.mcp-list,
+.mcp-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mcp-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.mcp-row[aria-expanded] {
+  cursor: pointer;
+}
+.mcp-row:hover {
+  background-color: var(--hover);
+}
+.mcp-dim {
+  opacity: 0.55;
+}
+.mcp-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--active);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mcp-logo .mcp-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  outline: 2px solid var(--card);
+}
+.mcp-main {
+  min-width: 0;
+}
+.mcp-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+.mcp-name .chip {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--active);
+  font-size: 10.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.mcp-name .account-warn {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+.mcp-name .chip-danger {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.mcp-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.mcp-tool {
+  font-family: var(--font-code);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcp-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.mcp-spark {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 16px;
+}
+.mcp-spark i {
+  width: 3px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+.mcp-connected {
+  background: var(--success);
+}
+.mcp-needs-auth {
+  background: var(--warning);
+}
+.mcp-spark .mcp-failed,
+.mcp-dot.mcp-failed {
+  background: var(--danger);
+}
+.mcp-dot.mcp-off {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--idle);
+}
+.mcp-spark .mcp-busy,
+.mcp-dot.mcp-busy {
+  background: var(--accent);
+}
+.mcp-live {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 12%, transparent),
+    transparent 70%
+  );
+  box-shadow: inset 2px 0 var(--accent);
+}
+.mcp-live .mcp-sub {
+  color: var(--accent);
+}
+.mcp-calls {
+  padding: 4px 12px 8px 50px;
+  border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
+}
+.mcp-calls li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+.mcp-when {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mcp-live::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, var(--accent) 10%, transparent) 50%,
+        transparent 70%
+      )
+      no-repeat;
+    background-size: 250% 100%;
+    animation: mcp-sweep 2.2s linear infinite;
+  }
+  .mcp-dot.mcp-busy {
+    animation: mcp-ping 1.4s infinite;
+  }
+}
+@keyframes mcp-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes mcp-ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}

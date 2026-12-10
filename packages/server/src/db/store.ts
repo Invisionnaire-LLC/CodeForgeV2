@@ -13,6 +13,7 @@ import type {
   InstanceView,
   ItemView,
   JobId,
+  McpUsage,
   MessageView,
   ProjectActionView,
   ProjectId,
@@ -460,6 +461,8 @@ export interface Store extends EngineDb, JobStore {
   /** The usage each run reported since `since`, oldest first (decision 227). */
   usageRows(since: number): UsageRow[];
   usageRuns(since: number): UsageRun[];
+  /** The project's MCP tool calls, counted by name, most first (decision 276). */
+  mcpCalls(projectId: ProjectId): McpUsage["calls"];
   /** Running jobs back to pending, except those tied to a lost provider process: retired. */
   recoverJobs(retireTypes: readonly string[]): { pending: number; retired: number };
   recordProcess(pid: number, spawnedAt: number, kind: string): void;
@@ -1177,6 +1180,27 @@ export function createStore(
         at,
       );
     },
+    mcpCalls: (projectId) =>
+      all(
+        reader,
+        `SELECT json_extract(i.payload, '$.name') AS name, COALESCE(p.kind = 'codex', 0) AS codex,
+                COUNT(*) AS count, SUM(i.status = 'failed') AS failed
+           FROM items i
+           JOIN threads t ON t.id = i.thread_id
+           LEFT JOIN provider_instances p ON p.id = t.instance_id
+          WHERE t.project_id = ? AND i.kind = 'tool-call'
+            AND (json_extract(i.payload, '$.name') LIKE 'mcp\\_\\_%' ESCAPE '\\'
+              OR (p.kind = 'codex' AND json_extract(i.payload, '$.name') LIKE '%: %'))
+          GROUP BY 1, 2
+          ORDER BY count DESC, name
+          LIMIT 500`,
+        projectId,
+      ).map((row) => ({
+        name: String(row.name),
+        codex: Number(row.codex) === 1,
+        count: Number(row.count),
+        failed: Number(row.failed),
+      })),
     usageRuns: (since) =>
       all(
         reader,

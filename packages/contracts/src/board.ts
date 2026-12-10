@@ -18,6 +18,7 @@ export const MODULE_KINDS = [
   "commands",
   "projects",
   "todo",
+  "mcp",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
 
@@ -42,6 +43,8 @@ export const MODULE_SPECS: Readonly<
   projects: { min: { w: 2, h: 4 }, size: { w: 3, h: 12 }, repeatable: false },
   // The folder's TODO.md as a list (decision 240).
   todo: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
+  // The thread's MCP servers, their state and the calls to them (decision 275).
+  mcp: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
 };
 
 export function isModuleKind(kind: string): kind is ModuleKind {

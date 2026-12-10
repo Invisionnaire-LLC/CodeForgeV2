@@ -28,6 +28,8 @@ import { Window } from "./Window.tsx";
 // The module's glance rides in this chunk, so the two are one file of the desktop package,
 // whose file budget counts the web client's files (decision 258).
 export { UsageGlance } from "./UsageGlance.tsx";
+// And the MCP module (decision 275).
+export { McpInUse, McpPanel } from "./workspace/McpPanel.tsx";
 // Loaded by the board from this chunk too, so the To-do module adds no file (decision 262).
 export { TodoPanel } from "./workspace/TodoPanel.tsx";
 

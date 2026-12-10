@@ -1,0 +1,133 @@
+import type { ItemStatus, ItemView } from "@codeforge/contracts";
+import { describe, expect, it } from "vitest";
+import { mcpCallName, mcpProjectUse, mcpServers, mcpSummary, mcpThreadUse } from "./mcp.ts";
+
+let sequence = 0;
+function call(name: string, status: ItemStatus = "done", kind = "tool-call"): ItemView {
+  sequence += 1;
+  return {
+    id: `item-${sequence}`,
+    threadId: "thread-1",
+    runId: "run-1",
+    sequence,
+    kind,
+    status,
+    startedAt: sequence * 1000,
+    endedAt: status === "running" ? null : sequence * 1000 + 500,
+    payload: { name, summary: "" },
+    parentItemId: null,
+  } as unknown as ItemView;
+}
+
+const claude = {
+  kind: "claude",
+  connectors: [
+    { name: "claude.ai Gmail", status: "connected" as const },
+    { name: "claude.ai Google Drive", status: "connected" as const },
+    { name: "claude.ai Notion", status: "needs-auth" as const },
+  ],
+  connectorsOff: { all: false, names: ["claude.ai ClickUp"] },
+};
+
+describe("mcpCallName (decision 275)", () => {
+  it("reads Claude's mcp__server__tool, and Codex's server: tool only on Codex", () => {
+    expect(mcpCallName("mcp__claude_ai_Gmail__search_threads", false)).toEqual({
+      server: "claude_ai_Gmail",
+      tool: "search_threads",
+    });
+    expect(mcpCallName("figma: get_screenshot", true)).toEqual({
+      server: "figma",
+      tool: "get_screenshot",
+    });
+    // An ACP agent's tool title looks like Codex's form.
+    expect(mcpCallName("Fetch: https://example.com", false)).toBeNull();
+    expect(mcpCallName("Bash", true)).toBeNull();
+  });
+});
+
+describe("mcpServers (decision 275)", () => {
+  it("lists CodeForge first, then connectors by label with the off ones last", () => {
+    const rows = mcpServers(claude, []);
+    expect(rows.map((r) => [r.label, r.source, r.state])).toEqual([
+      ["codeforge", "codeforge", "connected"],
+      ["Gmail", "claudeai", "connected"],
+      ["Google Drive", "claudeai", "connected"],
+      ["Notion", "claudeai", "needs-auth"],
+      ["ClickUp", "claudeai", "off"],
+    ]);
+  });
+
+  it("matches calls to their connector, counts failures and marks the one running", () => {
+    const rows = mcpServers(claude, [
+      call("mcp__claude_ai_Google_Drive__search_files"),
+      call("mcp__claude_ai_Google_Drive__read_file", "failed"),
+      call("mcp__codeforge__open_preview"),
+      call("Bash"),
+      call("mcp__claude_ai_Gmail__get_thread", "running"),
+      // Not a tool call: an MCP-looking name elsewhere counts for nothing.
+      call("mcp__claude_ai_Gmail__x", "done", "command"),
+    ]);
+    const by = Object.fromEntries(rows.map((r) => [r.label, r]));
+    expect(by["Google Drive"]?.calls.map((c) => c.tool)).toEqual(["search_files", "read_file"]);
+    expect(by["Google Drive"]?.failed).toBe(1);
+    expect(by.codeforge?.calls).toHaveLength(1);
+    expect(by.Gmail?.running?.tool).toBe("get_thread");
+    expect(mcpSummary(rows)).toEqual({
+      connected: 3,
+      "needs-auth": 1,
+      pending: 0,
+      failed: 0,
+      off: 1,
+      busy: 1,
+    });
+  });
+
+  it("adds a server only its calls show, and keeps the order while calls come and go", () => {
+    const rows = mcpServers(undefined, [
+      call("mcp__acme__ping"),
+      call("mcp__codeforge__set_theme"),
+    ]);
+    expect(rows.map((r) => [r.key, r.source])).toEqual([
+      ["codeforge", "codeforge"],
+      ["acme", "agent"],
+    ]);
+  });
+});
+
+describe("mcpProjectUse (decision 276)", () => {
+  it("adds the project's calls up by server and tool, most used first", () => {
+    const use = mcpProjectUse([
+      { name: "mcp__claude_ai_Gmail__search_threads", codex: false, count: 4, failed: 1 },
+      { name: "mcp__codeforge__show_page", codex: false, count: 3, failed: 0 },
+      { name: "mcp__claude_ai_Gmail__get_thread", codex: false, count: 5, failed: 0 },
+      { name: "figma: get_screenshot", codex: true, count: 3, failed: 0 },
+      // A Claude thread's tool title that looks like Codex's form is not an MCP call.
+      { name: "Fetch: https://example.com", codex: false, count: 9, failed: 0 },
+    ]);
+    expect([...use.keys()]).toEqual(["claude_ai_Gmail", "codeforge", "figma"]);
+    expect(use.get("claude_ai_Gmail")).toEqual({
+      count: 9,
+      failed: 1,
+      tools: [
+        { tool: "get_thread", count: 5, failed: 0 },
+        { tool: "search_threads", count: 4, failed: 1 },
+      ],
+    });
+  });
+
+  it("counts a thread's own calls the same way until the project's arrive", () => {
+    const rows = mcpServers(claude, [
+      call("mcp__codeforge__show_page"),
+      call("mcp__codeforge__show_page", "failed"),
+      call("mcp__codeforge__set_theme"),
+    ]);
+    expect(mcpThreadUse(rows[0]?.calls ?? [])).toEqual({
+      count: 3,
+      failed: 1,
+      tools: [
+        { tool: "show_page", count: 2, failed: 1 },
+        { tool: "set_theme", count: 1, failed: 0 },
+      ],
+    });
+  });
+});

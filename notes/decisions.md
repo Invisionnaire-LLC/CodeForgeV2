@@ -2377,3 +2377,37 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `refreshCatalog` do nothing) and an exiting process stays recorded (the next boot's
      `reapSurvivors` forgets it). A normal shutdown closes both too. The server now prints
      `listen EADDRINUSE …` and exits with code 1 at once.
+275. **An MCP module lists the thread's servers and lights the one in use.** Asked for: a module
+     that lists the MCP servers and their state and shows when one is being used; the user picked
+     the "server list" of three mockups (a list, a node map, activity lanes). It uses only what
+     the client already has, so no contract or server change beyond the module kind:
+     - CodeForge's own tool server, always first; the thread's account's claude.ai connectors,
+       through the account dialog's `connectorRows` (so an off one shows as off); and any other
+       server that only the thread's calls name, as "agent".
+     - Calls are the thread's `tool-call` items named `mcp__server__tool` (Claude) or, on a Codex
+       account only, `server: tool`: an ACP agent's tool titles have that shape too. A connector
+       matches its calls by its name with what is not a letter, digit, `_` or `-` turned into `_`,
+       as Claude names the tools (`claude.ai Gmail` → `claude_ai_Gmail`).
+     - "In use" is a call still running: its row glows, a light crosses it and it shows the tool
+       and a timer. The order does not change while calls come and go; off servers go last.
+     - Each row has a short line of its last 12 calls (height by duration, red failed) and opens
+       on the last 5. Counts cover the history the client has loaded.
+     - The panel loads from the Usage chunk, as the To-do module does (decision 262).
+     - Not shown: servers from the user's own Claude or Codex configs (sessions do not load them,
+       decision 43), a connector's tool list (not kept, decision 272), switching a connector
+       from the module (the account dialog does that).
+276. **Each MCP row charts the project's calls to its server, by tool.** Asked for: a chart in the
+     module's rows of which MCP servers the project uses. A first try drew one bar split by server
+     above the list; the user turned it down as not the design they picked (mockup A), so the
+     numbers live in the rows' own chart instead. The client holds only the open thread's items,
+     so a new read-only service, `mcp.usage` (scope `read`, by thread), counts the tool calls of
+     every thread in the thread's project, archived ones included, by tool name: `mcp__…` names,
+     and `server: tool` names on threads whose account is Codex. It sends names and counts only,
+     at most 500. Each row's chart is one bar per tool of that server, rising to the most used,
+     with a red bar for its failures and the tool running now in the accent; under it, the
+     project's count ("7 calls · 1 failed"). Until the counts arrive a row shows its thread's.
+     They are read again whenever a call in the open thread starts or ends. A thread that moved
+     accounts counts under its current account's kind. Matching the mockup also brought: "1 in
+     use" in the tile's title bar (a module may now add to its title bar, `head` in `MODULES`),
+     bold counts in the summary, tinted logos only for connected servers, and "off" for servers
+     turned off.

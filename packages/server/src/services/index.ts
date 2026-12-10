@@ -303,6 +303,12 @@ export function createServices(deps: ServicesDeps): Services {
       const { cwd } = placeOf(store, threadId);
       return mode === "name" ? searchNames(cwd, query, limit) : searchContent(cwd, query, limit);
     },
+    // The project's MCP calls, by tool name (decision 276).
+    "mcp.usage": (p) => {
+      const thread = store.read.thread(parse(ThreadParams, p).threadId);
+      if (!thread) throw new ServiceError("not_found", "No such thread.");
+      return { calls: store.mcpCalls(thread.projectId) };
+    },
     "todo.read": (p) => readTodo(placeOf(store, parse(ThreadParams, p).threadId).cwd),
     "todo.add": (p) => {
       const { threadId, text, section } = parse(TodoAddParams, p);

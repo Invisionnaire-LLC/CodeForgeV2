@@ -1,0 +1,161 @@
+import type { InstanceView, ItemStatus, ItemView, McpUsage } from "@codeforge/contracts";
+import { connectorRows } from "../settings/connectors.ts";
+
+export type McpState = "connected" | "needs-auth" | "pending" | "failed" | "off";
+
+export interface McpCall {
+  id: string;
+  tool: string;
+  status: ItemStatus;
+  startedAt: number;
+  endedAt: number | null;
+}
+
+export interface McpServer {
+  /** The server's name as it appears in tool names, which calls are matched by. */
+  key: string;
+  label: string;
+  /** CodeForge's own tools, an account's claude.ai connector, or a server only its calls show. */
+  source: "codeforge" | "claudeai" | "agent";
+  state: McpState;
+  /** The thread's calls to it, oldest first. */
+  calls: McpCall[];
+  /** The newest call still running: the server is in use. */
+  running: McpCall | null;
+  failed: number;
+}
+
+/** CodeForge's own tool server, as agents see it (`server/src/agentTools.ts`). */
+const CODEFORGE = "codeforge";
+
+/**
+ * The server and tool of an MCP call, by the tool's name as the provider gives it: Claude's
+ * `mcp__server__tool`, Codex's `server: tool`. Anything else is not an MCP call. The Codex form
+ * counts only on a Codex account: an ACP agent's tool titles look like it ("Fetch: https://…").
+ */
+export function mcpCallName(name: string, codex: boolean): { server: string; tool: string } | null {
+  const claude = /^mcp__(.+?)__(.+)$/.exec(name);
+  if (claude?.[1] && claude[2]) return { server: claude[1], tool: claude[2] };
+  if (!codex) return null;
+  const codexForm = /^([\w.-]+): (\S.*)$/.exec(name);
+  if (codexForm?.[1] && codexForm[2]) return { server: codexForm[1], tool: codexForm[2] };
+  return null;
+}
+
+/** A server's name as it shows in tool names: Claude turns what is not a letter, digit, `_` or `-` into `_`. */
+function serverKey(name: string): string {
+  return name.replace(/[^\w-]/g, "_");
+}
+
+/**
+ * The MCP servers a thread can reach and what its agent asked of them (decision 275): CodeForge's
+ * own first, then the account's claude.ai connectors and any server only seen in the thread's
+ * calls by name, with those turned off last. The order holds while calls come and go.
+ */
+export function mcpServers(
+  instance: Pick<InstanceView, "kind" | "connectors" | "connectorsOff"> | undefined,
+  items: readonly ItemView[],
+): McpServer[] {
+  const servers = new Map<string, McpServer>();
+  const add = (key: string, label: string, source: McpServer["source"], state: McpState) => {
+    servers.set(key, { key, label, source, state, calls: [], running: null, failed: 0 });
+  };
+  add(CODEFORGE, CODEFORGE, "codeforge", "connected");
+  for (const row of instance ? connectorRows(instance) : []) {
+    const key = serverKey(row.name);
+    if (!servers.has(key)) add(key, row.label, "claudeai", row.state);
+  }
+  const calls = items
+    .filter((item) => item.kind === "tool-call")
+    .sort((a, b) => a.sequence - b.sequence);
+  for (const item of calls) {
+    const name = mcpCallName(
+      typeof item.payload.name === "string" ? item.payload.name : "",
+      instance?.kind === "codex",
+    );
+    if (!name) continue;
+    const key = serverKey(name.server);
+    if (!servers.has(key)) add(key, name.server, "agent", "connected");
+    const server = servers.get(key);
+    if (!server) continue;
+    const call: McpCall = {
+      id: item.id,
+      tool: name.tool,
+      status: item.status,
+      startedAt: item.startedAt,
+      endedAt: item.endedAt,
+    };
+    server.calls.push(call);
+    if (call.status === "running") server.running = call;
+    if (call.status === "failed") server.failed += 1;
+  }
+  const [codeforge, ...rest] = [...servers.values()];
+  rest.sort(
+    (a, b) =>
+      Number(a.state === "off") - Number(b.state === "off") || a.label.localeCompare(b.label),
+  );
+  return codeforge ? [codeforge, ...rest] : rest;
+}
+
+/** How many servers are in each state, and how many are in use, for the module's top line. */
+export function mcpSummary(servers: readonly McpServer[]): Record<McpState | "busy", number> {
+  const counts = { connected: 0, "needs-auth": 0, pending: 0, failed: 0, off: 0, busy: 0 };
+  for (const server of servers) {
+    counts[server.state] += 1;
+    if (server.running) counts.busy += 1;
+  }
+  return counts;
+}
+
+/** A server's calls by tool, most used first. */
+export interface McpUse {
+  count: number;
+  failed: number;
+  tools: { tool: string; count: number; failed: number }[];
+}
+
+function useOf(entries: Iterable<{ tool: string; count: number; failed: number }>): McpUse {
+  const tools = new Map<string, { tool: string; count: number; failed: number }>();
+  let count = 0;
+  let failed = 0;
+  for (const entry of entries) {
+    const tool = tools.get(entry.tool) ?? { tool: entry.tool, count: 0, failed: 0 };
+    tool.count += entry.count;
+    tool.failed += entry.failed;
+    tools.set(entry.tool, tool);
+    count += entry.count;
+    failed += entry.failed;
+  }
+  const sorted = [...tools.values()].sort(
+    (a, b) => b.count - a.count || a.tool.localeCompare(b.tool),
+  );
+  return { count, failed, tools: sorted };
+}
+
+/**
+ * The project's MCP calls by server key, each by tool (decision 276), from the counts the server
+ * sends per tool name.
+ */
+export function mcpProjectUse(calls: McpUsage["calls"]): Map<string, McpUse> {
+  const byServer = new Map<string, { tool: string; count: number; failed: number }[]>();
+  for (const call of calls) {
+    const name = mcpCallName(call.name, call.codex);
+    if (!name) continue;
+    const key = serverKey(name.server);
+    const list = byServer.get(key) ?? [];
+    list.push({ tool: name.tool, count: call.count, failed: call.failed });
+    byServer.set(key, list);
+  }
+  return new Map([...byServer].map(([key, list]) => [key, useOf(list)]));
+}
+
+/** The same, from one thread's calls: what a row shows until the project's counts arrive. */
+export function mcpThreadUse(calls: readonly McpCall[]): McpUse {
+  return useOf(
+    calls.map((call) => ({
+      tool: call.tool,
+      count: 1,
+      failed: call.status === "failed" ? 1 : 0,
+    })),
+  );
+}

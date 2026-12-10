@@ -16,6 +16,7 @@ import {
   MessageSquare,
   PanelLeft,
   Play,
+  Plug,
   SquareTerminal,
   Zap,
 } from "lucide-react";
@@ -46,6 +47,13 @@ const TodoPanel = lazy(() =>
   import("../components/UsageDialog.tsx").then((m) => ({ default: m.TodoPanel })),
 );
 
+const McpPanel = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.McpPanel })),
+);
+const McpInUse = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.McpInUse })),
+);
+
 /** What every module gets from the thread page it sits on. */
 export interface ModuleContext {
   ui: WorkspaceUi;
@@ -71,6 +79,8 @@ interface ModuleDef {
   /** Works on the thread's worktree, so it waits until the worktree exists. */
   needsWorktree: boolean;
   render(ctx: ModuleContext): ReactNode;
+  /** What the module shows at the right of its tile's title bar, if anything. */
+  head?(ctx: ModuleContext): ReactNode;
 }
 
 export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
@@ -154,6 +164,23 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
       </Suspense>
     ),
   },
+  // The servers the thread's agent can reach and its calls to them (decision 275).
+  mcp: {
+    titleKey: "module.mcp",
+    icon: Plug,
+    needsWorktree: false,
+    render: (ctx) => (
+      <Suspense fallback={null}>
+        <McpPanel ui={ctx.ui} instance={ctx.instance} />
+      </Suspense>
+    ),
+    // "1 in use" while a call to a server runs, as in the design the user picked.
+    head: (ctx) => (
+      <Suspense fallback={null}>
+        <McpInUse ui={ctx.ui} instance={ctx.instance} />
+      </Suspense>
+    ),
+  },
 };
 
 export function moduleTitle(kind: string): string {
@@ -164,6 +191,15 @@ export function moduleTitle(kind: string): string {
 export function ModuleIcon(props: { kind: string; size?: number }) {
   const Icon = isModuleKind(props.kind) ? MODULES[props.kind].icon : Zap;
   return <Icon size={props.size ?? 14} className="icon" aria-hidden="true" />;
+}
+
+/** What a module adds to its tile's title bar; nothing where it may not show. */
+export function ModuleHead(props: { kind: string; ctx: ModuleContext }) {
+  const def = isModuleKind(props.kind) ? MODULES[props.kind] : null;
+  const allowed = useCan(def?.scope ?? "read");
+  if (!def?.head || !allowed) return null;
+  if (def.needsWorktree && !props.ctx.worktreeReady) return null;
+  return <>{def.head(props.ctx)}</>;
 }
 
 /** One module's content, or a short line saying why it cannot show here. */
