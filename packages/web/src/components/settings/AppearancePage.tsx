@@ -1,6 +1,8 @@
 import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import { NativeSelect } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
 import {
@@ -100,9 +102,9 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                     </span>
                   )}
                   {item.lowContrast.length > 0 && (
-                    <span className="small field-error theme-note">
+                    <FieldError as="span" className="theme-note">
                       {t("theme.lowContrast", { pairs: item.lowContrast.join(", ") })}
-                    </span>
+                    </FieldError>
                   )}
                 </span>
               </span>
@@ -120,15 +122,14 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
           {results.failed.map((f) => (
             <li key={f.name} className="account-row">
               <span>
-                <strong>{f.name}</strong>{" "}
-                <span className="small field-error">{reasonText(f.reason)}</span>
+                <strong>{f.name}</strong> <FieldError as="span">{reasonText(f.reason)}</FieldError>
               </span>
             </li>
           ))}
         </ul>
       )}
-      {error && <p className="field-error small">{error}</p>}
-      <div className="form-actions">
+      {error && <FieldError>{error}</FieldError>}
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={close}>
           {t("rollback.cancel")}
         </Button>
@@ -140,7 +141,7 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
         >
           {t("theme.install", { count: results?.ok.length ?? 0 })}
         </Button>
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }
@@ -151,10 +152,10 @@ function LanguagePicker() {
   const choice = languageChoice();
   const browser = resolveLanguage("system", navigator.languages);
   return (
-    <label className="field-label language-picker">
+    <FieldLabel className="language-picker mb-4 flex flex-col items-start gap-1">
       {t("language.label")}
-      <select
-        className="input input-small"
+      <NativeSelect
+        size="sm"
         value={choice}
         onChange={(e) => chooseLanguage(e.target.value as LanguageChoice)}
       >
@@ -166,9 +167,9 @@ function LanguagePicker() {
             {t(`language.${language}`)}
           </option>
         ))}
-      </select>
-      <span className="field-hint">{t("language.hint")}</span>
-    </label>
+      </NativeSelect>
+      <FieldDescription as="span">{t("language.hint")}</FieldDescription>
+    </FieldLabel>
   );
 }
 

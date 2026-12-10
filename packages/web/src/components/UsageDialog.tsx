@@ -3,6 +3,8 @@ import type { UsageSummary } from "@codeforge/contracts";
 import { RefreshCw } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { NativeSelect } from "~/components/ui/input.tsx";
 import { useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -470,8 +472,9 @@ function AccountPicker(props: {
   if (ids.size < 2 && props.value === null) return null;
   const accounts = [...ids].sort((a, b) => name(a).localeCompare(name(b)));
   return (
-    <select
-      className="input usage-account"
+    <NativeSelect
+      size="sm"
+      className="w-auto max-w-[220px]"
       aria-label={t("usage.account")}
       value={props.value ?? ALL}
       onChange={(event) => props.onChange(event.target.value === ALL ? null : event.target.value)}
@@ -482,7 +485,7 @@ function AccountPicker(props: {
           {name(account)}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
@@ -572,7 +575,7 @@ export function UsageDialog(props: { onClose(): void }) {
       {tab === "limits" ? (
         <UsageAccounts />
       ) : error ? (
-        <p className="field-error small">{error}</p>
+        <FieldError>{error}</FieldError>
       ) : summary ? (
         <Overview
           summary={usageForAccount(summary, account)}

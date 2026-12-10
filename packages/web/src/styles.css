@@ -224,37 +224,6 @@ h2 {
   color: var(--danger);
 }
 
-.input {
-  width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
-  background: var(--bg);
-  color: var(--text);
-  font: 13px var(--font-ui);
-}
-.field-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-.field-hint,
-.field-error {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.field-error {
-  color: var(--danger);
-}
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 8px;
-}
-
 /* Sidebar */
 
 /* The fixed sidebar is a container like the board's tiles (decision 216). The gap to its right
@@ -385,10 +354,6 @@ h2 {
   display: flex;
   gap: 8px;
   margin: 10px 0 8px;
-}
-.folder-path .input {
-  flex: 1;
-  font-family: var(--font-code);
 }
 .folder-nav {
   display: flex;
@@ -1503,10 +1468,6 @@ h2 {
   padding: 8px 10px;
   border-top: 1px solid var(--card-border);
 }
-.todo-section {
-  width: auto;
-  max-width: 40%;
-}
 .chip-warning {
   color: var(--warning);
   border-color: var(--warning);
@@ -1584,7 +1545,7 @@ h2 {
   padding: 8px;
   border-bottom: 1px solid var(--card-border);
 }
-.preview-bar .input {
+.preview-bar :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) {
   flex: 1 1 160px;
   min-width: 0;
 }
@@ -1615,11 +1576,6 @@ h2 {
 .panel-pad {
   padding: 8px 12px;
   margin: 0;
-}
-.input-small {
-  padding: 4px 8px;
-  font-size: 13px;
-  width: 100%;
 }
 .checkbox-label {
   display: inline-flex;
@@ -2317,7 +2273,7 @@ h2 {
   align-items: center;
   gap: 8px;
 }
-.kind-select .input {
+.kind-select :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) {
   flex: 1;
 }
 .settings-page {
@@ -2347,30 +2303,23 @@ h2 {
 }
 /* A control inside its label sits under the label's text with a little room, and a hint under
    the control. */
-.field-label > :is(.input, .kind-select, .accent-row) {
+[data-slot="field-label"]
+  > :is(
+    [data-slot="input"],
+    [data-slot="native-select"],
+    [data-slot="textarea"],
+    .kind-select,
+    .accent-row
+  ) {
   margin-top: 6px;
 }
-.field-label > .accent-row {
+[data-slot="field-label"] > .accent-row {
   display: flex;
 }
-.field-label > .small {
+[data-slot="field-label"] > .small {
   display: block;
   margin-top: 4px;
   font-weight: 400;
-}
-/* A form of stacked fields (the account, schedule and action dialogs): room between the fields,
-   a little less between checkboxes that follow one another. */
-.account-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.account-form .field-label,
-.account-form > p {
-  margin: 0;
-}
-.account-form > .setting-toggle + .setting-toggle {
-  margin-top: -6px;
 }
 .accent-dot {
   display: inline-block;
@@ -2661,9 +2610,6 @@ h2 {
 .palette::backdrop {
   background: rgb(0 0 0 / 30%);
 }
-.palette-input {
-  width: 100%;
-}
 .palette-list {
   list-style: none;
   margin: 0;
@@ -2762,7 +2708,7 @@ h2 {
   gap: 4px;
   margin-bottom: 16px;
 }
-.language-picker .input {
+.language-picker :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) {
   max-width: 320px;
 }
 .theme-row {
@@ -2960,11 +2906,6 @@ h2 {
   gap: 12px;
   margin-top: 12px;
 }
-.pair-code {
-  font-family: var(--font-code);
-  font-size: 18px;
-  letter-spacing: 0.08em;
-}
 .pair-offer-body {
   display: flex;
   gap: 20px;
@@ -3160,11 +3101,6 @@ h2 {
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text-muted);
-}
-.usage-account {
-  width: auto;
-  max-width: 220px;
-  padding: 4px 8px;
 }
 .board-tabs {
   display: flex;

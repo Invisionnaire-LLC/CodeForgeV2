@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
+import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -104,34 +106,25 @@ function ActionDialog(props: {
       title={action ? t("actions.editTitle", { label: action.label }) : t("actions.addTitle")}
       onClose={props.onClose}
     >
-      <form className="account-form" onSubmit={(e) => void submit(e)}>
-        <label className="field-label">
+      <FieldGroup as="form" onSubmit={(e) => void submit(e)}>
+        <FieldLabel>
           {t("actions.label")}
-          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </label>
-        <label className="field-label">
+          <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+        </FieldLabel>
+        <FieldLabel>
           {t("actions.command")}
-          <textarea
-            className="input"
-            rows={2}
-            value={command}
-            onChange={(e) => setCommand(e.target.value)}
-          />
-        </label>
-        <label className="field-label">
+          <Textarea rows={2} value={command} onChange={(e) => setCommand(e.target.value)} />
+        </FieldLabel>
+        <FieldLabel>
           {t("actions.icon")}
-          <select
-            className="input"
-            value={icon}
-            onChange={(e) => setIcon(e.target.value as ProjectActionIcon)}
-          >
+          <NativeSelect value={icon} onChange={(e) => setIcon(e.target.value as ProjectActionIcon)}>
             {ICONS.map((i) => (
               <option key={i} value={i}>
                 {t(`actions.icon.${i}`)}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </FieldLabel>
         {!action && (
           <label className="setting-toggle">
             <input
@@ -162,15 +155,14 @@ function ActionDialog(props: {
           />
           <span>{t("actions.stopOnSettle")}</span>
         </label>
-        <label className="field-label">
+        <FieldLabel>
           {t("actions.previewUrl")}
-          <input
-            className="input"
+          <Input
             value={previewUrl}
             placeholder={t("actions.previewUrlPlaceholder")}
             onChange={(e) => setPreviewUrl(e.target.value)}
           />
-        </label>
+        </FieldLabel>
         <label className="setting-toggle">
           <input
             type="checkbox"
@@ -180,8 +172,8 @@ function ActionDialog(props: {
           />
           <span>{t("actions.openPreviewOnRun")}</span>
         </label>
-        {error && <p className="field-error small">{error}</p>}
-        <div className="form-actions">
+        {error && <FieldError>{error}</FieldError>}
+        <FieldActions>
           {action && (
             <Button type="button" variant="destructive" size="sm" onClick={() => void remove()}>
               {t("actions.delete")}
@@ -194,8 +186,8 @@ function ActionDialog(props: {
           <Button type="submit" variant="primary" disabled={!label.trim() || !command.trim()}>
             {t("accounts.save")}
           </Button>
-        </div>
-      </form>
+        </FieldActions>
+      </FieldGroup>
     </Dialog>
   );
 }
@@ -437,7 +429,7 @@ export function ProjectActionsMenu(props: {
               ))}
             </ul>
           )}
-          {fileCommands?.problem && <p className="field-error small">{fileCommands.problem}</p>}
+          {fileCommands?.problem && <FieldError>{fileCommands.problem}</FieldError>}
           {admin && (
             <button
               type="button"
@@ -454,9 +446,9 @@ export function ProjectActionsMenu(props: {
         </div>
       )}
       {problem && (
-        <span className="field-error small" role="alert">
+        <FieldError as="span" role="alert">
           {problem}
-        </span>
+        </FieldError>
       )}
       {editing && (
         <ActionDialog

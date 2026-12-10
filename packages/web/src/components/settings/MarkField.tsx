@@ -7,6 +7,8 @@ import {
 } from "@codeforge/contracts";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldLabel } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
@@ -90,7 +92,7 @@ export function MarkField(props: {
   };
 
   return (
-    <div className="field-label">
+    <FieldLabel as="div">
       {t("accounts.mark")}
       <span className="accent-row">
         <AccountIcon account={account} mark={current} size={24} always />
@@ -115,8 +117,7 @@ export function MarkField(props: {
         </span>
       </span>
       {(kind === "letters" || kind === "emoji") && (
-        <input
-          className="input"
+        <Input
           aria-label={t(`accounts.mark.${kind}`)}
           value={text}
           maxLength={kind === "letters" ? 2 : 16}
@@ -154,9 +155,8 @@ export function MarkField(props: {
         </span>
       )}
       {kind === "image" && (
-        <input
+        <Input
           type="file"
-          className="input"
           aria-label={t("accounts.mark.image")}
           accept="image/png,image/jpeg,image/webp,image/gif"
           disabled={busy}
@@ -168,6 +168,6 @@ export function MarkField(props: {
           ? (problem ?? t("accounts.markInvalid"))
           : t(`accounts.markHint.${kind}`, { letters: auto })}
       </span>
-    </div>
+    </FieldLabel>
   );
 }

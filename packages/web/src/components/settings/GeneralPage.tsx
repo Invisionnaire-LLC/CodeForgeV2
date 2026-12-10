@@ -1,6 +1,7 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { EnvironmentSettings } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
+import { FieldError } from "~/components/ui/field.tsx";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 
@@ -47,7 +48,7 @@ export function GeneralPage() {
         <h1 className="thread-heading">{t("settings.general")}</h1>
       </header>
       <div className="settings-body">
-        {error && <p className="field-error small">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
         {settings && (
           <ul className="account-list">
             {TOGGLES.map((toggle) => (

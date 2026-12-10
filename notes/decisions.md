@@ -2397,3 +2397,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      before and after: the same, but for the squeezed icons, now square. The CSS ceiling goes
      from 12 to 16 KB while both stylesheets ship; tailwind-merge and class-variance-authority
      add 9.7 KB to the entry script.
+276. **Fields and forms are shadcn-shaped components.** Part of decision 276. `components/ui/input.tsx`
+     has `Input`, `Textarea` and `NativeSelect` (the browser's own `<select>`, so its menu stays
+     the system's), one look with a small size; `components/ui/field.tsx` has `FieldLabel`,
+     `FieldDescription`, `FieldError`, `FieldGroup` (the stacked account, schedule and action
+     forms) and `FieldActions` (a form's buttons). Each sets `data-slot` as shadcn's do, and the
+     few rules that place a field inside something else (the preview bar, a label) name that
+     slot. They are plain elements, not Base UI's: these need nothing it adds. The `.input`,
+     `.field-*`, `.form-actions` and `.account-form` rules are gone. Tailwind's reset had also
+     taken the colour picker's frame, a select's group headings and a legend's padding; the
+     base block gives them back. Compared on the account, schedule, project and key forms:
+     the same.

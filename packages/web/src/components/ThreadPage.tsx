@@ -43,6 +43,7 @@ import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
 import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { useFolds } from "../board/folds.ts";
@@ -292,7 +293,7 @@ function FixPathButton(props: { threadId: Thread["id"] }) {
       <Button type="button" variant="link" onClick={() => void fix()}>
         {t("project.fixPath")}
       </Button>
-      {error && <span className="field-error small">{error}</span>}
+      {error && <FieldError as="span">{error}</FieldError>}
     </>
   );
 }
@@ -652,9 +653,9 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
             <div className="bubble bubble-user bubble-pending">{p.text}</div>
             <div className="run-footer" role="status">
               {p.error ? (
-                <span className="field-error">
+                <FieldError as="span">
                   {t("run.sendFailed", { reason: errorText(p.error.code) })}
-                </span>
+                </FieldError>
               ) : (
                 <span className="chip">{t("run.sending")}</span>
               )}

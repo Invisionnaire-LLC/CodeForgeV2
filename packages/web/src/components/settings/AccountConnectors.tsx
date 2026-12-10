@@ -1,6 +1,7 @@
 import type { InstanceView } from "@codeforge/contracts";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -77,7 +78,7 @@ export function AccountConnectors(props: { instance: InstanceView }) {
           </ul>
         </>
       )}
-      {error && <p className="field-error small">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
     </section>
   );
 }

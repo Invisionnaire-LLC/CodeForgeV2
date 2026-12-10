@@ -9,6 +9,8 @@ import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import { Textarea } from "~/components/ui/input.tsx";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -48,8 +50,8 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
         </details>
       ))}
       {data?.approved && data.hooks.length > 0 && <p className="small">{t("hooks.approved")}</p>}
-      {error && <p className="field-error small">{error}</p>}
-      <div className="form-actions">
+      {error && <FieldError>{error}</FieldError>}
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("hooks.close")}
         </Button>
@@ -58,7 +60,7 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
             {t("hooks.approve")}
           </Button>
         )}
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }
@@ -100,18 +102,17 @@ function TextPrompt(props: {
   return (
     <Dialog title={props.title} onClose={props.onClose}>
       <form onSubmit={(e) => void submit(e)}>
-        <label className="field-label">
+        <FieldLabel>
           {props.label}
-          <textarea
-            className="input"
+          <Textarea
             rows={props.suggest ? 6 : 3}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-        </label>
+        </FieldLabel>
         {note && <p className="muted small">{note}</p>}
-        {error && <p className="field-error small">{error}</p>}
-        <div className="form-actions">
+        {error && <FieldError>{error}</FieldError>}
+        <FieldActions>
           {props.suggest && (
             <Button
               type="button"
@@ -128,7 +129,7 @@ function TextPrompt(props: {
           <Button type="submit" variant="primary" disabled={busy}>
             {busy ? t("git.working") : props.submit}
           </Button>
-        </div>
+        </FieldActions>
       </form>
     </Dialog>
   );
@@ -252,9 +253,9 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         </Button>
       )}
       {message && (
-        <span className="field-error small" role="alert">
+        <FieldError as="span" role="alert">
           {message}
-        </span>
+        </FieldError>
       )}
       {dialog === "commit" && (
         <TextPrompt

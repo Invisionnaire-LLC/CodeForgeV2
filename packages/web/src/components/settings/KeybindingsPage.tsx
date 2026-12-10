@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { formatShortcut, shortcutFromEvent } from "../../commands/keys.ts";
 import { ACTIONS, bindingOf, conflicts, useRegistry } from "../../commands/registry.ts";
 import { t } from "../../i18n/t.ts";
@@ -52,9 +54,9 @@ export function KeybindingsPage() {
                   <td>{t(entry.label, entry.params)}</td>
                   <td>
                     {recording === id ? (
-                      <input
-                        className="input input-small"
-                        // biome-ignore lint/a11y/noAutofocus: recording starts on an explicit click
+                      <Input
+                        size="sm"
+                        // Takes focus at once: recording starts on an explicit click.
                         autoFocus
                         readOnly
                         value={t("keybindings.pressKeys")}
@@ -78,7 +80,7 @@ export function KeybindingsPage() {
                       <span className="muted small">{t("keybindings.none")}</span>
                     )}
                     {clash && (
-                      <span className="field-error small">
+                      <FieldError as="span">
                         {" "}
                         {t("keybindings.clash", {
                           others: clash
@@ -89,7 +91,7 @@ export function KeybindingsPage() {
                             })
                             .join(", "),
                         })}
-                      </span>
+                      </FieldError>
                     )}
                   </td>
                   <td className="keybinding-buttons">

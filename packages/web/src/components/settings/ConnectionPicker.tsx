@@ -1,6 +1,7 @@
 import type { RemoteAccess } from "@codeforge/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions } from "~/components/ui/field.tsx";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 
@@ -195,7 +196,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
         {way === "tailscale" && <Tailscale access={access} />}
         {way === "twingate" && <Twingate access={access} />}
         {way === "ssh" && <Ssh access={access} />}
-        <div className="form-actions">
+        <FieldActions>
           <Button type="button" variant="quiet" onClick={() => setWay(null)}>
             {t("remote.back")}
           </Button>
@@ -205,7 +206,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
           <Button type="button" variant="primary" onClick={onContinue}>
             {t("remote.continue")}
           </Button>
-        </div>
+        </FieldActions>
       </>
     );
   }
@@ -235,11 +236,11 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
         ))}
         <Choice name={t("remote.other")} hint={t("remote.hint.other")} onPick={onContinue} />
       </ul>
-      <div className="form-actions">
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("rollback.cancel")}
         </Button>
-      </div>
+      </FieldActions>
     </>
   );
 }

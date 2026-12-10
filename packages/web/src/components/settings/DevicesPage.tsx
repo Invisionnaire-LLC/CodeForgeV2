@@ -10,6 +10,8 @@ import type {
 import qrcode from "qrcode-generator";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -36,7 +38,7 @@ function Countdown(props: { until: number }) {
   }, []);
   const left = Math.max(0, Math.round((props.until - now) / 1000));
   return (
-    <span className={left === 0 ? "field-error" : "muted"}>
+    <span className={left === 0 ? "text-[12px] text-destructive" : "muted"}>
       {left === 0
         ? t("devices.expired")
         : t("devices.expiresIn", {
@@ -82,17 +84,16 @@ function PairDialog(props: { onClose(): void }) {
       ) : !offer ? (
         <>
           <p className="small">{t("devices.pairBody")}</p>
-          <label className="field-label">
+          <FieldLabel>
             {t("devices.label")}
-            <input
-              className="input"
+            <Input
               value={label}
               placeholder={t("devices.labelHint")}
               onChange={(e) => setLabel(e.target.value)}
             />
-          </label>
+          </FieldLabel>
           <fieldset className="radio-group">
-            <legend className="field-label">{t("devices.scopes")}</legend>
+            <FieldLabel as="legend">{t("devices.scopes")}</FieldLabel>
             {SCOPES.map((s) => (
               <label key={s} className="checkbox-label">
                 <input
@@ -112,10 +113,9 @@ function PairDialog(props: { onClose(): void }) {
               </label>
             ))}
           </fieldset>
-          <label className="field-label">
+          <FieldLabel>
             {t("devices.ceiling")}
-            <select
-              className="input"
+            <NativeSelect
               value={ceiling}
               onChange={(e) => setCeiling(e.target.value as RuntimeMode)}
             >
@@ -124,21 +124,21 @@ function PairDialog(props: { onClose(): void }) {
                   {t(`mode.${m}`)}
                 </option>
               ))}
-            </select>
-            <span className="field-hint">{t("devices.ceilingHint")}</span>
-          </label>
+            </NativeSelect>
+            <FieldDescription as="span">{t("devices.ceilingHint")}</FieldDescription>
+          </FieldLabel>
           {(scopes.includes("terminal") || ceiling === "full-access") && (
             <p className="notice notice-warning">{t("devices.shellWarning")}</p>
           )}
-          {error && <p className="field-error small">{error}</p>}
-          <div className="form-actions">
+          {error && <FieldError>{error}</FieldError>}
+          <FieldActions>
             <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("rollback.cancel")}
             </Button>
             <Button type="button" variant="primary" onClick={() => void create()}>
               {t("devices.createOffer")}
             </Button>
-          </div>
+          </FieldActions>
         </>
       ) : (
         <div className="pair-offer">
@@ -160,7 +160,7 @@ function PairDialog(props: { onClose(): void }) {
               </ul>
             </div>
           </div>
-          <div className="form-actions">
+          <FieldActions>
             <Button
               type="button"
               variant="quiet"
@@ -174,7 +174,7 @@ function PairDialog(props: { onClose(): void }) {
             <Button type="button" variant="primary" onClick={props.onClose}>
               {t("accounts.setupDone")}
             </Button>
-          </div>
+          </FieldActions>
         </div>
       )}
     </Dialog>
@@ -210,7 +210,7 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
           <dt>{t("devices.lastSeen")}</dt>
           <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—"}</dd>
         </dl>
-        {error && <p className="field-error small">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
       </div>
       <div className="account-actions">
         {!device.current && device.kind !== "local" && (
@@ -262,7 +262,7 @@ export function DevicesPage() {
           ) : (
             <p className="small muted">{t("devices.lanOff")}</p>
           ))}
-        {error && <p className="field-error small">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
         <ul className="account-list">
           {list?.devices.map((d) => (
             <DeviceRow key={d.id} device={d} onChanged={refresh} />

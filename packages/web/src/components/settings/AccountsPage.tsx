@@ -10,6 +10,14 @@ import {
 } from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import {
+  FieldActions,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "~/components/ui/field.tsx";
+import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -118,7 +126,7 @@ export function SignInTerminal(props: { instanceId: string }) {
   }, [client, instanceId]);
   return (
     <>
-      {error && <p className="field-error small">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       {setup && !setup.terminal && (
         <>
           <p className="small">{t("accounts.setupManual")}</p>
@@ -147,11 +155,11 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
     <Dialog title={t("accounts.setupTitle", { account: instance.label })} onClose={onClose} wide>
       <p className="small">{t("accounts.setupBody")}</p>
       <SignInTerminal instanceId={instance.id} />
-      <div className="form-actions">
+      <FieldActions>
         <Button type="button" variant="primary" onClick={onClose}>
           {t("accounts.setupDone")}
         </Button>
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }
@@ -209,12 +217,11 @@ function AddAccount(props: { onDone(): void }) {
     <form className="card-section" onSubmit={(e) => void submit(e)}>
       <h3 className="section-title">{t("accounts.add")}</h3>
       <div className="form-grid">
-        <label className="field-label">
+        <FieldLabel>
           {t("accounts.kind")}
           <span className="kind-select">
             <ProviderIcon kind={kind} size={18} />
-            <select
-              className="input"
+            <NativeSelect
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value);
@@ -236,63 +243,53 @@ function AddAccount(props: { onDone(): void }) {
                 ))}
                 <option value={acpKind(ACP_CUSTOM)}>{t("accounts.acpCustom")}</option>
               </optgroup>
-            </select>
+            </NativeSelect>
           </span>
-        </label>
-        <label className="field-label">
+        </FieldLabel>
+        <FieldLabel>
           {t("accounts.name")}
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </FieldLabel>
         {!acp && (
-          <label className="field-label form-wide">
+          <FieldLabel className="form-wide">
             {t("accounts.home")}
-            <input className="input" value={home} onChange={(e) => setHome(e.target.value)} />
-            <span className="field-hint">{t("accounts.homeHint")}</span>
-          </label>
+            <Input value={home} onChange={(e) => setHome(e.target.value)} />
+            <FieldDescription as="span">{t("accounts.homeHint")}</FieldDescription>
+          </FieldLabel>
         )}
         {acp && !custom && (
-          <div className="field-label form-wide">
+          <FieldLabel as="div" className="form-wide">
             {t("accounts.agentStarts")}
             <div>
               <code>{launchLine({ kind, binaryPath: null, launchArgs: null })}</code>
             </div>
             <InstallHint kind={kind} />
-          </div>
+          </FieldLabel>
         )}
         {custom && (
           <>
-            <label className="field-label form-wide">
+            <FieldLabel className="form-wide">
               {t("accounts.agentCommand")}
-              <input
-                className="input"
-                value={command}
-                required
-                onChange={(e) => setCommand(e.target.value)}
-              />
-              <span className="field-hint">{t("accounts.agentCommandHint")}</span>
-            </label>
-            <label className="field-label form-wide">
+              <Input value={command} required onChange={(e) => setCommand(e.target.value)} />
+              <FieldDescription as="span">{t("accounts.agentCommandHint")}</FieldDescription>
+            </FieldLabel>
+            <FieldLabel className="form-wide">
               {t("accounts.agentArgs")}
-              <textarea
-                className="input"
-                rows={2}
-                value={args}
-                onChange={(e) => setArgs(e.target.value)}
-              />
-              <span className="field-hint">{t("accounts.agentArgsHint")}</span>
-            </label>
+              <Textarea rows={2} value={args} onChange={(e) => setArgs(e.target.value)} />
+              <FieldDescription as="span">{t("accounts.agentArgsHint")}</FieldDescription>
+            </FieldLabel>
           </>
         )}
       </div>
-      {error && <p className="field-error small">{error}</p>}
-      <div className="form-actions">
+      {error && <FieldError>{error}</FieldError>}
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onDone}>
           {t("addProject.cancel")}
         </Button>
         <Button type="submit" variant="primary">
           {t("accounts.addSubmit", { label })}
         </Button>
-      </div>
+      </FieldActions>
     </form>
   );
 }
@@ -352,60 +349,56 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
     else props.onDone();
   };
   return (
-    <form className="account-form" onSubmit={(e) => void submit(e)}>
-      <label className="field-label">
+    <FieldGroup as="form" onSubmit={(e) => void submit(e)}>
+      <FieldLabel>
         {t("accounts.name")}
-        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-      </label>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+      </FieldLabel>
       {cli && (
         <>
           {!acp && (
-            <label className="field-label">
+            <FieldLabel>
               {t("accounts.home")}
-              <input
-                className="input"
+              <Input
                 value={home}
                 placeholder={t("accounts.defaultHome")}
                 onChange={(e) => setHome(e.target.value)}
               />
-            </label>
+            </FieldLabel>
           )}
-          <label className="field-label">
+          <FieldLabel>
             {acp ? t("accounts.agentCommand") : t("accounts.binaryPath")}
-            <input
-              className="input"
+            <Input
               value={binary}
               placeholder={acpAgent(instance.kind)?.command ?? t("accounts.binaryPathDefault")}
               onChange={(e) => setBinary(e.target.value)}
             />
-          </label>
+          </FieldLabel>
           {acp && (
-            <label className="field-label">
+            <FieldLabel>
               {t("accounts.agentArgs")}
-              <textarea
-                className="input"
+              <Textarea
                 rows={2}
                 value={args}
                 placeholder={acpAgent(instance.kind)?.args.join("\n")}
                 onChange={(e) => setArgs(e.target.value)}
               />
               <span className="small muted">{t("accounts.agentArgsHint")}</span>
-            </label>
+            </FieldLabel>
           )}
-          <label className="field-label">
+          <FieldLabel>
             {t("accounts.envAllowlist")}
-            <textarea
-              className="input"
+            <Textarea
               rows={3}
               value={allowlist}
               placeholder={t("accounts.envAllowlistPlaceholder")}
               onChange={(e) => setAllowlist(e.target.value)}
             />
             <span className="small muted">{t("accounts.envAllowlistHint")}</span>
-          </label>
+          </FieldLabel>
         </>
       )}
-      <div className="field-label">
+      <FieldLabel as="div">
         {t("accounts.accent")}
         <span className="accent-row">
           <input
@@ -419,22 +412,22 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           </Button>
           <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
         </span>
-      </div>
+      </FieldLabel>
       <MarkField
         account={{ ...instance, label, accentColor: accent }}
         value={mark}
         onChange={setMark}
       />
-      {error && <p className="field-error small">{error}</p>}
-      <div className="form-actions">
+      {error && <FieldError>{error}</FieldError>}
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onDone}>
           {t("rollback.cancel")}
         </Button>
         <Button type="submit" variant="primary">
           {t("accounts.save")}
         </Button>
-      </div>
-    </form>
+      </FieldActions>
+    </FieldGroup>
   );
 }
 
@@ -537,7 +530,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           )}
         </dl>
         {acp && !instance.available && <InstallHint kind={instance.kind} />}
-        {message && <p className="field-error small">{message}</p>}
+        {message && <FieldError>{message}</FieldError>}
       </div>
       <div className="account-actions">
         {signIn && instance.available && (

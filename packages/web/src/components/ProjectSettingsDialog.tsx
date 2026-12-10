@@ -8,6 +8,7 @@ import type {
 import { Server } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { useCan, useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -56,7 +57,7 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
       onClose={props.onClose}
       wide
     >
-      {error && <p className="field-error small">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       <ul className="account-list">
         <SettingRow title={t("threads.defaultModel")} hint={t("project.defaultModelHint")}>
           <ModelDefaultPicker
@@ -123,11 +124,11 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
           />
         </SettingRow>
       </ul>
-      <div className="form-actions">
+      <FieldActions>
         <Button type="button" variant="primary" onClick={props.onClose}>
           {t("project.settingsDone")}
         </Button>
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }

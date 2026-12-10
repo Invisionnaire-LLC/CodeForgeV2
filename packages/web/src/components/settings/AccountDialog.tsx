@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Settings } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions } from "~/components/ui/field.tsx";
 import { useCan, useShell } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -27,11 +28,11 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
     return (
       <Dialog title={t("accounts.title")} onClose={props.onClose}>
         <p className="small muted">{t("accounts.gone")}</p>
-        <div className="form-actions">
+        <FieldActions>
           <Button type="button" variant="primary" onClick={props.onClose}>
             {t("hooks.close")}
           </Button>
-        </div>
+        </FieldActions>
       </Dialog>
     );
   }
@@ -105,7 +106,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         )}
       </dl>
       {instance.kind === "claude" && <AccountConnectors instance={instance} />}
-      <div className="form-actions">
+      <FieldActions>
         {admin && (
           <Button
             type="button"
@@ -134,7 +135,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
             {t("accounts.edit")}
           </Button>
         )}
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }

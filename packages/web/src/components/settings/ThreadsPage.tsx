@@ -1,6 +1,8 @@
 import type { RuntimeMode, StartIn } from "@codeforge/contracts";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { useCan } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ModelDefaultPicker } from "../ModelDefaultPicker.tsx";
@@ -25,7 +27,7 @@ export function ThreadsPage() {
         <h1 className="thread-heading">{t("settings.threads")}</h1>
       </header>
       <div className="settings-body">
-        {error && <p className="field-error small">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
         {settings && (
           <ul className="account-list">
             <SettingRow title={t("threads.defaultModel")} hint={t("threads.defaultModelHint")}>
@@ -72,8 +74,8 @@ export function ThreadsPage() {
             </SettingRow>
             <SettingRow title={t("threads.worktreeDir")} hint={t("threads.worktreeDirHint")}>
               <form className="icon-label" onSubmit={saveFolder}>
-                <input
-                  className="input input-small"
+                <Input
+                  size="sm"
                   value={folder}
                   disabled={!admin}
                   placeholder={t("threads.worktreeDirPlaceholder")}

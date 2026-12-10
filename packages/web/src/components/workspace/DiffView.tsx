@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
+import { NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -87,16 +89,15 @@ function CommentBox(props: { onSave(text: string): void; onCancel(): void }) {
   const [text, setText] = useState("");
   return (
     <div className="diff-comment-box">
-      <textarea
-        className="input"
+      <Textarea
         rows={2}
         value={text}
         placeholder={t("diff.commentPlaceholder")}
         onChange={(e) => setText(e.target.value)}
-        // biome-ignore lint/a11y/noAutofocus: opened by an explicit click on the line
+        // Takes focus at once: it opens on an explicit click on the line.
         autoFocus
       />
-      <div className="form-actions">
+      <FieldActions>
         <Button type="button" variant="quiet" size="sm" onClick={props.onCancel}>
           {t("rollback.cancel")}
         </Button>
@@ -109,7 +110,7 @@ function CommentBox(props: { onSave(text: string): void; onCancel(): void }) {
         >
           {t("diff.commentAdd")}
         </Button>
-      </div>
+      </FieldActions>
     </div>
   );
 }
@@ -300,7 +301,7 @@ function FileDiff(props: {
       )}
       {note && <p className="muted small panel-pad">{note}</p>}
       {loading && <p className="muted small panel-pad">{t("diff.loading")}</p>}
-      {error && <p className="field-error small panel-pad">{errorText(error.code)}</p>}
+      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
       {data?.binary && (
         <p className="muted small panel-pad">
           {t("diff.binary", { size: formatBytes(data.newSize ?? data.oldSize) })}
@@ -380,8 +381,8 @@ export function DiffView(props: { ui: WorkspaceUi }) {
   return (
     <div className="diff-view">
       <div className="panel-subhead">
-        <select
-          className="input input-small"
+        <NativeSelect
+          size="sm"
           value={targetKey(target)}
           onChange={(e) => select(e.target.value)}
           aria-label={t("panel.changes")}
@@ -393,10 +394,10 @@ export function DiffView(props: { ui: WorkspaceUi }) {
               {r.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {loading && !data && <p className="muted small panel-pad">{t("diff.loading")}</p>}
-      {error && <p className="field-error small panel-pad">{errorText(error.code)}</p>}
+      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
       {data?.state === "pending" && <p className="muted small panel-pad">{t("diff.pending")}</p>}
       {data?.state === "unavailable" && (
         <p className="muted small panel-pad">{t("diff.unavailable")}</p>

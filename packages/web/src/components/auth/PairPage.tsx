@@ -2,6 +2,8 @@ import { redeemPairing } from "@codeforge/client-runtime";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { deviceToken, useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 
@@ -44,27 +46,27 @@ function PairForm(props: { initialCode?: string; onPaired(): void }) {
   };
   return (
     <form className="pair-form" onSubmit={(e) => void submit(e)}>
-      <label className="field-label">
+      <FieldLabel>
         {t("pair.code")}
-        <input
-          className="input pair-code"
+        <Input
+          className="font-mono text-[18px] tracking-[0.08em]"
           value={code}
           autoComplete="one-time-code"
           spellCheck={false}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder={t("pair.codePlaceholder")}
         />
-      </label>
-      <label className="field-label">
+      </FieldLabel>
+      <FieldLabel>
         {t("pair.label")}
-        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-      </label>
-      {error && <p className="field-error small">{error}</p>}
-      <div className="form-actions">
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+      </FieldLabel>
+      {error && <FieldError>{error}</FieldError>}
+      <FieldActions>
         <Button type="submit" variant="primary" disabled={busy || code.trim().length < 4}>
           {busy ? t("pair.pairing") : t("pair.submit")}
         </Button>
-      </div>
+      </FieldActions>
     </form>
   );
 }

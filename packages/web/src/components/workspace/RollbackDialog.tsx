@@ -1,6 +1,7 @@
 import type { CheckpointPreview, RunView } from "@codeforge/contracts";
 import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -79,7 +80,7 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
         ))}
       </fieldset>
       {preview.loading && <p className="muted small">{t("rollback.loading")}</p>}
-      {preview.error && <p className="field-error small">{errorText(preview.error.code)}</p>}
+      {preview.error && <FieldError>{errorText(preview.error.code)}</FieldError>}
       {p && (
         <div className="rollback-preview small">
           {canRollback && (
@@ -108,14 +109,12 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
           )}
           {!canRollback && <p className="notice notice-warning">{t("rollback.noConversation")}</p>}
           {blocked && (
-            <p className="field-error">
-              {t("rollback.blocked", { reason: errorText(blocked.code) })}
-            </p>
+            <FieldError>{t("rollback.blocked", { reason: errorText(blocked.code) })}</FieldError>
           )}
         </div>
       )}
-      {failure && <p className="field-error small">{failure}</p>}
-      <div className="form-actions">
+      {failure && <FieldError>{failure}</FieldError>}
+      <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onClose}>
           {t("rollback.cancel")}
         </Button>
@@ -138,7 +137,7 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
             {t("rollback.restoreOnly")}
           </Button>
         )}
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }

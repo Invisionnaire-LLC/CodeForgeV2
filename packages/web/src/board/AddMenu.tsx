@@ -1,5 +1,6 @@
 import type { Board, ModuleKind } from "@codeforge/contracts";
 import { useEffect, useRef } from "react";
+import { FieldError } from "~/components/ui/field.tsx";
 import { t } from "../i18n/t.ts";
 import { useAddable } from "./Arrange.tsx";
 import { ModuleIcon, moduleTitle } from "./modules.tsx";
@@ -59,9 +60,9 @@ export function AddMenu(props: {
         </button>
       ))}
       {props.problem && (
-        <p className="field-error small panel-pad" role="alert">
+        <FieldError className="panel-pad m-0" role="alert">
           {props.problem}
-        </p>
+        </FieldError>
       )}
     </div>
   );

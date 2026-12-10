@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Input } from "~/components/ui/input.tsx";
 import { t } from "../i18n/t.ts";
 import { formatShortcut, matches, parseShortcut } from "./keys.ts";
 import { ACTIONS, bindingOf, type RegisteredAction, useRegistry } from "./registry.ts";
@@ -101,9 +102,8 @@ export function Palette() {
   };
   return (
     <PaletteDialog onClose={() => setOpen(false)}>
-      <input
+      <Input
         ref={input}
-        className="input palette-input"
         aria-label={t("action.palette")}
         aria-controls="palette-list"
         value={query}

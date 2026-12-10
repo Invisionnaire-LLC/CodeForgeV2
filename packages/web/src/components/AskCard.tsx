@@ -2,6 +2,8 @@ import type { AskAnswer, AskView } from "@codeforge/contracts";
 import { CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
+import { Input, Textarea } from "~/components/ui/input.tsx";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { type AskPick, answerText, NO_PICK, pickOption, typeOther } from "./askAnswers.ts";
@@ -117,8 +119,7 @@ function OpenAsk(props: { ask: AskView }) {
             </label>
           ))}
           {q.allowOther && (
-            <input
-              className="input"
+            <Input
               placeholder={t("ask.other")}
               aria-label={`${q.question} — ${t("ask.other")}`}
               value={pickOf(q.question).other}
@@ -131,29 +132,24 @@ function OpenAsk(props: { ask: AskView }) {
         </fieldset>
       ))}
 
-      {error && (
-        <p className="field-error small" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError role="alert">{error}</FieldError>}
       {declining ? (
         <form className="ask-decline" onSubmit={decline}>
-          <textarea
-            className="input"
+          <Textarea
             rows={2}
             value={feedback}
             placeholder={t("ask.declineFeedback")}
             aria-label={t("ask.declineFeedback")}
             onChange={(e) => setFeedback(e.target.value)}
           />
-          <div className="form-actions">
+          <FieldActions>
             <Button type="button" variant="quiet" onClick={() => setDeclining(false)}>
               {t("ask.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={busy}>
               {t("ask.declineSend")}
             </Button>
-          </div>
+          </FieldActions>
         </form>
       ) : (
         <div className="ask-actions">

@@ -1,5 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -74,29 +76,24 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
       <p className="small">{t("accounts.addClaudeBody")}</p>
       {at.step === "name" && (
         <form className="form-grid" onSubmit={(e) => void add(e)}>
-          <label className="field-label form-wide">
+          <FieldLabel className="form-wide">
             {t("accounts.name")}
-            <input
-              className="input"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-            />
+            <Input value={name} autoFocus onChange={(e) => setName(e.target.value)} />
             {proposed && (
-              <span className="field-hint">
+              <FieldDescription as="span">
                 {t("accounts.addClaudeFolder", { folder: proposed })}
-              </span>
+              </FieldDescription>
             )}
-          </label>
-          {error && <p className="field-error small form-wide">{error}</p>}
-          <div className="form-actions form-wide">
+          </FieldLabel>
+          {error && <FieldError className="form-wide">{error}</FieldError>}
+          <FieldActions className="form-wide">
             <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("addProject.cancel")}
             </Button>
             <Button type="submit" variant="primary" disabled={busy || !proposed}>
               {t("accounts.addClaudeContinue")}
             </Button>
-          </div>
+          </FieldActions>
         </form>
       )}
       {at.step === "adding" && <p className="small muted">{t("git.working")}</p>}
@@ -104,14 +101,14 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
         <>
           <p className="small">{t("accounts.addClaudeSignIn")}</p>
           <SignInTerminal instanceId={account.id} />
-          <div className="form-actions">
+          <FieldActions>
             <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("accounts.addClaudeLater")}
             </Button>
             <Button type="button" disabled={busy} onClick={() => void check()}>
               {busy ? t("git.working") : t("accounts.checkAuth")}
             </Button>
-          </div>
+          </FieldActions>
         </>
       )}
       {at.step === "signed-in" && account && (
@@ -120,11 +117,11 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
             {t("accounts.identity")}: <Identity value={account.identity} />
           </p>
           <p className="small muted">{t("accounts.addClaudeReady")}</p>
-          <div className="form-actions">
+          <FieldActions>
             <Button type="button" variant="primary" onClick={() => props.onAdded(account.id)}>
               {t("accounts.setupDone")}
             </Button>
-          </div>
+          </FieldActions>
         </>
       )}
     </Dialog>

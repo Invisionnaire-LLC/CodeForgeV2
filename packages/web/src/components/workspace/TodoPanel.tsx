@@ -3,6 +3,8 @@ import type { TodoItem, TodoList } from "@codeforge/contracts";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -98,9 +100,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
     <div className="todo-panel">
       {hasItems && (
         <div className="panel-subhead">
-          <input
+          <Input
             ref={searchInput}
-            className="input input-small"
+            size="sm"
             type="search"
             placeholder={t("todo.search")}
             aria-label={t("todo.search")}
@@ -116,12 +118,8 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         </div>
       )}
       <div className="todo-scroll">
-        {read.error && <p className="field-error small">{errorText(read.error.code)}</p>}
-        {problem && (
-          <p className="field-error small" role="alert">
-            {problem}
-          </p>
-        )}
+        {read.error && <FieldError>{errorText(read.error.code)}</FieldError>}
+        {problem && <FieldError role="alert">{problem}</FieldError>}
         {list && list.file === null && (
           <p className="muted small">{t(canEdit ? "todo.noneAdd" : "todo.none")}</p>
         )}
@@ -152,9 +150,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
       </div>
       {canEdit && list && (
         <form className="todo-add" onSubmit={(e) => void add(e)}>
-          <input
+          <Input
             ref={input}
-            className="input input-small"
+            size="sm"
             placeholder={t("todo.add")}
             aria-label={t("todo.add")}
             maxLength={500}
@@ -162,8 +160,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
             onChange={(e) => setText(e.target.value)}
           />
           {sections.length > 1 && (
-            <select
-              className="input input-small todo-section"
+            <NativeSelect
+              size="sm"
+              className="w-auto max-w-[40%]"
               aria-label={t("todo.addTo")}
               value={Math.min(chosen, sections.length - 1)}
               onChange={(e) => setChosen(Number(e.target.value))}
@@ -173,7 +172,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
                   {section.title ?? t("todo.top")}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
           <Button type="submit" size="sm" disabled={adding || !text.trim()}>
             {t("todo.addButton")}

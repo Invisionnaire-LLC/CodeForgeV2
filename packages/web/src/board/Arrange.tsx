@@ -2,6 +2,7 @@ import { type Board, MODULE_KINDS, MODULE_SPECS, type ModuleKind } from "@codefo
 import { LayoutGrid, Plus } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
 import { useWhoAmI } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { addModule, newId } from "./grid.ts";
@@ -141,9 +142,9 @@ export function ArrangeBar(props: {
         </Button>
       ))}
       {problem && (
-        <span className="field-error small" role="alert">
+        <FieldError as="span" role="alert">
           {problem}
-        </span>
+        </FieldError>
       )}
       <span className="thread-header-spacer" />
       <Button type="button" variant="primary" size="sm" onClick={onDone}>

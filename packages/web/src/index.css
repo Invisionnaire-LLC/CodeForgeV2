@@ -67,6 +67,21 @@
   input[type="radio"] {
     margin: revert;
   }
+  /* The colour picker keeps its frame, and a select's groups and options their own spacing. */
+  input[type="color"] {
+    padding: revert;
+    border: revert;
+    background-color: revert;
+    color: revert;
+    font: revert;
+  }
+  optgroup {
+    font-weight: revert;
+  }
+  option,
+  legend {
+    padding: revert;
+  }
   img,
   svg,
   video,

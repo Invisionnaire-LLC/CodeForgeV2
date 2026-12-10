@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { useClient } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -54,8 +56,8 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
           void go(next ? (/^[a-z][a-z0-9+.-]*:\/\//i.test(next) ? next : `http://${next}`) : null);
         }}
       >
-        <input
-          className="input input-small"
+        <Input
+          size="sm"
           aria-label={t("preview.address")}
           placeholder={t("preview.placeholder")}
           value={address}
@@ -81,9 +83,9 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
         )}
       </form>
       {error && (
-        <div className="field-error small" role="alert">
+        <FieldError as="div" role="alert">
           {error}
-        </div>
+        </FieldError>
       )}
       {!props.url ? (
         <div className="empty-state muted small">{t("preview.empty")}</div>

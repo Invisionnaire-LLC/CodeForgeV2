@@ -3,6 +3,8 @@ import type { FolderBrowse, InstanceId, ProjectId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
+import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { desktop, useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -104,9 +106,9 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
         <label className="visually-hidden" htmlFor="add-project-path">
           {t("addProject.label")}
         </label>
-        <input
+        <Input
           id="add-project-path"
-          className="input"
+          className="flex-1 font-mono"
           value={typed}
           spellCheck={false}
           onChange={(e) => setTyped(e.target.value)}
@@ -133,8 +135,9 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           {t("addProject.home")}
         </Button>
         {listing && listing.roots.length > 1 && (
-          <select
-            className="input input-small folder-drive"
+          <NativeSelect
+            size="sm"
+            className="folder-drive"
             aria-label={t("addProject.drive")}
             value={listing.roots.find((r) => here.toLowerCase().startsWith(r.toLowerCase())) ?? ""}
             onChange={(e) => void browse(e.target.value, showHidden)}
@@ -144,7 +147,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
                 {root}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         )}
         <label className="folder-hidden small">
           <input
@@ -159,11 +162,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
         </label>
         {listing?.git && <span className="chip">{t("addProject.git")}</span>}
       </div>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError role="alert">{error}</FieldError>}
       <ul className="folder-list" aria-label={t("addProject.folders")}>
         {listing?.folders.map((folder) => (
           <li key={folder.path}>
@@ -185,7 +184,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           {t("addProject.truncated", { count: listing.folders.length })}
         </p>
       )}
-      <div className="form-actions folder-actions">
+      <FieldActions className="folder-actions">
         {desktop?.pickFolder && (
           <Button
             type="button"
@@ -210,7 +209,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
             ? t("addProject.openExisting", { name })
             : t("addProject.addFolder", { name })}
         </Button>
-      </div>
+      </FieldActions>
     </Dialog>
   );
 }

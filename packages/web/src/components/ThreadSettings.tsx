@@ -7,6 +7,7 @@ import {
 } from "@codeforge/contracts";
 import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useState } from "react";
+import { FieldError } from "~/components/ui/field.tsx";
 import { useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
@@ -162,7 +163,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
         />
       )}
       {thread.handoffPending && <span className="chip">{t("account.handoffPending")}</span>}
-      {error && <span className="field-error small">{error}</span>}
+      {error && <FieldError as="span">{error}</FieldError>}
     </>
   );
 }

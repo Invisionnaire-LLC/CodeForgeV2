@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import type { StoreApi } from "zustand/vanilla";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
 import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
@@ -255,7 +256,9 @@ function FileChange(props: { item: ItemView }) {
           {line}
         </div>
       )}
-      {str(p.error) && <p className="field-error small work-error">{str(p.error)}</p>}
+      {str(p.error) && (
+        <FieldError className="work-error mt-0 mb-1 ml-[13px]">{str(p.error)}</FieldError>
+      )}
       {open && (
         <div className="work-detail">
           {previews.map((c) => (
@@ -301,7 +304,9 @@ function ToolCall(props: { item: ItemView; label: string; summary: string; slot:
         {props.summary && <span className="tool-summary">{props.summary}</span>}
         <StatusBadge item={props.item} />
       </div>
-      {str(p.error) && <p className="field-error small work-error">{str(p.error)}</p>}
+      {str(p.error) && (
+        <FieldError className="work-error mt-0 mb-1 ml-[13px]">{str(p.error)}</FieldError>
+      )}
     </div>
   );
 }
@@ -342,7 +347,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
           </Button>
         )}
       </div>
-      {str(p.error) && <p className="field-error small">{str(p.error)}</p>}
+      {str(p.error) && <FieldError>{str(p.error)}</FieldError>}
       {open && children.length > 0 && (
         <div className="subagent-items">
           {children.map((child) => (

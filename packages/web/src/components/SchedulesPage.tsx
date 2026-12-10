@@ -8,6 +8,8 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useMemo, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
+import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -142,20 +144,18 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
       title={schedule ? t("schedules.editTitle", { label: schedule.label }) : t("schedules.new")}
       onClose={props.onClose}
     >
-      <form className="account-form" onSubmit={(e) => void submit(e)}>
-        <label className="field-label">
+      <FieldGroup as="form" onSubmit={(e) => void submit(e)}>
+        <FieldLabel>
           {t("schedules.label")}
-          <input
-            className="input"
+          <Input
             value={label}
             placeholder={t("schedules.labelPlaceholder")}
             onChange={(e) => setLabel(e.target.value)}
           />
-        </label>
-        <label className="field-label">
+        </FieldLabel>
+        <FieldLabel>
           {t("schedules.project")}
-          <select
-            className="input"
+          <NativeSelect
             value={projectId}
             disabled={schedule !== null}
             onChange={(e) => {
@@ -168,12 +168,11 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
                 {p.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="field-label">
+          </NativeSelect>
+        </FieldLabel>
+        <FieldLabel>
           {t("schedules.sendTo")}
-          <select
-            className="input"
+          <NativeSelect
             value={threadId}
             onChange={(e) => setThreadId(e.target.value as ThreadId | "")}
           >
@@ -183,13 +182,12 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
                 {th.title}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </FieldLabel>
         {!threadId && (
-          <label className="field-label">
+          <FieldLabel>
             {t("schedules.account")}
-            <select
-              className="input"
+            <NativeSelect
               value={instanceId}
               onChange={(e) => setInstanceId(e.target.value as InstanceId | "")}
             >
@@ -201,73 +199,56 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
                     {i.label}
                   </option>
                 ))}
-            </select>
-          </label>
+            </NativeSelect>
+          </FieldLabel>
         )}
-        <label className="field-label">
+        <FieldLabel>
           {t("schedules.prompt")}
-          <textarea
-            className="input"
-            rows={4}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </label>
-        <label className="field-label">
+          <Textarea rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+        </FieldLabel>
+        <FieldLabel>
           {t("schedules.when")}
-          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
             <option value="daily">{t("schedules.kind.daily")}</option>
             <option value="interval">{t("schedules.kind.interval")}</option>
             <option value="once">{t("schedules.kind.once")}</option>
-          </select>
-        </label>
+          </NativeSelect>
+        </FieldLabel>
         {kind === "once" && (
-          <label className="field-label">
+          <FieldLabel>
             {t("schedules.at")}
-            <input
-              className="input"
-              type="datetime-local"
-              value={at}
-              onChange={(e) => setAt(e.target.value)}
-            />
-          </label>
+            <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          </FieldLabel>
         )}
         {kind === "interval" && (
           <div className="schedule-every">
-            <label className="field-label">
+            <FieldLabel>
               {t("schedules.every")}
-              <input
-                className="input"
+              <Input
                 type="number"
                 min={1}
                 value={every}
                 onChange={(e) => setEvery(e.target.value)}
               />
-            </label>
-            <select
-              className="input"
+            </FieldLabel>
+            <NativeSelect
               aria-label={t("schedules.unit")}
               value={unit}
               onChange={(e) => setUnit(e.target.value as "minutes" | "hours")}
             >
               <option value="minutes">{t("schedules.unit.minutes")}</option>
               <option value="hours">{t("schedules.unit.hours")}</option>
-            </select>
+            </NativeSelect>
           </div>
         )}
         {kind === "daily" && (
           <>
-            <label className="field-label">
+            <FieldLabel>
               {t("schedules.time")}
-              <input
-                className="input"
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </label>
+              <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </FieldLabel>
             <fieldset className="schedule-days">
-              <legend className="field-label">{t("schedules.days")}</legend>
+              <FieldLabel as="legend">{t("schedules.days")}</FieldLabel>
               {DAYS.map((d) => (
                 <label key={d} className="schedule-day">
                   <input
@@ -286,8 +267,8 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
           </>
         )}
         <p className="small muted">{t("schedules.zoneNote", { zone: localZone() })}</p>
-        {error && <p className="field-error small">{error}</p>}
-        <div className="form-actions">
+        {error && <FieldError>{error}</FieldError>}
+        <FieldActions>
           {schedule && (
             <Button type="button" variant="destructive" size="sm" onClick={() => void remove()}>
               {t("schedules.delete")}
@@ -300,8 +281,8 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
           <Button type="submit" disabled={!label.trim() || !prompt.trim() || !projectId}>
             {t("schedules.save")}
           </Button>
-        </div>
-      </form>
+        </FieldActions>
+      </FieldGroup>
     </Dialog>
   );
 }
@@ -388,14 +369,14 @@ function ScheduleRow(props: {
           )}
         </span>
         {schedule.lastError && (
-          <span className="field-error small">
+          <FieldError as="span">
             {t("schedules.lastFailed", { reason: errorText(schedule.lastError) })}
-          </span>
+          </FieldError>
         )}
         {problem && (
-          <span className="field-error small" role="alert">
+          <FieldError as="span" role="alert">
             {problem}
-          </span>
+          </FieldError>
         )}
       </div>
       <span className="schedule-buttons">

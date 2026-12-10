@@ -9,6 +9,8 @@ import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Input } from "~/components/ui/input.tsx";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -27,7 +29,7 @@ function Folder(props: {
     `${props.dir}:${props.version}`,
   );
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  if (error) return <p className="field-error small tree-pad">{errorText(error.code)}</p>;
+  if (error) return <FieldError className="tree-pad">{errorText(error.code)}</FieldError>;
   if (!data) return null;
   if (data.entries.length === 0 && props.depth === 0) {
     return <p className="muted small panel-pad">{t("files.empty")}</p>;
@@ -125,8 +127,8 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
           </Button>
         )}
       </div>
-      {problem && <p className="field-error small panel-pad">{problem}</p>}
-      {error && <p className="field-error small panel-pad">{errorText(error.code)}</p>}
+      {problem && <FieldError className="panel-pad m-0">{problem}</FieldError>}
+      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
       {data?.kind === "binary" && (
         <p className="muted small panel-pad">
           {t("files.binary", { size: formatBytes(data.size) })}
@@ -158,8 +160,8 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
   return (
     <div className="file-browser">
       <div className="panel-subhead panel-search">
-        <input
-          className="input input-small"
+        <Input
+          size="sm"
           type="search"
           placeholder={t("files.search")}
           aria-label={t("files.search")}
