@@ -679,7 +679,7 @@ export const en = {
   "devices.paired": "Paired devices",
   "devices.line": "{scopes} · at most {mode} · last seen {time}",
   "keybindings.actions": "Actions",
-  "keybindings.filter": "Filter actions",
+  "keybindings.filter": "Filter by action or keys",
   "keybindings.noMatch": "No action matches.",
   "keybindings.title": "Keyboard shortcuts",
   "keybindings.scope":

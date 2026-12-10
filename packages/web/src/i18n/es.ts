@@ -693,7 +693,7 @@ export const es: Record<MessageKey, string> = {
   "devices.paired": "Dispositivos vinculados",
   "devices.line": "{scopes} · como mucho {mode} · visto por última vez {time}",
   "keybindings.actions": "Acciones",
-  "keybindings.filter": "Filtrar acciones",
+  "keybindings.filter": "Filtrar por acción o teclas",
   "keybindings.noMatch": "Ninguna acción coincide.",
   "keybindings.title": "Atajos de teclado",
   "keybindings.scope":

@@ -24,7 +24,10 @@ export function KeybindingsPage() {
   const words = filter.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const ids = Object.keys(ACTIONS)
     .filter((id) => {
-      const text = labelOf(id).toLocaleLowerCase();
+      // By the action's name or its keys, as shown ("⌘K") or as typed ("mod+k").
+      const binding = bindingOf(id, overrides);
+      const keys = binding ? ` ${formatShortcut(binding)} ${binding}` : "";
+      const text = `${labelOf(id)}${keys}`.toLocaleLowerCase();
       return words.every((w) => text.includes(w));
     })
     .sort((a, b) => labelOf(a).localeCompare(labelOf(b)));

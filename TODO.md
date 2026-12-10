@@ -82,7 +82,7 @@ The order agreed on 8 December 2026. Each step builds on the one before.
        threads, with a list of archived threads.
 3. [ ] **Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
        settings (stacked or side by side, whitespace, files open or folded, color-blind colors);
-       fonts, sizes, word wrap and time format; a search box over all settings.
+       fonts, sizes, word wrap and time format; ~~a search box over all settings~~ (decision 278).
 4. [ ] **Onboarding.** The first-run questions, setting the board and the defaults from step 1.
 5. [ ] **Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
        the app); keep the computer awake and resume threads after a restart; the Usage window's
@@ -97,9 +97,10 @@ What every page of T3 Code's Settings does, read from the checkout in `Not my Re
 `settingsSearch.ts` there lists every setting). Nothing here is decided: it is the list to choose
 from. Tick a box when CodeForge has the setting.
 
-CodeForge's Settings today has six pages: General (two switches: name threads with the agent,
-suggest commit messages), Threads, Accounts, Devices, Appearance and Keyboard shortcuts. Each page below
-says what CodeForge already has.
+CodeForge's Settings today has six pages, all made of sections of rows (decisions 278–280):
+General (two switches: name threads with the agent, suggest commit messages), Threads, Accounts
+(a list, and a page per account), Devices, Appearance and Keyboard shortcuts. Each page below says
+what CodeForge already has.
 
 Three things run through all of T3 Code's settings and would need deciding first:
 
@@ -109,6 +110,59 @@ Three things run through all of T3 Code's settings and would need deciding first
       project or one checkout, with the narrower one winning and a "where this value comes from"
       note. CodeForge has one server and device-only settings, so most of this may not apply.
 - [ ] **A reset button on each changed row,** and "Restore default settings" for a whole page.
+
+### Plan
+
+Agreed on 10 December 2026: do every item below, page by page, in this order. Each step is one
+decision and one commit or a few; tick the items as they land. Cheap settings kept on the device
+come first, then settings that need the server, then whole new features.
+
+1. [ ] **Settings basics.** A reset on each changed row and "Restore default settings" per page;
+       several shortcuts for one action; export and import of the shortcuts as a file (CodeForge
+       keeps them in the browser, so there is no keybindings.json to open). Scopes: write down
+       which settings are server-wide, per project or per device, and show that on each row.
+2. [ ] **General.** Notification choice (alerts, sound, both) and in-app toasts; confirmations for
+       unpin, archive and closing a terminal with a process running; time format; which links the
+       sidebar shows; project order; a Working group; the quit shortcut (desktop).
+3. [ ] **Chat.** Send shortcut; queue or steer by default (both exist today, queue first); how tool
+       calls show (all, hide successful, hide all, final answers only); where subagents open;
+       skills in the slash menu; screen reader announcements and window title. The rich text
+       composer last.
+4. [ ] **Appearance.** Chat width, interface and code fonts and sizes (one by one too), font
+       smoothing, word wrap, contrast, menu and dialog opacity, panel animations, render math,
+       effort as a word or bars, composer context after start, how a dev build is marked, HTML
+       preview width. Then the theme editor and the sidebar row editor. Thread details: the board
+       does this job; decide whether anything is missing.
+5. [ ] **Diffs and pull requests.** Diff colors (red/green or blue/orange), hide whitespace, files
+       open or folded, the layout as a Settings row, open the changes or pull request by
+       themselves, open pull requests in CodeForge.
+6. [ ] **Threads and archive.** Archiving threads and the Archive page; auto-settle merged or
+       inactive threads; title instructions; resume or snooze after usage limits (snooze first
+       needs snoozing); response streaming; where Add project starts; cloning into host folders.
+7. [ ] **Providers.** Price gateway models (P0); update a CLI from the page; favorite, reorder and
+       name custom models; auto-compact and compact idle threads; the ACP registry; import a CLI's
+       own sessions; text generators (a plain model API for titles and commit messages); health
+       check interval; usage providers.
+8. [ ] **Source control and worktrees.** What the server found (git, gh, glab), accounts and
+       tokens per host, auto pull, merge method, removing agent credits, commit and pull request
+       writing and templates, a writer model; worktrees from the remote, submodules, branch
+       naming, cleanup and what counts as local changes. Then review guides and issue trackers
+       (Linear, Jira).
+9. [ ] **Projects and scheduled tasks.** Project name and icon, pin, archive, checkouts, more
+       repositories per project, setup and removal commands with approval, importing projects;
+       a task's workspace and base branch, a fresh session each run, and webhooks.
+10. [ ] **Tools and browser.** MCP servers for every agent and the ones found in the agents' own
+        configs; the built-in browser's settings (agent access, auto-show, profiles, viewport,
+        zoom, appearance, where links open, search engine, recordings).
+11. [ ] **Sharing, maintenance and About.** A switch for network access (a server flag today),
+        a preview tunnel, an MCP URL for outside agents, the server's icon, WSL; update checks,
+        continue after restarts, keep awake, background activity, git fetch interval, a page for
+        retention with Delete now, diagnostics, OpenTelemetry; the About page (pairs with
+        auto-update, Parked).
+12. [ ] **New areas, last.** Voice (dictation and read aloud), SnapShots, device simulators,
+        environments (more machines), 1Password secrets, and the Labs items. Some were left out
+        on 8 December ("Order", above); T3 Connect, guest links and agent feedback are T3's own
+        service and need a CodeForge answer of their own before they can be built.
 
 ### General
 
@@ -128,17 +182,18 @@ settings for them. Language is on the Appearance page.
       to the top of the list when it needs you.
 - [ ] **Unpin confirmation.** Ask before unpinning a thread.
 - [ ] **Archive confirmation.** Archiving takes a second click.
-- [ ] **Delete confirmation.** Ask before deleting a thread and its history.
+- [x] **Delete confirmation.** Ask before deleting a thread and its history. (CodeForge always
+      asks.)
 - [ ] **Terminal close confirmation.** Ask before closing a terminal that has a process running.
 - [ ] **Quit shortcut** (desktop). Quit at once, on a held key, or on a double press.
-- [ ] **Language.** System default or one of the supported languages.
+- [x] **Language.** System default or one of the supported languages. (On Appearance.)
 - [ ] **Time format.** System default, 12-hour or 24-hour.
 
 ### Appearance
 
-CodeForge today: a theme each for light and dark, theme import from editor themes, language, and
+CodeForge today: a theme each for light and dark, theme import from editor themes, language,
 three timeline switches (keep tool calls expanded, show tokens/cost/time under each reply, debug
-mode).
+mode) and the timeline's row icons.
 
 - [x] **Color scheme.** Follow the system, light, or dark.
 - [x] **Themes.** Pick a theme for light and one for dark, and import themes.
@@ -191,8 +246,8 @@ CodeForge today: no settings for diffs.
 
 - [ ] **Diff colors.** Red and green, or blue and orange for color-blind use. Applies to change
       counts too.
-- [ ] **Diff layout.** Stacked or side by side. The diff toolbar's toggle changes the same
-      setting.
+- [x] **Diff layout.** Stacked or side by side. The diff toolbar's toggle changes the same
+      setting. (The toggle is remembered on the device; no Settings row yet.)
 - [ ] **Hide whitespace changes.** Whether diffs ignore whitespace-only edits by default.
 - [ ] **Default diff file state.** Files start expanded or collapsed.
 - [ ] **Open pull requests and changes panels proactively.** Opens a linked pull request when
@@ -202,10 +257,11 @@ CodeForge today: no settings for diffs.
 
 ### Keybindings
 
-CodeForge today: change, remove and reset a shortcut, with a warning when two clash.
+CodeForge today: change, remove and reset a shortcut, with a warning when two clash, and a
+filter by action or keys.
 
 - [x] **Change, remove and reset shortcuts,** with clash warnings.
-- [ ] **Search** the list by command or key.
+- [x] **Search** the list by command or key. (Decision 280.)
 - [ ] **Several shortcuts for one command** ("Add keybinding").
 - [ ] **"When" conditions.** A shortcut that applies only in some state (terminal focused, and so
       on), with a small editor for the condition.
@@ -252,13 +308,15 @@ CodeForge today: nothing. Desktop only.
 
 ### Providers
 
-CodeForge today: the Accounts page. Per account: name, home folder, binary path, arguments,
-environment allow-list, accent color, enable, disable, remove, check sign-in, refresh models, the
-model list and limits, and ACP agents with a custom command.
+CodeForge today: the Accounts page, and a page per account: name, logo, mark, accent color, on or
+off, home folder, binary path, arguments, environment allow-list and variables (secrets kept on the
+server), remove, check sign-in, set up, refresh models, a switch per model and the default model,
+usage limits, and ACP agents with a custom command.
 
 - [x] **Provider instances.** Add, enable, disable and remove; display name; accent color;
       binary path; home or config folder; launch arguments; environment variables.
-- [ ] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
+- [x] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
+      (Set up runs the CLI's sign-in in a terminal on the account's page.)
 - [ ] **Update a provider's CLI from the page,** or copy the update command.
 - [x] **Secret values.** API keys stored apart and never sent back to the app. (An account's
       secret variables, decision 274.)
@@ -352,7 +410,7 @@ CodeForge today: scheduled tasks exist on their own page (decisions 128–134).
 - [ ] **Webhooks.** A URL that can be rotated; placeholders from the request in the prompt;
       filters on the body; skip old requests; a duplicate-request key; a coalesce key and
       window; a required HMAC signature; and a log of recent deliveries.
-- [ ] **Run now.**
+- [x] **Run now.**
 
 ### Projects
 
@@ -362,7 +420,7 @@ CodeForge today: project actions.
 - [ ] **Pin.** Pinned projects come first in pickers.
 - [ ] **Archive.** Hides a project from pickers and keeps its threads and files.
 - [ ] **Checkouts.** Each checkout of the project, with a grouping rule and "Remove checkout".
-- [ ] **Remove project.** Deletes the entry and its threads, not the files.
+- [x] **Remove project.** Deletes the entry and its threads, not the files.
 - [ ] **Actions.** Commands that run in the checkout or its worktree, with shortcuts, and import
       from the project's `t3.json`.
 - [ ] **Repositories.** More folders or repositories tracked as part of one project.
@@ -431,7 +489,8 @@ thread mode a device may act on, revoke, and LAN access. Tailscale and SSH helpe
 - [x] **Pairing links and authorized clients.** A one-time link or QR code, limited to chosen
       permissions; a list of clients with last-connected time; revoke one or all others.
 - [ ] **Network access.** Whether other devices on the network can reach this machine.
-- [ ] **Tailscale HTTPS.** Serves the backend at a MagicDNS HTTPS address.
+- [x] **Tailscale HTTPS.** Serves the backend at a MagicDNS HTTPS address. (Pair a device,
+      decisions 164–166.)
 - [ ] **WSL backend** (Windows). Run the server inside WSL beside or instead of Windows.
 - [ ] **Preview tunnel.** Lets other devices open this machine's local servers.
 - [ ] **MCP URL.** An address to give an outside agent so it can use the app's tools.
