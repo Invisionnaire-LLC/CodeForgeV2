@@ -4,7 +4,10 @@ import { cn } from "~/lib/utils.ts";
 /** The element a field part is drawn as, where the markup around it needs another. */
 type As<T extends string> = { as?: T | undefined };
 
-/** A field's name, wrapping its control; a text field inside gets a little room above. */
+/**
+ * A field's name, wrapping its control: a control inside sits under the name with a little
+ * room, and a `.small` hint under the control.
+ */
 function FieldLabel({
   as = "label",
   className,
@@ -15,7 +18,10 @@ function FieldLabel({
   return (
     <Tag
       data-slot="field-label"
-      className={cn("mb-1 block text-[12px] font-semibold", className)}
+      className={cn(
+        "mb-1 block text-[12px] font-semibold [&>.small]:mt-1 [&>.small]:block [&>.small]:font-normal [&>:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:mt-1.5",
+        className,
+      )}
       {...(props as ComponentProps<"div">)}
     />
   );
@@ -64,10 +70,22 @@ function FieldGroup({
       data-slot="field-group"
       className={cn(
         // Checkboxes that follow one another sit a little closer.
-        "flex flex-col gap-3.5 [&_[data-slot=field-label]]:m-0 [&>.setting-toggle+.setting-toggle]:-mt-1.5 [&>p]:m-0",
+        "flex flex-col gap-3.5 [&_[data-slot=field-label]]:m-0 [&>[data-slot=field-toggle]+[data-slot=field-toggle]]:-mt-1.5 [&>p]:m-0",
         className,
       )}
       {...(props as ComponentProps<"div">)}
+    />
+  );
+}
+
+/** A checkbox and the words for it, as one label (shadcn's horizontal `Field`). */
+function FieldToggle({ className, ...props }: ComponentProps<"label">) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox it labels comes in as a child
+    <label
+      data-slot="field-toggle"
+      className={cn("flex cursor-pointer items-start gap-2.5 [&_input]:mt-[3px]", className)}
+      {...props}
     />
   );
 }
@@ -83,4 +101,4 @@ function FieldActions({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export { FieldActions, FieldDescription, FieldError, FieldGroup, FieldLabel };
+export { FieldActions, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldToggle };

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { ItemTitle } from "~/components/ui/item.tsx";
 import { cn } from "~/lib/utils.ts";
 import { t } from "../../i18n/t.ts";
 import {
@@ -34,7 +35,7 @@ export function RowIconsField() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
       <span>
-        <span className="account-title">{t("display.rowIcons")}</span>
+        <ItemTitle as="span">{t("display.rowIcons")}</ItemTitle>
         <span className="small muted block mt-0.5">{t("display.rowIconsHint")}</span>
       </span>
       <div style={SLOTS}>

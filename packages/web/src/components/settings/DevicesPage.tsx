@@ -13,6 +13,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
+import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
@@ -206,21 +207,23 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
     }
   };
   return (
-    <li className="account-row">
+    <Item>
       <div className="account-main">
-        <div className="account-title">
+        <ItemTitle>
           <strong>{device.label}</strong>
-          {device.current && <span className="chip account-ok">{t("devices.thisDevice")}</span>}
+          {device.current && (
+            <span className="chip border-success text-success">{t("devices.thisDevice")}</span>
+          )}
           <span className="chip">{t(`devices.kind.${device.kind}`)}</span>
-        </div>
-        <dl className="account-facts small">
+        </ItemTitle>
+        <ItemFacts className="small">
           <dt>{t("devices.scopes")}</dt>
           <dd>{device.scopes.map((s) => t(`scope.${s}`)).join(", ")}</dd>
           <dt>{t("devices.ceiling")}</dt>
           <dd>{t(`mode.${device.modeCeiling}`)}</dd>
           <dt>{t("devices.lastSeen")}</dt>
           <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—"}</dd>
-        </dl>
+        </ItemFacts>
         {error && <FieldError>{error}</FieldError>}
       </div>
       <div className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
@@ -230,7 +233,7 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
           </Button>
         )}
       </div>
-    </li>
+    </Item>
   );
 }
 
@@ -274,11 +277,11 @@ export function DevicesPage() {
             <p className="small muted">{t("devices.lanOff")}</p>
           ))}
         {error && <FieldError>{error}</FieldError>}
-        <ul className="account-list">
+        <ItemGroup>
           {list?.devices.map((d) => (
             <DeviceRow key={d.id} device={d} onChanged={refresh} />
           ))}
-        </ul>
+        </ItemGroup>
         {list && list.pairings.length > 0 && (
           <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
         )}

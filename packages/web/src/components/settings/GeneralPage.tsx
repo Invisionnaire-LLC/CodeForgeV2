@@ -1,7 +1,8 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { EnvironmentSettings } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
-import { FieldError } from "~/components/ui/field.tsx";
+import { FieldError, FieldToggle } from "~/components/ui/field.tsx";
+import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 
@@ -50,10 +51,10 @@ export function GeneralPage() {
       <div className="overflow-auto py-4 px-5 max-w-225">
         {error && <FieldError>{error}</FieldError>}
         {settings && (
-          <ul className="account-list">
+          <ItemGroup>
             {TOGGLES.map((toggle) => (
-              <li key={toggle.key} className="account-row">
-                <label className="setting-toggle">
+              <Item key={toggle.key}>
+                <FieldToggle>
                   <input
                     type="checkbox"
                     checked={settings[toggle.key]}
@@ -61,13 +62,13 @@ export function GeneralPage() {
                     onChange={(e) => void change(toggle.key, e.target.checked)}
                   />
                   <span>
-                    <span className="account-title">{t(toggle.label)}</span>
+                    <ItemTitle as="span">{t(toggle.label)}</ItemTitle>
                     <span className="small muted block mt-0.5">{t(toggle.hint)}</span>
                   </span>
-                </label>
-              </li>
+                </FieldToggle>
+              </Item>
             ))}
-          </ul>
+          </ItemGroup>
         )}
       </div>
     </div>

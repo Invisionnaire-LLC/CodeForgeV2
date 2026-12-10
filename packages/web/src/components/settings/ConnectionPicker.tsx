@@ -23,8 +23,8 @@ function CommandLine(props: { command: string }) {
     window.setTimeout(() => setState("idle"), 2500);
   };
   return (
-    <div className="remote-command">
-      <code ref={code} className="command-line">
+    <div className="mt-1.5 mb-2.5 flex items-center gap-2 rounded-[6px] border border-border bg-background px-2 py-1.5">
+      <code ref={code} className="command-line min-w-0 flex-1">
         {props.command}
       </code>
       <Button type="button" size="sm" onClick={() => void copy()}>

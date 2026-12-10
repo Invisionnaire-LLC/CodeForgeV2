@@ -1217,49 +1217,6 @@ h2 {
 .icon {
   flex: none;
 }
-.kind-select {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.kind-select :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) {
-  flex: 1;
-}
-.setting-toggle {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  cursor: pointer;
-}
-.setting-toggle input {
-  margin-top: 3px;
-}
-.accent-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-}
-/* A control inside its label sits under the label's text with a little room, and a hint under
-   the control. */
-[data-slot="field-label"]
-  > :is(
-    [data-slot="input"],
-    [data-slot="native-select"],
-    [data-slot="textarea"],
-    .kind-select,
-    .accent-row
-  ) {
-  margin-top: 6px;
-}
-[data-slot="field-label"] > .accent-row {
-  display: flex;
-}
-[data-slot="field-label"] > .small {
-  display: block;
-  margin-top: 4px;
-  font-weight: 400;
-}
 /* A menu at the pointer (decision 215). */
 .context-item {
   display: flex;
@@ -1371,20 +1328,6 @@ h2 {
 .palette-item-active {
   background: var(--active);
 }
-.keybindings {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.keybindings th,
-.keybindings td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--card-border);
-}
-.keybinding-clash td {
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
-}
 .swatch {
   display: inline-flex;
   width: 44px;
@@ -1393,19 +1336,6 @@ h2 {
   border: 1px solid;
   border-radius: 6px;
   flex: none;
-}
-.language-picker {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  margin-bottom: 16px;
-}
-.language-picker :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"]) {
-  max-width: 320px;
-}
-.theme-selected {
-  border-color: var(--accent);
 }
 /* xterm paints its viewport black by default; the terminal follows the theme (S70). */
 .terminal-host .xterm .xterm-viewport {
@@ -1427,63 +1357,6 @@ h2 {
 }
 .onboarding-done .onboarding-mark {
   color: var(--success);
-}
-.account-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.account-row {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-small);
-  padding: 12px 14px;
-}
-.account-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.account-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
-  margin: 8px 0 0;
-}
-.account-facts dt {
-  color: var(--text-muted);
-}
-.account-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-/* One account's facts in its dialog (decision 226). */
-.account-ok {
-  color: var(--success);
-  border-color: var(--success);
-}
-.account-warn {
-  color: var(--warning);
-  border-color: var(--warning);
-}
-.remote-command {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 10px;
-  padding: 6px 8px;
-  background: var(--bg);
-  border: 1px solid var(--card-border);
-  border-radius: 6px;
-}
-.remote-command .command-line {
-  flex: 1;
-  min-width: 0;
 }
 
 /* M6 — pairing, devices */

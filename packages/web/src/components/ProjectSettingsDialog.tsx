@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
+import { ItemGroup } from "~/components/ui/item.tsx";
 import { useCan, useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { ModelDefaultPicker } from "./ModelDefaultPicker.tsx";
@@ -55,7 +56,7 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
     <Dialog onClose={props.onClose} size="wide">
       <DialogTitle>{t("project.settingsTitle", { project: project.name })}</DialogTitle>
       {error && <FieldError>{error}</FieldError>}
-      <ul className="account-list">
+      <ItemGroup>
         <SettingRow title={t("threads.defaultModel")} hint={t("project.defaultModelHint")}>
           <ModelDefaultPicker
             value={model}
@@ -120,7 +121,7 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
             }
           />
         </SettingRow>
-      </ul>
+      </ItemGroup>
       <FieldActions>
         <Button type="button" variant="primary" onClick={props.onClose}>
           {t("project.settingsDone")}

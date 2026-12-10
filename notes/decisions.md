@@ -2445,3 +2445,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      dialogs and forms open: the same. The stylesheet drops 1 KB (gzipped); the entry script
      gains 1.8 KB and the app 3 KB. What is left is what longer selectors style; each screen
      moves by hand, as the sidebar did.
+280. **Settings' lists, toggles and the shortcuts table are shadcn-shaped components.** Part of
+     decision 276. `components/ui/item.tsx` has `ItemGroup`, `Item`, `ItemTitle` and
+     `ItemFacts` (shadcn's item list, with a description list for an item's facts): the
+     account, device, theme, setting and schedule lists use them. `components/ui/table.tsx`
+     has `Table`, `TableHead` and `TableCell`, for the shortcuts. `FieldToggle` in
+     `field.tsx` is a checkbox with its words in one label, and `FieldLabel` now places the
+     control and the hint inside it itself. A status chip's colours come from `TONE_CLASS`,
+     by tone, not from a class built at run time. The `.account-*`, `.setting-toggle`,
+     `.keybindings`, `.kind-select`, `.accent-row`, `.language-picker` and `.remote-command`
+     rules are gone. One change shows: the chosen theme's frame is in the accent colour, as
+     `.theme-selected` meant; `.account-row`, later in the stylesheet, had hidden it. Otherwise
+     compared on every screen with eight menus, dialogs and forms open: the same.

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { Table, TableCell, TableHead } from "~/components/ui/table.tsx";
+import { cn } from "~/lib/utils.ts";
 import { formatShortcut, shortcutFromEvent } from "../../commands/keys.ts";
 import { ACTIONS, bindingOf, conflicts, useRegistry } from "../../commands/registry.ts";
 import { t } from "../../i18n/t.ts";
@@ -33,14 +35,14 @@ export function KeybindingsPage() {
             {t("keybindings.conflicts", { count: Object.keys(clashes).length })}
           </p>
         )}
-        <table className="keybindings">
+        <Table>
           <thead>
             <tr>
-              <th scope="col">{t("keybindings.action")}</th>
-              <th scope="col">{t("keybindings.shortcut")}</th>
-              <th scope="col">
+              <TableHead scope="col">{t("keybindings.action")}</TableHead>
+              <TableHead scope="col">{t("keybindings.shortcut")}</TableHead>
+              <TableHead scope="col">
                 <span className="sr-only">{t("keybindings.change")}</span>
-              </th>
+              </TableHead>
             </tr>
           </thead>
           <tbody>
@@ -50,9 +52,14 @@ export function KeybindingsPage() {
               const binding = bindingOf(id, overrides);
               const clash = clashOf(binding);
               return (
-                <tr key={id} className={clash ? "keybinding-clash" : undefined}>
-                  <td>{t(entry.label, entry.params)}</td>
-                  <td>
+                <tr
+                  key={id}
+                  className={cn(
+                    clash && "[&>td]:bg-[color-mix(in_srgb,var(--warning)_10%,transparent)]",
+                  )}
+                >
+                  <TableCell>{t(entry.label, entry.params)}</TableCell>
+                  <TableCell>
                     {recording === id ? (
                       <Input
                         size="sm"
@@ -95,8 +102,8 @@ export function KeybindingsPage() {
                         })}
                       </FieldError>
                     )}
-                  </td>
-                  <td className="whitespace-nowrap">
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <Button type="button" variant="link" size="sm" onClick={() => setRecording(id)}>
                       {t("keybindings.change")}
                     </Button>
@@ -120,12 +127,12 @@ export function KeybindingsPage() {
                         {t("keybindings.reset")}
                       </Button>
                     )}
-                  </td>
+                  </TableCell>
                 </tr>
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );

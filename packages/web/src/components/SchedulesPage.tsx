@@ -9,8 +9,15 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useMemo, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
-import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
+import {
+  FieldActions,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldToggle,
+} from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
+import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -326,9 +333,9 @@ function ScheduleRow(props: {
     }
   };
   return (
-    <li className="account-row justify-start items-start">
+    <Item className="justify-start items-start">
       {props.canRun && <PaletteEntry schedule={schedule} run={() => void runNow()} />}
-      <label className="setting-toggle schedule-toggle">
+      <FieldToggle className="schedule-toggle">
         <input
           type="checkbox"
           checked={schedule.enabled}
@@ -336,9 +343,9 @@ function ScheduleRow(props: {
           aria-label={t("schedules.enabled", { label: schedule.label })}
           onChange={(e) => void toggle(e.target.checked)}
         />
-      </label>
+      </FieldToggle>
       <div className="flex flex-col gap-[3px] flex-1 min-w-0">
-        <span className="account-title">{schedule.label}</span>
+        <ItemTitle as="span">{schedule.label}</ItemTitle>
         <span className="small muted">
           {describe(schedule)} · {project?.name ?? "?"} ·{" "}
           {schedule.threadId
@@ -391,7 +398,7 @@ function ScheduleRow(props: {
           </Button>
         )}
       </span>
-    </li>
+    </Item>
   );
 }
 
@@ -426,7 +433,7 @@ export function SchedulesPage() {
         {schedules.length === 0 ? (
           <p className="muted">{hasProjects ? t("schedules.empty") : t("schedules.noProjects")}</p>
         ) : (
-          <ul className="account-list">
+          <ItemGroup>
             {schedules.map((s) => (
               <ScheduleRow
                 key={s.id}
@@ -436,7 +443,7 @@ export function SchedulesPage() {
                 onEdit={() => setEditing(s)}
               />
             ))}
-          </ul>
+          </ItemGroup>
         )}
       </div>
       {editing && (

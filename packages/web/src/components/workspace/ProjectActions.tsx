@@ -22,7 +22,13 @@ import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useSta
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
-import { FieldActions, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field.tsx";
+import {
+  FieldActions,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldToggle,
+} from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
@@ -127,35 +133,35 @@ function ActionDialog(props: {
           </NativeSelect>
         </FieldLabel>
         {!action && (
-          <label className="setting-toggle">
+          <FieldToggle>
             <input
               type="checkbox"
               checked={everywhere}
               onChange={(e) => setEverywhere(e.target.checked)}
             />
             <span>{t("actions.everywhere")}</span>
-          </label>
+          </FieldToggle>
         )}
-        <label className="setting-toggle">
+        <FieldToggle>
           <input type="checkbox" checked={setup} onChange={(e) => setSetup(e.target.checked)} />
           <span>{t("actions.runOnWorktreeCreate")}</span>
-        </label>
-        <label className="setting-toggle">
+        </FieldToggle>
+        <FieldToggle>
           <input
             type="checkbox"
             checked={onSettle}
             onChange={(e) => setOnSettle(e.target.checked)}
           />
           <span>{t("actions.runOnSettle")}</span>
-        </label>
-        <label className="setting-toggle">
+        </FieldToggle>
+        <FieldToggle>
           <input
             type="checkbox"
             checked={stopOnSettle}
             onChange={(e) => setStopOnSettle(e.target.checked)}
           />
           <span>{t("actions.stopOnSettle")}</span>
-        </label>
+        </FieldToggle>
         <FieldLabel>
           {t("actions.previewUrl")}
           <Input
@@ -164,7 +170,7 @@ function ActionDialog(props: {
             onChange={(e) => setPreviewUrl(e.target.value)}
           />
         </FieldLabel>
-        <label className="setting-toggle">
+        <FieldToggle>
           <input
             type="checkbox"
             checked={openPreview}
@@ -172,7 +178,7 @@ function ActionDialog(props: {
             onChange={(e) => setOpenPreview(e.target.checked)}
           />
           <span>{t("actions.openPreviewOnRun")}</span>
-        </label>
+        </FieldToggle>
         {error && <FieldError>{error}</FieldError>}
         <FieldActions>
           {action && (

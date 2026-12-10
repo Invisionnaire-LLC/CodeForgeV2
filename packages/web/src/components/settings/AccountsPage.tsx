@@ -19,6 +19,8 @@ import {
   FieldLabel,
 } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
+import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -223,9 +225,10 @@ function AddAccount(props: { onDone(): void }) {
       <div className="grid [grid-template-columns:1fr_1fr] gap-2.5">
         <FieldLabel>
           {t("accounts.kind")}
-          <span className="kind-select">
+          <span className="mt-1.5 flex items-center gap-2">
             <ProviderIcon kind={kind} size={18} />
             <NativeSelect
+              className="flex-1"
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value);
@@ -299,6 +302,13 @@ function AddAccount(props: { onDone(): void }) {
 }
 
 /** The account's state in words: off, why it is unavailable, ready, or how its sign-in stands. */
+/** A status chip's colours, by its tone. */
+export const TONE_CLASS = {
+  ok: "border-success text-success",
+  warn: "border-warning text-warning",
+  muted: "",
+} as const;
+
 export function statusText(instance: InstanceView): string {
   const { state } = accountStatus(instance);
   if (state === "off") return t("accounts.disabled");
@@ -404,7 +414,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
       )}
       <FieldLabel as="div">
         {t("accounts.accent")}
-        <span className="accent-row">
+        <span className="mt-1.5 flex items-center gap-2.5">
           <input
             type="color"
             aria-label={t("accounts.accent")}
@@ -462,9 +472,9 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
   const { tone } = accountStatus(instance);
   const signIn = instance.kind !== "replay";
   return (
-    <li className="account-row">
+    <Item>
       <div className="account-main">
-        <div className="account-title">
+        <ItemTitle>
           {instance.accentColor && (
             <span
               className="inline-block w-2.5 h-2.5 rounded-[50%] mr-1.5"
@@ -474,9 +484,9 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           )}
           <AccountIcon account={instance} size={18} always />
           <strong>{instance.label}</strong>
-          <span className={`chip account-status account-${tone}`}>{status}</span>
-        </div>
-        <dl className="account-facts small">
+          <span className={cn("chip", TONE_CLASS[tone])}>{status}</span>
+        </ItemTitle>
+        <ItemFacts className="small">
           {acp && (
             <>
               <dt>{t("accounts.agentStarts")}</dt>
@@ -532,7 +542,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
               </dd>
             </>
           )}
-        </dl>
+        </ItemFacts>
         {acp && !instance.available && <InstallHint kind={instance.kind} />}
         {message && <FieldError>{message}</FieldError>}
       </div>
@@ -621,7 +631,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           <AccountForm instance={instance} onDone={() => setEditing(false)} />
         </Dialog>
       )}
-    </li>
+    </Item>
   );
 }
 
@@ -644,7 +654,7 @@ export function AccountsPage() {
       <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="muted small">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}
-        <ul className="account-list">
+        <ItemGroup>
           {instances.map((instance) => (
             <AccountRow
               key={instance.id}
@@ -652,7 +662,7 @@ export function AccountsPage() {
               onSetup={() => setSetupFor(instance)}
             />
           ))}
-        </ul>
+        </ItemGroup>
       </div>
       {setupFor && <SetupDialog instance={setupFor} onClose={() => setSetupFor(null)} />}
     </div>

@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { ItemGroup } from "~/components/ui/item.tsx";
 import { useCan } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ModelDefaultPicker } from "../ModelDefaultPicker.tsx";
@@ -29,7 +30,7 @@ export function ThreadsPage() {
       <div className="overflow-auto py-4 px-5 max-w-225">
         {error && <FieldError>{error}</FieldError>}
         {settings && (
-          <ul className="account-list">
+          <ItemGroup>
             <SettingRow title={t("threads.defaultModel")} hint={t("threads.defaultModelHint")}>
               <ModelDefaultPicker
                 value={settings.newThreadModel}
@@ -91,7 +92,7 @@ export function ThreadsPage() {
                 </Button>
               </form>
             </SettingRow>
-          </ul>
+          </ItemGroup>
         )}
       </div>
     </div>

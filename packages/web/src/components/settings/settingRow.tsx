@@ -1,6 +1,7 @@
 import type { RuntimeMode, StartIn } from "@codeforge/contracts";
 import { FolderGit2, FolderOpen, PencilLine, ShieldCheck, Zap } from "lucide-react";
 import type { ReactNode } from "react";
+import { Item, ItemTitle } from "~/components/ui/item.tsx";
 
 // Shared by the Threads page, which loads on demand, and Project settings, which does not.
 
@@ -18,12 +19,12 @@ export const START_OPTIONS = [
 /** A setting's name and what it does, beside its control. */
 export function SettingRow(props: { title: string; hint: string; children: ReactNode }) {
   return (
-    <li className="account-row">
+    <Item>
       <span>
-        <span className="account-title">{props.title}</span>
+        <ItemTitle as="span">{props.title}</ItemTitle>
         <span className="small muted block mt-0.5">{props.hint}</span>
       </span>
       {props.children}
-    </li>
+    </Item>
   );
 }

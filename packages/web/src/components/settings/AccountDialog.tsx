@@ -5,12 +5,14 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions } from "~/components/ui/field.tsx";
+import { ItemFacts } from "~/components/ui/item.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useShell } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
-import { AccountForm, Identity, launchLine, statusText } from "./AccountsPage.tsx";
+import { AccountForm, Identity, launchLine, statusText, TONE_CLASS } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
 
@@ -50,7 +52,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   return (
     <Dialog onClose={props.onClose}>
       <DialogTitle>{instance.label}</DialogTitle>
-      <dl className="account-facts gap-y-2 gap-x-4 mt-1 mr-0 mb-3.5 ml-0 items-center">
+      <ItemFacts className="gap-y-2 gap-x-4 mt-1 mr-0 mb-3.5 ml-0 items-center">
         <dt>{t("accounts.kind")}</dt>
         <dd className="inline-flex items-center gap-1.5">
           <ProviderIcon kind={instance.kind} size={16} />
@@ -58,7 +60,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         </dd>
         <dt>{t("accounts.status")}</dt>
         <dd>
-          <span className={`chip account-status account-${accountStatus(instance).tone}`}>
+          <span className={cn("chip", TONE_CLASS[accountStatus(instance).tone])}>
             {statusText(instance)}
           </span>
         </dd>
@@ -107,7 +109,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
             </dd>
           </>
         )}
-      </dl>
+      </ItemFacts>
       {instance.kind === "claude" && <AccountConnectors instance={instance} />}
       <FieldActions>
         {admin && (

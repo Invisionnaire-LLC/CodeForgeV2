@@ -94,7 +94,7 @@ export function MarkField(props: {
   return (
     <FieldLabel as="div">
       {t("accounts.mark")}
-      <span className="accent-row">
+      <span className="mt-1.5 flex items-center gap-2.5">
         <AccountIcon account={account} mark={current} size={24} always />
         {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset */}
         <span

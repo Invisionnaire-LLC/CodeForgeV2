@@ -2,8 +2,16 @@ import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
-import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
+import {
+  FieldActions,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldToggle,
+} from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
+import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
 import {
@@ -85,9 +93,9 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
       <DialogTitle>{t("theme.importTitle")}</DialogTitle>
       {!results && <p className="muted small">{t("theme.reading")}</p>}
       {results && (
-        <ul className="account-list">
+        <ItemGroup>
           {results.ok.map((item) => (
-            <li key={item.theme.id} className="account-row">
+            <Item key={item.theme.id}>
               <span className="inline-flex items-center gap-2.5">
                 <Swatch tokens={item.theme.dark ?? item.theme.light} />
                 <span>
@@ -118,16 +126,16 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                   {t("theme.preview")}
                 </Button>
               </span>
-            </li>
+            </Item>
           ))}
           {results.failed.map((f) => (
-            <li key={f.name} className="account-row">
+            <Item key={f.name}>
               <span>
                 <strong>{f.name}</strong> <FieldError as="span">{reasonText(f.reason)}</FieldError>
               </span>
-            </li>
+            </Item>
           ))}
-        </ul>
+        </ItemGroup>
       )}
       {error && <FieldError>{error}</FieldError>}
       <FieldActions>
@@ -153,10 +161,11 @@ function LanguagePicker() {
   const choice = languageChoice();
   const browser = resolveLanguage("system", navigator.languages);
   return (
-    <FieldLabel className="language-picker mb-4 flex flex-col items-start gap-1">
+    <FieldLabel className="mb-4 flex flex-col items-start gap-1">
       {t("language.label")}
       <NativeSelect
         size="sm"
+        className="max-w-80"
         value={choice}
         onChange={(e) => chooseLanguage(e.target.value as LanguageChoice)}
       >
@@ -183,46 +192,46 @@ function TimelineOptions() {
   const toolCallsOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const setToolCallsOpen = useDisplayPrefs((s) => s.setToolCallsOpen);
   return (
-    <ul className="account-list" aria-label={t("display.timeline")}>
-      <li className="account-row">
-        <label className="setting-toggle">
+    <ItemGroup aria-label={t("display.timeline")}>
+      <Item>
+        <FieldToggle>
           <input
             type="checkbox"
             checked={toolCallsOpen}
             onChange={(e) => setToolCallsOpen(e.target.checked)}
           />
           <span>
-            <span className="account-title">{t("display.toolCalls")}</span>
+            <ItemTitle as="span">{t("display.toolCalls")}</ItemTitle>
             <span className="small muted block mt-0.5">{t("display.toolCallsHint")}</span>
           </span>
-        </label>
-      </li>
-      <li className="account-row">
-        <label className="setting-toggle">
+        </FieldToggle>
+      </Item>
+      <Item>
+        <FieldToggle>
           <input
             type="checkbox"
             checked={runUsage}
             onChange={(e) => setRunUsage(e.target.checked)}
           />
           <span>
-            <span className="account-title">{t("display.runUsage")}</span>
+            <ItemTitle as="span">{t("display.runUsage")}</ItemTitle>
             <span className="small muted block mt-0.5">{t("display.runUsageHint")}</span>
           </span>
-        </label>
-      </li>
-      <li className="account-row">
+        </FieldToggle>
+      </Item>
+      <Item>
         <RowIconsField />
-      </li>
-      <li className="account-row">
-        <label className="setting-toggle">
+      </Item>
+      <Item>
+        <FieldToggle>
           <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
           <span>
-            <span className="account-title">{t("display.debug")}</span>
+            <ItemTitle as="span">{t("display.debug")}</ItemTitle>
             <span className="small muted block mt-0.5">{t("display.debugHint")}</span>
           </span>
-        </label>
-      </li>
-    </ul>
+        </FieldToggle>
+      </Item>
+    </ItemGroup>
   );
 }
 
@@ -266,11 +275,11 @@ export function AppearancePage() {
         <LanguagePicker />
         <TimelineOptions />
         <p className="small muted">{t("theme.scope")}</p>
-        <ul className="account-list" aria-label={t("theme.title")}>
+        <ItemGroup aria-label={t("theme.title")}>
           {ids.map((id) => {
             const theme = themes.find((th) => th.id === id);
             return (
-              <li key={id} className={`account-row${selected === id ? " theme-selected" : ""}`}>
+              <Item key={id} className={cn(selected === id && "border-primary")}>
                 <label className="inline-flex items-center gap-2.5">
                   <input
                     type="radio"
@@ -303,10 +312,10 @@ export function AppearancePage() {
                     </Button>
                   </span>
                 )}
-              </li>
+              </Item>
             );
           })}
-        </ul>
+        </ItemGroup>
       </div>
       {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
     </div>
