@@ -385,7 +385,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
        * Brings this session to the account's new off-list, connector by connector: all off and on
        * again go by name too, since the CLI's own switch for all of them is only read at start.
        */
-      const applyConnectors = async (off: ConnectorsOff) => {
+      const switchConnectors = async (off: ConnectorsOff) => {
         if (typeof session.toggleMcpServer !== "function") return;
         try {
           let changes: [string, boolean][];
@@ -411,6 +411,12 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
             error: error instanceof Error ? error.message : String(error),
           });
         }
+      };
+      // One switch at a time, so two quick ones each start from where the last one left off.
+      let switching: Promise<void> = Promise.resolve();
+      const applyConnectors = (off: ConnectorsOff) => {
+        switching = switching.then(() => switchConnectors(off));
+        return switching;
       };
       liveConnectors.add(applyConnectors);
       const forget = () => {

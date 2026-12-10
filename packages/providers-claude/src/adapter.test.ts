@@ -277,6 +277,49 @@ describe("switching connectors in open sessions (decision 272)", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("applies two quick switches in order, so the session ends as the account says", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const toggles: [string, boolean][] = [];
+    const never = new Promise<never>(() => {});
+    const query = (() => ({
+      setPermissionMode: async () => undefined,
+      setModel: async () => {},
+      applyFlagSettings: async () => {},
+      interrupt: async () => {},
+      mcpServerStatus: async () => [],
+      toggleMcpServer: async (name: string, on: boolean) => {
+        if (toggles.length === 0) await gate;
+        toggles.push([name, on]);
+      },
+      [Symbol.asyncIterator]: () => ({ next: () => never }),
+    })) as unknown as Query;
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query,
+      connectorsOff: () => ({ all: false, names: [] }),
+      reportConnectors: () => {},
+    });
+    await open(adapter);
+    const first = adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] });
+    const second = adapter.applyConnectors?.({ all: false, names: [] });
+    release();
+    await Promise.all([first, second]);
+    expect(toggles).toEqual([
+      ["claude.ai Gmail", false],
+      ["claude.ai Gmail", true],
+    ]);
+  });
+
   it("forgets a session once it is closed", async () => {
     const { adapter, toggles } = fakeToggling();
     const session = await open(adapter);
