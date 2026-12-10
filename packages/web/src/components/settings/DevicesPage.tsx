@@ -13,7 +13,7 @@ import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
-import { SettingsFrame } from "./settingRow.tsx";
+import { SettingRow, SettingsFrame, SettingsSection } from "./settingRow.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -181,6 +181,7 @@ function PairDialog(props: { onClose(): void }) {
   );
 }
 
+/** A device: its name and kind, what it may do and when it was last seen, and Revoke. */
 function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
   const client = useClient();
   const { device } = props;
@@ -195,35 +196,31 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
     }
   };
   return (
-    <li className="account-row">
-      <div className="account-main">
-        <div className="account-title">
-          <strong>{device.label}</strong>
+    <SettingRow
+      title={
+        <>
+          {device.label}
           {device.current && <span className="chip account-ok">{t("devices.thisDevice")}</span>}
           <span className="chip">{t(`devices.kind.${device.kind}`)}</span>
-        </div>
-        <dl className="account-facts small">
-          <dt>{t("devices.scopes")}</dt>
-          <dd>{device.scopes.map((s) => t(`scope.${s}`)).join(", ")}</dd>
-          <dt>{t("devices.ceiling")}</dt>
-          <dd>{t(`mode.${device.modeCeiling}`)}</dd>
-          <dt>{t("devices.lastSeen")}</dt>
-          <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—"}</dd>
-        </dl>
-        {error && <p className="field-error small">{error}</p>}
-      </div>
-      <div className="account-actions">
-        {!device.current && device.kind !== "local" && (
-          <button
-            type="button"
-            className="button button-small button-danger"
-            onClick={() => void revoke()}
-          >
-            {t("devices.revoke")}
-          </button>
-        )}
-      </div>
-    </li>
+        </>
+      }
+      hint={t("devices.line", {
+        scopes: device.scopes.map((s) => t(`scope.${s}`)).join(", "),
+        mode: t(`mode.${device.modeCeiling}`),
+        time: device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—",
+      })}
+    >
+      {error && <span className="field-error small">{error}</span>}
+      {!device.current && device.kind !== "local" && (
+        <button
+          type="button"
+          className="button button-small button-danger"
+          onClick={() => void revoke()}
+        >
+          {t("devices.revoke")}
+        </button>
+      )}
+    </SettingRow>
   );
 }
 
@@ -252,11 +249,9 @@ export function DevicesPage() {
     <SettingsFrame
       title={t("devices.title")}
       actions={
-        <>
-          <button type="button" className="button button-small" onClick={() => setPairing(true)}>
-            {t("devices.pair")}
-          </button>
-        </>
+        <button type="button" className="button button-small" onClick={() => setPairing(true)}>
+          {t("devices.pair")}
+        </button>
       }
     >
       {network &&
@@ -268,14 +263,21 @@ export function DevicesPage() {
           <p className="small muted">{t("devices.lanOff")}</p>
         ))}
       {error && <p className="field-error small">{error}</p>}
-      <ul className="account-list">
+      <SettingsSection
+        title={t("devices.paired")}
+        actions={
+          list &&
+          list.pairings.length > 0 && (
+            <span className="small muted">
+              {t("devices.openOffers", { count: list.pairings.length })}
+            </span>
+          )
+        }
+      >
         {list?.devices.map((d) => (
           <DeviceRow key={d.id} device={d} onChanged={refresh} />
         ))}
-      </ul>
-      {list && list.pairings.length > 0 && (
-        <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
-      )}
+      </SettingsSection>
       {pairing && (
         <PairDialog
           onClose={() => {

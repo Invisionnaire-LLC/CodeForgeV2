@@ -105,6 +105,30 @@ export function SettingRow(props: {
   );
 }
 
+/** A row whose control sits under its name, for controls wider than a row's right side. */
+export function StackedRow(props: {
+  id?: string;
+  title: ReactNode;
+  hint?: string | undefined;
+  info?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <li id={props.id} className="settings-row settings-row-stacked">
+      {(props.title || props.hint) && (
+        <span className="settings-row-text">
+          <span className="settings-row-title">
+            {props.title}
+            {props.info && <InfoTip text={props.info} />}
+          </span>
+          {props.hint && <span className="small muted setting-hint">{props.hint}</span>}
+        </span>
+      )}
+      {props.children}
+    </li>
+  );
+}
+
 /** An (i) that shows `text` on hover or keyboard focus, for explanations too long for a row. */
 export function InfoTip(props: { text: string }) {
   return (

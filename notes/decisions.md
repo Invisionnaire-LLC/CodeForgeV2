@@ -2508,3 +2508,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The form the account dialog opens for Edit is unchanged.
      - A field on the right of a row keeps one width (280 px); a control wider than that sits
        under its row's name.
+280. **Appearance, Devices and Keyboard shortcuts are sections of rows.** Asked by the user after
+     decision 279, finishing what decision 278 left.
+     - Appearance has three sections: Theme (one row per theme, its radio and swatch, Uninstall for
+       an installed one; Import and the note that a theme is per browser beside the title),
+       Timeline (switches for expanded tool calls, usage under replies and debug mode, then the
+       row icons under their name), and Language. Long explanations moved behind (i), each row
+       keeping one short line. The search finds the theme, the four timeline settings and the
+       language.
+     - Devices lists the paired devices one row each: name, This device and kind chips, one line
+       with its scopes, its mode ceiling and when it was last seen, and Revoke. The open pairing
+       offers count sits beside the section's title; the LAN note stays above it.
+     - Keyboard shortcuts is one row per action instead of a table: the action, its shortcut and
+       Change, Remove and Default on the right, a clash in red under the action. A filter beside
+       the section's title narrows the actions by name.
+     - The table and language picker styles went; the stylesheet stays at 12.3 KB.

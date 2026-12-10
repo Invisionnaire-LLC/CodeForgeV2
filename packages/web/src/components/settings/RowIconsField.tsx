@@ -30,11 +30,7 @@ export function RowIconsField() {
   const [open, setOpen] = useState<RowIconSlot | null>(null);
   const current = open ? (choices[open] ?? DEFAULT_ROW_ICONS[open]) : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
-      <span>
-        <span className="account-title">{t("display.rowIcons")}</span>
-        <span className="small muted setting-hint">{t("display.rowIconsHint")}</span>
-      </span>
+    <>
       <div style={SLOTS}>
         {ROW_ICON_SLOTS.map((slot) => {
           const name = rowIcon(slot, choices);
@@ -98,6 +94,6 @@ export function RowIconsField() {
           </button>
         </div>
       )}
-    </div>
+    </>
   );
 }

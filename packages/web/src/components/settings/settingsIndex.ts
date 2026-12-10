@@ -100,6 +100,27 @@ export const SETTINGS_INDEX: readonly {
     label: "threads.worktreeDir",
     hint: "threads.worktreeDirHint",
   },
+  { id: "theme", to: "/settings/appearance", label: "theme.section", hint: "theme.scope" },
+  {
+    id: "tool-calls",
+    to: "/settings/appearance",
+    label: "display.toolCalls",
+    hint: "display.toolCallsLine",
+  },
+  {
+    id: "run-usage",
+    to: "/settings/appearance",
+    label: "display.runUsage",
+    hint: "display.runUsageHint",
+  },
+  { id: "debug", to: "/settings/appearance", label: "display.debug", hint: "display.debugLine" },
+  {
+    id: "row-icons",
+    to: "/settings/appearance",
+    label: "display.rowIcons",
+    hint: "display.rowIconsLine",
+  },
+  { id: "language", to: "/settings/appearance", label: "language.label", hint: "language.hint" },
 ];
 
 /**

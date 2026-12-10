@@ -16,7 +16,14 @@ import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
-import { SettingsFrame } from "./settingRow.tsx";
+import {
+  InfoTip,
+  SettingRow,
+  SettingsFrame,
+  SettingsSection,
+  StackedRow,
+  Switch,
+} from "./settingRow.tsx";
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;
@@ -145,17 +152,16 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
   );
 }
 
-/** Settings › Appearance: pick a theme for this client, import, uninstall (10, themes). */
 /** This browser's language (M8); changing it reloads so every label is read again. */
-function LanguagePicker() {
+function LanguageRow() {
   const choice = languageChoice();
   const browser = resolveLanguage("system", navigator.languages);
   return (
-    <label className="field-label language-picker">
-      {t("language.label")}
+    <SettingRow id="language" title={t("language.label")} hint={t("language.hint")}>
       <select
         className="input input-small"
         value={choice}
+        aria-label={t("language.label")}
         onChange={(e) => chooseLanguage(e.target.value as LanguageChoice)}
       >
         <option value="system">
@@ -167,13 +173,12 @@ function LanguagePicker() {
           </option>
         ))}
       </select>
-      <span className="field-hint">{t("language.hint")}</span>
-    </label>
+    </SettingRow>
   );
 }
 
-/** What the timeline shows on this device (decision 212). */
-function TimelineOptions() {
+/** What the timeline shows on this device (decisions 212, 257). */
+function TimelineSection() {
   const runUsage = useDisplayPrefs((s) => s.runUsage);
   const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
   const debug = useDisplayPrefs((s) => s.debug);
@@ -181,49 +186,54 @@ function TimelineOptions() {
   const toolCallsOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const setToolCallsOpen = useDisplayPrefs((s) => s.setToolCallsOpen);
   return (
-    <ul className="account-list" aria-label={t("display.timeline")}>
-      <li className="account-row">
-        <label className="setting-toggle">
-          <input
-            type="checkbox"
-            checked={toolCallsOpen}
-            onChange={(e) => setToolCallsOpen(e.target.checked)}
-          />
-          <span>
-            <span className="account-title">{t("display.toolCalls")}</span>
-            <span className="small muted setting-hint">{t("display.toolCallsHint")}</span>
-          </span>
-        </label>
-      </li>
-      <li className="account-row">
-        <label className="setting-toggle">
-          <input
-            type="checkbox"
-            checked={runUsage}
-            onChange={(e) => setRunUsage(e.target.checked)}
-          />
-          <span>
-            <span className="account-title">{t("display.runUsage")}</span>
-            <span className="small muted setting-hint">{t("display.runUsageHint")}</span>
-          </span>
-        </label>
-      </li>
-      <li className="account-row">
+    <SettingsSection title={t("display.timeline")}>
+      <SettingRow
+        id="tool-calls"
+        title={t("display.toolCalls")}
+        hint={t("display.toolCallsLine")}
+        info={t("display.toolCallsHint")}
+      >
+        <Switch
+          checked={toolCallsOpen}
+          aria-label={t("display.toolCalls")}
+          onChange={(e) => setToolCallsOpen(e.target.checked)}
+        />
+      </SettingRow>
+      <SettingRow id="run-usage" title={t("display.runUsage")} hint={t("display.runUsageHint")}>
+        <Switch
+          checked={runUsage}
+          aria-label={t("display.runUsage")}
+          onChange={(e) => setRunUsage(e.target.checked)}
+        />
+      </SettingRow>
+      <SettingRow
+        id="debug"
+        title={t("display.debug")}
+        hint={t("display.debugLine")}
+        info={t("display.debugHint")}
+      >
+        <Switch
+          checked={debug}
+          aria-label={t("display.debug")}
+          onChange={(e) => setDebug(e.target.checked)}
+        />
+      </SettingRow>
+      <StackedRow
+        id="row-icons"
+        title={t("display.rowIcons")}
+        hint={t("display.rowIconsLine")}
+        info={t("display.rowIconsHint")}
+      >
         <RowIconsField />
-      </li>
-      <li className="account-row">
-        <label className="setting-toggle">
-          <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
-          <span>
-            <span className="account-title">{t("display.debug")}</span>
-            <span className="small muted setting-hint">{t("display.debugHint")}</span>
-          </span>
-        </label>
-      </li>
-    </ul>
+      </StackedRow>
+    </SettingsSection>
   );
 }
 
+/**
+ * Settings › Appearance (10, themes; decision 280): the theme, what the timeline shows, and the
+ * language, all for this browser; installing and uninstalling themes is for admins.
+ */
 export function AppearancePage() {
   const client = useClient();
   const admin = useCan("admin");
@@ -242,38 +252,40 @@ export function AppearancePage() {
   };
   const ids = [...BUILTIN_THEMES, ...themes.map((th) => th.id)];
   return (
-    <SettingsFrame
-      title={t("theme.title")}
-      actions={
-        <>
-          {admin && (
-            <button
-              type="button"
-              className="button button-small"
-              onClick={() => input.current?.click()}
-            >
-              {t("theme.import")}
-            </button>
-          )}
-          <input
-            ref={input}
-            type="file"
-            accept=".json,.jsonc,application/json"
-            multiple
-            hidden
-            onChange={onFiles}
-          />
-        </>
-      }
-    >
-      <LanguagePicker />
-      <TimelineOptions />
-      <p className="small muted">{t("theme.scope")}</p>
-      <ul className="account-list" aria-label={t("theme.title")}>
+    <SettingsFrame title={t("theme.title")}>
+      <SettingsSection
+        title={t("theme.section")}
+        actions={
+          <>
+            <InfoTip text={t("theme.scope")} />
+            {admin && (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => input.current?.click()}
+              >
+                {t("theme.import")}
+              </button>
+            )}
+            <input
+              ref={input}
+              type="file"
+              accept=".json,.jsonc,application/json"
+              multiple
+              hidden
+              onChange={onFiles}
+            />
+          </>
+        }
+      >
         {ids.map((id) => {
           const theme = themes.find((th) => th.id === id);
           return (
-            <li key={id} className={`account-row${selected === id ? " theme-selected" : ""}`}>
+            <li
+              key={id}
+              id={id === selected ? "theme" : undefined}
+              className={`settings-row${selected === id ? " theme-selected" : ""}`}
+            >
               <label className="theme-row">
                 <input
                   type="radio"
@@ -282,11 +294,10 @@ export function AppearancePage() {
                   onChange={() => select(id)}
                 />
                 <Swatch tokens={themeTokens(id, themes)} />
-                <span>
-                  <strong>{themeLabel(id, themes)}</strong>
+                <span className="settings-row-text">
+                  <span className="settings-row-title">{themeLabel(id, themes)}</span>
                   {theme && (
-                    <span className="small muted">
-                      {" "}
+                    <span className="small muted setting-hint">
                       {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
                         .filter(Boolean)
                         .join(" + ")}
@@ -295,20 +306,22 @@ export function AppearancePage() {
                 </span>
               </label>
               {theme && admin && (
-                <span className="account-actions">
-                  <button
-                    type="button"
-                    className="button button-small button-danger"
-                    onClick={() => void uninstall(theme)}
-                  >
-                    {t("theme.uninstall")}
-                  </button>
-                </span>
+                <button
+                  type="button"
+                  className="button button-small button-danger"
+                  onClick={() => void uninstall(theme)}
+                >
+                  {t("theme.uninstall")}
+                </button>
               )}
             </li>
           );
         })}
-      </ul>
+      </SettingsSection>
+      <TimelineSection />
+      <SettingsSection title={t("language.label")}>
+        <LanguageRow />
+      </SettingsSection>
       {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
     </SettingsFrame>
   );

@@ -9,7 +9,7 @@ import {
   type ModelCatalog,
 } from "@codeforge/contracts";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
@@ -21,7 +21,7 @@ import { AccountVariables } from "./AccountVariables.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
-import { SettingRow, SettingsFrame, SettingsSection } from "./settingRow.tsx";
+import { SettingRow, SettingsFrame, SettingsSection, StackedRow } from "./settingRow.tsx";
 
 type Outcome = { status?: string; error?: { code: string; message: string } } | null;
 
@@ -52,19 +52,6 @@ const lines = (text: string) =>
     .split("\n")
     .map((a) => a.trim())
     .filter(Boolean);
-
-/** A row whose control sits under its name, for controls wider than a row's right side. */
-function StackedRow(props: { title: ReactNode; hint?: string; children: ReactNode }) {
-  return (
-    <li className="settings-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
-      <span className="settings-row-text">
-        <span className="settings-row-title">{props.title}</span>
-        {props.hint && <span className="small muted setting-hint">{props.hint}</span>}
-      </span>
-      {props.children}
-    </li>
-  );
-}
 
 /**
  * One account's own page (decision 279): its status first, then its name and look, its models,
@@ -332,7 +319,7 @@ function AccountGeneralSection(props: { instance: InstanceView }) {
             )}
           </span>
         </SettingRow>
-        <StackedRow title="">
+        <StackedRow title={null}>
           <MarkField
             account={{ ...instance, accentColor: accent }}
             value={mark}
@@ -490,7 +477,7 @@ function AccountRuntimeSection(props: { instance: InstanceView }) {
           />
         </SettingRow>
         {variables && (
-          <StackedRow title="">
+          <StackedRow title={null}>
             <AccountVariables
               rows={variables}
               onChange={(rows) => {
