@@ -18,7 +18,8 @@ const BUDGET = {
   // client fetches only when that language is chosen, so only one is ever loaded. The largest
   // is checked, and none is part of `totalJs` (decision 271).
   langJs: 24 * 1024,
-  totalCss: 12 * 1024,
+  // 13 KB from 12 for the Settings frame (decision 278).
+  totalCss: 13 * 1024,
 };
 
 const assets = path.resolve(

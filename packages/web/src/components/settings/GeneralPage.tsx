@@ -3,17 +3,22 @@ import type { EnvironmentSettings } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
+import { SettingRow, SettingsFrame, SettingsSection, Switch } from "./settingRow.tsx";
 
 /** Server-wide switches the user may change from here (14, settings keys). */
 const TOGGLES = [
   {
+    id: "title-generation",
     key: "titleGeneration",
     label: "settings.titleGeneration",
+    line: "settings.titleGenerationLine",
     hint: "settings.titleGenerationHint",
   },
   {
+    id: "commit-messages",
     key: "commitMessageGeneration",
     label: "settings.commitMessageGeneration",
+    line: "settings.commitMessageGenerationLine",
     hint: "settings.commitMessageGenerationHint",
   },
 ] as const;
@@ -42,33 +47,28 @@ export function GeneralPage() {
     }
   };
   return (
-    <div className="settings-page">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("settings.general")}</h1>
-      </header>
-      <div className="settings-body">
-        {error && <p className="field-error small">{error}</p>}
-        {settings && (
-          <ul className="account-list">
-            {TOGGLES.map((toggle) => (
-              <li key={toggle.key} className="account-row">
-                <label className="setting-toggle">
-                  <input
-                    type="checkbox"
-                    checked={settings[toggle.key]}
-                    disabled={!admin}
-                    onChange={(e) => void change(toggle.key, e.target.checked)}
-                  />
-                  <span>
-                    <span className="account-title">{t(toggle.label)}</span>
-                    <span className="small muted setting-hint">{t(toggle.hint)}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+    <SettingsFrame title={t("settings.general")}>
+      {error && <p className="field-error small">{error}</p>}
+      {settings && (
+        <SettingsSection title={t("settings.section.agent")}>
+          {TOGGLES.map((toggle) => (
+            <SettingRow
+              key={toggle.key}
+              id={toggle.id}
+              title={t(toggle.label)}
+              hint={t(toggle.line)}
+              info={t(toggle.hint)}
+            >
+              <Switch
+                checked={settings[toggle.key]}
+                disabled={!admin}
+                aria-label={t(toggle.label)}
+                onChange={(e) => void change(toggle.key, e.target.checked)}
+              />
+            </SettingRow>
+          ))}
+        </SettingsSection>
+      )}
+    </SettingsFrame>
   );
 }

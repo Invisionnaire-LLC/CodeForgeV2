@@ -11,6 +11,7 @@ import { errorText, t } from "../../i18n/t.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { accountLetters } from "../accountMark.ts";
 import { kindLabel } from "./kinds.ts";
+import { InfoTip } from "./settingRow.tsx";
 
 const Glyph = lazy(() => import("../iconSets.tsx").then((m) => ({ default: m.AccountIconGlyph })));
 
@@ -92,7 +93,10 @@ export function MarkField(props: {
 
   return (
     <div className="field-label">
-      {t("accounts.mark")}
+      <span className="settings-row-title">
+        {t("accounts.mark")}
+        <InfoTip text={t(`accounts.markHint.${kind}`, { letters: auto })} />
+      </span>
       <span className="accent-row">
         <AccountIcon account={account} mark={current} size={24} always />
         {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset */}
@@ -162,11 +166,9 @@ export function MarkField(props: {
           onChange={(e) => void pickImage(e.target.files?.[0])}
         />
       )}
-      <span className="small muted">
-        {value === "invalid" || problem
-          ? (problem ?? t("accounts.markInvalid"))
-          : t(`accounts.markHint.${kind}`, { letters: auto })}
-      </span>
+      {(value === "invalid" || problem) && (
+        <span className="field-error small">{problem ?? t("accounts.markInvalid")}</span>
+      )}
     </div>
   );
 }

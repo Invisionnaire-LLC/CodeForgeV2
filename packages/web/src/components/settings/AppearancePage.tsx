@@ -16,6 +16,7 @@ import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
+import { SettingsFrame } from "./settingRow.tsx";
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;
@@ -241,74 +242,74 @@ export function AppearancePage() {
   };
   const ids = [...BUILTIN_THEMES, ...themes.map((th) => th.id)];
   return (
-    <div className="settings-page">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("theme.title")}</h1>
-        <span className="thread-header-spacer" />
-        {admin && (
-          <button
-            type="button"
-            className="button button-small"
-            onClick={() => input.current?.click()}
-          >
-            {t("theme.import")}
-          </button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          accept=".json,.jsonc,application/json"
-          multiple
-          hidden
-          onChange={onFiles}
-        />
-      </header>
-      <div className="settings-body">
-        <LanguagePicker />
-        <TimelineOptions />
-        <p className="small muted">{t("theme.scope")}</p>
-        <ul className="account-list" aria-label={t("theme.title")}>
-          {ids.map((id) => {
-            const theme = themes.find((th) => th.id === id);
-            return (
-              <li key={id} className={`account-row${selected === id ? " theme-selected" : ""}`}>
-                <label className="theme-row">
-                  <input
-                    type="radio"
-                    name="theme"
-                    checked={selected === id}
-                    onChange={() => select(id)}
-                  />
-                  <Swatch tokens={themeTokens(id, themes)} />
-                  <span>
-                    <strong>{themeLabel(id, themes)}</strong>
-                    {theme && (
-                      <span className="small muted">
-                        {" "}
-                        {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
-                          .filter(Boolean)
-                          .join(" + ")}
-                      </span>
-                    )}
-                  </span>
-                </label>
-                {theme && admin && (
-                  <span className="account-actions">
-                    <button
-                      type="button"
-                      className="button button-small button-danger"
-                      onClick={() => void uninstall(theme)}
-                    >
-                      {t("theme.uninstall")}
-                    </button>
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+    <SettingsFrame
+      title={t("theme.title")}
+      actions={
+        <>
+          {admin && (
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => input.current?.click()}
+            >
+              {t("theme.import")}
+            </button>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept=".json,.jsonc,application/json"
+            multiple
+            hidden
+            onChange={onFiles}
+          />
+        </>
+      }
+    >
+      <LanguagePicker />
+      <TimelineOptions />
+      <p className="small muted">{t("theme.scope")}</p>
+      <ul className="account-list" aria-label={t("theme.title")}>
+        {ids.map((id) => {
+          const theme = themes.find((th) => th.id === id);
+          return (
+            <li key={id} className={`account-row${selected === id ? " theme-selected" : ""}`}>
+              <label className="theme-row">
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={selected === id}
+                  onChange={() => select(id)}
+                />
+                <Swatch tokens={themeTokens(id, themes)} />
+                <span>
+                  <strong>{themeLabel(id, themes)}</strong>
+                  {theme && (
+                    <span className="small muted">
+                      {" "}
+                      {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
+                        .filter(Boolean)
+                        .join(" + ")}
+                    </span>
+                  )}
+                </span>
+              </label>
+              {theme && admin && (
+                <span className="account-actions">
+                  <button
+                    type="button"
+                    className="button button-small button-danger"
+                    onClick={() => void uninstall(theme)}
+                  >
+                    {t("theme.uninstall")}
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
-    </div>
+    </SettingsFrame>
   );
 }

@@ -26,6 +26,7 @@ import { accountStatus } from "./accountStatus.ts";
 import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
+import { InfoTip, SettingsFrame } from "./settingRow.tsx";
 
 // Every Settings page and Schedules load on demand from this chunk, so they are one file of the
 // desktop package, whose file budget counts the web client's files (decisions 258, 270).
@@ -365,8 +366,6 @@ export function AccountForm(props: {
   const [accent, setAccent] = useState(instance.accentColor);
   const [mark, setMark] = useState<MarkDraft>(instance.mark);
   const [logo, setLogo] = useState<AccountLogo | null>(instance.logo);
-  const claude = instance.kind === "claude";
-  const [models, setModels] = useState(instance.customModels.join("\n"));
   // Variables are read from the server, which never sends a secret's value (decision 274).
   const [variables, setVariables] = useState<VariableRow[] | null>(null);
   const [variablesEdited, setVariablesEdited] = useState(false);
@@ -417,7 +416,6 @@ export function AccountForm(props: {
             envAllowlist: names.length > 0 ? names : null,
           }
         : {}),
-      ...(claude ? { customModels: argLines(models) } : {}),
       accentColor: accent,
       mark,
       logo,
@@ -456,7 +454,10 @@ export function AccountForm(props: {
           </label>
           {acp && (
             <label className="field-label">
-              {t("accounts.agentArgs")}
+              <span className="settings-row-title">
+                {t("accounts.agentArgs")}
+                <InfoTip text={t("accounts.agentArgsHint")} />
+              </span>
               <textarea
                 className="input"
                 rows={2}
@@ -464,11 +465,13 @@ export function AccountForm(props: {
                 placeholder={acpAgent(instance.kind)?.args.join("\n")}
                 onChange={(e) => setArgs(e.target.value)}
               />
-              <span className="small muted">{t("accounts.agentArgsHint")}</span>
             </label>
           )}
           <label className="field-label">
-            {t("accounts.envAllowlist")}
+            <span className="settings-row-title">
+              {t("accounts.envAllowlist")}
+              <InfoTip text={t("accounts.envAllowlistHint")} />
+            </span>
             <textarea
               className="input"
               rows={3}
@@ -476,22 +479,7 @@ export function AccountForm(props: {
               placeholder={t("accounts.envAllowlistPlaceholder")}
               onChange={(e) => setAllowlist(e.target.value)}
             />
-            <span className="small muted">{t("accounts.envAllowlistHint")}</span>
           </label>
-          {claude && (
-            <label className="field-label">
-              {t("accounts.customModels")}
-              <textarea
-                className="input"
-                rows={3}
-                value={models}
-                spellCheck={false}
-                placeholder={t("accounts.customModelsPlaceholder")}
-                onChange={(e) => setModels(e.target.value)}
-              />
-              <span className="small muted">{t("accounts.customModelsHint")}</span>
-            </label>
-          )}
           {variables && (
             <AccountVariables
               rows={variables}
@@ -519,7 +507,10 @@ export function AccountForm(props: {
         </span>
       </div>
       <label className="field-label">
-        {t("accounts.logo")}
+        <span className="settings-row-title">
+          {t("accounts.logo")}
+          <InfoTip text={t("accounts.logoHint")} />
+        </span>
         <select
           className="input"
           value={logo ?? ""}
@@ -532,7 +523,6 @@ export function AccountForm(props: {
             </option>
           ))}
         </select>
-        <span className="small muted">{t("accounts.logoHint")}</span>
       </label>
       <MarkField
         account={{ ...instance, label, accentColor: accent, logo }}
@@ -647,15 +637,6 @@ function AccountDetail(props: { instance: InstanceView; onSetup(): void }) {
               </dd>
             </>
           )}
-          <dt>{t("accounts.models")}</dt>
-          <dd>
-            {instance.catalog?.models.length
-              ? t("accounts.modelCount", {
-                  count: instance.catalog.models.length,
-                  source: t(`accounts.source.${instance.catalog.source}`),
-                })
-              : "—"}
-          </dd>
           {instance.limits.length > 0 && (
             <>
               <dt>{t("limits.label")}</dt>
@@ -803,40 +784,41 @@ export function AccountsPage() {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const chosen = instances.find((i) => i.id === chosenId) ?? instances[0];
   return (
-    <div className="settings-page">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("accounts.title")}</h1>
-        <span className="thread-header-spacer" />
-        {!adding && (
-          <button type="button" className="button button-small" onClick={() => setAdding(true)}>
-            {t("accounts.add")}
-          </button>
-        )}
-      </header>
-      <div className="settings-body" style={{ maxWidth: 1200 }}>
-        <p className="muted small">{t("accounts.intro")}</p>
-        {adding && <AddAccount onDone={() => setAdding(false)} />}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-          {/* The list stays in view while the chosen account's long settings scroll. */}
-          <ul
-            className="account-list"
-            style={{ flex: "1 1 240px", maxWidth: 340, position: "sticky", top: 0 }}
-          >
-            {instances.map((instance) => (
-              <AccountItem
-                key={instance.id}
-                instance={instance}
-                chosen={instance.id === chosen?.id}
-                onChoose={() => setChosenId(instance.id)}
-              />
-            ))}
-          </ul>
-          {chosen && (
-            <AccountDetail key={chosen.id} instance={chosen} onSetup={() => setSetupFor(chosen)} />
+    <SettingsFrame
+      title={t("accounts.title")}
+      wide
+      actions={
+        <>
+          {!adding && (
+            <button type="button" className="button button-small" onClick={() => setAdding(true)}>
+              {t("accounts.add")}
+            </button>
           )}
-        </div>
+        </>
+      }
+    >
+      <p className="muted small">{t("accounts.intro")}</p>
+      {adding && <AddAccount onDone={() => setAdding(false)} />}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+        {/* The list stays in view while the chosen account's long settings scroll. */}
+        <ul
+          className="account-list"
+          style={{ flex: "1 1 240px", maxWidth: 340, position: "sticky", top: 0 }}
+        >
+          {instances.map((instance) => (
+            <AccountItem
+              key={instance.id}
+              instance={instance}
+              chosen={instance.id === chosen?.id}
+              onChoose={() => setChosenId(instance.id)}
+            />
+          ))}
+        </ul>
+        {chosen && (
+          <AccountDetail key={chosen.id} instance={chosen} onSetup={() => setSetupFor(chosen)} />
+        )}
       </div>
       {setupFor && <SetupDialog instance={setupFor} onClose={() => setSetupFor(null)} />}
-    </div>
+    </SettingsFrame>
   );
 }

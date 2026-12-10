@@ -2466,3 +2466,29 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        73, each sent one tool-use request; 63 called the tool and 10 answered without it (Gemma
        3, DeepSeek V3, Grok 4.6, Magistral, MiniMax M2, Palmyra Vision, Voxtral). TwelveLabs
        Pegasus, a video model, refused text and is left out.
+278. **Settings get a frame of their own, after T3 Code's.** Asked by the user after the
+     Accounts page of decision 277 showed too much at once, with T3 Code's General page as the
+     model. The look follows it; the code is CodeForge's own.
+     - The menu has a search box on top ("/" focuses it, Escape clears it) and the pages in
+       groups: General, Appearance and Keyboard shortcuts; Agents (Accounts, Threads);
+       Connections (Devices). A search lists pages whose name matches, then settings whose name
+       or short line holds every word typed; choosing a setting opens its page, scrolls the row
+       into view and flashes it. The settings it finds are listed in
+       `web/src/components/settings/settingsIndex.ts`, each row passing the same `id`.
+     - Every page is "Settings / {page}" over a centred column (wider for Accounts) of titled
+       sections, each a card of rows: the setting's name, one short line, its control on the
+       right; on/off settings are switches. A longer explanation sits behind an (i) beside the
+       name and shows on hover or keyboard focus, instead of a paragraph under the field. General
+       and Threads are built this way; Appearance, Devices, Keyboard shortcuts and Accounts have
+       the header and column, and their contents move to rows later.
+     - Accounts: the form's long hints (environment allowlist, agent arguments, variables, logo,
+       mark) became tips, and the model list left the form: the Models section is the one place
+       for an account's models, with the count, a Default model choice (the account's own list
+       with the choice first; one switched off comes back on), Add a model by id (only for a
+       Claude account with a list of its own or a gateway, since a list replaces the CLI's own),
+       a filter, and the switches. The account's facts no longer repeat the model count.
+     - Hiding the project sidebar no longer hides the settings menu, the only way between
+       Settings pages.
+     - The stylesheet budget goes from 12 KB to 13 KB gzipped for the frame (switch, rows,
+       cards, tips, search): it was full, and the frame replaces per-page styles as pages move
+       to it. Measured 12.3 KB.

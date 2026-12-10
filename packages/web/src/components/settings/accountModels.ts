@@ -10,6 +10,20 @@ export interface ModelSwitch {
 }
 
 /**
+ * The change that makes `id` the account's default (decision 278): its own list with `id` first,
+ * and `id` switched back on if it was off, since the default is always offered.
+ */
+export function withDefault(
+  instance: Pick<InstanceView, "customModels" | "hiddenModels">,
+  id: string,
+): { customModels: string[]; hiddenModels?: string[] } {
+  const customModels = [id, ...instance.customModels.filter((m) => m !== id)];
+  return instance.hiddenModels.includes(id)
+    ? { customModels, hiddenModels: instance.hiddenModels.filter((m) => m !== id) }
+    : { customModels };
+}
+
+/**
  * The switches of an account's models (decision 277), in catalog order, filtered by `filter`
  * (any part of the id or label, case ignored). `allOff` switches off all but the default.
  * Ids switched off that the catalog no longer lists are kept, so a model that comes back

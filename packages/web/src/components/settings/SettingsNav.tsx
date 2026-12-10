@@ -1,47 +1,36 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Keyboard,
-  type LucideIcon,
-  MessagesSquare,
-  MonitorSmartphone,
-  Palette,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useCan } from "../../client.tsx";
-import type { MessageKey } from "../../i18n/en.ts";
 import { t } from "../../i18n/t.ts";
+import { SETTINGS_GROUPS, searchSettings } from "./settingsIndex.ts";
 
-type SettingsPath =
-  | "/settings/general"
-  | "/settings/threads"
-  | "/settings/accounts"
-  | "/settings/devices"
-  | "/settings/appearance"
-  | "/settings/keybindings";
-
-const SECTIONS: readonly {
-  to: SettingsPath;
-  label: MessageKey;
-  icon: LucideIcon;
-  admin: boolean;
-}[] = [
-  { to: "/settings/general", label: "settings.general", icon: SlidersHorizontal, admin: false },
-  { to: "/settings/threads", label: "settings.threads", icon: MessagesSquare, admin: false },
-  { to: "/settings/accounts", label: "accounts.title", icon: Users, admin: true },
-  { to: "/settings/devices", label: "devices.title", icon: MonitorSmartphone, admin: true },
-  { to: "/settings/appearance", label: "theme.title", icon: Palette, admin: false },
-  { to: "/settings/keybindings", label: "keybindings.title", icon: Keyboard, admin: false },
-];
+/** True when a key press belongs to a text field rather than to a shortcut. */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 /**
  * Settings get a page of their own (decision 184): this list takes the project sidebar's place,
- * and Back returns to the page open before settings.
+ * and Back returns to the page open before settings. A search box over every setting sits on
+ * top, "/" focuses it, and the pages come in groups (decision 278).
  */
 export function SettingsNav(props: { back: string }) {
   const admin = useCan("admin");
   const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const hits = searchSettings(query, t, admin);
+
   return (
     <nav className="sidebar settings-nav" aria-label={t("settings.title")}>
       <button
@@ -52,21 +41,70 @@ export function SettingsNav(props: { back: string }) {
         <ArrowLeft size={14} aria-hidden="true" />
         {t("settings.back")}
       </button>
-      <h2 className="sidebar-title settings-nav-title">{t("settings.title")}</h2>
-      <ul className="settings-nav-list">
-        {SECTIONS.filter((s) => admin || !s.admin).map((section) => (
-          <li key={section.to}>
-            <Link
-              to={section.to}
-              className="settings-nav-link"
-              activeProps={{ className: "settings-nav-link is-active", "aria-current": "page" }}
-            >
-              <section.icon size={15} aria-hidden="true" />
-              {t(section.label)}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <label className="settings-search">
+        <Search size={15} aria-hidden="true" />
+        <input
+          ref={search}
+          type="search"
+          value={query}
+          placeholder={t("settings.search")}
+          aria-label={t("settings.search")}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setQuery("");
+          }}
+        />
+        <kbd className="small muted">/</kbd>
+      </label>
+      {query.trim() ? (
+        <ul className="settings-nav-list">
+          {hits.map((hit) => (
+            <li key={`${hit.to}#${hit.id ?? ""}`}>
+              <Link
+                to={hit.to}
+                {...(hit.id ? { hash: hit.id } : {})}
+                className="settings-nav-link"
+                onClick={() => setQuery("")}
+              >
+                <span>
+                  {hit.label}
+                  {hit.id && <span className="small muted setting-hint">{hit.page}</span>}
+                </span>
+              </Link>
+            </li>
+          ))}
+          {hits.length === 0 && (
+            <li className="small muted settings-group">{t("settings.noMatch")}</li>
+          )}
+        </ul>
+      ) : (
+        SETTINGS_GROUPS.map((group) => {
+          const pages = group.pages.filter((p) => admin || !p.admin);
+          if (pages.length === 0) return null;
+          return (
+            <Fragment key={group.label ?? "main"}>
+              {group.label && <h2 className="settings-group">{t(group.label)}</h2>}
+              <ul className="settings-nav-list">
+                {pages.map((page) => (
+                  <li key={page.to}>
+                    <Link
+                      to={page.to}
+                      className="settings-nav-link"
+                      activeProps={{
+                        className: "settings-nav-link is-active",
+                        "aria-current": "page",
+                      }}
+                    >
+                      <page.icon size={15} aria-hidden="true" />
+                      {t(page.label)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          );
+        })
+      )}
     </nav>
   );
 }

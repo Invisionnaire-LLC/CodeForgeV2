@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { t } from "../../i18n/t.ts";
 import { editVariable, emptyVariable, type VariableRow } from "./accountVariables.ts";
+import { InfoTip } from "./settingRow.tsx";
 
 /**
  * Variables set on an account for its CLI (decision 274): a gateway's address and token, model
@@ -15,7 +16,10 @@ export function AccountVariables(props: {
     onChange(rows.map((r) => (r.key === row.key ? editVariable(r, change) : r)));
   return (
     <div className="field-label">
-      {t("accounts.variables")}
+      <span className="settings-row-title">
+        {t("accounts.variables")}
+        <InfoTip text={t("accounts.variablesHint")} />
+      </span>
       {rows.map((row) => (
         <div key={row.key} className="account-title">
           <input
@@ -62,7 +66,6 @@ export function AccountVariables(props: {
         <Plus size={14} aria-hidden="true" />
         {t("accounts.variableAdd")}
       </button>
-      <span className="small muted">{t("accounts.variablesHint")}</span>
     </div>
   );
 }

@@ -232,7 +232,8 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             )}
           </span>
         </header>
-        <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
+        {/* Hiding the project sidebar leaves the settings menu, the only way between pages. */}
+        <div className={`workspace${sidebarHidden && !inSettings ? " sidebar-hidden" : ""}`}>
           {inSettings && <SettingsNav back={lastPage.current} />}
           {!inSettings && !docked && <Sidebar />}
           {(inSettings || (!docked && !rail)) && <SidebarEdge />}

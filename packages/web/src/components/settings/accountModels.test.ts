@@ -1,6 +1,6 @@
 import type { InstanceView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { modelSwitches } from "./accountModels.ts";
+import { modelSwitches, withDefault } from "./accountModels.ts";
 
 const catalog: InstanceView["catalog"] = {
   models: ["glm-5.4", "kimi-k3.1", "nova-pro"].map((id) => ({
@@ -48,6 +48,16 @@ describe("an account's model switches (decision 277)", () => {
     const { rows, total } = modelSwitches({ catalog, hiddenModels: [] }, " KIMI ");
     expect(rows.map((r) => r.id)).toEqual(["kimi-k3.1"]);
     expect(total).toBe(3);
+  });
+
+  it("makes a model the default by putting it first, and switches it back on (decision 278)", () => {
+    const own = ["kimi-k3.1", "glm-5.4", "nova-pro"];
+    expect(withDefault({ customModels: own, hiddenModels: [] }, "glm-5.4")).toEqual({
+      customModels: ["glm-5.4", "kimi-k3.1", "nova-pro"],
+    });
+    expect(
+      withDefault({ customModels: own, hiddenModels: ["nova-pro", "v3"] }, "nova-pro"),
+    ).toEqual({ customModels: ["nova-pro", "kimi-k3.1", "glm-5.4"], hiddenModels: ["v3"] });
   });
 
   it("is empty for an account without a catalog", () => {

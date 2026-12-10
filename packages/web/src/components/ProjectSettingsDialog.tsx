@@ -56,7 +56,7 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
       wide
     >
       {error && <p className="field-error small">{error}</p>}
-      <ul className="account-list">
+      <ul className="settings-card">
         <SettingRow title={t("threads.defaultModel")} hint={t("project.defaultModelHint")}>
           <ModelDefaultPicker
             value={model}

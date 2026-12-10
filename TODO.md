@@ -103,7 +103,8 @@ says what CodeForge already has.
 
 Three things run through all of T3 Code's settings and would need deciding first:
 
-- [ ] **A search box over every setting** (`/` focuses it), which jumps to the row and flashes it.
+- [x] **A search box over every setting** (`/` focuses it), which jumps to the row and flashes it.
+      (Decision 278; it finds the settings listed in `settingsIndex.ts`.)
 - [ ] **Scopes.** Many settings can be set for every machine, one machine, every project, one
       project or one checkout, with the narrower one winning and a "where this value comes from"
       note. CodeForge has one server and device-only settings, so most of this may not apply.

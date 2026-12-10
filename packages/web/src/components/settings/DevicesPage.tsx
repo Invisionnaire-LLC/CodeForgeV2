@@ -13,6 +13,7 @@ import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
+import { SettingsFrame } from "./settingRow.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -248,33 +249,33 @@ export function DevicesPage() {
   }, [client, live]);
   useEffect(refresh, [refresh]);
   return (
-    <div className="settings-page">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("devices.title")}</h1>
-        <span className="thread-header-spacer" />
-        <button type="button" className="button button-small" onClick={() => setPairing(true)}>
-          {t("devices.pair")}
-        </button>
-      </header>
-      <div className="settings-body">
-        {network &&
-          (network.lan ? (
-            <p className="notice notice-warning">
-              {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
-            </p>
-          ) : (
-            <p className="small muted">{t("devices.lanOff")}</p>
-          ))}
-        {error && <p className="field-error small">{error}</p>}
-        <ul className="account-list">
-          {list?.devices.map((d) => (
-            <DeviceRow key={d.id} device={d} onChanged={refresh} />
-          ))}
-        </ul>
-        {list && list.pairings.length > 0 && (
-          <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
-        )}
-      </div>
+    <SettingsFrame
+      title={t("devices.title")}
+      actions={
+        <>
+          <button type="button" className="button button-small" onClick={() => setPairing(true)}>
+            {t("devices.pair")}
+          </button>
+        </>
+      }
+    >
+      {network &&
+        (network.lan ? (
+          <p className="notice notice-warning">
+            {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
+          </p>
+        ) : (
+          <p className="small muted">{t("devices.lanOff")}</p>
+        ))}
+      {error && <p className="field-error small">{error}</p>}
+      <ul className="account-list">
+        {list?.devices.map((d) => (
+          <DeviceRow key={d.id} device={d} onChanged={refresh} />
+        ))}
+      </ul>
+      {list && list.pairings.length > 0 && (
+        <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
+      )}
       {pairing && (
         <PairDialog
           onClose={() => {
@@ -283,6 +284,6 @@ export function DevicesPage() {
           }}
         />
       )}
-    </div>
+    </SettingsFrame>
   );
 }
