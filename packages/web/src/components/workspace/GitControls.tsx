@@ -13,6 +13,7 @@ import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { Dialog } from "../Dialog.tsx";
 import { BranchMenu } from "./BranchMenu.tsx";
+import { canPush } from "./canPush.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -169,7 +170,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
     },
   );
   useAction("git.push", () => void pushRef.current(), {
-    enabled: status?.repo === true && !!status.remote && !busy,
+    enabled: !!status && canPush(status) && !busy,
   });
   const canOpenPr = pr?.host !== "cli_missing" && pr?.host !== "unsupported";
   useAction("git.pr", () => setDialog("pr"), {
@@ -251,7 +252,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         <button
           type="button"
           className="button button-small"
-          disabled={busy}
+          disabled={busy || !canPush(status)}
           onClick={() => void push()}
         >
           {busy ? t("git.working") : t("git.push")}

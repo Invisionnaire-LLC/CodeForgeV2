@@ -320,7 +320,7 @@ function FileDiff(props: {
   );
 }
 
-/** Per run, per thread and uncommitted diffs from checkpoint trees (S30). */
+/** What git has not committed (the default), and per run and per thread diffs from checkpoints (S30). */
 export function DiffView(props: { ui: WorkspaceUi }) {
   const { ui } = props;
   const runs = useStore(ui.store, (s) => s.runs);
@@ -353,7 +353,7 @@ export function DiffView(props: { ui: WorkspaceUi }) {
   const select = (value: string) => {
     setFile(null);
     ui.showDiff(
-      value === "thread" || value === "working"
+      value === "uncommitted" || value === "thread" || value === "working"
         ? { kind: value }
         : { kind: "run", runId: value.slice(4) as RunId },
     );
@@ -378,6 +378,7 @@ export function DiffView(props: { ui: WorkspaceUi }) {
           onChange={(e) => select(e.target.value)}
           aria-label={t("panel.changes")}
         >
+          <option value="uncommitted">{t("diff.scopeUncommitted")}</option>
           <option value="thread">{t("diff.scopeThread")}</option>
           <option value="working">{t("diff.scopeWorking")}</option>
           {runOptions.map((r) => (
@@ -394,7 +395,9 @@ export function DiffView(props: { ui: WorkspaceUi }) {
         <p className="muted small panel-pad">{t("diff.unavailable")}</p>
       )}
       {data?.state === "ready" && data.files.length === 0 && (
-        <p className="muted small panel-pad">{t("diff.empty")}</p>
+        <p className="muted small panel-pad">
+          {t(target.kind === "uncommitted" ? "diff.emptyUncommitted" : "diff.empty")}
+        </p>
       )}
       {data?.state === "ready" && data.files.length > 0 && (
         <ul className="diff-files">

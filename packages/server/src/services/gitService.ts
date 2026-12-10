@@ -34,7 +34,7 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import type { Store } from "../db/store.ts";
 import { diffFile, diffFiles } from "../workspace/diffs.ts";
 import { GitError, git, splitNul } from "../workspace/git.ts";
-import { openRepo, type Repo, snapshot } from "../workspace/snapshots.ts";
+import { EMPTY_TREE, openRepo, type Repo, snapshot } from "../workspace/snapshots.ts";
 import { ServiceError } from "./errors.ts";
 import { createGitHosts, type HostCli, resolveHost } from "./gitHosts.ts";
 
@@ -192,6 +192,15 @@ export function createGitService(deps: GitServiceDeps) {
     const read = store.read;
     const repo = await openRepo(cwd);
     if (!repo) return { state: "unavailable" };
+    if (target.kind === "uncommitted") {
+      // Needs no checkpoint: the last commit (an empty tree before the first) against the disk.
+      const head = await git(["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], {
+        cwd: repo.top,
+        readOnly: true,
+      }).catch(() => null);
+      const from = head?.stdout.trim() || EMPTY_TREE;
+      return { state: "ready", repo, from, to: (await snapshot(repo)).tree };
+    }
     const captured = (c: CheckpointRecord | null) => (c?.status === "captured" ? c.tree : null);
     if (target.kind === "run") {
       const checkpoint = read.checkpointOfRun(target.runId as RunId);

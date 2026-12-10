@@ -192,6 +192,8 @@ export const DiffTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("thread") }),
   /** Edits made since the latest checkpoint. */
   z.object({ kind: z.literal("working") }),
+  /** What git has not committed yet: the last commit against the files on disk. */
+  z.object({ kind: z.literal("uncommitted") }),
 ]);
 export type DiffTarget = z.infer<typeof DiffTarget>;
 

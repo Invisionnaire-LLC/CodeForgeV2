@@ -2475,3 +2475,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        the reader itself; the MCP panel keeps its letter badge for these.
      - Not done: project-level servers (`projects.*.mcpServers`, a repository's `.mcp.json`),
        Codex and ACP accounts, other apps' files, editing either file, per-thread switches.
+
+282. **The Changes module opens on what git has not committed, and Push is off with nothing to
+     push.** Asked for: after a commit and push the module still listed the thread's files and
+     Push stayed clickable, which read as work left to do.
+     - A new diff target, `uncommitted`, compares the last commit's tree (the empty tree before
+       the first commit) with a snapshot of the folder, staged and unstaged together, scoped to
+       the project like the others. It needs no checkpoint, so it works in a repository the
+       thread has not checkpointed yet. It is the module's default and empties once everything
+       is committed ("Nothing left to commit.").
+     - "All runs in this thread", each run, and the edits since the last checkpoint stay as
+       choices for reviewing what the agent did; that last one lost "Uncommitted" from its label
+       so the two are not confused.
+     - Push is on only for a branch with commits its upstream lacks, or with no upstream yet
+       (the first push sets it); the palette's push action follows the same rule (`canPush`).
+     - Like the other targets, the list refetches when a checkpoint lands or a git action in the
+       panel finishes, not when files change outside a run.

@@ -106,6 +106,41 @@ describe("S30 — diff per run", () => {
     expect(huge).toMatchObject({ tooLarge: true, patch: null });
   });
 
+  it("lists what git has not committed, which empties once it is committed", async () => {
+    const { h, threadId, call } = await setup();
+    h.send(threadId, "/edit a.txt");
+    await h.settle();
+    await writeFile(path.join(root, "readme.md"), "hello again\n");
+    sh(root, "add", "readme.md"); // staged counts too
+    const uncommitted = async () =>
+      (
+        (await call.call("git.diff", {
+          threadId,
+          target: { kind: "uncommitted" },
+        })) as GitDiffResult
+      ).files.map((f) => [f.path, f.change]);
+    expect(await uncommitted()).toEqual([
+      ["a.txt", "added"],
+      ["readme.md", "modified"],
+    ]);
+    const patch = (await call.call("git.diffFile", {
+      threadId,
+      target: { kind: "uncommitted" },
+      path: "readme.md",
+    })) as FilePatch;
+    expect(patch.patch).toContain("+hello again");
+
+    sh(root, "add", "-A");
+    sh(root, "commit", "-q", "-m", "work");
+    expect(await uncommitted()).toEqual([]);
+    // The thread's own record of what its runs changed stays.
+    const thread = (await call.call("git.diff", {
+      threadId,
+      target: { kind: "thread" },
+    })) as GitDiffResult;
+    expect(thread.files.map((f) => f.path)).toEqual(["a.txt"]);
+  });
+
   it("reports a pending capture and a project without git", async () => {
     const { h, threadId, call } = await setup();
     h.send(threadId, "hello");

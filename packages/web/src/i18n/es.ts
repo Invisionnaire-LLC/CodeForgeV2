@@ -193,13 +193,15 @@ export const es: Record<MessageKey, string> = {
   "panel.terminal": "Terminal",
   "panel.close": "Cerrar el panel",
 
+  "diff.scopeUncommitted": "Sin commit todavía",
   "diff.scopeThread": "Todas las ejecuciones de este hilo",
-  "diff.scopeWorking": "Ediciones sin confirmar desde el último punto de control",
+  "diff.scopeWorking": "Ediciones desde el último punto de control",
   "diff.scopeRun": "Ejecución {ordinal}: {text}",
   "diff.pending": "Guardando el punto de control…",
   "diff.unavailable":
     "Aquí no hay puntos de control. Para tenerlos, el proyecto debe ser un repositorio git.",
   "diff.empty": "Sin cambios.",
+  "diff.emptyUncommitted": "No queda nada para hacer commit.",
   "diff.binary": "Archivo binario — {size}",
   "diff.tooLarge": "Demasiado grande para mostrarlo ({size}).",
   "diff.added": "añadido",
