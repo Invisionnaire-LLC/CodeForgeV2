@@ -1,6 +1,11 @@
 import { noopLogger } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectorSettings, connectorsFrom, watchConnectors } from "./connectors.ts";
+import {
+  connectorSettings,
+  connectorsFrom,
+  localStatusFrom,
+  watchConnectors,
+} from "./connectors.ts";
 
 describe("connectorsFrom", () => {
   it("keeps only claude.ai connectors, by name and status", () => {
@@ -113,5 +118,46 @@ describe("watchConnectors", () => {
     stopped.stop();
     await vi.advanceTimersByTimeAsync(30000);
     expect(reported).toEqual([]);
+  });
+
+  it("reports the local servers' state, even while all connectors are off", async () => {
+    const reported: unknown[] = [];
+    const local: unknown[] = [];
+    const watch = watchConnectors({
+      read: async () => [
+        slack,
+        { name: "unityMCP", status: "connected", scope: "dynamic" },
+        { name: "codeforge", status: "connected", scope: "dynamic" },
+      ],
+      report: (l) => reported.push(l),
+      allOff: () => true,
+      localNames: () => new Set(["unityMCP"]),
+      reportLocal: (l) => local.push(l),
+      logger: noopLogger,
+    });
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(reported).toEqual([]);
+    // Reported once: the same list later is not sent again.
+    expect(local).toEqual([[{ name: "unityMCP", status: "connected" }]]);
+    watch.stop();
+  });
+});
+
+describe("localStatusFrom", () => {
+  it("keeps only the given servers, sorted, an unknown state as failed", () => {
+    expect(
+      localStatusFrom(
+        [
+          { name: "unityMCP", status: "disabled", scope: "dynamic" },
+          { name: "godot", status: "who-knows", scope: "dynamic" },
+          { name: "codeforge", status: "connected", scope: "dynamic" },
+          { name: "claude.ai Gmail", status: "connected", scope: "claudeai" },
+        ],
+        new Set(["unityMCP", "godot", "claude.ai Gmail"]),
+      ),
+    ).toEqual([
+      { name: "godot", status: "failed" },
+      { name: "unityMCP", status: "disabled" },
+    ]);
   });
 });
