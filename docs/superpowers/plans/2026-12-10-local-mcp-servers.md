@@ -30,7 +30,7 @@ SDK 0.3.337, React web client, vitest.
 - `instance.setLocalMcp` is admin-only and Claude-only (`local_mcp_unsupported` otherwise).
 - Files are read at server start and at each Claude session start.
 - UI text only in `web/src/i18n/en.ts` and `es.ts`; no new CSS (the CSS budget is full).
-- Records: decision **279**, migration **25**.
+- Records: decision **280**, migration **25**.
 
 ## Review Focus
 
@@ -85,7 +85,7 @@ stdio MCP server (one `ping` tool) written next to it.
   | { type: "http" | "sse"; url: string; headers?: Record<string,string> }`;
   `ProviderAdapter.applyLocalMcp?(on: Record<string, LocalMcpConfig>): Promise<void>`.
 
-- [ ] **Step 1: Write the failing tests** in `accounts.test.ts`, `describe("local MCP servers (decision 279)")`:
+- [ ] **Step 1: Write the failing tests** in `accounts.test.ts`, `describe("local MCP servers (decision 280)")`:
   - `"a Claude account starts with no local servers on"`: a new Claude account has `localMcp: []`, `localMcpOn: []`.
   - `"turning a server on and off"`: `setLocalMcp {name:"unityMCP", on:true}` → `localMcpOn` `["unityMCP"]`; same again → no new event; `on:false` → `[]`.
   - `"a Codex account is refused"`: rejected with `local_mcp_unsupported`.
@@ -127,7 +127,15 @@ stdio MCP server (one `ping` tool) written next to it.
 
 ### Task 4: The Claude adapter starts, switches and reports them
 
-_(Task 1 findings go here.)_
+**Task 1 findings (2026-12-10, SDK 0.3.337, live CLI):**
+
+- Servers passed in `mcpServers` list with `scope: "dynamic"`; a stdio one reads `connected` on
+  the first status call (no delay, unlike connectors).
+- `toggleMcpServer(name, false)` gives `disabled`; `true` gives `connected` again.
+- `setMcpServers({ pingB })` returns `{added:["pingB"]}`; `codeforge` and the start-time servers
+  stay listed. `setMcpServers({})` removes only `pingB`. A server added this way toggles too.
+- A stdio server whose program does not exist reads `failed`; the session keeps running.
+- So the live "on" path sends only `addedLocal`; `codeforge` need not be resent.
 
 **Files:**
 
@@ -197,6 +205,6 @@ _(Task 1 findings go here.)_
 
 ### Task 7: Records
 
-- [ ] **Step 1:** `notes/decisions.md` decision 279 (sources, off-until-on, renaming, secrets kept server-side, Task 1 findings, rulings); `docs/rules-checklist.md` rows for Tasks 2–6's rules → tests; `docs/security-checklist.md` row: admin-only switch runs a program on the server machine, secrets never leave the server; CLAUDE.md "Where things stand" bullet; `TODO.md` ticked item under Tools (stage only that hunk if the user's own edits are still unstaged).
+- [ ] **Step 1:** `notes/decisions.md` decision 280 (sources, off-until-on, renaming, secrets kept server-side, Task 1 findings, rulings); `docs/rules-checklist.md` rows for Tasks 2–6's rules → tests; `docs/security-checklist.md` row: admin-only switch runs a program on the server machine, secrets never leave the server; CLAUDE.md "Where things stand" bullet; `TODO.md` ticked item under Tools (stage only that hunk if the user's own edits are still unstaged).
 - [ ] **Step 2: Run** `pnpm verify` — Expected: pass (except the user's own unstaged files, if any, named in the report).
 - [ ] **Step 3: Commit** "Local MCP servers: decisions, checklists and TODO".
