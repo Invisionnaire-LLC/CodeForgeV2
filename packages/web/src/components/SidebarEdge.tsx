@@ -39,7 +39,7 @@ export function SidebarEdge() {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a window splitter that takes focus, which <hr> cannot be
     <div
-      className="sidebar-edge"
+      className="relative z-4 my-1.5 -mr-1.5 w-1.5 flex-none cursor-ew-resize touch-none rounded-[3px] [transition:background-color_0.12s_0.08s] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] narrow:hidden [.sidebar-hidden>&]:hidden"
       role="separator"
       aria-orientation="vertical"
       aria-label={t("sidebar.resize")}

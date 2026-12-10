@@ -2377,7 +2377,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `refreshCatalog` do nothing) and an exiting process stays recorded (the next boot's
      `reapSurvivors` forgets it). A normal shutdown closes both too. The server now prints
      `listen EADDRINUSE …` and exits with code 1 at once.
-275. **The web client is styled as T3 Code's is: Tailwind, shadcn components and its own CSS
+276. **The web client is styled as T3 Code's is: Tailwind, shadcn components and its own CSS
      where needed.** Asked for. `index.css` loads Tailwind v4 (through `@tailwindcss/vite`) and
      the older `styles.css` into Tailwind's `components` layer, so a utility always wins over an
      older rule and screens move over one at a time. The theme system is unchanged: themes set
@@ -2397,7 +2397,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      before and after: the same, but for the squeezed icons, now square. The CSS ceiling goes
      from 12 to 16 KB while both stylesheets ship; tailwind-merge and class-variance-authority
      add 9.7 KB to the entry script.
-276. **Fields and forms are shadcn-shaped components.** Part of decision 276. `components/ui/input.tsx`
+277. **Fields and forms are shadcn-shaped components.** Part of decision 276. `components/ui/input.tsx`
      has `Input`, `Textarea` and `NativeSelect` (the browser's own `<select>`, so its menu stays
      the system's), one look with a small size; `components/ui/field.tsx` has `FieldLabel`,
      `FieldDescription`, `FieldError`, `FieldGroup` (the stacked account, schedule and action
@@ -2408,7 +2408,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      taken the colour picker's frame, a select's group headings and a legend's padding; the
      base block gives them back. Compared on the account, schedule, project and key forms:
      the same.
-277. **Dialogs and menus are shadcn-shaped but built on the browser, not Base UI.** Part of
+278. **Dialogs and menus are shadcn-shaped but built on the browser, not Base UI.** Part of
      decision 276. shadcn's base-mira style, which T3 Code uses, builds them on Base UI, and the
      two were shown side by side: Base UI's dialog, popover and menu together add 65 KB
      (gzipped) to the entry script, which would put it about 41 KB over its 280 KB ceiling, for
@@ -2422,3 +2422,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      them: the context menu, the picker, the board's add menu, the project menu, the actions
      list and the @ file list. Each menu keeps its own opening, placement and keys. Compared
      with every menu and dialog open: the same.
+279. **The screens move from the stylesheet to utilities, the sidebar first.** Part of decision
+     276. A screen's rules become Tailwind classes on its own elements, and the rule goes: the
+     sidebar, its rail and the Settings list are classes now, with `group/thread` and
+     `group/project` for what shows under the pointer, `cn()` for a row's states (an active row
+     is never lit as hovered, as before), and `SIDEBAR_FRAME` for the frame the sidebar and the
+     Settings list share. `narrow:` is the stylesheet's own 720px window (`index.css`), so the
+     breakpoint does not move by a pixel. The stylesheet keeps what classes cannot say well:
+     the board's tile head the sidebar borrows, `.sidebar-hidden` on the workspace (a class
+     the sidebar's `[.sidebar-hidden>&]:hidden` reads), the status dot's colours. Checked by
+     comparing every element's computed style on 16 screens (the rail among them) before and
+     after: the same. Each screen moved adds its class names to the scripts (the sidebar:
+     1.1 KB to the entry script) and takes its rules from the stylesheet.

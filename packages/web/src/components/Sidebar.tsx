@@ -36,6 +36,7 @@ import {
 import { flushSync } from "react-dom";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
@@ -121,7 +122,7 @@ function AccountBadge(props: { instanceId: string }) {
   if (!instance || instances.filter((i) => i.enabled).length < 2) return null;
   return (
     <span
-      className="account-badge"
+      className="inline-flex items-center gap-[3px] text-[10px] font-bold py-0.5 px-1 rounded-[6px] bg-secondary text-muted-foreground"
       title={instance.label}
       style={
         instance.accentColor
@@ -138,11 +139,14 @@ function AccountBadge(props: { instanceId: string }) {
  * A thread in the rail: the logo of the agent it runs on, over the account's colour when it has
  * one (decision 220). An agent without a logo, or an account that is gone, gets the plain one.
  */
-function RailBadge(props: { instanceId: string }) {
+function RailBadge(props: { instanceId: string; settled: boolean }) {
   const instance = useShell((s) => s.instances.find((i) => i.id === props.instanceId));
   return (
     <span
-      className="rail-badge"
+      className={cn(
+        "grid size-[26px] place-items-center rounded-[7px]",
+        props.settled && "opacity-55",
+      )}
       style={
         instance?.accentColor
           ? { background: `color-mix(in srgb, ${instance.accentColor} 35%, transparent)` }
@@ -151,6 +155,38 @@ function RailBadge(props: { instanceId: string }) {
     >
       {instance ? <AccountIcon account={instance} size={18} /> : <ProviderIcon kind="" size={18} />}
     </span>
+  );
+}
+
+/**
+ * The fixed sidebar's frame beside the page, which Settings' own list shares: a container like
+ * the board's tiles (decision 216), across the top of a narrow window.
+ */
+export const SIDEBAR_FRAME =
+  "my-1.5 ml-1.5 w-(--sidebar-width) shrink-0 rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] narrow:mx-1.5 narrow:mb-0 narrow:max-h-[40vh] narrow:w-auto [.sidebar-hidden>&]:hidden";
+
+/** Something needed the user's eyes since a client last showed the thread. */
+function UnreadDot(props: { className?: string }) {
+  return (
+    <span
+      className={cn("size-[7px] flex-none rounded-full bg-primary", props.className)}
+      role="img"
+      aria-label={t("sidebar.unread")}
+    />
+  );
+}
+
+/** A project's threads, and the pinned ones: one column, or in the rail a column of logos. */
+function threadListClass(rail: boolean): string {
+  return cn("m-0 list-none p-0", rail && "flex flex-col items-center gap-0.5 narrow:flex-row");
+}
+
+/** In the rail a hairline parts one project's threads from the next. */
+function projectGroupClass(rail: boolean): string {
+  return cn(
+    "group/project mt-2.5",
+    rail &&
+      "mt-1.5 pt-1.5 [&+&]:border-t [&+&]:border-border narrow:m-0 narrow:px-1.5 narrow:py-0 narrow:[&+&]:border-t-0 narrow:[&+&]:border-l",
   );
 }
 
@@ -277,7 +313,10 @@ function ThreadRow(props: {
         <Link
           to="/thread/$threadId"
           params={{ threadId: thread.id }}
-          className={`rail-thread${props.active ? " rail-thread-active" : ""}${settled ? " rail-thread-settled" : ""}`}
+          className={cn(
+            "relative grid size-[34px] place-items-center rounded-sm text-muted-foreground",
+            props.active ? "bg-secondary text-foreground" : "hover:bg-accent hover:text-foreground",
+          )}
           aria-current={props.active ? "page" : undefined}
           title={
             project
@@ -285,22 +324,27 @@ function ThreadRow(props: {
               : thread.title
           }
         >
-          <RailBadge instanceId={thread.instanceId} />
+          <RailBadge instanceId={thread.instanceId} settled={settled} />
           <span className="visually-hidden">{thread.title}</span>
           {/* Only a thread that is doing something, or wants something, carries a mark. */}
-          {thread.status !== "idle" && <StatusDot status={thread.status} />}
-          {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
+          {thread.status !== "idle" && (
+            <StatusDot status={thread.status} className="absolute right-[3px] bottom-[3px]" />
+          )}
+          {unread && <UnreadDot className="absolute top-[3px] right-[3px]" />}
         </Link>
         {menu}
       </li>
     );
   }
   return (
-    <li className="thread-item" onContextMenu={openMenu}>
+    <li className="group/thread relative flex items-center" onContextMenu={openMenu}>
       <Link
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
-        className={`thread-row${props.active ? " thread-row-active" : ""}${unread ? " thread-row-unread" : ""}${settled ? " thread-row-settled" : ""}`}
+        className={cn(
+          "flex h-8 min-w-0 flex-1 items-center gap-[9px] rounded-sm pr-2 pl-[9px] text-[13px] text-inherit no-underline group-focus-within/thread:pr-14 group-hover/thread:pr-14",
+          props.active ? "bg-secondary" : "hover:bg-accent",
+        )}
         aria-current={props.active ? "page" : undefined}
         title={
           props.showProject && project
@@ -309,22 +353,40 @@ function ThreadRow(props: {
         }
       >
         <StatusDot status={thread.status} />
-        <span className="thread-title">{thread.title}</span>
-        {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            settled && "text-muted-foreground",
+            unread && "font-bold",
+          )}
+        >
+          {thread.title}
+        </span>
+        {unread && <UnreadDot />}
         <AccountBadge instanceId={thread.instanceId} />
         {thread.worktree && (
-          <span className="thread-branch small muted" title={thread.worktree.path}>
+          <span
+            className="small muted flex-none font-mono max-w-[35%] overflow-hidden text-ellipsis whitespace-nowrap"
+            title={thread.worktree.path}
+          >
             {thread.worktree.branch}
           </span>
         )}
-        <span className="thread-age">{shortAge(thread.lastActivityAt, props.now)}</span>
+        <span
+          className={cn(
+            "min-w-[22px] flex-none text-right text-[12px] text-muted-foreground tabular-nums group-focus-within/thread:hidden group-hover/thread:hidden",
+            thread.pinned && "invisible",
+          )}
+        >
+          {shortAge(thread.lastActivityAt, props.now)}
+        </span>
       </Link>
-      <span className="thread-actions">
+      <span className="absolute top-1 right-1 flex">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="thread-settle"
+          className="invisible group-focus-within/thread:visible group-hover/thread:visible"
           aria-label={settleLabel}
           title={settleLabel}
           onClick={() => settle(thread)}
@@ -339,7 +401,7 @@ function ThreadRow(props: {
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="thread-pin"
+          className="invisible aria-pressed:visible group-focus-within/thread:visible group-hover/thread:visible"
           aria-pressed={thread.pinned}
           aria-label={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           title={thread.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
@@ -381,11 +443,17 @@ function SettledShelf(props: {
   );
   const hidden = expanded && !props.searching ? props.threads.length - rows.length : 0;
   return (
-    <section className="settled-shelf" aria-label={t("sidebar.settled")}>
+    <section
+      className={cn(
+        "max-h-[45%] flex-none overflow-y-auto border-t border-border px-2 py-1",
+        props.rail && "px-0 py-1.5 [scrollbar-width:none]",
+      )}
+      aria-label={t("sidebar.settled")}
+    >
       {!props.rail && (
         <button
           type="button"
-          className="settled-toggle"
+          className="sticky -top-1 z-1 flex h-[26px] w-full cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-card pr-1.5 pl-[9px] text-left text-[12px] text-muted-foreground hover:text-foreground"
           aria-expanded={expanded}
           onClick={() => setOpen(!open)}
         >
@@ -395,12 +463,12 @@ function SettledShelf(props: {
             <ChevronRight size={13} className="icon" aria-hidden="true" />
           )}
           <span>{t("sidebar.settled")}</span>
-          <span className="project-count">{props.threads.length}</span>
-          {unread && <span className="unread-dot" role="img" aria-label={t("sidebar.unread")} />}
+          <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
+          {unread && <UnreadDot />}
         </button>
       )}
       {rows.length > 0 && (
-        <ul className="thread-list project-threads settled-threads">
+        <ul className={threadListClass(props.rail)}>
           {rows.map((thread) => (
             <ThreadRow
               key={thread.id}
@@ -418,7 +486,7 @@ function SettledShelf(props: {
           type="button"
           variant="link"
           size="sm"
-          className="settled-more"
+          className="block mt-0.5 mr-0 mb-1 ml-6.5"
           onClick={() => setLimit(limit + SETTLED_STEP)}
         >
           {t("sidebar.settledMore", { count: hidden })}
@@ -518,8 +586,8 @@ function ProjectGroup(props: {
     const rows = shown.filter((thread) => !thread.pinned);
     if (rows.length === 0) return null;
     return (
-      <section className="project-group" aria-label={project.name}>
-        <ul className="thread-list">
+      <section className={projectGroupClass(true)} aria-label={project.name}>
+        <ul className={threadListClass(true)}>
           {rows.map((thread) => (
             <ThreadRow
               key={thread.id}
@@ -536,11 +604,11 @@ function ProjectGroup(props: {
   }
 
   return (
-    <section className="project-group" aria-label={project.name} ref={group}>
-      <div className="project-header">
+    <section className={projectGroupClass(false)} aria-label={project.name} ref={group}>
+      <div className="flex items-center justify-between gap-0.5 min-h-7">
         <button
           type="button"
-          className="project-name project-toggle"
+          className="py-0 px-1.5 font-medium text-[12px] text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap flex items-center gap-1.5 min-w-0 flex-1 h-7 border-0 rounded-sm bg-transparent [font-family:inherit] text-left cursor-pointer hover:text-foreground"
           title={project.rootPath}
           aria-expanded={!props.collapsed}
           onClick={props.onToggle}
@@ -550,12 +618,17 @@ function ProjectGroup(props: {
           ) : (
             <ChevronDown size={14} className="icon" aria-hidden="true" />
           )}
-          <span className="project-label">{project.name}</span>
+          <span className="overflow-hidden text-ellipsis">{project.name}</span>
           {props.threads.length > 0 && (
-            <span className="project-count">{props.threads.length}</span>
+            <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
           )}
         </button>
-        <span className={`project-actions${menuOpen ? " is-open" : ""}`}>
+        <span
+          className={cn(
+            "flex gap-0.5 opacity-0 [transition:opacity_120ms] focus-within:opacity-100 group-hover/project:opacity-100",
+            menuOpen && "opacity-100",
+          )}
+        >
           {/* Plus makes the thread straight away, on the account new threads use here; the
               other accounts, a new branch and the project's own settings are under More. */}
           <Button
@@ -641,10 +714,10 @@ function ProjectGroup(props: {
         <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
       )}
       {props.collapsed ? null : props.threads.length === 0 ? (
-        <p className="muted small project-empty">{t("sidebar.noThreads")}</p>
+        <p className="muted small m-0 pt-0.5 pr-2 pb-1.5 pl-6.5">{t("sidebar.noThreads")}</p>
       ) : null}
       {shown.length > 0 && (
-        <ul className="thread-list project-threads">
+        <ul className={threadListClass(false)}>
           {shown.map((thread) => (
             <ThreadRow
               key={thread.id}
@@ -785,14 +858,23 @@ export function Sidebar(props: { docked?: boolean }) {
 
   return (
     <nav
-      className={props.docked ? "sidebar sidebar-docked" : `sidebar${rail ? " sidebar-rail" : ""}`}
+      className={cn(
+        "flex min-h-0 flex-col overflow-hidden",
+        props.docked ? "flex-1" : SIDEBAR_FRAME,
+        rail && "narrow:flex-row narrow:items-center",
+      )}
       aria-label={t("sidebar.projects")}
     >
       {!props.docked && (
         // The fixed sidebar names itself as a board tile does; in a tile, the tile's head does.
-        <div className="board-tile-head">
+        <div
+          className={cn(
+            "board-tile-head",
+            rail && "justify-center p-0 narrow:border-b-0 narrow:px-1.5",
+          )}
+        >
           {!rail && (
-            <span className="board-tile-title">
+            <span className="board-tile-title flex-1">
               <PanelLeft size={14} className="icon" aria-hidden="true" />
               {t("module.projects")}
             </span>
@@ -813,14 +895,19 @@ export function Sidebar(props: { docked?: boolean }) {
           </Button>
         </div>
       )}
-      <div className="sidebar-header">
+      <div
+        className={cn(
+          "flex items-center gap-0.5 px-2 pt-2 pb-1",
+          rail && "justify-center px-0 pt-1.5 pb-0 narrow:p-0",
+        )}
+      >
         {!rail && (
-          <label className="sidebar-search">
-            <Search size={15} aria-hidden="true" />
+          <label className="flex h-[30px] min-w-0 flex-1 cursor-text items-center gap-2 rounded-sm px-2 text-muted-foreground focus-within:bg-accent hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring">
+            <Search size={15} className="flex-none" aria-hidden="true" />
             <input
               id="thread-search"
               type="search"
-              className="sidebar-search-input"
+              className="flex-1 min-w-0 p-0 border-0 [outline:0] bg-transparent text-foreground [font:13px_var(--font-ui)] placeholder:text-muted-foreground"
               value={query}
               placeholder={t("sidebar.searchPlaceholder")}
               aria-label={t("sidebar.search")}
@@ -872,15 +959,23 @@ export function Sidebar(props: { docked?: boolean }) {
           />
         </Suspense>
       )}
-      <div className="sidebar-scroll">
+      <div
+        className={cn(
+          "flex-1 overflow-y-auto px-2 pb-2.5",
+          rail &&
+            "px-0 pb-2 [scrollbar-width:none] narrow:flex narrow:items-center narrow:overflow-x-auto narrow:overflow-y-hidden narrow:px-1.5 narrow:py-1",
+        )}
+      >
         {pinned.length > 0 && !query && (
-          <section className="project-group" aria-label={t("sidebar.pinned")}>
+          <section className={projectGroupClass(rail)} aria-label={t("sidebar.pinned")}>
             {!rail && (
-              <div className="project-header">
-                <span className="project-name">{t("sidebar.pinned")}</span>
+              <div className="flex items-center justify-between gap-0.5 min-h-7">
+                <span className="py-0 px-2 font-medium text-[12px] text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap">
+                  {t("sidebar.pinned")}
+                </span>
               </div>
             )}
-            <ul className="thread-list">
+            <ul className={threadListClass(rail)}>
               {pinned.map((thread) => (
                 <ThreadRow
                   key={thread.id}
@@ -894,10 +989,10 @@ export function Sidebar(props: { docked?: boolean }) {
           </section>
         )}
         {query && groups.length === 0 && settled.length === 0 && (
-          <p className="muted small">{t("sidebar.noMatches")}</p>
+          <p className="muted small px-2">{t("sidebar.noMatches")}</p>
         )}
         {loaded && groups.length === 0 && !query && !adding && !rail && (
-          <p className="muted small">{t("sidebar.empty")}</p>
+          <p className="muted small px-2">{t("sidebar.empty")}</p>
         )}
         {groups.map(({ project, threads: list }) => (
           <ProjectGroup
@@ -923,7 +1018,12 @@ export function Sidebar(props: { docked?: boolean }) {
         now={now}
         {...(params.threadId ? { activeThreadId: params.threadId } : {})}
       />
-      <div className="sidebar-footer">
+      <div
+        className={cn(
+          "flex items-center gap-0.5 px-2 py-1.5",
+          rail && "flex-col px-0 narrow:flex-row narrow:px-1.5 narrow:py-0",
+        )}
+      >
         {/* In a board tile the app's own Settings stays in the top bar. */}
         {!props.docked && (
           <Link

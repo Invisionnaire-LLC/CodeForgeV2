@@ -96,6 +96,9 @@
    system setting. */
 @custom-variant dark (&:is(.dark, .dark *));
 
+/* The narrow window, where the sidebar lies across the top (the stylesheet's own 720px). */
+@custom-variant narrow (@media (max-width: 720px));
+
 @theme inline {
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);

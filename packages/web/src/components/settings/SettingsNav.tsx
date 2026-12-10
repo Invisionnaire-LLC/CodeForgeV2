@@ -10,9 +10,11 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan } from "../../client.tsx";
 import type { MessageKey } from "../../i18n/en.ts";
 import { t } from "../../i18n/t.ts";
+import { SIDEBAR_FRAME } from "../Sidebar.tsx";
 
 type SettingsPath =
   | "/settings/general"
@@ -44,25 +46,31 @@ export function SettingsNav(props: { back: string }) {
   const admin = useCan("admin");
   const navigate = useNavigate();
   return (
-    <nav className="sidebar settings-nav" aria-label={t("settings.title")}>
+    <nav
+      className={cn("flex min-h-0 flex-col overflow-hidden px-2 py-2.5", SIDEBAR_FRAME)}
+      aria-label={t("settings.title")}
+    >
       <Button
         type="button"
         variant="link"
         size="sm"
-        className="icon-label settings-back"
+        className="mt-0 mr-0 mb-2.5 ml-0.5 inline-flex items-center gap-1.5 self-start"
         onClick={() => void navigate({ to: props.back })}
       >
         <ArrowLeft size={14} aria-hidden="true" />
         {t("settings.back")}
       </Button>
-      <h2 className="sidebar-title settings-nav-title">{t("settings.title")}</h2>
-      <ul className="settings-nav-list">
+      <h2 className="px-2 pt-0 pb-1.5 font-medium text-[12px] text-muted-foreground">
+        {t("settings.title")}
+      </h2>
+      <ul className="m-0 list-none p-0">
         {SECTIONS.filter((s) => admin || !s.admin).map((section) => (
           <li key={section.to}>
             <Link
               to={section.to}
-              className="settings-nav-link"
-              activeProps={{ className: "settings-nav-link is-active", "aria-current": "page" }}
+              className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-foreground no-underline"
+              activeProps={{ className: "bg-secondary font-semibold", "aria-current": "page" }}
+              inactiveProps={{ className: "hover:bg-accent" }}
             >
               <section.icon size={15} aria-hidden="true" />
               {t(section.label)}
