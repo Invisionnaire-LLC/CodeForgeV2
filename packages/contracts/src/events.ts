@@ -170,7 +170,13 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",
-    z.object({ instanceId: InstanceId, authState: AuthState, identity: z.nullable(z.string()) }),
+    z.object({
+      instanceId: InstanceId,
+      authState: AuthState,
+      identity: z.nullable(z.string()),
+      /** Left out by events written before decision 276. */
+      gateway: z.optional(z.nullable(z.string())),
+    }),
   ),
   event(
     "instance.limitsUpdated",

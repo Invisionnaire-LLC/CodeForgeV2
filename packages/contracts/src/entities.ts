@@ -645,6 +645,11 @@ export const InstanceView = z.object({
    * default; empty keeps the provider's (a Claude account behind a gateway, decision 274).
    */
   customModels: z._default(z.array(z.string()).check(z.maxLength(100)), []),
+  /**
+   * The gateway a Claude account's CLI talks to in place of Anthropic, as host and port from its
+   * `ANTHROPIC_BASE_URL`; null for an account that signs in to its provider (decision 276).
+   */
+  gateway: z._default(z.nullable(z.string()), null),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   GatewayModelsError,
   gatewayAddress,
+  gatewayHost,
   modelIds,
   readGatewayModels,
 } from "./gatewayModels.ts";
@@ -79,6 +80,17 @@ describe("a gateway's model list (decision 275)", () => {
     // A default the gateway dropped is not kept.
     const gone = answering({ data: [{ id: "glm-5.3" }] });
     expect(await readGatewayModels(GATEWAY, ["kimi-k3"], gone.fetchFn)).toEqual(["glm-5.3"]);
+  });
+
+  it("shows a gateway by host and port only (decision 276)", () => {
+    expect(
+      gatewayHost({ ANTHROPIC_BASE_URL: "https://user:pw@gw.example.com:8443/anthropic" }),
+    ).toBe("gw.example.com:8443");
+    expect(gatewayHost({ ANTHROPIC_BASE_URL: "http://127.0.0.1:4401" })).toBe("127.0.0.1:4401");
+    for (const base of ["", "nonsense", "file:///tmp/x"]) {
+      expect(gatewayHost({ ANTHROPIC_BASE_URL: base })).toBeNull();
+    }
+    expect(gatewayHost({})).toBeNull();
   });
 
   it("is nothing to do for an account without a gateway", async () => {

@@ -2420,3 +2420,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        `auth_required`, anything else as `provider_error`.
      - The gateway decides what it lists: LiteLLM lists the models in its config file, so a model
        Bedrock offers but the config does not name is not listed.
+276. **A gateway account shows its gateway and has no CLI sign-in.** Found by the user in dev:
+     Set up on a gateway account typed `claude auth login`, which signs in to Anthropic, not the
+     gateway; the account read "Signed in as oauth_token", the CLI's name for the token type; and
+     Refresh models gave no sign of what it found, so a gateway still serving its old config
+     looked like a broken refresh.
+     - The sign-in check reports `gateway`, the host and port of the account's
+       `ANTHROPIC_BASE_URL` (never its path or any credentials in it), on the account
+       (migration 26, `instance.authChanged`); null when the account has no gateway. A gateway
+       account's identity is left empty.
+     - The account card and dialog show "Gateway" with that host in place of "Signed in as", and
+       no Set up; the server gives such an account no sign-in command either.
+     - Refresh models says what it found under the account's buttons: for a gateway account how
+       many models the gateway lists, with a reminder that more are added on the gateway; for
+       others the count and where the list came from.
+     - The gateway's address is shown to every device with the account list; it is no secret, as
+       the token stays in the account's variables (decision 274).

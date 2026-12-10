@@ -62,6 +62,7 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   connectors: [],
   connectorsOff: { all: false, names: [] },
   customModels: [],
+  gateway: null,
   ...overrides,
 });
 
@@ -615,6 +616,25 @@ describe("gateway accounts (decision 274)", () => {
     await expect(
       services.call("instance.refreshCatalog", { instanceId: OTHER }),
     ).rejects.toMatchObject({ code: "auth_required" });
+  });
+
+  it("keeps the gateway a sign-in check reports, and offers no CLI sign-in for it (decision 276)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const report = (gateway: string | null) =>
+      h.submit({
+        type: "instance.auth",
+        payload: { instanceId: OTHER, authState: "ok", identity: null, gateway },
+      });
+    report("127.0.0.1:4401");
+    expect(h.store.read.instance(OTHER)?.gateway).toBe("127.0.0.1:4401");
+    const before = h.count("events");
+    report("127.0.0.1:4401");
+    expect(h.count("events")).toBe(before);
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)?.gateway).toBe("127.0.0.1:4401");
+    // Variables cleared: the next check reports no gateway.
+    report(null);
+    expect(h.store.read.instance(OTHER)?.gateway).toBeNull();
   });
 
   it("drops the variables of accounts that are gone", async () => {

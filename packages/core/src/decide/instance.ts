@@ -248,6 +248,7 @@ export function decideInstanceAdd(
               accentColor: payload.accentColor ?? null,
               mark: payload.mark ?? null,
               customModels: uniqueModels(payload.customModels ?? []),
+              gateway: null,
             },
           },
         },
@@ -477,7 +478,8 @@ export function decideInstanceReport(
     case "instance.auth":
       if (
         instance.authState === command.payload.authState &&
-        instance.identity === command.payload.identity
+        instance.identity === command.payload.identity &&
+        instance.gateway === (command.payload.gateway ?? null)
       ) {
         return { kind: "drop", reason: "unchanged" };
       }

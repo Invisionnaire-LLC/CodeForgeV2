@@ -51,7 +51,7 @@ import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import type { AccountEnv } from "./accountEnv.ts";
 import { bundledCatalog } from "./catalog.ts";
 import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
-import { readGatewayModels } from "./gatewayModels.ts";
+import { gatewayHost, readGatewayModels } from "./gatewayModels.ts";
 import type { ProcessHost } from "./processes.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
@@ -529,6 +529,7 @@ export function builtinInstances(): InstanceView[] {
     connectors: [],
     connectorsOff: { all: false, names: [] },
     customModels: [],
+    gateway: null,
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },
@@ -924,12 +925,16 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   }
 
   async function claudeAuth(instance: InstanceView, cli: DetectedCli) {
+    const values = valuesOf(instance);
+    // A gateway account signs in with the token in its variables, not to Anthropic: the CLI
+    // reports that token as its method, which says nothing about who it is (decision 276).
+    const gateway = gatewayHost(values);
     const env = instanceEnvironment(
       "claude",
       instance.homeDir,
       deps.env,
       instance.envAllowlist,
-      valuesOf(instance),
+      values,
     ) as NodeJS.ProcessEnv;
     const result = await run(cli.path, ["auth", "status", "--json"], 20_000, env);
     try {
@@ -941,12 +946,14 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       };
       return {
         authState: status.loggedIn ? ("ok" as const) : ("needs-login" as const),
-        identity: status.loggedIn
-          ? (status.email ?? status.subscriptionType ?? status.authMethod ?? null)
-          : null,
+        identity:
+          status.loggedIn && !gateway
+            ? (status.email ?? status.subscriptionType ?? status.authMethod ?? null)
+            : null,
+        gateway,
       };
     } catch {
-      return { authState: "unknown" as const, identity: null };
+      return { authState: "unknown" as const, identity: null, gateway };
     }
   }
 
@@ -1118,6 +1125,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       const instance = read.instance(id);
       if (instance && acpLaunch(instance)) return acpSetup(instance);
       if (!instance || (instance.kind !== "claude" && instance.kind !== "codex")) return null;
+      // A gateway account signs in with its token; the CLI's login is Anthropic's (decision 276).
+      if (instance.gateway) return null;
       if (instance.homeDir) mkdirSync(instance.homeDir, { recursive: true });
       return {
         command: loginCommand(instance.kind, instance.binaryPath),

@@ -31,6 +31,21 @@ function customHeaders(text: string | undefined): Record<string, string> {
   return headers;
 }
 
+/**
+ * The host and port a gateway account talks to, for showing (decision 276): never the path or
+ * any credentials in the address. Null when the account has no gateway, or one that is no address.
+ */
+export function gatewayHost(values: Readonly<Record<string, string>>): string | null {
+  const base = values.ANTHROPIC_BASE_URL?.trim();
+  if (!base) return null;
+  try {
+    const url = new URL(base);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.host : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The gateway's address from the account's variables, or null when it has none. */
 export function gatewayAddress(values: Readonly<Record<string, string>>): URL | null {
   const base = values.ANTHROPIC_BASE_URL?.trim();

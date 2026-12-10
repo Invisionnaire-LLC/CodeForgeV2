@@ -8,7 +8,7 @@ import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
-import { AccountForm, Identity, launchLine, statusText } from "./AccountsPage.tsx";
+import { AccountForm, IdentityFact, launchLine, statusText } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
 
@@ -59,10 +59,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         </dd>
         {cli && !acp && (
           <>
-            <dt>{t("accounts.identity")}</dt>
-            <dd>
-              <Identity value={instance.identity} />
-            </dd>
+            <IdentityFact instance={instance} />
             <dt>{t("accounts.home")}</dt>
             <dd>
               <code>{instance.homeDir ?? t("accounts.defaultHome")}</code>

@@ -942,6 +942,9 @@ export const es: Record<MessageKey, string> = {
   "accounts.disabled": "Desactivada",
   "accounts.unavailable": "No disponible",
   "accounts.setup": "Configurar",
+  "accounts.gateway": "Gateway",
+  "accounts.refreshedGateway":
+    "{count, plural, one {El gateway ofrece # modelo.} other {El gateway ofrece # modelos.}} Para ofrecer más, añádelos al gateway.",
   "accounts.checkAuth": "Comprobar la sesión",
   "accounts.refreshModels": "Actualizar los modelos",
   "accounts.enable": "Activar",

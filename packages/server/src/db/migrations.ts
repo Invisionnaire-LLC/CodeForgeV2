@@ -472,6 +472,15 @@ CREATE TABLE account_env (
 );
 `,
   },
+  {
+    version: 26,
+    name: "gateway address",
+    sql: `
+-- The host a gateway account's CLI talks to, from its ANTHROPIC_BASE_URL; NULL for an account
+-- that signs in to its provider (decision 276).
+ALTER TABLE provider_instances ADD COLUMN gateway TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

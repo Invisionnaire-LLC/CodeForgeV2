@@ -8,6 +8,7 @@ import {
   acpKind,
   type InstanceSetup,
   type InstanceView,
+  type ModelCatalog,
 } from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useClient, useShell } from "../../client.tsx";
@@ -71,6 +72,35 @@ function InstallHint(props: { kind: string }) {
 }
 
 /** The identity stays masked until clicked (05, set up). */
+/** Who an account signs in as, or for a gateway account the gateway it talks to (decision 276). */
+export function IdentityFact(props: { instance: InstanceView }) {
+  const { instance } = props;
+  return instance.gateway ? (
+    <>
+      <dt>{t("accounts.gateway")}</dt>
+      <dd>
+        <code>{instance.gateway}</code>
+      </dd>
+    </>
+  ) : (
+    <>
+      <dt>{t("accounts.identity")}</dt>
+      <dd>
+        <Identity value={instance.identity} />
+      </dd>
+    </>
+  );
+}
+
+/** What Refresh models found: a gateway's own list, or the account's catalog and its source. */
+const refreshedText = (instance: InstanceView, catalog: ModelCatalog) =>
+  instance.gateway
+    ? t("accounts.refreshedGateway", { count: catalog.models.length })
+    : t("accounts.modelCount", {
+        count: catalog.models.length,
+        source: t(`accounts.source.${catalog.source}`),
+      });
+
 export function Identity(props: { value: string | null }) {
   const [shown, setShown] = useState(false);
   if (!props.value) return <span className="muted">—</span>;
@@ -501,9 +531,12 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /** What the last action found, when it is not an error (Refresh models, decision 276). */
+  const [note, setNote] = useState<string | null>(null);
   const act = async (name: string, fn: () => Promise<unknown>) => {
     setBusy(name);
     setMessage(null);
+    setNote(null);
     try {
       const result = (await fn()) as {
         status?: string;
@@ -547,10 +580,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           )}
           {signIn && !acp && (
             <>
-              <dt>{t("accounts.identity")}</dt>
-              <dd>
-                <Identity value={instance.identity} />
-              </dd>
+              <IdentityFact instance={instance} />
               <dt>{t("accounts.home")}</dt>
               <dd>
                 <code>{instance.homeDir ?? t("accounts.defaultHome")}</code>
@@ -595,13 +625,16 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
         </dl>
         {acp && !instance.available && <InstallHint kind={instance.kind} />}
         {message && <p className="field-error small">{message}</p>}
+        {note && <p className="small muted">{note}</p>}
       </div>
       <div className="account-actions">
         {signIn && instance.available && (
           <>
-            <button type="button" className="button button-small" onClick={props.onSetup}>
-              {t("accounts.setup")}
-            </button>
+            {!instance.gateway && (
+              <button type="button" className="button button-small" onClick={props.onSetup}>
+                {t("accounts.setup")}
+              </button>
+            )}
             <button
               type="button"
               className="button button-small"
@@ -620,9 +653,12 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
                 className="button button-small"
                 disabled={busy !== null}
                 onClick={() =>
-                  void act("catalog", () =>
-                    client.call("instance.refreshCatalog", { instanceId: instance.id }),
-                  )
+                  void act("catalog", async () => {
+                    const catalog = (await client.call("instance.refreshCatalog", {
+                      instanceId: instance.id,
+                    })) as ModelCatalog | null;
+                    if (catalog) setNote(refreshedText(instance, catalog));
+                  })
                 }
               >
                 {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}

@@ -925,6 +925,9 @@ export const en = {
   "accounts.disabled": "Off",
   "accounts.unavailable": "Unavailable",
   "accounts.setup": "Set up",
+  "accounts.gateway": "Gateway",
+  "accounts.refreshedGateway":
+    "{count, plural, one {The gateway lists # model.} other {The gateway lists # models.}} To offer more, add them to the gateway.",
   "accounts.checkAuth": "Check sign-in",
   "accounts.refreshModels": "Refresh models",
   "accounts.enable": "Turn on",
