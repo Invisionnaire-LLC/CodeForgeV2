@@ -137,6 +137,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const { clock, scheduler, logger } = options;
   const lock = await acquireLock(path.join(options.dataDir, "server.lock"));
   let db: Awaited<ReturnType<typeof openDatabase>> | null = null;
+  // What startup has set going, undone if it fails before listening (a busy port): the
+  // database closes, so nothing may still read it, and nothing may keep the process alive.
+  const undo: (() => unknown)[] = [];
   try {
     db = await openDatabase({
       file: path.join(options.dataDir, "codeforge.db"),
@@ -153,6 +156,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       platform: process.platform,
       now: () => clock.now(),
     });
+    undo.push(() => processes.close());
     // Step 0: nothing the last server spawned may outlive it.
     const reaped = await processes.reapSurvivors();
 
@@ -186,6 +190,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ids,
       appVersion: pkg.version,
     });
+    undo.push(() => providers.close());
     logger.info("providers", {
       claude: claudeCli ? `${claudeCli.version} at ${claudeCli.path}` : "not found",
       codex: codexCli ? `${codexCli.version} at ${codexCli.path}` : "not found",
@@ -235,6 +240,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     await agentTools.listen().catch((error) => {
       logger.warn("agent tools unavailable", { error });
     });
+    undo.push(() => agentTools.close());
     const sessions = createSessionManager({
       adapterFor: providers.adapterFor,
       toolServerFor: (threadId) => agentTools.forThread(threadId),
@@ -525,6 +531,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       for (const c of connections) if (!auth.refresh(c.deviceId)) c.revoke();
       cancelSweep = scheduler.setTimeout(sweep, 5000);
     }, 5000);
+    undo.push(
+      () => cancelSweep(),
+      () => cancelIdleSweep(),
+      () => cancelAttachmentSweep(),
+    );
     await new Promise<void>((resolve, reject) => {
       http.once("error", reject);
       http.listen(options.port, options.host, () => resolve());
@@ -585,11 +596,17 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         await agentTools.close();
         await terminals.closeAll();
         committer.flushAll();
+        providers.close();
+        processes.close();
         opened.close();
         await lock.release();
       },
     };
   } catch (error) {
+    for (const step of undo.reverse())
+      await Promise.resolve()
+        .then(step)
+        .catch(() => {});
     db?.close();
     await lock.release();
     throw error;

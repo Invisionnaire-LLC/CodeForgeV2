@@ -21,6 +21,11 @@ export interface ProcessHost {
   reapSurvivors(): Promise<number>;
   /** A replay agent backed by a real process (tests and crash drills). */
   spawnReplayAgent(): AgentProcess;
+  /**
+   * The store is closing: a process that exits later stays recorded, and the next boot's
+   * `reapSurvivors` forgets it (decision 274).
+   */
+  close(): void;
 }
 
 function run(file: string, args: string[], timeoutMs = 15_000): Promise<string> {
@@ -75,6 +80,7 @@ export function createProcessHost(deps: {
   now: () => number;
 }): ProcessHost {
   const { store, logger, platform } = deps;
+  let closed = false;
 
   async function killTree(pid: number): Promise<void> {
     if (platform === "win32") {
@@ -108,13 +114,18 @@ export function createProcessHost(deps: {
     const pid = child.pid;
     if (pid !== undefined) {
       store.recordProcess(pid, spawnedAt, request.kind);
-      child.once("exit", () => store.forgetProcess(pid, spawnedAt));
+      child.once("exit", () => {
+        if (!closed) store.forgetProcess(pid, spawnedAt);
+      });
     }
     child.on("error", (error) => logger.warn("child process error", { kind: request.kind, error }));
     return child;
   }
 
   return {
+    close() {
+      closed = true;
+    },
     spawn: spawnRecorded,
     killTree,
     async reapSurvivors() {

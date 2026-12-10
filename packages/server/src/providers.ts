@@ -526,8 +526,14 @@ export interface RegistryDeps {
  */
 export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   attach(engine: Engine): void;
+  /**
+   * Stops the checks still in flight (a CLI or ACP agent probe) from reading the store once
+   * the server stops, or fails to start: the database is closed by then.
+   */
+  close(): void;
 } {
   const { read, logger } = deps;
+  let closed = false;
   const adapters = new Map<InstanceId, { key: string; adapter: ProviderAdapter }>();
   const recorder = createRecorder(deps.recordDir, logger);
   let engine = deps.engine ?? null;
@@ -922,9 +928,12 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     return { command: [...shown, ...words].join(" "), env };
   }
 
-  const registry: ProviderRegistry & { attach(engine: Engine): void } = {
+  const registry: ProviderRegistry & { attach(engine: Engine): void; close(): void } = {
     attach(e) {
       engine = e;
+    },
+    close() {
+      closed = true;
     },
     adapterFor,
     async connectorsChanged(id) {
@@ -959,6 +968,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       },
     },
     refreshHealth() {
+      if (closed) return;
       for (const instance of read.instances()) {
         const h = health(instance);
         submit({
@@ -987,6 +997,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       }
     },
     async checkAuth(id) {
+      if (closed) return;
       const instance = read.instance(id);
       if (!instance || instance.kind === "replay") return;
       if (acpLaunch(instance)) {
@@ -1019,6 +1030,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       return readCodexLimits(codexHost(cli, instance), homedir());
     },
     async refreshCatalog(id) {
+      if (closed) return;
       const instance = read.instance(id);
       if (!instance) return;
       if (instance.kind === "claude") {

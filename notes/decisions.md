@@ -2365,3 +2365,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      classic import loads zod's English locale for both. The package boundary check refuses
      classic `zod` in `contracts`, `core`, `client-runtime` and `web`. Measured: entry script
      263.4 → 245.6 KB, app scripts 382.2 → 365.2 KB.
+274. **A server that cannot start lets go of everything first.** Found while testing decision
+     273: a second server on a port already in use crashed with "statement has been finalized"
+     instead of saying the port was busy. Startup checks each account in the background (a CLI
+     or ACP agent probe, which spawns a process); when listening then failed, the error path
+     closed the database while those checks were in flight, and their answers read it. The
+     sweep timers and the agents' loopback tool server, also started before listening, were
+     left running too. Now startup keeps a list of what it has set going and undoes it, newest
+     first, before closing the database: the provider registry and the process tracker each
+     gain `close()`, after which a late answer is dropped (`refreshHealth`, `checkAuth`,
+     `refreshCatalog` do nothing) and an exiting process stays recorded (the next boot's
+     `reapSurvivors` forgets it). A normal shutdown closes both too. The server now prints
+     `listen EADDRINUSE …` and exits with code 1 at once.
