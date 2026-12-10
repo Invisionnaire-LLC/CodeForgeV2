@@ -96,6 +96,8 @@ export function Picker(props: {
   hint?: string | undefined;
   /** Only the icon shows on the button; the name and the choice are its tooltip. */
   iconOnly?: boolean | undefined;
+  /** Plain text until the pointer is on it, as in the composer's row. */
+  quiet?: boolean | undefined;
   /** The button's icon, where it is not the chosen option's own. */
   buttonIcon?: ReactNode;
   /** Something to do rather than choose, under a line after the options. */
@@ -149,7 +151,11 @@ export function Picker(props: {
         className={
           props.iconOnly
             ? cn(buttonVariants({ variant: "ghost", size: "icon" }), "picker-icon")
-            : "picker"
+            : cn(
+                "inline-flex h-7 min-w-0 max-w-60 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-transparent px-2 text-[12.5px] disabled:cursor-default disabled:opacity-55 hover:not-disabled:bg-accent aria-expanded:bg-accent [&>svg]:flex-none",
+                props.quiet &&
+                  "min-w-[46px] max-w-[210px] flex-[0_1_auto] border-transparent text-muted-foreground hover:not-disabled:text-foreground aria-expanded:text-foreground",
+              )
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -181,7 +187,10 @@ export function Picker(props: {
                   key={option.value}
                   role="menuitemradio"
                   aria-checked={option.value === props.value}
-                  className="picker-option"
+                  className={cn(
+                    "group/option flex items-center gap-2 [&>svg]:flex-none",
+                    actions && "min-w-0 flex-1",
+                  )}
                   onClick={() => {
                     shut();
                     if (option.value !== props.value) props.onChange(option.value);
@@ -194,7 +203,11 @@ export function Picker(props: {
                       {option.hint}
                     </span>
                   )}
-                  <Check size={14} className="picker-check" aria-hidden="true" />
+                  <Check
+                    size={14}
+                    className="invisible ml-auto group-aria-checked/option:visible"
+                    aria-hidden="true"
+                  />
                 </DropdownMenuItem>
               );
               // Where any option has an action, every row keeps its place for one, so the
@@ -202,14 +215,14 @@ export function Picker(props: {
               if (!actions) return item;
               const { action } = option;
               return (
-                <div key={option.value} className="picker-row">
+                <div key={option.value} className="picker-row flex items-center gap-0.5">
                   {item}
                   {action ? (
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="picker-action"
+                      className="picker-action w-6 flex-none"
                       aria-label={action.label}
                       title={action.label}
                       onClick={() => {
@@ -220,7 +233,7 @@ export function Picker(props: {
                       {action.icon}
                     </Button>
                   ) : (
-                    <span className="picker-action" aria-hidden="true" />
+                    <span className="picker-action w-6 flex-none" aria-hidden="true" />
                   )}
                 </div>
               );
@@ -229,7 +242,7 @@ export function Picker(props: {
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="picker-option"
+                  className="flex items-center gap-2 [&>svg]:flex-none"
                   onClick={() => {
                     setOpen(false);
                     props.extra?.run();

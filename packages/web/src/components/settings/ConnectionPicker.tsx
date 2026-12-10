@@ -1,6 +1,8 @@
 import type { RemoteAccess } from "@codeforge/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert } from "~/components/ui/alert.tsx";
 import { Button } from "~/components/ui/button.tsx";
+import { CodeLine } from "~/components/ui/code.tsx";
 import { FieldActions } from "~/components/ui/field.tsx";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
@@ -24,9 +26,9 @@ function CommandLine(props: { command: string }) {
   };
   return (
     <div className="mt-1.5 mb-2.5 flex items-center gap-2 rounded-[6px] border border-border bg-background px-2 py-1.5">
-      <code ref={code} className="command-line min-w-0 flex-1">
+      <CodeLine ref={code} className="min-w-0 flex-1">
         {props.command}
-      </code>
+      </CodeLine>
       <Button type="button" size="sm" onClick={() => void copy()}>
         {state === "copied"
           ? t("remote.copied")
@@ -68,9 +70,7 @@ function Tailscale(props: { access: RemoteAccess }) {
     );
   return (
     <>
-      <p className="notice notice-info">
-        {t("remote.tailscaleServing", { url: tailscale.serveUrl })}
-      </p>
+      <Alert as="p">{t("remote.tailscaleServing", { url: tailscale.serveUrl })}</Alert>
       <p className="small">{t("remote.tailscaleStop")}</p>
       <CommandLine command={`tailscale serve --https=${servePort} off`} />
     </>
@@ -88,9 +88,13 @@ function Twingate(props: { access: RemoteAccess }) {
   return (
     <>
       {access.loopback ? (
-        <p className="notice notice-warning">{t("remote.twingateLoopback")}</p>
+        <Alert as="p" variant="warning">
+          {t("remote.twingateLoopback")}
+        </Alert>
       ) : access.lanAddresses.length === 0 ? (
-        <p className="notice notice-warning">{t("remote.twingateNoAddress")}</p>
+        <Alert as="p" variant="warning">
+          {t("remote.twingateNoAddress")}
+        </Alert>
       ) : (
         <>
           <p className="small">{t("remote.twingateResource", { port: access.port })}</p>
@@ -121,7 +125,11 @@ function Ssh(props: { access: RemoteAccess }) {
   const local = `${access.tls ? "https" : "http"}://127.0.0.1:${port}`;
   return (
     <>
-      {!access.ssh.listening && <p className="notice notice-warning">{t("remote.sshOff")}</p>}
+      {!access.ssh.listening && (
+        <Alert as="p" variant="warning">
+          {t("remote.sshOff")}
+        </Alert>
+      )}
       <p className="small">{t("remote.sshBody")}</p>
       <CommandLine
         command={`ssh -N -L ${port}:127.0.0.1:${port} ${access.ssh.user}@${access.ssh.host}`}

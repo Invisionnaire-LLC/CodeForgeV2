@@ -3,6 +3,7 @@ import type { EnvironmentSettings } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
 import { FieldError, FieldToggle } from "~/components/ui/field.tsx";
 import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 
@@ -45,9 +46,9 @@ export function GeneralPage() {
   };
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("settings.general")}</h1>
-      </header>
+      <PageHeader>
+        <PageTitle>{t("settings.general")}</PageTitle>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         {error && <FieldError>{error}</FieldError>}
         {settings && (

@@ -30,11 +30,14 @@ export function RunDebug(props: { run: RunView; usage: ItemView | null }) {
     run: props.run,
   });
   return (
-    <dl className="run-debug" aria-label={t("debug.title")}>
+    <dl
+      className="mx-0 mt-1 mb-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-[3px] rounded-[8px] border border-dashed border-border px-2.5 py-2 [font:11.5px/1.45_var(--font-code)] select-text *:contents [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground"
+      aria-label={t("debug.title")}
+    >
       {rows.map((row) => (
         <div key={row.label}>
           <dt>{t(row.label)}</dt>
-          <dd className={row.warn ? "run-debug-warn" : undefined}>{row.value}</dd>
+          <dd className={row.warn ? "text-warning" : undefined}>{row.value}</dd>
         </div>
       ))}
     </dl>

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { ItemTitle } from "~/components/ui/item.tsx";
+import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
 import { t } from "../../i18n/t.ts";
 import {
@@ -90,7 +91,7 @@ export function RowIconsField() {
           })}
           <button
             type="button"
-            className={`board-tab${current === "none" ? " board-tab-active" : ""}`}
+            className={tabTriggerVariants({ active: current === "none" })}
             aria-pressed={current === "none"}
             onClick={() => setRowIcon(open, "none")}
           >

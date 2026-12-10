@@ -49,7 +49,7 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
   return (
     <div className="flex flex-col h-full">
       <form
-        className="preview-bar"
+        className="flex flex-wrap gap-1.5 border-b border-border p-2 [&_:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:min-w-0 [&_:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:flex-[1_1_160px]"
         onSubmit={(e) => {
           e.preventDefault();
           const next = address.trim();
@@ -88,9 +88,13 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
         </FieldError>
       )}
       {!props.url ? (
-        <div className="empty-state muted small">{t("preview.empty")}</div>
+        <div className="m-auto max-w-110 p-6 text-center text-[12px] text-muted-foreground">
+          {t("preview.empty")}
+        </div>
       ) : problem === "self" ? (
-        <div className="empty-state muted small">{t("preview.self")}</div>
+        <div className="m-auto max-w-110 p-6 text-center text-[12px] text-muted-foreground">
+          {t("preview.self")}
+        </div>
       ) : (
         <>
           {problem === "elsewhere" && (

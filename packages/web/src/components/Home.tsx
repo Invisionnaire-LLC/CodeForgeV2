@@ -8,8 +8,10 @@ export function Home() {
   // A fresh install starts here (S01).
   if (loaded && !hasProjects) return <Onboarding />;
   return (
-    <div className="empty-state">
-      <h1>{hasProjects ? t("home.pickTitle") : t("home.welcomeTitle")}</h1>
+    <div className="m-auto max-w-110 p-6 text-center">
+      <h1 className="mb-2 text-[20px]">
+        {hasProjects ? t("home.pickTitle") : t("home.welcomeTitle")}
+      </h1>
       <p className="muted">{hasProjects ? t("home.pickBody") : t("home.welcomeBody")}</p>
     </div>
   );

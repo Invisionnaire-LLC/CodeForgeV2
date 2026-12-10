@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { AddMenu } from "./AddMenu.tsx";
@@ -44,6 +46,7 @@ import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modul
 import { tileNode, useGlide } from "./motion.ts";
 import { cellAt, DRAG_SLOP_PX, type StartAdding, seamAt, sideAt, zoneAt } from "./pointer.ts";
 import { type Side, showBoard } from "./sides.ts";
+import { TILE_HEAD, TILE_TITLE } from "./tile.ts";
 
 /** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
 const STACK_BELOW = 640;
@@ -517,8 +520,7 @@ export function Board(props: {
   // resizing, a closed hand while moving.
   let dragging = "";
   if (drag?.moved) {
-    dragging =
-      drag.drag.mode === "resize" ? ` board-sizing-${drag.drag.handle}` : " board-dragging";
+    dragging = drag.drag.mode === "resize" ? `board-sizing-${drag.drag.handle}` : "board-dragging";
   }
   const style = {
     "--board-columns": BOARD_COLUMNS,
@@ -539,7 +541,13 @@ export function Board(props: {
   return (
     <div
       ref={element}
-      className={`board${narrow ? " board-stacked" : ""}${arranging ? " board-arranging" : ""}${dragging}`}
+      data-slot="board"
+      className={cn(
+        "board relative grid min-h-0 min-w-0 flex-1 grid-cols-[repeat(var(--board-columns),minmax(0,1fr))] grid-rows-[repeat(var(--board-rows),minmax(0,1fr))] gap-1.5 p-1.5",
+        narrow && "flex flex-col overflow-y-auto",
+        arranging && "board-arranging",
+        dragging,
+      )}
       style={style}
       {...(arranging || sizing
         ? { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp }
@@ -674,15 +682,18 @@ function Tile(props: {
     enabled: onFold !== null,
     label: props.folded ? t("action.expandModule", { name }) : t("action.collapseModule", { name }),
   });
-  const classes = ["board-tile"];
-  if (chat) classes.push("board-tile-chat");
-  if (props.flash) classes.push("board-tile-flash");
-  if (props.target) classes.push("board-tile-target");
-  if (props.lifted) classes.push("board-tile-lifted");
-  if (props.folded) classes.push("board-tile-folded");
   return (
     <section
-      className={classes.join(" ")}
+      className={cn(
+        // Each tile is a card of its own, with a hairline around it; a glide to a new place and
+        // size is drawn from its corner (decision 196).
+        "board-tile relative flex min-h-0 min-w-0 origin-top-left flex-col overflow-hidden rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] [transition:box-shadow_0.2s]",
+        props.narrow && "flex-none",
+        (props.flash || props.target) && "[box-shadow:0_0_0_2px_var(--accent)]",
+        // The tile being dragged follows the pointer above the rest.
+        props.lifted &&
+          "pointer-events-none z-5 opacity-90 [box-shadow:0_14px_34px_rgb(0_0_0/35%)]",
+      )}
       style={place}
       data-tile={tile.id}
       aria-label={name}
@@ -702,7 +713,11 @@ function Tile(props: {
         : {})}
     >
       <div
-        className="board-tile-head"
+        className={cn(
+          TILE_HEAD,
+          // Folded to its title bar (decision 244), which fills the tile.
+          props.folded && "flex-1 border-b-0",
+        )}
         data-tile-head={tile.id}
         // A double-click on the title bar folds the tile or opens it (decision 244): on the
         // title or a tab, not on the bar's other buttons.
@@ -729,19 +744,19 @@ function Tile(props: {
           </button>
         )}
         {only ? (
-          <span className="board-tile-title">
+          <span className={TILE_TITLE}>
             <ModuleIcon kind={only.kind} />
             {moduleTitle(only.kind)}
           </span>
         ) : (
           <div className="flex gap-0.5 overflow-x-auto [scrollbar-width:none]" role="tablist">
             {tile.modules.map((module, index) => (
-              <span key={module.id} className="board-tab-wrap">
+              <span key={module.id} className="inline-flex items-center">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={module === active}
-                  className={`board-tab${module === active ? " board-tab-active" : ""}`}
+                  className={cn("board-tab", tabTriggerVariants({ active: module === active }))}
                   // While arranging a tab is part of the tile being moved, not a button.
                   {...(arranging ? { tabIndex: -1 } : { onClick: () => props.onTab(index) })}
                 >
@@ -749,7 +764,11 @@ function Tile(props: {
                   {moduleTitle(module.kind)}
                 </button>
                 {arranging && (
-                  <RemoveButton kind={module.kind} onClick={() => props.onRemove(module.id)} />
+                  <RemoveButton
+                    kind={module.kind}
+                    className="ml-0"
+                    onClick={() => props.onRemove(module.id)}
+                  />
                 )}
               </span>
             ))}
@@ -762,7 +781,10 @@ function Tile(props: {
       </div>
       {active && !props.folded && (
         // Only the tab showing is mounted: a hidden preview or diff would load for nobody.
-        <div key={active.id} className="board-tile-body">
+        <div
+          key={active.id}
+          className="flex min-h-0 flex-1 flex-col overflow-auto *:min-h-0 *:flex-1 [&>[data-pad]]:flex-none [&>p]:flex-none"
+        >
           <ModuleBody module={active} ctx={props.ctx} />
         </div>
       )}
@@ -798,14 +820,14 @@ function Tile(props: {
   );
 }
 
-function RemoveButton(props: { kind: string; onClick(): void }) {
+function RemoveButton(props: { kind: string; className?: string; onClick(): void }) {
   const label = t("board.remove", { name: moduleTitle(props.kind) });
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
-      className="board-remove"
+      className={cn("board-remove ml-auto", props.className)}
       aria-label={label}
       title={label}
       onClick={props.onClick}

@@ -9,6 +9,7 @@ import {
 import { FileText, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken, useClient, useConnection } from "../client.tsx";
 import { errorText, formatBytes, t } from "../i18n/t.ts";
 
@@ -128,12 +129,20 @@ export function useAttachmentDraft(accepts: { images: boolean; files: boolean })
 export function AttachmentChips(props: {
   items: readonly DraftAttachment[];
   onRemove(key: string): void;
+  className?: string;
 }) {
   if (props.items.length === 0) return null;
   return (
-    <ul className="attachment-chips">
+    <ul className={cn("m-0 flex list-none flex-wrap gap-1.5 p-0 mb-1.5", props.className)}>
       {props.items.map((item) => (
-        <li key={item.key} className={`attachment-chip attachment-${item.status}`}>
+        <li
+          key={item.key}
+          className={cn(
+            "inline-flex max-w-65 items-center gap-2 rounded-sm border border-border bg-card px-1.5 py-1",
+            item.status === "error" && "border-destructive",
+            item.status === "uploading" && "opacity-70",
+          )}
+        >
           {item.preview ? (
             <img src={item.preview} alt="" className="w-9 h-9 [object-fit:cover] rounded-[4px]" />
           ) : (
@@ -193,11 +202,14 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
   }, [client, ids, live]);
   if (props.attachments.length === 0) return null;
   return (
-    <ul className="attachment-chips -mt-1.5 mr-0 mb-3 ml-0 justify-end">
+    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 -mt-1.5 mb-3 justify-end">
       {props.attachments.map((a) => {
         const url = urls[a.id as AttachmentId];
         return (
-          <li key={a.id} className="attachment-chip">
+          <li
+            key={a.id}
+            className="inline-flex max-w-65 items-center gap-2 rounded-sm border border-border bg-card px-1.5 py-1"
+          >
             {a.kind === "image" && url ? (
               <a href={url} target="_blank" rel="noopener noreferrer">
                 <img src={url} alt={a.name} className="max-w-60 max-h-45 rounded-[6px] block" />

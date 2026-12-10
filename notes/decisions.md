@@ -2457,3 +2457,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      rules are gone. One change shows: the chosen theme's frame is in the accent colour, as
      `.theme-selected` meant; `.account-row`, later in the stylesheet, had hidden it. Otherwise
      compared on every screen with eight menus, dialogs and forms open: the same.
+281. **The thread page and the board are utilities and shadcn-shaped components; the board's
+     drag states stay CSS.** Part of decision 276. New in `components/ui`: `Badge` (the run,
+     tag and status chips, with `destructive`, `warning` and `success` variants; a status's
+     tone picks the variant, `TONE_VARIANT`, in place of decision 281's `TONE_CLASS`), `Alert`
+     (the notices; `alertVariant` reads a server notice's level), `PageHeader` and `PageTitle`
+     (every page's header), `CodeFrame` and `CodeLine` (command output, diffs and previews; a
+     command as typed) and `tabTriggerVariants` (a tile's tabs and the other tab rows). The
+     timeline, run footers, composer, pickers, asks, attachments, tool lines (a `group/work`
+     turns the chevron), the side panel (`max-[900px]:` for its own breakpoint), the app's frame
+     and the board's modules (diffs, files, to-do, actions, terminal) are utilities on their
+     elements. A tile is utilities with `cn()` for its states (flash, drop target, lifted,
+     folded); `board/tile.ts` holds the title bar and name the sidebar and side panel share.
+     What stays in the stylesheet is what a drag shows: the canvas's dot grid, the arranging
+     outlines, the drag and resize cursors, grips, gap handles and the ghost, which read the
+     hook classes `board-tile`, `board-tab` and `board-tile-title`; also the busy chip's
+     animation, streamed text, code colours, Markdown in replies, the terminal's background and
+     the desktop title bar. With the workspace's and brand's 720px rules gone, the stylesheet
+     has no narrow-window rule left, and the test now says so. The stylesheet is 820 lines
+     (from 1,766), and all CSS is 1 KB smaller (gzipped); the entry script gains 2.1 KB and the
+     app 2.2 KB. Compared on 16 screens and with nine menus and dialogs open: the same.
+     Diffs, the file tree, to-do and actions lists, asks and tool cards had no data in the
+     copied folder to show; their classes were checked against the built CSS, each with a rule.

@@ -22,11 +22,10 @@ describe("Tailwind follows the theme", () => {
 });
 
 describe("the narrow window", () => {
-  // Screens moved to utilities and the rules still in the stylesheet change at the same width
-  // (decision 279).
-  it("is the width the stylesheet's own narrow rules use", () => {
-    const narrow = /@custom-variant narrow \(@media \(max-width: (\d+)px\)\);/.exec(indexCss)?.[1];
-    expect(narrow).toBeDefined();
-    expect(stylesCss).toContain(`@media (max-width: ${narrow}px)`);
+  // The screens change at one width, the `narrow:` variant's (decisions 279 and 282): the
+  // stylesheet keeps no narrow-window rule of its own that could drift from it.
+  it("is the `narrow:` variant's width alone", () => {
+    expect(indexCss).toMatch(/@custom-variant narrow \(@media \(max-width: 720px\)\);/);
+    expect(stylesCss).not.toMatch(/@media \(max-width: \d+px\)/);
   });
 });

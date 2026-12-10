@@ -19,6 +19,7 @@ import {
   SpellCheck,
 } from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
@@ -30,6 +31,7 @@ import {
   FieldToggle,
 } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -326,7 +328,10 @@ export function ProjectActionsMenu(props: {
     return (
       <li
         key={action.id}
-        className={`action-row${dragging === action.id ? " action-dragging" : ""}`}
+        className={cn(
+          "group/action flex items-center gap-1.5 rounded-[6px] hover:bg-accent",
+          dragging === action.id && "opacity-50",
+        )}
         draggable={admin || canRun}
         onDragStart={(e: DragEvent) => {
           e.dataTransfer.effectAllowed = "move";
@@ -356,9 +361,9 @@ export function ProjectActionsMenu(props: {
             <ActionIcon icon={action.icon} />
           </span>
           <span className="overflow-hidden text-ellipsis whitespace-nowrap">{action.label}</span>
-          {action.runOnWorktreeCreate && <span className="chip">{t("actions.tagSetup")}</span>}
-          {action.runOnSettle && <span className="chip">{t("actions.tagOnSettle")}</span>}
-          {action.projectId === null && <span className="chip">{t("actions.tagGlobal")}</span>}
+          {action.runOnWorktreeCreate && <Badge>{t("actions.tagSetup")}</Badge>}
+          {action.runOnSettle && <Badge>{t("actions.tagOnSettle")}</Badge>}
+          {action.projectId === null && <Badge>{t("actions.tagGlobal")}</Badge>}
           {live && (
             <span
               className="w-2 h-2 rounded-[50%] bg-[var(--success,#3fb950)] ml-auto"
@@ -377,7 +382,7 @@ export function ProjectActionsMenu(props: {
             type="button"
             variant="link"
             size="sm"
-            className="action-edit"
+            className="invisible group-focus-within/action:visible group-hover/action:visible"
             onClick={() => {
               setEditing(action);
               setOpen(false);
@@ -396,7 +401,7 @@ export function ProjectActionsMenu(props: {
   // Docked in its module the list is plain; otherwise it opens as a menu under its button.
   const List = docked ? "div" : DropdownMenuContent;
   return (
-    <span className={docked ? "actions-docked" : "actions-menu"}>
+    <span className={docked ? "block overflow-auto" : "relative inline-flex items-center gap-1.5"}>
       {canRun &&
         !docked &&
         [...global, ...own].map((a) => <PaletteEntry key={a.id} action={a} run={run} />)}
@@ -414,7 +419,10 @@ export function ProjectActionsMenu(props: {
         </Button>
       )}
       {open && (
-        <List className={docked ? "actions-list-docked" : "actions-popover"} role="menu">
+        <List
+          className={docked ? "p-1" : "absolute top-[calc(100%+4px)] right-0 z-20 m-0 w-85"}
+          role="menu"
+        >
           {global.length + own.length === 0 && fileRows.length === 0 && (
             <p className="muted small py-2 px-3 m-0">{t("actions.none")}</p>
           )}
@@ -425,7 +433,10 @@ export function ProjectActionsMenu(props: {
           {fileRows.length > 0 && (
             <ul className="list-none mt-1 mr-0 mb-0 ml-0 pt-1 pr-0 pb-0 pl-0 border-t border-border">
               {fileRows.map((c) => (
-                <li key={c.name} className="action-row">
+                <li
+                  key={c.name}
+                  className="flex items-center gap-1.5 rounded-[6px] hover:bg-accent"
+                >
                   <span
                     className="flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-default text-[13px] text-inherit"
                     title={c.command}
@@ -439,7 +450,7 @@ export function ProjectActionsMenu(props: {
                     <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                       {c.name}
                     </span>
-                    <span className="chip">{t("actions.tagFile")}</span>
+                    <Badge>{t("actions.tagFile")}</Badge>
                   </span>
                   {admin && (
                     <Button

@@ -9,6 +9,7 @@ import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldLabel } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
@@ -106,7 +107,7 @@ export function MarkField(props: {
             <button
               key={k}
               type="button"
-              className={`board-tab${k === kind ? " board-tab-active" : ""}`}
+              className={tabTriggerVariants({ active: k === kind })}
               aria-pressed={k === kind}
               onClick={() => {
                 setKind(k);

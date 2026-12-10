@@ -5,6 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu.tsx";
+import { cn } from "~/lib/utils.ts";
 
 export interface ContextMenuItem {
   id: string;
@@ -107,13 +108,16 @@ export function ContextMenu(props: {
           {item.separated && <DropdownMenuSeparator />}
           <DropdownMenuItem
             variant={item.danger ? "destructive" : "default"}
-            className="context-item"
+            className="flex items-center gap-[9px] focus-visible:bg-[color-mix(in_srgb,var(--text)_11%,transparent)] focus-visible:outline-none"
             onClick={() => {
               onClose();
               item.run();
             }}
           >
-            <span className="context-icon" aria-hidden="true">
+            <span
+              className={cn("inline-flex w-3.5 flex-none", !item.danger && "text-muted-foreground")}
+              aria-hidden="true"
+            >
               {item.icon}
             </span>
             {item.label}

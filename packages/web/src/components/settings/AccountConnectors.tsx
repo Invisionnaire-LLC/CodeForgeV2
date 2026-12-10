@@ -1,5 +1,6 @@
 import type { InstanceView } from "@codeforge/contracts";
 import { useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError, FieldToggle } from "~/components/ui/field.tsx";
 import { ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
@@ -10,11 +11,11 @@ import { errorText, t } from "../../i18n/t.ts";
 import { connectorRows } from "./connectors.ts";
 
 const TONE = {
-  connected: "border-success text-success",
-  "needs-auth": "border-warning text-warning",
-  failed: "border-warning text-warning",
-  pending: "",
-  off: "",
+  connected: "success",
+  "needs-auth": "warning",
+  failed: "warning",
+  pending: "default",
+  off: "default",
 } as const;
 
 /**
@@ -72,9 +73,7 @@ export function AccountConnectors(props: { instance: InstanceView }) {
                 {row.state === "needs-auth" && (
                   <span className="small muted">{t("connectors.signIn")}</span>
                 )}
-                <span className={cn("chip", TONE[row.state])}>
-                  {t(`connectors.state.${row.state}`)}
-                </span>
+                <Badge variant={TONE[row.state]}>{t(`connectors.state.${row.state}`)}</Badge>
               </li>
             ))}
           </ItemGroup>

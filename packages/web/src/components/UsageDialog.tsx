@@ -5,6 +5,7 @@ import { type MouseEvent, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
+import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -70,7 +71,7 @@ function Choice<T extends string | number>(props: {
         <button
           key={option}
           type="button"
-          className={`board-tab${option === props.value ? " board-tab-active" : ""}`}
+          className={tabTriggerVariants({ active: option === props.value })}
           aria-pressed={option === props.value}
           onClick={() => props.onChange(option)}
         >

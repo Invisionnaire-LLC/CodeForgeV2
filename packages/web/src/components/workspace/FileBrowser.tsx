@@ -82,7 +82,7 @@ function Folder(props: {
     );
   };
   return (
-    <ul className="tree">
+    <ul className="m-0 list-none px-0 py-1">
       {data.entries.map(row)}
       {data.truncated && <li className="muted small py-1 px-3">{t("files.truncated")}</li>}
     </ul>
@@ -180,7 +180,7 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
         </label>
       </div>
       {query.trim().length >= 2 ? (
-        <ul className="tree">
+        <ul className="m-0 list-none px-0 py-1">
           {search.data?.matches.length === 0 && (
             <li className="muted small py-2 px-3 m-0">{t("files.noMatches")}</li>
           )}

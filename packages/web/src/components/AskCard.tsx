@@ -2,6 +2,7 @@ import type { AskAnswer, AskView } from "@codeforge/contracts";
 import { CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
+import { CodeFrame } from "~/components/ui/code.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { Input, Textarea } from "~/components/ui/input.tsx";
 import { useClient } from "../client.tsx";
@@ -31,7 +32,7 @@ function ClosedAsk(props: { ask: AskView }) {
           ? t("ask.withdrawn")
           : t("ask.dismissed");
   return (
-    <p className={`ask-closed muted small ask-${ask.status}`}>
+    <p className="mx-0 mt-1 mb-2 border-l-2 border-border pl-2.5 text-[12px] text-muted-foreground">
       {ask.prompt} — {text}
     </p>
   );
@@ -69,7 +70,7 @@ function OpenAsk(props: { ask: AskView }) {
 
   return (
     <section
-      className="ask-card"
+      className="mx-0 my-3 rounded-[14px] border border-border bg-popover px-4 py-3.5 [&_[data-slot=code-frame]]:bg-card"
       aria-label={ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
     >
       <header className="flex flex-col gap-1 mb-1.5">
@@ -94,18 +95,18 @@ function OpenAsk(props: { ask: AskView }) {
           )}
         </p>
       )}
-      {ask.detail.command && <pre className="ask-command">$ {ask.detail.command}</pre>}
+      {ask.detail.command && <CodeFrame>$ {ask.detail.command}</CodeFrame>}
       {/* A file's change reads as a diff: added lines green, removed ones red. */}
       {ask.detail.preview &&
         (ask.detail.path ? (
           <DiffPreview text={ask.detail.preview} />
         ) : (
-          <pre className="ask-preview">{ask.detail.preview}</pre>
+          <CodeFrame>{ask.detail.preview}</CodeFrame>
         ))}
 
       {ask.questions.map((q) => (
-        <fieldset key={q.question} className="ask-question">
-          <legend>{q.question}</legend>
+        <fieldset key={q.question} className="mx-0 my-2 border-0 p-0">
+          <legend className="mb-1 font-semibold">{q.question}</legend>
           {q.options.map((o) => (
             <label key={o.label} className="flex gap-2 items-baseline py-[3px] px-0">
               <input

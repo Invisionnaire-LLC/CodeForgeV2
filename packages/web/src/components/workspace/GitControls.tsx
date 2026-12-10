@@ -8,10 +8,13 @@ import type {
 import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { Badge, badgeVariants } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
+import { CodeFrame } from "~/components/ui/code.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Textarea } from "~/components/ui/input.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -43,11 +46,11 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
       <p className="small">{t("hooks.body")}</p>
       {data?.hooks.length === 0 && <p className="muted small">{t("hooks.none")}</p>}
       {data?.hooks.map((hook) => (
-        <details key={hook.name} className="hook" open>
-          <summary>
+        <details key={hook.name} open>
+          <summary className="mx-0 mt-2 mb-1 cursor-pointer">
             <code>{hook.name}</code>
           </summary>
-          <pre className="tool-output">{hook.content}</pre>
+          <CodeFrame>{hook.content}</CodeFrame>
         </details>
       ))}
       {data?.approved && data.hooks.length > 0 && <p className="small">{t("hooks.approved")}</p>}
@@ -193,22 +196,19 @@ export function GitControls(props: { ui: WorkspaceUi }) {
   pushRef.current = push;
 
   return (
-    <div className="git-controls">
-      <span className="chip" title={status.upstream ?? undefined}>
+    <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border px-2.5 py-1.5">
+      <Badge title={status.upstream ?? undefined}>
         {status.branch ? t("git.branch", { branch: status.branch }) : t("git.detached")}
-      </span>
-      {changed > 0 && (
-        <span className="chip text-warning border-warning">
-          {t("git.changes", { count: changed })}
-        </span>
-      )}
-      {status.ahead > 0 && <span className="chip">{t("git.ahead", { count: status.ahead })}</span>}
-      {status.behind > 0 && (
-        <span className="chip">{t("git.behind", { count: status.behind })}</span>
-      )}
+      </Badge>
+      {changed > 0 && <Badge variant="warning">{t("git.changes", { count: changed })}</Badge>}
+      {status.ahead > 0 && <Badge>{t("git.ahead", { count: status.ahead })}</Badge>}
+      {status.behind > 0 && <Badge>{t("git.behind", { count: status.behind })}</Badge>}
       {pr?.pr && (
         <a
-          className="chip inline-flex text-primary no-underline items-center gap-1.5"
+          className={cn(
+            badgeVariants(),
+            "inline-flex items-center gap-1.5 text-primary no-underline",
+          )}
           href={pr.pr.url}
           target="_blank"
           rel="noreferrer"

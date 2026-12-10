@@ -2,17 +2,17 @@ import { acpAgentId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Settings } from "lucide-react";
 import { useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions } from "~/components/ui/field.tsx";
 import { ItemFacts } from "~/components/ui/item.tsx";
-import { cn } from "~/lib/utils.ts";
 import { useCan, useShell } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
-import { AccountForm, Identity, launchLine, statusText, TONE_CLASS } from "./AccountsPage.tsx";
+import { AccountForm, Identity, launchLine, statusText, TONE_VARIANT } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
 
@@ -60,9 +60,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         </dd>
         <dt>{t("accounts.status")}</dt>
         <dd>
-          <span className={cn("chip", TONE_CLASS[accountStatus(instance).tone])}>
-            {statusText(instance)}
-          </span>
+          <Badge variant={TONE_VARIANT[accountStatus(instance).tone]}>{statusText(instance)}</Badge>
         </dd>
         {cli && !acp && (
           <>

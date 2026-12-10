@@ -37,6 +37,7 @@ import { flushSync } from "react-dom";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
+import { TILE_HEAD, TILE_TITLE } from "../board/tile.ts";
 import { useSides } from "../board/useSides.ts";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction, useRegistry } from "../commands/registry.ts";
@@ -868,13 +869,10 @@ export function Sidebar(props: { docked?: boolean }) {
       {!props.docked && (
         // The fixed sidebar names itself as a board tile does; in a tile, the tile's head does.
         <div
-          className={cn(
-            "board-tile-head",
-            rail && "justify-center p-0 narrow:border-b-0 narrow:px-1.5",
-          )}
+          className={cn(TILE_HEAD, rail && "justify-center p-0 narrow:border-b-0 narrow:px-1.5")}
         >
           {!rail && (
-            <span className="board-tile-title flex-1">
+            <span className={cn(TILE_TITLE, "flex-1")}>
               <PanelLeft size={14} className="icon" aria-hidden="true" />
               {t("module.projects")}
             </span>

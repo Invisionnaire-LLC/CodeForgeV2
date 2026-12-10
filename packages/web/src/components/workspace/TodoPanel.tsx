@@ -5,6 +5,7 @@ import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -21,9 +22,15 @@ function Item(props: {
 }) {
   const { item } = props;
   return (
-    <li className="todo-item" style={{ paddingLeft: `${item.depth * 18}px` }}>
+    <li
+      className="flex items-start gap-2 py-[3px] [&>input]:mx-0 [&>input]:mt-[3px] [&>input]:mb-0 [&>input]:flex-none"
+      style={{ paddingLeft: `${item.depth * 18}px` }}
+    >
       {item.done === null ? (
-        <span className="todo-bullet muted" aria-hidden="true" />
+        <span
+          className="text-muted-foreground before:px-1 before:content-['•']"
+          aria-hidden="true"
+        />
       ) : (
         <input
           type="checkbox"
@@ -33,7 +40,13 @@ function Item(props: {
           onChange={(e) => props.onTick(e.target.checked)}
         />
       )}
-      <div id={props.id} className={item.done ? "todo-text todo-done" : "todo-text"}>
+      <div
+        id={props.id}
+        className={cn(
+          "min-w-0 wrap-anywhere [&_p]:m-0",
+          item.done && "text-muted-foreground line-through",
+        )}
+      >
         <Markdown text={item.text} />
       </div>
     </li>

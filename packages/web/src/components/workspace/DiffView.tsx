@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { NativeSelect, Textarea } from "~/components/ui/input.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -70,14 +71,26 @@ function splitRows(rows: Row[]): [Row | null, Row | null][] {
 const rowKey = (row: Row) => (row.new !== null ? `n${row.new}` : `o${row.old}`);
 const rowClass = (row: Row | null) =>
   row === null
-    ? "diff-empty"
+    ? "bg-[color-mix(in_srgb,var(--hover)_60%,transparent)]"
     : row.kind === "hunk"
-      ? "diff-hunk"
+      ? "text-muted-foreground"
       : row.kind === "add"
-        ? "diff-add"
+        ? "text-success"
         : row.kind === "del"
-          ? "diff-del"
+          ? "text-destructive"
           : "";
+/** A changed file's mark, coloured by its change. */
+const CHANGE_COLOUR: Record<string, string> = {
+  added: "text-success",
+  deleted: "text-destructive",
+  modified: "text-warning",
+  "type-changed": "text-warning",
+};
+/** A diff line's frame: the gutters, then the text. */
+const ROW = "flex min-h-[1.4em] whitespace-pre";
+/** The line numbers' and the text's frame. */
+const FRAME =
+  "overflow-auto bg-background px-2.5 py-2 whitespace-pre [font:12px/1.45_var(--font-code)]";
 
 interface Comment {
   key: string;
@@ -176,25 +189,35 @@ function Patch(props: {
   };
   if (props.split) {
     return (
-      <div className="diff diff-split border-0 rounded-none m-0 max-h-[none]">
+      <div className={FRAME}>
         {splitRows(rows).map(([left, right], n) =>
           left?.kind === "hunk" ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
-            <div key={n} className="diff-row diff-hunk">
+            <div key={n} className={`${ROW} text-muted-foreground`}>
               {left.text}
             </div>
           ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
             <div key={n}>
-              <div className="diff-row diff-row-split">
+              <div className={ROW}>
                 {gutter(left, "old")}
-                <span className={`diff-text ${rowClass(left?.kind === "add" ? null : left)}`}>
+                <span
+                  className={cn(
+                    "flex-[1_1_50%] truncate pl-1.5",
+                    rowClass(left?.kind === "add" ? null : left),
+                  )}
+                >
                   {left && left.kind !== "add"
                     ? `${left.kind === "del" ? "-" : " "}${left.text}`
                     : ""}
                 </span>
                 {gutter(right?.kind === "del" ? null : right, "new")}
-                <span className={`diff-text ${rowClass(right?.kind === "del" ? null : right)}`}>
+                <span
+                  className={cn(
+                    "flex-[1_1_50%] truncate pl-1.5",
+                    rowClass(right?.kind === "del" ? null : right),
+                  )}
+                >
                   {right && right.kind !== "del"
                     ? `${right.kind === "add" ? "+" : " "}${right.text}`
                     : ""}
@@ -208,20 +231,20 @@ function Patch(props: {
     );
   }
   return (
-    <div className="diff border-0 rounded-none m-0 max-h-[none]">
+    <div className={FRAME}>
       {rows.map((row, n) =>
         row.kind === "hunk" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
-          <div key={n} className="diff-row diff-hunk">
+          <div key={n} className={`${ROW} text-muted-foreground`}>
             {row.text}
           </div>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
           <div key={n}>
-            <div className={`diff-row ${rowClass(row)}`}>
+            <div className={cn(ROW, rowClass(row))}>
               {gutter(row, "old")}
               {gutter(row, "new")}
-              <span className="diff-text">
+              <span className="flex-1 pl-1.5">
                 {row.kind === "add" ? "+" : row.kind === "del" ? "-" : " "}
                 {row.text}
               </span>
@@ -424,7 +447,10 @@ export function DiffView(props: { ui: WorkspaceUi }) {
                 className="flex items-center gap-2 w-full py-1 px-3 bg-transparent border-0 text-left cursor-pointer hover:bg-accent"
                 onClick={() => setFile(f.path)}
               >
-                <span className={`diff-kind diff-kind-${f.change}`} title={t(`diff.${f.change}`)}>
+                <span
+                  className={cn("w-4 text-center text-[11px] font-bold", CHANGE_COLOUR[f.change])}
+                  title={t(`diff.${f.change}`)}
+                >
                   {f.change.charAt(0).toUpperCase()}
                 </span>
                 <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12.5px]">

@@ -98,7 +98,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     // Reading the changes and committing them are one module (decision 231): the branch, commit
     // and push sit over the diffs and stay put while those scroll.
     render: (ctx) => (
-      <div className="changes-module">
+      <div className="flex flex-col">
         <GitControls ui={ctx.ui} />
         <div className="flex-1 min-h-0 overflow-auto">
           <DiffView ui={ctx.ui} />
@@ -163,7 +163,7 @@ export function moduleTitle(kind: string): string {
 /** The module's icon beside its title (decision 183); unknown kinds get a plain mark. */
 export function ModuleIcon(props: { kind: string; size?: number }) {
   const Icon = isModuleKind(props.kind) ? MODULES[props.kind].icon : Zap;
-  return <Icon size={props.size ?? 14} className="icon" aria-hidden="true" />;
+  return <Icon size={props.size ?? 14} className="flex-none" aria-hidden="true" />;
 }
 
 /** One module's content, or a short line saying why it cannot show here. */
@@ -171,9 +171,14 @@ export function ModuleBody(props: { module: BoardModule; ctx: ModuleContext }) {
   const kind = props.module.kind;
   const def = isModuleKind(kind) ? MODULES[kind] : null;
   const allowed = useCan(def?.scope ?? "read");
-  if (!def || !allowed) return <p className="small muted module-pad">{t("module.notAvailable")}</p>;
+  if (!def || !allowed)
+    return (
+      <p className="px-2.5 py-2 text-[12px] text-muted-foreground">{t("module.notAvailable")}</p>
+    );
   if (def.needsWorktree && !props.ctx.worktreeReady) {
-    return <p className="small muted module-pad">{t("module.waitingWorktree")}</p>;
+    return (
+      <p className="px-2.5 py-2 text-[12px] text-muted-foreground">{t("module.waitingWorktree")}</p>
+    );
   }
   return <>{def.render(props.ctx)}</>;
 }

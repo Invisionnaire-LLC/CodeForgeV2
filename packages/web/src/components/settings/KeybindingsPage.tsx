@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Alert } from "~/components/ui/alert.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { Table, TableCell, TableHead } from "~/components/ui/table.tsx";
 import { cn } from "~/lib/utils.ts";
 import { formatShortcut, shortcutFromEvent } from "../../commands/keys.ts";
@@ -25,15 +27,15 @@ export function KeybindingsPage() {
   );
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("keybindings.title")}</h1>
-      </header>
+      <PageHeader>
+        <PageTitle>{t("keybindings.title")}</PageTitle>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="small muted">{t("keybindings.scope")}</p>
         {Object.keys(clashes).length > 0 && (
-          <p className="notice notice-warning" role="alert">
+          <Alert as="p" variant="warning" role="alert">
             {t("keybindings.conflicts", { count: Object.keys(clashes).length })}
-          </p>
+          </Alert>
         )}
         <Table>
           <thead>

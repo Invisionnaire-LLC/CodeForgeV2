@@ -78,7 +78,7 @@ export function MentionMenu(props: {
     <DropdownMenuContent
       ref={list}
       id="mention-menu"
-      className="mention-menu"
+      className="absolute bottom-[calc(100%+6px)] -left-px z-6 m-0 max-h-66 w-[min(440px,100%)] overflow-y-auto"
       role="listbox"
       aria-label={t("composer.mentionFiles")}
     >
@@ -92,7 +92,10 @@ export function MentionMenu(props: {
             role="option"
             tabIndex={-1}
             aria-selected={index === props.active}
-            className={cn(dropdownMenuItemVariants(), "mention-option")}
+            className={cn(
+              dropdownMenuItemVariants(),
+              "flex cursor-pointer items-center gap-2 aria-selected:bg-[color-mix(in_srgb,var(--text)_11%,transparent)] [&>svg]:flex-none [&>svg]:text-muted-foreground",
+            )}
             // The press must not take the focus from the text box.
             onPointerDown={(e) => e.preventDefault()}
             onPointerMove={() => props.onHover(index)}

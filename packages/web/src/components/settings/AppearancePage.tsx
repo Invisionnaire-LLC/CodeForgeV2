@@ -11,6 +11,7 @@ import {
 } from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
 import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
@@ -254,8 +255,8 @@ export function AppearancePage() {
   const ids = [...BUILTIN_THEMES, ...themes.map((th) => th.id)];
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("theme.title")}</h1>
+      <PageHeader>
+        <PageTitle>{t("theme.title")}</PageTitle>
         <span className="flex-1" />
         {admin && (
           <Button type="button" size="sm" onClick={() => input.current?.click()}>
@@ -270,7 +271,7 @@ export function AppearancePage() {
           hidden
           onChange={onFiles}
         />
-      </header>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         <LanguagePicker />
         <TimelineOptions />

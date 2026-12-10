@@ -42,8 +42,11 @@ import {
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
+import { PageTitle } from "~/components/ui/page-header.tsx";
+import { cn } from "~/lib/utils.ts";
 import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { useFolds } from "../board/folds.ts";
@@ -51,6 +54,7 @@ import { addModule, newId, setActive } from "../board/grid.ts";
 import { ModuleBody, type ModuleContext, moduleTitle } from "../board/modules.tsx";
 import type { StartAdding } from "../board/pointer.ts";
 import { sideOf, sidesOf } from "../board/sides.ts";
+import { TILE_TITLE } from "../board/tile.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useBoard } from "../board/useBoard.ts";
 import { useSideActions } from "../board/useSideActions.ts";
@@ -102,7 +106,7 @@ function RunWorkspace(props: { run: RunView }) {
     return <span className="muted small">{t("run.checkpointPending")}</span>;
   }
   if (run.checkpointState === "failed") {
-    return <span className="chip text-warning border-warning">{t("run.checkpointFailed")}</span>;
+    return <Badge variant="warning">{t("run.checkpointFailed")}</Badge>;
   }
   if (run.checkpointState !== "captured") return null;
   return (
@@ -172,16 +176,16 @@ function RunActivity(props: { store: Store; run: RunView; working: boolean }) {
     provider: kind ? kindLabel(kind) : null,
     working: props.working,
   });
-  if (!runBusy(props.run)) return <span className="chip">{text}</span>;
+  if (!runBusy(props.run)) return <Badge>{text}</Badge>;
   return (
-    <span className="chip inline-flex items-baseline gap-[3px]">
+    <Badge className="inline-flex items-baseline gap-[3px]">
       <span className="chip-shine">{text}</span>
       <span className="chip-dots" aria-hidden="true">
         <span />
         <span />
         <span />
       </span>
-    </span>
+    </Badge>
   );
 }
 
@@ -203,14 +207,17 @@ function RunFooter(props: {
   const instanceId = useStore(props.store, (s) => s.thread?.instanceId ?? null);
   if (run.rolledBackAt !== null) {
     return (
-      <div className="run-footer" role="status">
-        <span className="chip">{t("run.rolledBack")}</span>
+      <div
+        className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground"
+        role="status"
+      >
+        <Badge>{t("run.rolledBack")}</Badge>
       </div>
     );
   }
   if (run.status === "completed") {
     return run.checkpointState === "none" && !props.hasReply ? null : (
-      <div className="run-footer min-h-0">
+      <div className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground min-h-0">
         {copyReply}
         <RunWorkspace run={run} />
       </div>
@@ -220,8 +227,11 @@ function RunFooter(props: {
     const notStarted = run.status === "interrupted" && run.startedAt === null;
     const resetAt = run.failure?.code === "usage_limit" ? (run.failure.resetAt ?? null) : null;
     return (
-      <div className={`run-footer run-${run.status}`} role="status">
-        <span className="chip text-destructive border-destructive">{t(`run.${run.status}`)}</span>
+      <div
+        className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground justify-start text-destructive"
+        role="status"
+      >
+        <Badge variant="destructive">{t(`run.${run.status}`)}</Badge>
         {run.failure?.code === "workspace_missing" && <FixPathButton threadId={run.threadId} />}
         {notStarted ? (
           <span>{t("run.notStarted")}</span>
@@ -245,8 +255,11 @@ function RunFooter(props: {
   }
   if (run.status === "queued") {
     return (
-      <div className="run-footer" role="status">
-        <span className="chip">{run.recoveries > 0 ? t("run.recovering") : t("run.queued")}</span>
+      <div
+        className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground"
+        role="status"
+      >
+        <Badge>{run.recoveries > 0 ? t("run.recovering") : t("run.queued")}</Badge>
         {run.attempt === 0 && (
           <Button
             type="button"
@@ -260,7 +273,11 @@ function RunFooter(props: {
     );
   }
   return (
-    <div className="run-footer" role="status" aria-live="polite">
+    <div
+      className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground"
+      role="status"
+      aria-live="polite"
+    >
       <RunActivity store={props.store} run={run} working={props.working} />
     </div>
   );
@@ -317,7 +334,7 @@ function RetryControls(props: { run: RunView; resetAt: number | null; instanceId
     return (
       <>
         {goOn}
-        <span className="chip">{t("run.retryScheduled", { time: formatReset(run.retryAt) })}</span>
+        <Badge>{t("run.retryScheduled", { time: formatReset(run.retryAt) })}</Badge>
         <Button
           type="button"
           variant="link"
@@ -379,11 +396,13 @@ function useRetryElsewhere(run: RunView | null, instanceId: string | null | unde
 function SteerBubble(props: { message: MessageView }) {
   const state = props.message.steer;
   return (
-    <div className="steer">
+    <div className="mx-0 mt-1 mb-2.5">
       <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-transparent ml-auto max-w-[80%] w-[fit-content] mb-0.5 [border:1px_dashed_var(--accent)]">
         {props.message.text}
       </div>
-      {state && <p className={`steer-state muted small steer-${state}`}>{t(`steer.${state}`)}</p>}
+      {state && (
+        <p className="m-0 text-right text-[12px] text-muted-foreground">{t(`steer.${state}`)}</p>
+      )}
     </div>
   );
 }
@@ -446,9 +465,9 @@ const RunBlock = memo(function RunBlock(props: {
   latest: boolean;
 }) {
   return (
-    <article className={`run${props.run.rolledBackAt !== null ? " run-rolled-back" : ""}`}>
+    <article className={cn("mb-6.5", props.run.rolledBackAt !== null && "opacity-55")}>
       {props.userText !== null && props.run.author === "scheduled" && (
-        <span className="chip table mt-0 mr-0 mb-1 ml-auto">{t("run.scheduled")}</span>
+        <Badge className="table mt-0 mr-0 mb-1 ml-auto">{t("run.scheduled")}</Badge>
       )}
       {props.userText !== null && (
         <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
@@ -615,10 +634,14 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
   };
 
   return (
-    <div className="timeline" ref={scrollRef} onScroll={onScroll}>
+    <div
+      className="relative flex-1 overflow-y-auto [overflow-anchor:none]"
+      ref={scrollRef}
+      onScroll={onScroll}
+    >
       <div className="max-w-190 my-0 mx-auto pt-6 pr-6 pb-2 pl-6" ref={contentRef}>
         {hasOlder && (
-          <p className="center">
+          <p className="text-center">
             <Button
               type="button"
               size="sm"
@@ -633,7 +656,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
           </p>
         )}
         {rolledBack > 0 && (
-          <p className="center">
+          <p className="text-center">
             <Button
               type="button"
               variant="link"
@@ -647,7 +670,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
           </p>
         )}
         {blocks.length === 0 && pendingSends.length === 0 && (
-          <p className="muted center mt-[30vh]">{t("thread.empty")}</p>
+          <p className="mt-[30vh] text-center text-muted-foreground">{t("thread.empty")}</p>
         )}
         <ImageLinks value={linkImage}>
           {blocks.map((block) => (
@@ -655,17 +678,20 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
           ))}
         </ImageLinks>
         {pendingSends.map((p) => (
-          <article className="run" key={p.commandId}>
+          <article className="mb-6.5" key={p.commandId}>
             <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5 opacity-70">
               {p.text}
             </div>
-            <div className="run-footer" role="status">
+            <div
+              className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground"
+              role="status"
+            >
               {p.error ? (
                 <FieldError as="span">
                   {t("run.sendFailed", { reason: errorText(p.error.code) })}
                 </FieldError>
               ) : (
-                <span className="chip">{t("run.sending")}</span>
+                <Badge>{t("run.sending")}</Badge>
               )}
             </div>
           </article>
@@ -820,7 +846,7 @@ function Composer(props: {
 
   return (
     <form
-      className={`composer${dragging ? " composer-drop" : ""}`}
+      className="mx-auto my-0 w-full max-w-190 px-6 pt-2 pb-4"
       onSubmit={submit}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
@@ -836,7 +862,12 @@ function Composer(props: {
         void files.add([...e.dataTransfer.files]);
       }}
     >
-      <div className="composer-card">
+      <div
+        className={cn(
+          "relative flex flex-col rounded-[16px] border border-border bg-popover p-1 [transition:border-color_120ms] focus-within:border-[color-mix(in_srgb,var(--text-muted)_60%,var(--card-border))]",
+          dragging && "outline-2 outline-offset-2 outline-dashed outline-primary",
+        )}
+      >
         {mentionOpen && (
           <MentionMenu
             files={mentionFiles}
@@ -845,7 +876,7 @@ function Composer(props: {
             onHover={setActive}
           />
         )}
-        <AttachmentChips items={files.items} onRemove={files.remove} />
+        <AttachmentChips className="mx-2 mt-1.5 mb-0" items={files.items} onRemove={files.remove} />
         <textarea
           ref={input}
           onPaste={(e) => {
@@ -874,7 +905,7 @@ function Composer(props: {
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
         />
-        <div className="composer-bar">
+        <div className="flex items-center gap-0.5 px-1 pt-0.5 pb-1">
           {(props.accepts.images || props.accepts.files) && (
             <>
               <input
@@ -1135,8 +1166,18 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     seen.current = returned.length;
   }, [returned]);
 
-  if (status === "missing") return <div className="empty-state muted">{t("thread.missing")}</div>;
-  if (!thread) return <div className="empty-state muted">{t("thread.loading")}</div>;
+  if (status === "missing")
+    return (
+      <div className="m-auto max-w-110 p-6 text-center text-muted-foreground">
+        {t("thread.missing")}
+      </div>
+    );
+  if (!thread)
+    return (
+      <div className="m-auto max-w-110 p-6 text-center text-muted-foreground">
+        {t("thread.loading")}
+      </div>
+    );
   const worktreeReady = !thread.worktree || thread.worktree.state === "ready";
   const busy = activeRun !== null || waiting > 0;
   const moduleContext: ModuleContext = {
@@ -1145,7 +1186,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     instance,
     worktreeReady,
     chatHead: (
-      <span className="thread-crumb">
+      <span className="ml-1.5 flex min-w-0 flex-1 items-center gap-2 border-l border-border pl-3 text-[13px]">
         <StatusDot status={thread.status} />
         {projectName && (
           <>
@@ -1155,11 +1196,11 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             </span>
           </>
         )}
-        <h1 className="thread-heading">{thread.title}</h1>
+        <PageTitle className="text-[13px]">{thread.title}</PageTitle>
         {thread.worktree?.state === "ready" && (
-          <span className="chip" title={thread.worktree.path}>
+          <Badge title={thread.worktree.path}>
             {t("git.worktree", { branch: thread.worktree.branch })}
-          </span>
+          </Badge>
         )}
       </span>
     ),
@@ -1184,7 +1225,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   return (
     <WorkspaceContext.Provider value={ui}>
       <DraftContext.Provider value={setDraft}>
-        <div className="thread">
+        <div className="flex min-h-0 w-full flex-col">
           {slot &&
             createPortal(
               <>
@@ -1242,7 +1283,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               {t("board.saveFailed", { error: boardFailed })}
             </div>
           )}
-          <div className="thread-body">
+          <div className="flex min-h-0 flex-1 overflow-hidden max-[900px]:relative">
             <Board
               board={board}
               change={changeBoard}
@@ -1255,9 +1296,12 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               onNarrow={setNarrow}
             />
             {drawer && (
-              <aside className="side-panel" aria-label={moduleTitle(drawer)}>
+              <aside
+                className="flex min-h-0 w-95 min-w-60 max-w-1/2 resize-x flex-col overflow-hidden border-l border-border [direction:rtl] *:[direction:ltr] max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:right-0 max-[900px]:z-5 max-[900px]:w-[min(380px,90vw)] max-[900px]:max-w-none max-[900px]:bg-card"
+                aria-label={moduleTitle(drawer)}
+              >
                 <div className="flex items-center gap-0.5 py-1 px-2 border-b border-border">
-                  <span className="board-tile-title">{moduleTitle(drawer)}</span>
+                  <span className={TILE_TITLE}>{moduleTitle(drawer)}</span>
                   <span className="flex-1" />
                   <Button
                     type="button"
@@ -1316,6 +1360,11 @@ function useDeleteThread(thread: Thread | null | undefined) {
 export function ThreadPage() {
   const { threadId } = useParams({ from: "/thread/$threadId" });
   const store = useThreadStore(threadId as ThreadId);
-  if (!store) return <div className="empty-state muted">{t("thread.loading")}</div>;
+  if (!store)
+    return (
+      <div className="m-auto max-w-110 p-6 text-center text-muted-foreground">
+        {t("thread.loading")}
+      </div>
+    );
   return <ThreadView key={threadId} store={store} threadId={threadId as ThreadId} />;
 }

@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { ItemGroup } from "~/components/ui/item.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useCan } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
 import { ModelDefaultPicker } from "../ModelDefaultPicker.tsx";
@@ -24,9 +25,9 @@ export function ThreadsPage() {
 
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("settings.threads")}</h1>
-      </header>
+      <PageHeader>
+        <PageTitle>{t("settings.threads")}</PageTitle>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         {error && <FieldError>{error}</FieldError>}
         {settings && (

@@ -118,7 +118,7 @@ export function UsageGlance(props: { thread: ThreadView; instance: InstanceView 
     : null;
   const limits = currentLimits(props.instance?.limits ?? [], Date.now());
   return (
-    <div className="module-pad" style={LIST}>
+    <div data-pad className="px-2.5 py-2" style={LIST}>
       {context ? (
         <Bar
           name={t("context.label")}

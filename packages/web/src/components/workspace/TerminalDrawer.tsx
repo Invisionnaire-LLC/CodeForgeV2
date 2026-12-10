@@ -1,6 +1,7 @@
 import type { TerminalId, TerminalList, TerminalView } from "@codeforge/contracts";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
+import { cn } from "~/lib/utils.ts";
 import "@xterm/xterm/css/xterm.css";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -118,7 +119,13 @@ export function TerminalPane(props: {
     if (props.visible) fitRef.current?.fit();
   }, [props.visible]);
 
-  return <div className="terminal-host" ref={host} hidden={!props.visible} />;
+  return (
+    <div
+      className="terminal-host absolute inset-x-2 inset-y-1"
+      ref={host}
+      hidden={!props.visible}
+    />
+  );
 }
 
 /** The terminal module: tabs per terminal, each a real shell on the server (07). */
@@ -185,12 +192,19 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
   };
 
   return (
-    <section className="terminal-drawer" aria-label={t("panel.terminal")}>
+    <section
+      // In a tile it fills the tile; in the side panel it keeps a height of its own.
+      className="flex h-70 min-h-30 resize-y flex-col overflow-hidden border-t border-border in-[.board-tile]:h-auto in-[.board-tile]:resize-none in-[.board-tile]:border-t-0"
+      aria-label={t("panel.terminal")}
+    >
       <div className="flex items-center gap-0.5 py-1 px-2 border-b border-border" role="tablist">
         {terminals.map((term) => (
           <span
             key={term.id}
-            className={`terminal-tab${term.id === active ? " terminal-tab-active" : ""}`}
+            className={cn(
+              "inline-flex items-center rounded-sm",
+              term.id === active && "bg-secondary",
+            )}
           >
             <button
               type="button"

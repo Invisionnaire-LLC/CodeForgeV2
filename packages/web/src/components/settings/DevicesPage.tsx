@@ -9,11 +9,14 @@ import type {
 } from "@codeforge/contracts";
 import qrcode from "qrcode-generator";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert } from "~/components/ui/alert.tsx";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
@@ -138,7 +141,9 @@ function PairDialog(props: { onClose(): void }) {
             <FieldDescription as="span">{t("devices.ceilingHint")}</FieldDescription>
           </FieldLabel>
           {(scopes.includes("terminal") || ceiling === "full-access") && (
-            <p className="notice notice-warning">{t("devices.shellWarning")}</p>
+            <Alert as="p" variant="warning">
+              {t("devices.shellWarning")}
+            </Alert>
           )}
           {error && <FieldError>{error}</FieldError>}
           <FieldActions>
@@ -153,7 +158,9 @@ function PairDialog(props: { onClose(): void }) {
       ) : (
         <div className="pair-offer">
           {offer.loopbackOnly && (
-            <p className="notice notice-warning">{t("devices.loopbackOnly")}</p>
+            <Alert as="p" variant="warning">
+              {t("devices.loopbackOnly")}
+            </Alert>
           )}
           <div className="flex gap-5 items-start flex-wrap">
             {offer.urls[0] && <Qr text={offer.urls[0]} />}
@@ -211,10 +218,8 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
       <div className="account-main">
         <ItemTitle>
           <strong>{device.label}</strong>
-          {device.current && (
-            <span className="chip border-success text-success">{t("devices.thisDevice")}</span>
-          )}
-          <span className="chip">{t(`devices.kind.${device.kind}`)}</span>
+          {device.current && <Badge variant="success">{t("devices.thisDevice")}</Badge>}
+          <Badge>{t(`devices.kind.${device.kind}`)}</Badge>
         </ItemTitle>
         <ItemFacts className="small">
           <dt>{t("devices.scopes")}</dt>
@@ -260,19 +265,19 @@ export function DevicesPage() {
   useEffect(refresh, [refresh]);
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("devices.title")}</h1>
+      <PageHeader>
+        <PageTitle>{t("devices.title")}</PageTitle>
         <span className="flex-1" />
         <Button type="button" size="sm" onClick={() => setPairing(true)}>
           {t("devices.pair")}
         </Button>
-      </header>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         {network &&
           (network.lan ? (
-            <p className="notice notice-warning">
+            <Alert as="p" variant="warning">
               {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
-            </p>
+            </Alert>
           ) : (
             <p className="small muted">{t("devices.lanOff")}</p>
           ))}

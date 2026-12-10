@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Circle, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useCan, useShell } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { bindingOf, useRegistry } from "../commands/registry.ts";
@@ -40,9 +41,9 @@ export function Onboarding() {
   const palette = bindingOf("palette.open", overrides);
   return (
     <div className="onboarding flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("onboarding.title")}</h1>
-      </header>
+      <PageHeader>
+        <PageTitle>{t("onboarding.title")}</PageTitle>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="muted">{t("onboarding.intro")}</p>
         <ol className="list-none p-0 my-4 mx-0 flex flex-col gap-4">

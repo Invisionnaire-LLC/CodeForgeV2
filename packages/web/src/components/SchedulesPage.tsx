@@ -18,6 +18,7 @@ import {
 } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -419,15 +420,15 @@ export function SchedulesPage() {
   useAction("schedules.new", () => setEditing("new"), { enabled: admin && hasProjects });
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("schedules.title")}</h1>
+      <PageHeader>
+        <PageTitle>{t("schedules.title")}</PageTitle>
         <span className="flex-1" />
         {admin && (
           <Button type="button" size="sm" disabled={!hasProjects} onClick={() => setEditing("new")}>
             {t("schedules.new")}
           </Button>
         )}
-      </header>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="small muted">{t("schedules.intro")}</p>
         {schedules.length === 0 ? (

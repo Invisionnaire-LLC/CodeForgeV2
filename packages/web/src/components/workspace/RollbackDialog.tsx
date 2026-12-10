@@ -1,5 +1,6 @@
 import type { CheckpointPreview, RunView } from "@codeforge/contracts";
 import { useState } from "react";
+import { Alert } from "~/components/ui/alert.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
@@ -83,7 +84,7 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
       {preview.loading && <p className="muted small">{t("rollback.loading")}</p>}
       {preview.error && <FieldError>{errorText(preview.error.code)}</FieldError>}
       {p && (
-        <div className="rollback-preview small">
+        <div className="text-[12px] [&_p]:mx-0 [&_p]:my-1.5">
           {canRollback && (
             <p>
               {p.runsHidden > 0
@@ -95,7 +96,7 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
           {p.written.length > 0 && <p>{t("rollback.written", { files: list(p.written) })}</p>}
           {p.deleted.length > 0 && <p>{t("rollback.deleted", { files: list(p.deleted) })}</p>}
           {needsDiscard && (
-            <div className="notice notice-warning flex-col items-start gap-1.5">
+            <Alert variant="warning" className="flex-col items-start gap-1.5">
               <span>{t("rollback.dirty")}</span>
               <code className="small">{list(p.dirty)}</code>
               <label className="inline-flex items-center gap-1.5">
@@ -106,9 +107,13 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
                 />
                 {t("rollback.dirtyConfirm")}
               </label>
-            </div>
+            </Alert>
           )}
-          {!canRollback && <p className="notice notice-warning">{t("rollback.noConversation")}</p>}
+          {!canRollback && (
+            <Alert as="p" variant="warning">
+              {t("rollback.noConversation")}
+            </Alert>
+          )}
           {blocked && (
             <FieldError>{t("rollback.blocked", { reason: errorText(blocked.code) })}</FieldError>
           )}

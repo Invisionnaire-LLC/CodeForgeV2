@@ -7,6 +7,7 @@ import {
 } from "@codeforge/contracts";
 import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
@@ -73,6 +74,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
   return (
     <>
       <Picker
+        quiet
         label={t("account.label")}
         value={instance.id}
         disabled={props.busy}
@@ -90,6 +92,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
         }}
       />
       <Picker
+        quiet
         label={t("model.label")}
         value={thread.modelSelection.model ?? ""}
         options={[
@@ -105,6 +108,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
       />
       {model && model.efforts.length > 0 && (
         <Picker
+          quiet
           label={t("model.effort")}
           value={thread.modelSelection.effort ?? ""}
           options={[
@@ -122,6 +126,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
       )}
       {agentModes.length > 0 && (
         <Picker
+          quiet
           label={t("mode.label")}
           hint={t("mode.hint.agent")}
           value={thread.modelSelection.agentMode ?? ""}
@@ -145,6 +150,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
       )}
       {modes.length > 1 && (
         <Picker
+          quiet
           label={t("mode.label")}
           hint={t(`mode.hint.${instance.kind === "codex" ? "codex" : "default"}`)}
           value={mode}
@@ -162,7 +168,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
           }
         />
       )}
-      {thread.handoffPending && <span className="chip">{t("account.handoffPending")}</span>}
+      {thread.handoffPending && <Badge>{t("account.handoffPending")}</Badge>}
       {error && <FieldError as="span">{error}</FieldError>}
     </>
   );

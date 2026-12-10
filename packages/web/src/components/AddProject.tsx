@@ -2,6 +2,7 @@ import { ServiceCallError } from "@codeforge/client-runtime";
 import type { FolderBrowse, InstanceId, ProjectId } from "@codeforge/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
@@ -161,7 +162,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           />{" "}
           {t("addProject.showHidden")}
         </label>
-        {listing?.git && <span className="chip">{t("addProject.git")}</span>}
+        {listing?.git && <Badge>{t("addProject.git")}</Badge>}
       </div>
       {error && <FieldError role="alert">{error}</FieldError>}
       <ul

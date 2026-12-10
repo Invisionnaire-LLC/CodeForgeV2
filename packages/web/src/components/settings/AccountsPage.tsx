@@ -9,7 +9,9 @@ import {
   type InstanceView,
 } from "@codeforge/contracts";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
+import { CodeFrame } from "~/components/ui/code.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import {
   FieldActions,
@@ -20,7 +22,7 @@ import {
 } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
-import { cn } from "~/lib/utils.ts";
+import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
@@ -132,12 +134,12 @@ export function SignInTerminal(props: { instanceId: string }) {
       {setup && !setup.terminal && (
         <>
           <p className="small">{t("accounts.setupManual")}</p>
-          <pre className="tool-output">
+          <CodeFrame>
             {Object.entries(setup.env)
               .map(([k, v]) => `$env:${k} = "${v}"`)
               .concat(setup.command)
               .join("\n")}
-          </pre>
+          </CodeFrame>
         </>
       )}
       {setup?.terminal && (
@@ -302,12 +304,8 @@ function AddAccount(props: { onDone(): void }) {
 }
 
 /** The account's state in words: off, why it is unavailable, ready, or how its sign-in stands. */
-/** A status chip's colours, by its tone. */
-export const TONE_CLASS = {
-  ok: "border-success text-success",
-  warn: "border-warning text-warning",
-  muted: "",
-} as const;
+/** A status badge's look, by its tone. */
+export const TONE_VARIANT = { ok: "success", warn: "warning", muted: "default" } as const;
 
 export function statusText(instance: InstanceView): string {
   const { state } = accountStatus(instance);
@@ -484,7 +482,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           )}
           <AccountIcon account={instance} size={18} always />
           <strong>{instance.label}</strong>
-          <span className={cn("chip", TONE_CLASS[tone])}>{status}</span>
+          <Badge variant={TONE_VARIANT[tone]}>{status}</Badge>
         </ItemTitle>
         <ItemFacts className="small">
           {acp && (
@@ -642,15 +640,15 @@ export function AccountsPage() {
   const [setupFor, setSetupFor] = useState<InstanceView | null>(null);
   return (
     <div className="flex flex-col w-full min-h-0">
-      <header className="thread-header">
-        <h1 className="thread-heading">{t("accounts.title")}</h1>
+      <PageHeader>
+        <PageTitle>{t("accounts.title")}</PageTitle>
         <span className="flex-1" />
         {!adding && (
           <Button type="button" size="sm" onClick={() => setAdding(true)}>
             {t("accounts.add")}
           </Button>
         )}
-      </header>
+      </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="muted small">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}

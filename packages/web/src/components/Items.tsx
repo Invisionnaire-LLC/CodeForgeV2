@@ -1,12 +1,16 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type { ItemView } from "@codeforge/contracts";
 import { Check, Circle, CircleDot } from "lucide-react";
-import { lazy, memo, Suspense, useState } from "react";
+import { type ComponentProps, lazy, memo, Suspense, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import type { StoreApi } from "zustand/vanilla";
+import { Alert, alertVariant } from "~/components/ui/alert.tsx";
+import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
+import { CodeFrame, CodeLine } from "~/components/ui/code.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
@@ -21,6 +25,44 @@ import { useRevealedText } from "./useRevealedText.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
 type Store = StoreApi<ThreadState>;
+
+/** A quiet line in the timeline: a command, a group of them, the reasoning, a tool. */
+const WORK_LINE =
+  "-ml-1.5 flex w-full max-w-full items-center gap-[7px] rounded-[6px] border-0 bg-transparent px-1.5 py-[3px] text-left text-[13px] text-muted-foreground";
+/** A line that opens: it lights up under the pointer, and its chevron turns as it opens. */
+const WORK_HEAD = `group/work ${WORK_LINE} cursor-pointer hover:bg-accent hover:text-foreground`;
+/** How one line of a diff is coloured, by its kind. */
+const DIFF_LINE = {
+  add: "text-success",
+  del: "text-destructive",
+  meta: "text-muted-foreground",
+  same: "",
+} as const;
+
+/** The chevron at the end of a line that opens. */
+function Chevron() {
+  return (
+    <span
+      className="size-1.5 flex-none border-r-[1.5px] border-b-[1.5px] border-current [transform:rotate(-45deg)] [transition:transform_0.12s] group-open/work:[transform:rotate(45deg)] group-aria-expanded/work:[transform:rotate(45deg)]"
+      aria-hidden="true"
+    />
+  );
+}
+
+/** A card in the timeline: a plan, a to-do list, a subagent. */
+function ToolCard({ failed, className, ...props }: ComponentProps<"div"> & { failed?: boolean }) {
+  return (
+    <div
+      data-slot="tool-card"
+      className={cn(
+        "mb-2 rounded-[10px] border border-border px-2.5 py-[7px]",
+        failed && "border-[color-mix(in_srgb,var(--danger)_50%,var(--card-border))]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 const usd = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -39,11 +81,10 @@ function TodoMark(props: { state: string | undefined }) {
 }
 
 function StatusBadge(props: { item: ItemView }) {
-  if (props.item.status === "running")
-    return <span className="chip">{t("item.commandRunning")}</span>;
+  if (props.item.status === "running") return <Badge>{t("item.commandRunning")}</Badge>;
   if (props.item.status === "failed")
-    return <span className="chip text-destructive border-destructive">{t("item.failed")}</span>;
-  if (props.item.status === "stopped") return <span className="chip">{t("run.interrupted")}</span>;
+    return <Badge variant="destructive">{t("item.failed")}</Badge>;
+  if (props.item.status === "stopped") return <Badge>{t("run.interrupted")}</Badge>;
   return null;
 }
 
@@ -83,16 +124,21 @@ function Reasoning(props: { store: Store; item: ItemView }) {
   const shown = useRevealedText(text, streaming);
   if (!text.trim()) return null;
   return (
-    <details className="work-row reasoning">
-      <summary className="work-head">
+    <details className="group/work my-0.5">
+      <summary
+        className={`${WORK_LINE} cursor-pointer list-none hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden`}
+      >
         <RowIcon slot="reasoning" />
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
           {t("item.reasoning")}
         </span>
-        <span className="work-chevron" aria-hidden="true" />
+        <Chevron />
         <StatusBadge item={props.item} />
       </summary>
-      <div className="tool-body muted" data-streaming={streaming ? "" : undefined}>
+      <div
+        className="mx-0 mt-0.5 mb-2 ml-[13px] text-[13px] text-muted-foreground"
+        data-streaming={streaming ? "" : undefined}
+      >
         <Markdown text={shown} streaming={streaming} />
       </div>
     </details>
@@ -115,10 +161,10 @@ function CommandItem(props: { item: ItemView }) {
   const failed = item.status === "failed" || (exitCode !== null && exitCode !== 0);
   const [open, setOpen] = useState(false);
   return (
-    <div className={`work-row status-${item.status}`}>
+    <div className="my-0.5">
       <button
         type="button"
-        className="work-head"
+        className={WORK_HEAD}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -132,9 +178,9 @@ function CommandItem(props: { item: ItemView }) {
             {command}
           </code>
         )}
-        <span className="work-chevron" aria-hidden="true" />
-        {running && <span className="chip">{t("item.commandRunning")}</span>}
-        {item.status === "stopped" && <span className="chip">{t("run.interrupted")}</span>}
+        <Chevron />
+        {running && <Badge>{t("item.commandRunning")}</Badge>}
+        {item.status === "stopped" && <Badge>{t("run.interrupted")}</Badge>}
         {failed && (
           <span
             className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
@@ -145,15 +191,17 @@ function CommandItem(props: { item: ItemView }) {
         )}
       </button>
       {open && (
-        <div className="work-detail">
-          <code className="command-line">$ {command}</code>
+        <div className="mx-0 mt-0.5 mb-2 ml-[13px]">
+          <CodeLine>$ {command}</CodeLine>
           {output ? (
-            <pre className="tool-output">{output}</pre>
+            <CodeFrame>{output}</CodeFrame>
           ) : (
             !running && <p className="muted small mt-1 mr-0 mb-0 ml-0">{t("item.noOutput")}</p>
           )}
           {exitCode !== null && exitCode !== 0 && (
-            <span className="chip text-destructive border-destructive">exit {exitCode}</span>
+            <Badge variant="destructive" className="mt-1.5">
+              exit {exitCode}
+            </Badge>
           )}
         </div>
       )}
@@ -179,7 +227,7 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
     <div className="my-0.5 mx-0">
       <button
         type="button"
-        className="work-head"
+        className={WORK_HEAD}
         aria-expanded={open}
         onClick={() => setChoice(!open)}
       >
@@ -187,8 +235,8 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
           {t("item.ranCommands", { count: commands.length })}
         </span>
-        <span className="work-chevron" aria-hidden="true" />
-        {running && !open && <span className="chip">{t("item.commandRunning")}</span>}
+        <Chevron />
+        {running && !open && <Badge>{t("item.commandRunning")}</Badge>}
         {failed && (
           <span
             className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
@@ -199,7 +247,7 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
         )}
       </button>
       {open && (
-        <div className="work-children">
+        <div className="mt-0.5 mr-0 mb-1.5 ml-0.5 border-l border-border pl-3 [&_[data-slot=tool-card]]:my-1">
           {props.items.map((item) => (
             <ItemBlock key={item.id} store={props.store} item={item} />
           ))}
@@ -219,14 +267,14 @@ export function DiffPreview(props: { text: string }) {
   const kinds = diffLineKinds(props.text);
   const lines = props.text.split("\n").map((text, n) => ({ n, text, kind: kinds[n] ?? "same" }));
   return (
-    <pre className="diff">
+    <CodeFrame>
       {lines.map((line) => (
-        <span key={line.n} className={line.kind === "same" ? "" : `diff-${line.kind}`}>
+        <span key={line.n} className={DIFF_LINE[line.kind]}>
           {line.text}
           {"\n"}
         </span>
       ))}
-    </pre>
+    </CodeFrame>
   );
 }
 
@@ -256,27 +304,27 @@ function FileChange(props: { item: ItemView }) {
     </>
   );
   return (
-    <div className={`work-row file-change status-${props.item.status}`}>
+    <div className="my-0.5">
       {previews.length > 0 ? (
         <button
           type="button"
-          className="work-head"
+          className={WORK_HEAD}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           <RowIcon slot="file" />
           {line}
-          <span className="work-chevron" aria-hidden="true" />
+          <Chevron />
         </button>
       ) : (
-        <div className="work-head cursor-default hover:bg-transparent hover:text-muted-foreground">
+        <div className={`${WORK_LINE} cursor-default`}>
           <RowIcon slot="file" />
           {line}
         </div>
       )}
       {str(p.error) && <FieldError className="mt-0 mb-1 ml-[13px] mr-0">{str(p.error)}</FieldError>}
       {open && (
-        <div className="work-detail">
+        <div className="mx-0 mt-0.5 mb-2 ml-[13px]">
           {previews.map((c) => (
             <DiffPreview key={c.path} text={c.preview ?? ""} />
           ))}
@@ -293,19 +341,22 @@ function TodoList(props: { item: ItemView }) {
     state?: string;
   }[];
   return (
-    <div className="tool-card todo">
+    <ToolCard>
       <div className="flex items-center gap-2 flex-wrap text-[13px]">
         <span className="text-[12.5px] font-medium text-muted-foreground">{t("item.todo")}</span>
       </div>
-      <ul className="todo-list">
+      <ul className="mx-0 mt-1.5 mb-0 list-none p-0 text-[13px] [&_li]:flex [&_li]:items-center [&_li]:gap-1.5">
         {entries.map((e) => (
-          <li key={e.text} className={`todo-${e.state}`}>
+          <li
+            key={e.text}
+            className={cn(e.state === "done" && "text-muted-foreground line-through")}
+          >
             <TodoMark state={e.state} />
             {e.text}
           </li>
         ))}
       </ul>
-    </div>
+    </ToolCard>
   );
 }
 
@@ -313,8 +364,8 @@ function TodoList(props: { item: ItemView }) {
 function ToolCall(props: { item: ItemView; label: string; summary: string; slot: RowIconSlot }) {
   const p = props.item.payload as Payload;
   return (
-    <div className={`work-row status-${props.item.status}`}>
-      <div className="work-head cursor-default hover:bg-transparent hover:text-muted-foreground">
+    <div className="my-0.5">
+      <div className={`${WORK_LINE} cursor-default`}>
         <RowIcon slot={props.slot} />
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap flex-none text-foreground">
           {props.label}
@@ -348,7 +399,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
   );
   const [open, setOpen] = useState(false);
   return (
-    <div className={`tool-card tool subagent status-${item.status}`}>
+    <ToolCard failed={item.status === "failed"}>
       <div className="flex items-center gap-2 flex-wrap text-[13px]">
         <RowIcon slot="subagent" />
         <span className="text-[12.5px] font-medium text-muted-foreground">
@@ -357,7 +408,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
         <span className="min-w-0 [font:12px_var(--font-code)] overflow-hidden text-ellipsis whitespace-nowrap">
           {str(p.label)}
         </span>
-        {str(p.agentType) && <span className="chip">{str(p.agentType)}</span>}
+        {str(p.agentType) && <Badge>{str(p.agentType)}</Badge>}
         <StatusBadge item={item} />
         {children.length > 0 && (
           <Button
@@ -379,7 +430,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
           ))}
         </div>
       )}
-    </div>
+    </ToolCard>
   );
 }
 
@@ -393,7 +444,7 @@ function Usage(props: { item: ItemView }) {
   if (!shown) return null;
   if (!num(p.inputTokens) && !num(p.outputTokens) && !cost) return null;
   return (
-    <p className="usage muted small">
+    <p className="mx-0 mt-0 mb-1 text-right text-[12px] text-muted-foreground">
       {t("usage.summary", { input: fmt(num(p.inputTokens)), output: fmt(num(p.outputTokens)) })}
       {cost !== null && cost > 0 && <> · {t("usage.cost", { cost: usd.format(cost) })}</>}
       {ms !== null && <> · {t("usage.duration", { seconds: (ms / 1000).toFixed(1) })}</>}
@@ -416,7 +467,7 @@ function Notice(props: { item: ItemView }) {
   const text = key in en ? t(key as MessageKey, shown) : str(p.code);
   const level = str(p.level) || "info";
   return (
-    <div className={`notice notice-${level}`} role={level === "error" ? "alert" : "status"}>
+    <Alert variant={alertVariant(level)} role={level === "error" ? "alert" : "status"}>
       <span>{text}</span>
       {p.action === "force-stop" && (
         <Button
@@ -440,7 +491,7 @@ function Notice(props: { item: ItemView }) {
         </Button>
       )}
       {p.action === "apply-theme" && <ApplyTheme themeId={str(params.themeId)} />}
-    </div>
+    </Alert>
   );
 }
 
@@ -472,7 +523,7 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
       return <FileChange item={item} />;
     case "plan":
       return (
-        <div className="tool-card">
+        <ToolCard>
           <div className="flex items-center gap-2 flex-wrap text-[13px]">
             <span className="text-[12.5px] font-medium text-muted-foreground">
               {t("item.plan")}
@@ -481,10 +532,10 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
           <div className="assistant-text">
             <Markdown text={str(p.text)} />
           </div>
-        </div>
+        </ToolCard>
       );
     case "compaction":
-      return <div className="notice notice-info">{t("item.compaction")}</div>;
+      return <Alert>{t("item.compaction")}</Alert>;
     case "todo-list":
       return <TodoList item={item} />;
     case "tool-call":
