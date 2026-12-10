@@ -440,9 +440,17 @@ h2 {
   margin: 0 auto;
   padding-bottom: 24px;
 }
+.settings-section-title {
+  margin: 22px 4px 10px;
+}
 .settings-section-title h2 {
   font-size: 15px;
-  margin: 22px 4px 10px;
+  margin: 0;
+}
+/* A field on the right of a row keeps one width; one under its name (a stacked row) fills it. */
+.settings-row > :is(input.input, select.input, form) {
+  flex: 0 0 280px;
+  margin: 0;
 }
 .settings-card {
   list-style: none;

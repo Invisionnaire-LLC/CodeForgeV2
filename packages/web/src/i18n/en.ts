@@ -919,6 +919,11 @@ export const en = {
   "connectors.state.failed": "Failed",
   "connectors.state.off": "Off",
   "connectors.signIn": "Sign in on claude.ai",
+  "accounts.general": "General",
+  "accounts.on": "On",
+  "accounts.onHint": "Off, threads cannot start on it.",
+  "accounts.runtime": "Runtime",
+  "accounts.envAllowlistShort": "HTTPS_PROXY, ANTHROPIC_*",
   "accounts.models": "Models",
   "accounts.defaultModel": "Default model",
   "accounts.defaultModelHint": "Runs new threads on this account and writes thread titles.",
@@ -933,7 +938,6 @@ export const en = {
   "accounts.logoHint":
     "Shown in place of the agent's logo, such as AWS for an account whose models come from Bedrock.",
   "accounts.enabledSwitch": "{account} on",
-  "accounts.settings": "Settings",
   "accounts.saved": "Saved.",
   "accounts.modelsOn": "{on} of {total} on",
   "accounts.modelsAllOn": "All on",
@@ -979,7 +983,6 @@ export const en = {
   "accounts.agentArgsHint": "One per line, passed to the agent as they are.",
   "accounts.agentInstall": "Install it with",
   "accounts.agentDocs": "Setup instructions",
-  "accounts.recheck": "Check again",
   "pair.title": "Pair this device",
   "pair.body":
     "Enter the pairing code shown in CodeForge on your computer (Devices → Pair a device). Codes work once and expire after a few minutes.",

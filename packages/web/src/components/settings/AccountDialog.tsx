@@ -112,7 +112,10 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
             className="button button-quiet icon-label account-all"
             onClick={() => {
               props.onClose();
-              void navigate({ to: "/settings/accounts" });
+              void navigate({
+                to: "/settings/accounts/$instanceId",
+                params: { instanceId: instance.id },
+              });
             }}
           >
             <Settings size={14} aria-hidden="true" />

@@ -10,27 +10,26 @@ import {
   acpKind,
   type InstanceSetup,
   type InstanceView,
-  type ModelCatalog,
 } from "@codeforge/contracts";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
-import { useClient, useShell } from "../../client.tsx";
+import { useCan, useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { Dialog } from "../Dialog.tsx";
-import { LimitMeters } from "../UsageLimits.tsx";
-import { AccountConnectors } from "./AccountConnectors.tsx";
-import { AccountModels } from "./AccountModels.tsx";
 import { AccountVariables } from "./AccountVariables.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
-import { InfoTip, SettingsFrame } from "./settingRow.tsx";
+import { InfoTip, SettingsFrame, SettingsSection, Switch } from "./settingRow.tsx";
 
 // Every Settings page and Schedules load on demand from this chunk, so they are one file of the
 // desktop package, whose file budget counts the web client's files (decisions 258, 270).
 export { SchedulesPage } from "../SchedulesPage.tsx";
+export { AccountPage } from "./AccountPage.tsx";
 export { AppearancePage } from "./AppearancePage.tsx";
 export { DevicesPage } from "./DevicesPage.tsx";
 export { GeneralPage } from "./GeneralPage.tsx";
@@ -59,7 +58,7 @@ export function launchLine(
 }
 
 /** Where to get a known agent, shown when adding it and while it is not found. */
-function InstallHint(props: { kind: string }) {
+export function InstallHint(props: { kind: string }) {
   const agent = acpAgent(props.kind);
   if (!agent) return null;
   return (
@@ -96,15 +95,6 @@ export function IdentityFact(props: { instance: InstanceView }) {
     </>
   );
 }
-
-/** What Refresh models found: a gateway's own list, or the account's catalog and its source. */
-const refreshedText = (instance: InstanceView, catalog: ModelCatalog) =>
-  instance.gateway
-    ? t("accounts.refreshedGateway", { count: catalog.models.length })
-    : t("accounts.modelCount", {
-        count: catalog.models.length,
-        source: t(`accounts.source.${catalog.source}`),
-      });
 
 export function Identity(props: { value: string | null }) {
   const [shown, setShown] = useState(false);
@@ -178,7 +168,7 @@ export function SignInTerminal(props: { instanceId: string }) {
   );
 }
 
-function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
+export function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
   const { instance, onClose } = props;
   return (
     <Dialog title={t("accounts.setupTitle", { account: instance.label })} onClose={onClose} wide>
@@ -544,221 +534,32 @@ export function AccountForm(props: {
   );
 }
 
-/** What the form edits, so it starts over when the server changes one of them. */
-const formKey = (i: InstanceView) =>
-  JSON.stringify([
-    i.id,
-    i.label,
-    i.homeDir,
-    i.binaryPath,
-    i.launchArgs,
-    i.envAllowlist,
-    i.customModels,
-    i.accentColor,
-    i.mark,
-    i.logo,
-  ]);
-
-/**
- * One account beside the list (decision 277): its status and actions, then its settings in place,
- * its models with a switch each, and for Claude its connectors.
- */
-function AccountDetail(props: { instance: InstanceView; onSetup(): void }) {
+/** An account in the list: its logo, name and one line of status, and its on/off switch. */
+function AccountItem(props: { instance: InstanceView }) {
   const client = useClient();
-  const { instance } = props;
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  /** What the last action found, when it is not an error (Refresh models, decision 276). */
-  const [note, setNote] = useState<string | null>(null);
-  const act = async (name: string, fn: () => Promise<unknown>) => {
-    setBusy(name);
-    setMessage(null);
-    setNote(null);
-    try {
-      const result = (await fn()) as {
-        status?: string;
-        error?: { code: string; message: string };
-      } | null;
-      if (result?.status === "rejected" && result.error)
-        setMessage(result.error.message || errorText(result.error.code));
-    } catch (e) {
-      setMessage(errorText(e instanceof ServiceCallError ? e.code : "internal"));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const acp = acpAgentId(instance.kind) !== null;
-  const status = statusText(instance);
-  const { tone } = accountStatus(instance);
-  const signIn = instance.kind !== "replay";
-  return (
-    <div style={{ flex: "999 1 420px", minWidth: 0 }}>
-      <div className="account-title">
-        <AccountIcon account={instance} size={28} always />
-        <h2 className="section-title" style={{ margin: 0, fontSize: 18 }}>
-          {instance.label}
-        </h2>
-        <span className={`chip account-status account-${tone}`}>{status}</span>
-      </div>
-      <div className="account-main">
-        <dl className="account-facts small">
-          {acp && (
-            <>
-              <dt>{t("accounts.agentStarts")}</dt>
-              <dd>
-                <code>{launchLine(instance)}</code>
-              </dd>
-            </>
-          )}
-          {signIn && !acp && (
-            <>
-              <IdentityFact instance={instance} />
-              <dt>{t("accounts.home")}</dt>
-              <dd>
-                <code>{instance.homeDir ?? t("accounts.defaultHome")}</code>
-              </dd>
-            </>
-          )}
-          <dt>{acp ? t("accounts.agentVersion") : t("accounts.cli")}</dt>
-          <dd>
-            {instance.cliVersion ?? instance.detail ?? "—"}
-            {!acp && instance.binaryPath && (
-              <>
-                {" · "}
-                <code>{instance.binaryPath}</code>
-              </>
-            )}
-          </dd>
-          {instance.envAllowlist && (
-            <>
-              <dt>{t("accounts.envAllowlist")}</dt>
-              <dd>
-                <code>{instance.envAllowlist.join(", ")}</code>
-              </dd>
-            </>
-          )}
-          {instance.limits.length > 0 && (
-            <>
-              <dt>{t("limits.label")}</dt>
-              <dd>
-                <LimitMeters instance={instance} />
-              </dd>
-            </>
-          )}
-        </dl>
-        {acp && !instance.available && <InstallHint kind={instance.kind} />}
-        {message && <p className="field-error small">{message}</p>}
-        {note && <p className="small muted">{note}</p>}
-      </div>
-      <div className="account-actions" style={{ maxWidth: "none", justifyContent: "flex-start" }}>
-        {signIn && instance.available && (
-          <>
-            {!instance.gateway && (
-              <button type="button" className="button button-small" onClick={props.onSetup}>
-                {t("accounts.setup")}
-              </button>
-            )}
-            <button
-              type="button"
-              className="button button-small"
-              disabled={busy !== null}
-              onClick={() =>
-                void act("auth", () =>
-                  client.call("instance.checkAuth", { instanceId: instance.id }),
-                )
-              }
-            >
-              {busy === "auth" ? t("git.working") : t("accounts.checkAuth")}
-            </button>
-            {!acp && (
-              <button
-                type="button"
-                className="button button-small"
-                disabled={busy !== null}
-                onClick={() =>
-                  void act("catalog", async () => {
-                    const catalog = (await client.call("instance.refreshCatalog", {
-                      instanceId: instance.id,
-                    })) as ModelCatalog | null;
-                    if (catalog) setNote(refreshedText(instance, catalog));
-                  })
-                }
-              >
-                {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}
-              </button>
-            )}
-          </>
-        )}
-        {acp && !instance.available && instance.enabled && (
-          <button
-            type="button"
-            className="button button-small"
-            disabled={busy !== null}
-            onClick={() =>
-              void act("auth", () => client.call("instance.checkAuth", { instanceId: instance.id }))
-            }
-          >
-            {busy === "auth" ? t("git.working") : t("accounts.recheck")}
-          </button>
-        )}
-        {instance.kind !== "replay" && (
-          <button
-            type="button"
-            className="button button-small button-danger"
-            onClick={() => {
-              if (!window.confirm(t("accounts.removeConfirm", { account: instance.label }))) return;
-              void act("remove", () =>
-                client.command("instance.remove", { instanceId: instance.id }),
-              );
-            }}
-          >
-            {t("accounts.remove")}
-          </button>
-        )}
-      </div>
-      <section className="card-section">
-        <h3 className="section-title">{t("accounts.settings")}</h3>
-        <AccountForm
-          key={formKey(instance)}
-          instance={instance}
-          onDone={() => setNote(t("accounts.saved"))}
-        />
-      </section>
-      <AccountModels instance={instance} />
-      {instance.kind === "claude" && <AccountConnectors instance={instance} />}
-    </div>
-  );
-}
-
-/** An account in the list: its logo, name and status, and its on/off switch (decision 277). */
-function AccountItem(props: { instance: InstanceView; chosen: boolean; onChoose(): void }) {
-  const client = useClient();
+  const admin = useCan("admin");
   const { instance } = props;
   const [error, setError] = useState<string | null>(null);
   const status = statusText(instance);
   const line = instance.gateway ?? instance.cliVersion;
   return (
-    <li
-      className={`account-row${props.chosen ? " theme-selected" : ""}`}
-      style={{ alignItems: "center", padding: "8px 10px", gap: 10 }}
-    >
-      <button
-        type="button"
-        className="link-button account-title"
-        aria-current={props.chosen}
-        style={{ flex: 1, minWidth: 0, padding: 0, color: "inherit", textAlign: "left" }}
-        onClick={props.onChoose}
+    <li className="settings-row">
+      <Link
+        to="/settings/accounts/$instanceId"
+        params={{ instanceId: instance.id }}
+        className="account-title account-all"
+        style={{ minWidth: 0, color: "inherit", textDecoration: "none" }}
       >
-        <AccountIcon account={instance} size={20} />
-        <span style={{ minWidth: 0 }}>
-          <strong style={{ display: "block" }}>{instance.label}</strong>
-          <span className="small muted">{line ? `${status} · ${line}` : status}</span>
+        <AccountIcon account={instance} size={22} />
+        <span className="settings-row-text">
+          <span className="settings-row-title">{instance.label}</span>
+          <span className="small muted setting-hint">{line ? `${status} · ${line}` : status}</span>
           {error && <span className="field-error small setting-hint">{error}</span>}
         </span>
-      </button>
-      <input
-        type="checkbox"
+      </Link>
+      <Switch
         checked={instance.enabled}
+        disabled={!admin}
         aria-label={t("accounts.enabledSwitch", { account: instance.label })}
         onChange={async () => {
           setError(null);
@@ -769,56 +570,35 @@ function AccountItem(props: { instance: InstanceView; chosen: boolean; onChoose(
           if (result.status === "rejected") setError(errorText(result.error.code));
         }}
       />
+      <ChevronRight size={16} className="muted" aria-hidden="true" />
     </li>
   );
 }
 
 /**
- * Accounts (provider instances, 05): the list with a switch each, beside the chosen account's
- * status, settings and models (decision 277).
+ * Accounts (provider instances, 05): one row each, with its switch; an account's settings are
+ * on its own page (decision 279).
  */
 export function AccountsPage() {
   const instances = useShell((s) => s.instances);
   const [adding, setAdding] = useState(false);
-  const [setupFor, setSetupFor] = useState<InstanceView | null>(null);
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  const chosen = instances.find((i) => i.id === chosenId) ?? instances[0];
   return (
     <SettingsFrame
       title={t("accounts.title")}
-      wide
       actions={
-        <>
-          {!adding && (
-            <button type="button" className="button button-small" onClick={() => setAdding(true)}>
-              {t("accounts.add")}
-            </button>
-          )}
-        </>
+        !adding && (
+          <button type="button" className="button button-small" onClick={() => setAdding(true)}>
+            {t("accounts.add")}
+          </button>
+        )
       }
     >
-      <p className="muted small">{t("accounts.intro")}</p>
       {adding && <AddAccount onDone={() => setAdding(false)} />}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-        {/* The list stays in view while the chosen account's long settings scroll. */}
-        <ul
-          className="account-list"
-          style={{ flex: "1 1 240px", maxWidth: 340, position: "sticky", top: 0 }}
-        >
-          {instances.map((instance) => (
-            <AccountItem
-              key={instance.id}
-              instance={instance}
-              chosen={instance.id === chosen?.id}
-              onChoose={() => setChosenId(instance.id)}
-            />
-          ))}
-        </ul>
-        {chosen && (
-          <AccountDetail key={chosen.id} instance={chosen} onSetup={() => setSetupFor(chosen)} />
-        )}
-      </div>
-      {setupFor && <SetupDialog instance={setupFor} onClose={() => setSetupFor(null)} />}
+      <SettingsSection title={t("accounts.title")} actions={<InfoTip text={t("accounts.intro")} />}>
+        {instances.map((instance) => (
+          <AccountItem key={instance.id} instance={instance} />
+        ))}
+      </SettingsSection>
     </SettingsFrame>
   );
 }

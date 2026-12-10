@@ -2492,3 +2492,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The stylesheet budget goes from 12 KB to 13 KB gzipped for the frame (switch, rows,
        cards, tips, search): it was full, and the frame replaces per-page styles as pages move
        to it. Measured 12.3 KB.
+279. **Accounts are a short list, and each account has its own page.** Asked by the user after
+     decision 278, as the Accounts page still showed everything at once.
+     - The list is one row per account: its logo, name, one line of status (with its CLI version
+       or gateway), its on/off switch and a chevron. A row opens the account's page,
+       `/settings/accounts/<id>`, under "Settings / Accounts / <name>", with Remove at the top
+       right. The account dialog's All settings opens that page.
+     - The account's page has four sections and, for Claude, its connectors: Status (status with
+       Check sign-in and Set up, who it signs in as or its gateway, its CLI or agent version,
+       usage limits), General (name, on, logo, accent colour, mark: each saves as it changes,
+       the name when you leave the field), Models (decisions 277, 278, with Refresh models among
+       its buttons and what it found beside them), and Runtime (config folder, CLI path or agent
+       command and arguments, environment allowlist as one line, variables), which save together
+       with Save since the CLI restarts on them.
+     - The form the account dialog opens for Edit is unchanged.
+     - A field on the right of a row keeps one width (280 px); a control wider than that sits
+       under its row's name.

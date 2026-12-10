@@ -1,5 +1,5 @@
 import type { InstanceView } from "@codeforge/contracts";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -14,7 +14,7 @@ const FILTER_FROM = 8;
  * default, a model to add by its id, and a switch each for whether the model pickers offer it.
  * The default stays on, so a picker always has a model; "All off" leaves only the default.
  */
-export function AccountModels(props: { instance: InstanceView }) {
+export function AccountModels(props: { instance: InstanceView; refresh?: ReactNode }) {
   const { instance } = props;
   const client = useClient();
   const admin = useCan("admin");
@@ -54,6 +54,7 @@ export function AccountModels(props: { instance: InstanceView }) {
               <span className="small muted">{t("accounts.modelsOn", { on, total })}</span>
             )}
             <InfoTip text={t("accounts.modelsHint")} />
+            {props.refresh}
             {admin && total > 1 && (
               <>
                 <button type="button" className="button button-small" onClick={allOn}>

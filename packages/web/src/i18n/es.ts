@@ -936,6 +936,11 @@ export const es: Record<MessageKey, string> = {
   "connectors.state.failed": "Error",
   "connectors.state.off": "Desactivado",
   "connectors.signIn": "Inicia sesión en claude.ai",
+  "accounts.general": "General",
+  "accounts.on": "Activada",
+  "accounts.onHint": "Desactivada, ningún hilo puede empezar en ella.",
+  "accounts.runtime": "Ejecución",
+  "accounts.envAllowlistShort": "HTTPS_PROXY, ANTHROPIC_*",
   "accounts.models": "Modelos",
   "accounts.defaultModel": "Modelo predeterminado",
   "accounts.defaultModelHint": "Ejecuta los hilos nuevos de esta cuenta y escribe sus títulos.",
@@ -950,7 +955,6 @@ export const es: Record<MessageKey, string> = {
   "accounts.logoHint":
     "Se muestra en lugar del logotipo del agente, como AWS para una cuenta cuyos modelos vienen de Bedrock.",
   "accounts.enabledSwitch": "{account} activada",
-  "accounts.settings": "Ajustes",
   "accounts.saved": "Guardado.",
   "accounts.modelsOn": "{on} de {total} activados",
   "accounts.modelsAllOn": "Activar todos",
@@ -998,7 +1002,6 @@ export const es: Record<MessageKey, string> = {
   "accounts.agentArgsHint": "Uno por línea, se pasan al agente tal cual.",
   "accounts.agentInstall": "Instálalo con",
   "accounts.agentDocs": "Instrucciones de instalación",
-  "accounts.recheck": "Volver a comprobar",
   "pair.title": "Vincular este dispositivo",
   "pair.body":
     "Escribe el código de vinculación que muestra CodeForge en tu equipo (Dispositivos → Vincular un dispositivo). Los códigos sirven una vez y caducan a los pocos minutos.",

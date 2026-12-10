@@ -24,9 +24,9 @@ export const START_OPTIONS = [
  */
 export function SettingsFrame(props: {
   title: string;
+  /** The page this one belongs to, as a link, between "Settings" and the title. */
+  parent?: ReactNode;
   actions?: ReactNode;
-  /** The column takes the page's whole width, for a list beside a detail. */
-  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -34,15 +34,19 @@ export function SettingsFrame(props: {
       <header className="thread-header">
         <h1 className="thread-heading">
           <span className="muted">{t("settings.title")} / </span>
+          {props.parent && (
+            <>
+              {props.parent}
+              <span className="muted"> / </span>
+            </>
+          )}
           {props.title}
         </h1>
         <span className="thread-header-spacer" />
         {props.actions}
       </header>
       <div className="settings-body">
-        <div className="settings-column" style={props.wide ? { maxWidth: 1200 } : undefined}>
-          {props.children}
-        </div>
+        <div className="settings-column">{props.children}</div>
       </div>
     </div>
   );
@@ -73,8 +77,8 @@ export function SettingsSection(props: {
 export function SettingRow(props: {
   id?: string;
   title: ReactNode;
-  hint?: string;
-  info?: string;
+  hint?: string | undefined;
+  info?: string | undefined;
   children?: ReactNode;
 }) {
   const hash = useRouterState({ select: (s) => s.location.hash });
