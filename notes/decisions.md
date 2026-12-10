@@ -2448,7 +2448,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Read only, on the server's machine: the top-level `mcpServers` of `~/.claude.json` (the
        machine user's home, not an account's `homeDir`) and of `claude_desktop_config.json` (macOS
        `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`, Linux
-       `~/.config/Claude/`). Read at startup and whenever a Claude session opens, so an edit shows
+       `~/.config/Claude/`). Read at startup, when an account is added or changed, and whenever a
+       Claude session opens, so an edit shows
        from the next thread (`server/src/mcp/localServers.ts`). stdio, http and sse entries; what
        cannot run is dropped; a broken file gives none and one warning naming the file.
      - A desktop server whose name Claude Code uses gets `_desktop` (`scialign_desktop`); a server

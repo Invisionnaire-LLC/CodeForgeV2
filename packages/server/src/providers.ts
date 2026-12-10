@@ -959,7 +959,6 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   const registry: ProviderRegistry & { attach(engine: Engine): void; close(): void } = {
     attach(e) {
       engine = e;
-      localMcp?.refresh();
     },
     close() {
       closed = true;
@@ -1002,6 +1001,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     },
     refreshHealth() {
       if (closed) return;
+      // At startup, once the accounts are seeded, and whenever one is added or changed (280).
+      localMcp?.refresh();
       for (const instance of read.instances()) {
         const h = health(instance);
         submit({
