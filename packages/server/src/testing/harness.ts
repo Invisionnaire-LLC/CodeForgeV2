@@ -261,6 +261,8 @@ export async function createHarness(options: HarnessOptions = {}) {
               rollbackPastCompaction: caps.rollbackPastCompaction ?? false,
             },
             sortOrder: 0,
+            connectors: [],
+            connectorsOff: { all: false, names: [] },
             limits: [],
             binaryPath: null,
             envAllowlist: null,

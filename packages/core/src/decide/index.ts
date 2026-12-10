@@ -16,6 +16,7 @@ import {
   decideInstanceAdd,
   decideInstanceRemove,
   decideInstanceReport,
+  decideInstanceSetConnectors,
   decideInstanceSetEnabled,
   decideInstanceUpdate,
   decideThreadSetInstance,
@@ -139,12 +140,15 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideInstanceUpdate(command.payload, read);
     case "instance.setEnabled":
       return decideInstanceSetEnabled(command.payload, read);
+    case "instance.setConnectors":
+      return decideInstanceSetConnectors(command.payload, read);
     case "instance.remove":
       return decideInstanceRemove(command.payload, read);
     case "instance.seed":
     case "instance.health":
     case "instance.auth":
     case "instance.catalog":
+    case "instance.connectors":
     case "instance.limits":
       return decideInstanceReport(command, read);
     case "thread.handoffDone":

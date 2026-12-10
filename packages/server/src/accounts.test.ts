@@ -56,6 +56,8 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   launchArgs: null,
   accentColor: null,
   mark: null,
+  connectors: [],
+  connectorsOff: { all: false, names: [] },
   ...overrides,
 });
 
@@ -446,5 +448,59 @@ describe("account marks and names (decision 251)", () => {
       h.client({ type: "instance.update", payload: { instanceId: id, label: "CODEX PERSONAL" } })
         .status,
     ).toBe("accepted");
+  });
+});
+
+describe("connectors (decision 272)", () => {
+  const gmail = { name: "claude.ai Gmail", status: "connected" } as const;
+  const slack = { name: "claude.ai Slack", status: "needs-auth" } as const;
+
+  it("stores what a session reports, once", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    h.submit({
+      type: "instance.connectors",
+      payload: { instanceId: OTHER, connectors: [slack, gmail] },
+    });
+    // Kept sorted by name.
+    expect(h.store.read.instance(OTHER)?.connectors).toEqual([gmail, slack]);
+    const before = h.count("events");
+    h.submit({
+      type: "instance.connectors",
+      payload: { instanceId: OTHER, connectors: [gmail, slack] },
+    });
+    // The same list in another order writes nothing.
+    expect(h.count("events")).toBe(before);
+  });
+
+  it("turns one connector off and on, and all of them", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const set = (payload: object) =>
+      h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, ...payload } });
+    set({ connector: { name: "claude.ai Gmail", off: true } });
+    set({ connector: { name: "claude.ai Gmail", off: true } });
+    expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({
+      all: false,
+      names: ["claude.ai Gmail"],
+    });
+    set({ all: true });
+    expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({
+      all: true,
+      names: ["claude.ai Gmail"],
+    });
+    set({ all: false, connector: { name: "claude.ai Gmail", off: false } });
+    expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({ all: false, names: [] });
+  });
+
+  it("refuses accounts that are not Claude, and survives a restart", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    expect(
+      h.client({
+        type: "instance.setConnectors",
+        payload: { instanceId: REPLAY_INSTANCE_ID, all: true },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "connectors_unsupported" } });
+    h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, all: true } });
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)?.connectorsOff.all).toBe(true);
   });
 });

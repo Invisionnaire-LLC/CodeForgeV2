@@ -367,6 +367,7 @@ export const en = {
   "error.instance_in_use": "Threads still use this account; move them first.",
   "error.instance_disabled": "That account is turned off or unavailable.",
   "error.kind_unknown": "CodeForge cannot add accounts of that kind.",
+  "error.connectors_unsupported": "Only Claude accounts have claude.ai connectors.",
   "error.usage_limit": "Usage limit reached.",
   "error.provider_not_installed": "The provider's CLI is not installed.",
 

@@ -241,6 +241,15 @@ export const InstanceSetEnabled = command(
   "instance.setEnabled",
   z.object({ instanceId: InstanceId, enabled: z.boolean() }),
 );
+/** Turns one claude.ai connector, or all of them, off or on for an account (decision 272). */
+export const InstanceSetConnectors = command(
+  "instance.setConnectors",
+  z.object({
+    instanceId: InstanceId,
+    all: z.boolean().optional(),
+    connector: z.object({ name: z.string().min(1).max(200), off: z.boolean() }).optional(),
+  }),
+);
 export const InstanceRemove = command("instance.remove", z.object({ instanceId: InstanceId }));
 
 export const ThreadDelete = command(
@@ -358,6 +367,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThemeInstall,
   ThemeUninstall,
   InstanceSetEnabled,
+  InstanceSetConnectors,
   InstanceRemove,
   RunSend,
   RunInterrupt,
@@ -416,6 +426,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "theme.uninstall": "admin",
   "instance.update": "admin",
   "instance.setEnabled": "admin",
+  "instance.setConnectors": "admin",
   "instance.remove": "admin",
   "run.send": "run",
   "run.interrupt": "run",

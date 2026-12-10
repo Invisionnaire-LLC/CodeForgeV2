@@ -236,6 +236,8 @@ export function decideInstanceAdd(
               },
               sortOrder: order,
               limits: [],
+              connectors: [],
+              connectorsOff: { all: false, names: [] },
               binaryPath,
               envAllowlist: payload.envAllowlist ?? null,
               launchArgs:
@@ -389,6 +391,36 @@ export function mergeLimits(
 }
 
 /** Internal: health, sign-in, model and usage reports from the server's checks. Unchanged → no event. */
+/** Turns one connector or all of them off or on (decision 272); Claude accounts only. */
+export function decideInstanceSetConnectors(
+  payload: CommandPayload<"instance.setConnectors">,
+  read: ReadModel,
+): Decision {
+  const instance = read.instance(payload.instanceId);
+  if (!instance) return reject("not_found", "No such account.");
+  if (instance.kind !== "claude") {
+    return reject("connectors_unsupported", "Only Claude accounts have claude.ai connectors.");
+  }
+  const current = instance.connectorsOff;
+  const names = new Set(current.names);
+  if (payload.connector) {
+    if (payload.connector.off) names.add(payload.connector.name);
+    else names.delete(payload.connector.name);
+  }
+  if (names.size > 100)
+    return reject("validation_failed", "At most 100 connectors can be turned off.");
+  const connectorsOff = { all: payload.all ?? current.all, names: [...names].sort() };
+  if (JSON.stringify(connectorsOff) === JSON.stringify(current)) return accept([]);
+  return accept([
+    {
+      event: {
+        type: "instance.connectorsOffChanged",
+        payload: { instanceId: instance.id, connectorsOff },
+      },
+    },
+  ]);
+}
+
 export function decideInstanceReport(
   command: Extract<
     InternalCommand,
@@ -398,6 +430,7 @@ export function decideInstanceReport(
         | "instance.health"
         | "instance.auth"
         | "instance.catalog"
+        | "instance.connectors"
         | "instance.limits";
     }
   >,
@@ -442,6 +475,20 @@ export function decideInstanceReport(
         return { kind: "drop", reason: "unchanged" };
       }
       return accept([{ event: { type: "instance.catalogChanged", payload: command.payload } }]);
+    case "instance.connectors": {
+      const connectors = [...command.payload.connectors].sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+      );
+      if (same(instance.connectors, connectors)) return { kind: "drop", reason: "unchanged" };
+      return accept([
+        {
+          event: {
+            type: "instance.connectorsChanged",
+            payload: { instanceId: instance.id, connectors },
+          },
+        },
+      ]);
+    }
     case "instance.limits":
       if (same(instance.limits, command.payload.limits))
         return { kind: "drop", reason: "unchanged" };

@@ -24,6 +24,7 @@ import type {
   ThreadSnapshot,
   ThreadView,
 } from "@codeforge/contracts";
+import { NO_CONNECTORS_OFF } from "@codeforge/contracts";
 import type {
   AskRecord,
   AttachmentRecord,
@@ -166,6 +167,8 @@ const toInstance = (r: Row): InstanceView => ({
   launchArgs: r.launch_args ? json(r.launch_args) : null,
   accentColor: (r.accent_color ?? null) as string | null,
   mark: r.mark ? json(r.mark) : null,
+  connectors: r.connectors ? json(r.connectors) : [],
+  connectorsOff: r.connectors_off ? json(r.connectors_off) : { ...NO_CONNECTORS_OFF },
 });
 
 const toCheckpoint = (r: Row): CheckpointRecord => ({
@@ -350,6 +353,8 @@ const instanceColumns: ColumnMap = {
   launchArgs: ["launch_args", asJson],
   accentColor: ["accent_color", plain],
   mark: ["mark", asJson],
+  connectors: ["connectors", asJson],
+  connectorsOff: ["connectors_off", asJson],
 };
 const checkpointColumns: ColumnMap = {
   threadId: ["thread_id", plain],

@@ -7,6 +7,8 @@ import {
   AskView,
   AuthState,
   CheckpointView,
+  Connector,
+  ConnectorsOff,
   ContextUsage,
   InstanceCapabilities,
   InstanceView,
@@ -174,6 +176,14 @@ export const DomainEvent = z.discriminatedUnion("type", [
     z.object({ instanceId: InstanceId, limits: z.array(UsageLimit) }),
   ),
   event("instance.catalogChanged", z.object({ instanceId: InstanceId, catalog: ModelCatalog })),
+  event(
+    "instance.connectorsChanged",
+    z.object({ instanceId: InstanceId, connectors: z.array(Connector) }),
+  ),
+  event(
+    "instance.connectorsOffChanged",
+    z.object({ instanceId: InstanceId, connectorsOff: ConnectorsOff }),
+  ),
   event(
     "instance.healthChanged",
     z.object({

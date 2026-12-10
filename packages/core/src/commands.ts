@@ -1,6 +1,7 @@
 import type {
   CheckpointId,
   ClientCommand,
+  Connector,
   DomainEvent,
   ErrorCode,
   IdKind,
@@ -147,6 +148,8 @@ export type InternalCommand =
       };
     }
   | { type: "instance.catalog"; payload: { instanceId: InstanceId; catalog: ModelCatalog } }
+  /** The claude.ai connectors a session of the account reported (decision 272). */
+  | { type: "instance.connectors"; payload: { instanceId: InstanceId; connectors: Connector[] } }
   /** The account's usage windows as its provider reports them outside a turn (decision 256). */
   | { type: "instance.limits"; payload: { instanceId: InstanceId; limits: UsageLimit[] } }
   /** The handoff summary went out with a turn: the fresh conversation now has the context. */

@@ -444,6 +444,16 @@ ALTER TABLE projects ADD COLUMN thread_defaults TEXT;
 ALTER TABLE provider_instances ADD COLUMN mark TEXT;
 `,
   },
+  {
+    version: 24,
+    name: "connectors",
+    sql: `
+-- A Claude account's claude.ai connectors as its last session reported them, and the ones the
+-- user turned off (decision 272), JSON; NULL is none reported and none off.
+ALTER TABLE provider_instances ADD COLUMN connectors TEXT;
+ALTER TABLE provider_instances ADD COLUMN connectors_off TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

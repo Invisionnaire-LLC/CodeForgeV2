@@ -587,6 +587,21 @@ export const UsageLimit = z.object({
 });
 export type UsageLimit = z.infer<typeof UsageLimit>;
 
+/** A claude.ai connector's state, as the CLI reports it (decision 272). */
+export const ConnectorStatus = z.enum(["connected", "needs-auth", "pending", "failed", "disabled"]);
+export type ConnectorStatus = z.infer<typeof ConnectorStatus>;
+const ConnectorName = z.string().min(1).max(200);
+/** Only a connector's name and state are kept: no URL, tools or token. */
+export const Connector = z.object({ name: ConnectorName, status: ConnectorStatus });
+export type Connector = z.infer<typeof Connector>;
+/** The connectors the user turned off for an account; every other one is on. */
+export const ConnectorsOff = z.object({
+  all: z.boolean(),
+  names: z.array(ConnectorName).max(100),
+});
+export type ConnectorsOff = z.infer<typeof ConnectorsOff>;
+export const NO_CONNECTORS_OFF: ConnectorsOff = { all: false, names: [] };
+
 export const InstanceView = z.object({
   id: InstanceId,
   kind: z.string(),
@@ -618,6 +633,9 @@ export const InstanceView = z.object({
   accentColor: AccentColor.nullable().default(null),
   /** On the corner of the logo; null shows letters from the account's name (decision 251). */
   mark: AccountMark.nullable().default(null),
+  /** The claude.ai connectors the account's last session reported, by name (decision 272). */
+  connectors: z.array(Connector).max(100).default([]),
+  connectorsOff: ConnectorsOff.default(NO_CONNECTORS_OFF),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

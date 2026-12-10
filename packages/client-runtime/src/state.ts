@@ -282,6 +282,8 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
       case "instance.updated":
       case "instance.authChanged":
       case "instance.catalogChanged":
+      case "instance.connectorsChanged":
+      case "instance.connectorsOffChanged":
       case "instance.limitsUpdated":
       case "instance.healthChanged": {
         const { instanceId, ...rest } = event.payload;

@@ -6,6 +6,8 @@ export const instanceReducers: {
   "instance.removed": Reducer<"instance.removed">;
   "instance.authChanged": Reducer<"instance.authChanged">;
   "instance.catalogChanged": Reducer<"instance.catalogChanged">;
+  "instance.connectorsChanged": Reducer<"instance.connectorsChanged">;
+  "instance.connectorsOffChanged": Reducer<"instance.connectorsOffChanged">;
   "instance.limitsUpdated": Reducer<"instance.limitsUpdated">;
   "instance.healthChanged": Reducer<"instance.healthChanged">;
 } = {
@@ -26,6 +28,12 @@ export const instanceReducers: {
   },
   "instance.catalogChanged": ({ instanceId, catalog }, { write }) => {
     write.updateInstance(instanceId, { catalog });
+  },
+  "instance.connectorsChanged": ({ instanceId, connectors }, { write }) => {
+    write.updateInstance(instanceId, { connectors });
+  },
+  "instance.connectorsOffChanged": ({ instanceId, connectorsOff }, { write }) => {
+    write.updateInstance(instanceId, { connectorsOff });
   },
   "instance.limitsUpdated": ({ instanceId, limits }, { write }) => {
     write.updateInstance(instanceId, { limits });

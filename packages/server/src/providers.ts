@@ -478,6 +478,8 @@ export function builtinInstances(): InstanceView[] {
     launchArgs: null,
     accentColor: null,
     mark: null,
+    connectors: [],
+    connectorsOff: { all: false, names: [] },
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },

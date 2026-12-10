@@ -377,6 +377,7 @@ export const es: Record<MessageKey, string> = {
   "error.instance_in_use": "Todavía hay hilos que usan esta cuenta; muévelos primero.",
   "error.instance_disabled": "Esa cuenta está desactivada o no está disponible.",
   "error.kind_unknown": "CodeForge no puede añadir cuentas de ese tipo.",
+  "error.connectors_unsupported": "Solo las cuentas de Claude tienen conectores de claude.ai.",
   "error.usage_limit": "Se alcanzó el límite de uso.",
   "error.provider_not_installed": "La CLI del proveedor no está instalada.",
 
