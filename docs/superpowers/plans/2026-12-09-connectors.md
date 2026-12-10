@@ -37,23 +37,23 @@
 
 ## File Structure
 
-| File | Change |
-|---|---|
-| `packages/contracts/src/entities.ts` | `ConnectorStatus`, `Connector`, `ConnectorsOff`; two fields on `InstanceView` |
-| `packages/contracts/src/commands.ts` | client command `instance.setConnectors`, admin |
-| `packages/contracts/src/events.ts` | `instance.connectorsChanged`, `instance.connectorsOffChanged` |
-| `packages/core/src/commands.ts` | internal command `instance.connectors` |
-| `packages/core/src/decide/instance.ts`, `decide/index.ts` | deciders |
-| `packages/core/src/reduce/instances.ts` | two reducers |
-| `packages/client-runtime/src/state.ts` | two event cases |
-| `packages/server/src/db/migrations.ts`, `db/store.ts` | migration 24, column mapping |
-| `packages/providers-claude/src/connectors.ts` (new) | pure mapping between SDK shapes and ours |
-| `packages/providers-claude/src/adapter.ts` | start settings, report, live switch |
-| `packages/server/src/providers.ts`, `app.ts` | wiring |
-| `packages/web/src/components/settings/connectors.ts` (new) | pure rows for the list |
-| `packages/web/src/components/settings/AccountConnectors.tsx` (new) | the section |
-| `packages/web/src/components/settings/AccountDialog.tsx` | shows the section |
-| `packages/web/src/commands/registry.ts`, `i18n/en.ts`, `i18n/es.ts`, `styles.css` | action, text, row styles |
+| File                                                                              | Change                                                                        |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `packages/contracts/src/entities.ts`                                              | `ConnectorStatus`, `Connector`, `ConnectorsOff`; two fields on `InstanceView` |
+| `packages/contracts/src/commands.ts`                                              | client command `instance.setConnectors`, admin                                |
+| `packages/contracts/src/events.ts`                                                | `instance.connectorsChanged`, `instance.connectorsOffChanged`                 |
+| `packages/core/src/commands.ts`                                                   | internal command `instance.connectors`                                        |
+| `packages/core/src/decide/instance.ts`, `decide/index.ts`                         | deciders                                                                      |
+| `packages/core/src/reduce/instances.ts`                                           | two reducers                                                                  |
+| `packages/client-runtime/src/state.ts`                                            | two event cases                                                               |
+| `packages/server/src/db/migrations.ts`, `db/store.ts`                             | migration 24, column mapping                                                  |
+| `packages/providers-claude/src/connectors.ts` (new)                               | pure mapping between SDK shapes and ours                                      |
+| `packages/providers-claude/src/adapter.ts`                                        | start settings, report, live switch                                           |
+| `packages/server/src/providers.ts`, `app.ts`                                      | wiring                                                                        |
+| `packages/web/src/components/settings/connectors.ts` (new)                        | pure rows for the list                                                        |
+| `packages/web/src/components/settings/AccountConnectors.tsx` (new)                | the section                                                                   |
+| `packages/web/src/components/settings/AccountDialog.tsx`                          | shows the section                                                             |
+| `packages/web/src/commands/registry.ts`, `i18n/en.ts`, `i18n/es.ts`, `styles.css` | action, text, row styles                                                      |
 
 ---
 
@@ -62,6 +62,7 @@
 Throwaway. No product code, no commit. It starts one real Claude session on the default account.
 
 **Files:**
+
 - Create (scratch, outside the repo): a script that imports `query` from the repo's installed SDK.
 
 - [ ] **Step 1: Write the script.** Start `query()` with `settingSources: []`, `maxTurns: 1`, `persistSession: false`, a streaming prompt that sends nothing yet. Call `mcpServerStatus()` before any turn and print only `name`, `status`, `scope`, `source` of each entry.
@@ -75,6 +76,7 @@ Throwaway. No product code, no commit. It starts one real Claude session on the 
 ### Task 2: The account's connector data, end to end without an agent
 
 **Files:**
+
 - Modify: `packages/contracts/src/entities.ts`, `commands.ts`, `events.ts`
 - Modify: `packages/core/src/commands.ts`, `decide/instance.ts`, `decide/index.ts`, `reduce/instances.ts`
 - Modify: `packages/client-runtime/src/state.ts`
@@ -82,6 +84,7 @@ Throwaway. No product code, no commit. It starts one real Claude session on the 
 - Test: `packages/server/src/accounts.test.ts`
 
 **Interfaces:**
+
 - Produces (contracts):
   - `ConnectorStatus = z.enum(["connected", "needs-auth", "pending", "failed", "disabled"])`
   - `Connector = z.object({ name: z.string().min(1).max(200), status: ConnectorStatus })`
@@ -97,10 +100,16 @@ Throwaway. No product code, no commit. It starts one real Claude session on the 
 it("stores what a session reports, once", () => {
   const gmail = { name: "claude.ai Gmail", status: "connected" } as const;
   const slack = { name: "claude.ai Slack", status: "needs-auth" } as const;
-  h.submit({ type: "instance.connectors", payload: { instanceId: OTHER, connectors: [slack, gmail] } });
+  h.submit({
+    type: "instance.connectors",
+    payload: { instanceId: OTHER, connectors: [slack, gmail] },
+  });
   expect(h.store.read.instance(OTHER)?.connectors).toEqual([gmail, slack]); // kept sorted by name
   const before = h.events.length;
-  h.submit({ type: "instance.connectors", payload: { instanceId: OTHER, connectors: [gmail, slack] } });
+  h.submit({
+    type: "instance.connectors",
+    payload: { instanceId: OTHER, connectors: [gmail, slack] },
+  });
   expect(h.events.length).toBe(before); // same list, other order: nothing written
 });
 
@@ -109,16 +118,25 @@ it("turns one connector off and on, and all of them", () => {
     h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, ...payload } });
   set({ connector: { name: "claude.ai Gmail", off: true } });
   set({ connector: { name: "claude.ai Gmail", off: true } }); // again: no duplicate
-  expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({ all: false, names: ["claude.ai Gmail"] });
+  expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({
+    all: false,
+    names: ["claude.ai Gmail"],
+  });
   set({ all: true });
-  expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({ all: true, names: ["claude.ai Gmail"] });
+  expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({
+    all: true,
+    names: ["claude.ai Gmail"],
+  });
   set({ all: false, connector: { name: "claude.ai Gmail", off: false } });
   expect(h.store.read.instance(OTHER)?.connectorsOff).toEqual({ all: false, names: [] });
 });
 
 it("refuses accounts that are not Claude, and survives a restart", async () => {
   expect(
-    h.client({ type: "instance.setConnectors", payload: { instanceId: REPLAY_INSTANCE_ID, all: true } }),
+    h.client({
+      type: "instance.setConnectors",
+      payload: { instanceId: REPLAY_INSTANCE_ID, all: true },
+    }),
   ).toMatchObject({ status: "rejected", error: { code: "connectors_unsupported" } });
   h.client({ type: "instance.setConnectors", payload: { instanceId: OTHER, all: true } });
   await h.crashAndRestart();
@@ -142,6 +160,7 @@ it("refuses accounts that are not Claude, and survives a restart", async () => {
 ### Task 3: The Claude adapter reports connectors and starts sessions with the off ones denied
 
 **Task 1 findings (CLI 2.1.341, SDK 0.3.337, 2026-12-09):**
+
 1. `deniedMcpServers: [{ serverName }]` at start leaves that connector out of the list entirely (absent, not `disabled`); `disableClaudeAiConnectors: true` at start leaves none.
 2. `mcpServerStatus()` answers at once but empty; the connectors arrive within a few seconds, before any turn. Both `scope` and `source` read `claudeai`.
 3. `toggleMcpServer(name, false)` shows `disabled`; `true` brings it back to `connected`.
@@ -149,10 +168,12 @@ it("refuses accounts that are not Claude, and survives a restart", async () => {
 So: the adapter reads the list at 3 s, 10 s and 30 s after open and after every turn; an empty read is reported only after a turn; nothing is reported while the session runs with all connectors off. Live "all off / on" toggles each connector by name (verified) instead of `applyFlagSettings` (not verified).
 
 **Files:**
+
 - Create: `packages/providers-claude/src/connectors.ts`, `connectors.test.ts`
 - Modify: `packages/providers-claude/src/adapter.ts`, `adapter.test.ts`, `index.ts`
 
 **Interfaces:**
+
 - Consumes: `Connector`, `ConnectorsOff` from contracts.
 - Produces:
   - `connectorsFrom(status: readonly { name: string; status: string; scope?: string; source?: string }[]): Connector[]`
@@ -181,7 +202,9 @@ it("keeps only claude.ai connectors, by name and status", () => {
 
 it("caps a report at 100 connectors", () => {
   const many = Array.from({ length: 150 }, (_, i) => ({
-    name: `claude.ai ${String(i).padStart(3, "0")}`, status: "connected", scope: "claudeai",
+    name: `claude.ai ${String(i).padStart(3, "0")}`,
+    status: "connected",
+    scope: "claudeai",
   }));
   expect(connectorsFrom(many)).toHaveLength(100);
 });
@@ -227,11 +250,13 @@ it("opens and runs when the status call fails or is missing", async () => {
 ### Task 4: The server wires accounts to the adapter, and a switch reaches open sessions
 
 **Files:**
+
 - Modify: `packages/providers-claude/src/adapter.ts`, `adapter.test.ts`
 - Modify: `packages/server/src/providers.ts`, `packages/server/src/app.ts`
 - Test: `packages/server/src/providers.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's command and events; Task 3's host members.
 - Produces:
   - The object `createClaudeAdapter` returns gains `applyConnectors(off: ConnectorsOff): Promise<void>`.
@@ -256,7 +281,9 @@ it("switches open sessions when the off-list changes", async () => {
 
 it("keeps going when a session refuses the switch, and does nothing with no session open", async () => {
   // toggleMcpServer rejects
-  await expect(adapter.applyConnectors({ all: false, names: ["claude.ai Gmail"] })).resolves.toBeUndefined();
+  await expect(
+    adapter.applyConnectors({ all: false, names: ["claude.ai Gmail"] }),
+  ).resolves.toBeUndefined();
 });
 ```
 
@@ -273,11 +300,13 @@ In `providers.test.ts`: with the default Claude account's adapter not built, `co
 ### Task 5: The Connectors section in the account dialog
 
 **Files:**
+
 - Create: `packages/web/src/components/settings/connectors.ts`, `connectors.test.ts`, `AccountConnectors.tsx`
 - Modify: `packages/web/src/components/settings/AccountDialog.tsx`
 - Modify: `packages/web/src/commands/registry.ts`, `packages/web/src/i18n/en.ts`, `packages/web/src/i18n/es.ts`, `packages/web/src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `InstanceView.connectors`, `InstanceView.connectorsOff`, command `instance.setConnectors`.
 - Produces: `connectorRows(instance: Pick<InstanceView, "connectors" | "connectorsOff">): { name: string; label: string; state: "connected" | "needs-auth" | "pending" | "failed" | "off"; on: boolean }[]`
 
@@ -315,21 +344,21 @@ it("shows every row as off when all are off, keeping each one's own switch", () 
 - [ ] **Step 3: Implement `connectorRows`.** The label is the name without a leading `claude.ai `.
 - [ ] **Step 4: Text.** Keys in `en.ts` with their Spanish in `es.ts`:
 
-| Key | English |
-|---|---|
-| `connectors.title` | Connectors |
-| `connectors.hint` | Agents on this account can use these. In Full access mode they do not ask first. Changes reach open threads right away when the agent allows it, otherwise from their next session. |
-| `connectors.empty` | Connectors show here after this account's first thread. |
-| `connectors.allOff` | Turn all off |
-| `connectors.allOn` | Turn all on |
-| `connectors.switch` | Use {connector} |
-| `connectors.state.connected` | Connected |
-| `connectors.state.needs-auth` | Needs sign-in |
-| `connectors.state.pending` | Connecting |
-| `connectors.state.failed` | Failed |
-| `connectors.state.off` | Off |
-| `connectors.signIn` | Sign in on claude.ai |
-| `action.toggleConnectors` | Turn all connectors off or on |
+| Key                           | English                                                                                                                                                                             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connectors.title`            | Connectors                                                                                                                                                                          |
+| `connectors.hint`             | Agents on this account can use these. In Full access mode they do not ask first. Changes reach open threads right away when the agent allows it, otherwise from their next session. |
+| `connectors.empty`            | Connectors show here after this account's first thread.                                                                                                                             |
+| `connectors.allOff`           | Turn all off                                                                                                                                                                        |
+| `connectors.allOn`            | Turn all on                                                                                                                                                                         |
+| `connectors.switch`           | Use {connector}                                                                                                                                                                     |
+| `connectors.state.connected`  | Connected                                                                                                                                                                           |
+| `connectors.state.needs-auth` | Needs sign-in                                                                                                                                                                       |
+| `connectors.state.pending`    | Connecting                                                                                                                                                                          |
+| `connectors.state.failed`     | Failed                                                                                                                                                                              |
+| `connectors.state.off`        | Off                                                                                                                                                                                 |
+| `connectors.signIn`           | Sign in on claude.ai                                                                                                                                                                |
+| `action.toggleConnectors`     | Turn all connectors off or on                                                                                                                                                       |
 
 - [ ] **Step 5: `AccountConnectors.tsx`.** Props `{ instance: InstanceView }`. Renders the heading, the hint, the all-off / all-on button, and one row per `connectorRows` entry: label, state chip, a checkbox switch labelled with `connectors.switch`, and `connectors.signIn` as plain text beside a `needs-auth` row. With `connectorsOff.all`, rows are dimmed and their switches disabled. Switches and the button are disabled without `useCan("admin")`. Each sends `instance.setConnectors`. Add `"account.toggleConnectors": { label: "action.toggleConnectors", shortcut: null }` to `ACTIONS` and register it with `useAction`, enabled under the button's own condition.
 - [ ] **Step 6: Show it.** In `AccountDialog.tsx`, render `<AccountConnectors instance={instance} />` after the facts list when `instance.kind === "claude"`. Row styles follow the dialog's existing classes; add only what is missing to `styles.css`.
@@ -341,6 +370,7 @@ it("shows every row as off when all are off, keeping each one's own switch", () 
 ### Task 6: Records
 
 **Files:**
+
 - Modify: `notes/decisions.md`, `docs/rules-checklist.md`, `docs/security-checklist.md`, `TODO.md`, `CLAUDE.md`
 
 - [ ] **Step 1: `notes/decisions.md`**, next number after 271: what was built, that it is decision 43's per-account setting, Task 1's three findings, and the one departure from the design (a refused live switch is logged and covered by the hint, not sent as a notice: notices in this codebase belong to a thread, and a switch belongs to an account).

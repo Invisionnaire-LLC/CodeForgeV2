@@ -1,0 +1,82 @@
+import type { InstanceView } from "@codeforge/contracts";
+import { useState } from "react";
+import { useCan, useClient } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
+import { errorText, t } from "../../i18n/t.ts";
+import { connectorRows } from "./connectors.ts";
+
+const TONE = {
+  connected: "account-ok",
+  "needs-auth": "account-warn",
+  failed: "account-warn",
+  pending: "",
+  off: "",
+} as const;
+
+/**
+ * A Claude account's claude.ai connectors, each with its own switch, and one to turn all of them
+ * off (decision 272). They are on unless turned off here; signing in stays on claude.ai.
+ */
+export function AccountConnectors(props: { instance: InstanceView }) {
+  const { instance } = props;
+  const client = useClient();
+  const admin = useCan("admin");
+  const [error, setError] = useState<string | null>(null);
+  const rows = connectorRows(instance);
+  const allOff = instance.connectorsOff.all;
+  const set = async (payload: { all?: boolean; connector?: { name: string; off: boolean } }) => {
+    setError(null);
+    const result = await client.command("instance.setConnectors", {
+      instanceId: instance.id,
+      ...payload,
+    });
+    if (result.status === "rejected") setError(errorText(result.error.code));
+  };
+  const toggleAll = () => void set({ all: !allOff });
+  useAction("account.toggleConnectors", toggleAll, { enabled: admin && rows.length > 0 });
+
+  return (
+    <section className="card-section">
+      <div className="account-title">
+        <h3 className="section-title account-all">{t("connectors.title")}</h3>
+        {admin && rows.length > 0 && (
+          <button type="button" className="button button-small" onClick={toggleAll}>
+            {allOff ? t("connectors.allOn") : t("connectors.allOff")}
+          </button>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="small muted">{t("connectors.empty")}</p>
+      ) : (
+        <>
+          <p className="small muted">{t("connectors.hint")}</p>
+          <ul className="account-list">
+            {rows.map((row) => (
+              <li key={row.name} className={`account-title${allOff ? " muted" : ""}`}>
+                <label className="setting-toggle account-all">
+                  <input
+                    type="checkbox"
+                    checked={row.on}
+                    disabled={!admin || allOff}
+                    aria-label={t("connectors.switch", { connector: row.label })}
+                    onChange={(e) =>
+                      void set({ connector: { name: row.name, off: !e.target.checked } })
+                    }
+                  />
+                  <span>{row.label}</span>
+                </label>
+                {row.state === "needs-auth" && (
+                  <span className="small muted">{t("connectors.signIn")}</span>
+                )}
+                <span className={`chip account-status ${TONE[row.state]}`}>
+                  {t(`connectors.state.${row.state}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {error && <p className="field-error small">{error}</p>}
+    </section>
+  );
+}

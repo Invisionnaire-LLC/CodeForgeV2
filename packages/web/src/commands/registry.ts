@@ -34,6 +34,7 @@ export const ACTIONS = {
   "settings.open": { label: "action.settings", shortcut: "Mod+," },
   "settings.accounts": { label: "action.accounts", shortcut: null },
   "account.view": { label: "action.viewAccount", shortcut: null },
+  "account.toggleConnectors": { label: "action.toggleConnectors", shortcut: null },
   "account.addClaude": { label: "accounts.addClaude", shortcut: null },
   "usage.open": { label: "limits.label", shortcut: "Mod+U" },
   "usage.refresh": { label: "action.refreshUsage", shortcut: null },
