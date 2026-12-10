@@ -817,7 +817,11 @@ export function AccountsPage() {
         <p className="muted small">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-          <ul className="account-list" style={{ flex: "1 1 240px", maxWidth: 340 }}>
+          {/* The list stays in view while the chosen account's long settings scroll. */}
+          <ul
+            className="account-list"
+            style={{ flex: "1 1 240px", maxWidth: 340, position: "sticky", top: 0 }}
+          >
             {instances.map((instance) => (
               <AccountItem
                 key={instance.id}
