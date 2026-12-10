@@ -47,7 +47,7 @@ function LimitRow(props: { limit: UsageLimit; color: string | undefined }) {
         <strong>{name}</strong>
         <span>{t("usage.used", { used })}</span>
         <span className="muted">{t("usage.left", { left: 100 - used })}</span>
-        <span className="limit-reset muted">
+        <span className="muted flex items-baseline gap-2 flex-wrap tabular-nums ml-auto">
           {pace && Icon && (
             <span role="img" title={t(`usage.pace.${pace.pace}`)}>
               <Icon size={13} aria-hidden="true" />
@@ -57,8 +57,16 @@ function LimitRow(props: { limit: UsageLimit; color: string | undefined }) {
         </span>
       </div>
       <div className="limit-bar" title={about}>
-        <span className="limit-fill" style={{ width: `${used}%`, color }} />
-        {elapsed !== null && <span className="limit-tick" style={{ left: `${elapsed}%` }} />}
+        <span
+          className="absolute inset-[6px_0] rounded-[6px] bg-current right-auto"
+          style={{ width: `${used}%`, color }}
+        />
+        {elapsed !== null && (
+          <span
+            className="absolute inset-[0_auto] w-0.5 ml-[-1px] bg-foreground [box-shadow:0_0_0_3px_var(--bg)]"
+            style={{ left: `${elapsed}%` }}
+          />
+        )}
       </div>
     </div>
   );
@@ -74,8 +82,8 @@ export function UsageAccounts() {
   const kinds = [...new Set(instances.map((i) => i.kind))];
   const colors = usageColors(kinds);
   return kinds.map((kind) => (
-    <section key={kind} className="limit-group">
-      <h3 className="usage-heading icon-label">
+    <section key={kind} className="flex flex-col gap-3">
+      <h3 className="text-[14px] font-medium m-0 inline-flex items-center gap-1.5">
         <ProviderIcon kind={kind} size={16} />
         {kindLabel(kind)}
       </h3>
@@ -85,9 +93,12 @@ export function UsageAccounts() {
           const color = instance.accentColor ?? colors[kind];
           const shown = currentLimits(instance.limits, Date.now());
           return (
-            <div key={instance.id} className="limit-card">
-              <span className="usage-provider">
-                <span className="usage-dot" style={{ color }} />
+            <div
+              key={instance.id}
+              className="flex flex-col gap-3 p-4 border border-border rounded-sm"
+            >
+              <span className="whitespace-nowrap flex items-center gap-1.5">
+                <span className="flex-none w-2 h-2 rounded-[50%] bg-current" style={{ color }} />
                 <strong>{instance.label}</strong>
               </span>
               {shown.length === 0 ? (

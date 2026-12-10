@@ -78,7 +78,7 @@ export function ContextMenu(props: {
   return createPortal(
     <DropdownMenuContent
       ref={menu}
-      className="context-menu"
+      className="fixed z-40 min-w-52.5 max-w-75 m-0"
       aria-label={props.label}
       style={{ left: place.x, top: place.y }}
       onContextMenu={(e) => e.preventDefault()}

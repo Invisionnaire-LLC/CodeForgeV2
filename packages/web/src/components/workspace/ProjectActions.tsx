@@ -180,7 +180,7 @@ function ActionDialog(props: {
               {t("actions.delete")}
             </Button>
           )}
-          <span className="thread-header-spacer" />
+          <span className="flex-1" />
           <Button type="button" variant="quiet" onClick={props.onClose}>
             {t("rollback.cancel")}
           </Button>
@@ -332,7 +332,7 @@ export function ProjectActionsMenu(props: {
       >
         <button
           type="button"
-          className="action-run"
+          className="flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-pointer text-[13px] text-inherit"
           disabled={!canRun}
           onClick={() => void run(action)}
           onKeyDown={(e) => {
@@ -343,14 +343,23 @@ export function ProjectActionsMenu(props: {
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           title={`${action.command} — ${t("actions.reorderHint")}`}
         >
-          <span className="action-icon" aria-hidden="true">
+          <span
+            className="inline-flex justify-center w-[1.2em] text-muted-foreground"
+            aria-hidden="true"
+          >
             <ActionIcon icon={action.icon} />
           </span>
-          <span className="action-label">{action.label}</span>
+          <span className="overflow-hidden text-ellipsis whitespace-nowrap">{action.label}</span>
           {action.runOnWorktreeCreate && <span className="chip">{t("actions.tagSetup")}</span>}
           {action.runOnSettle && <span className="chip">{t("actions.tagOnSettle")}</span>}
           {action.projectId === null && <span className="chip">{t("actions.tagGlobal")}</span>}
-          {live && <span className="action-running" role="img" aria-label={t("actions.running")} />}
+          {live && (
+            <span
+              className="w-2 h-2 rounded-[50%] bg-[var(--success,#3fb950)] ml-auto"
+              role="img"
+              aria-label={t("actions.running")}
+            />
+          )}
         </button>
         {live && canRun && (
           <Button type="button" variant="link" size="sm" onClick={() => void stop(action)}>
@@ -389,7 +398,7 @@ export function ProjectActionsMenu(props: {
         <Button
           type="button"
           size="sm"
-          className="icon-label"
+          className="inline-flex items-center gap-1.5"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -401,21 +410,29 @@ export function ProjectActionsMenu(props: {
       {open && (
         <List className={docked ? "actions-list-docked" : "actions-popover"} role="menu">
           {global.length + own.length === 0 && fileRows.length === 0 && (
-            <p className="muted small panel-pad">{t("actions.none")}</p>
+            <p className="muted small py-2 px-3 m-0">{t("actions.none")}</p>
           )}
-          <ul className="action-list">
+          <ul className="list-none m-0 p-0">
             {listOf("global").map((a) => row(a, "global"))}
             {listOf("own").map((a) => row(a, "own"))}
           </ul>
           {fileRows.length > 0 && (
-            <ul className="action-list action-file-list">
+            <ul className="list-none mt-1 mr-0 mb-0 ml-0 pt-1 pr-0 pb-0 pl-0 border-t border-border">
               {fileRows.map((c) => (
                 <li key={c.name} className="action-row">
-                  <span className="action-run action-file" title={c.command}>
-                    <span className="action-icon" aria-hidden="true">
+                  <span
+                    className="flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-default text-[13px] text-inherit"
+                    title={c.command}
+                  >
+                    <span
+                      className="inline-flex justify-center w-[1.2em] text-muted-foreground"
+                      aria-hidden="true"
+                    >
                       <ActionIcon icon={c.icon} />
                     </span>
-                    <span className="action-label">{c.name}</span>
+                    <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                      {c.name}
+                    </span>
                     <span className="chip">{t("actions.tagFile")}</span>
                   </span>
                   {admin && (

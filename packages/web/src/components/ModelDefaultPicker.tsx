@@ -25,7 +25,7 @@ export function ModelDefaultPicker(props: {
   const modelIcon = <Cpu size={14} aria-hidden="true" />;
   const effortIcon = <Gauge size={14} aria-hidden="true" />;
   return (
-    <span className="icon-label">
+    <span className="inline-flex items-center gap-1.5">
       <Picker
         label={t("account.label")}
         value={value?.instanceId ?? ""}

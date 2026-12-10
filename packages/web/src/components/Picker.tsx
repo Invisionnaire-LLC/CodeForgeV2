@@ -161,8 +161,8 @@ export function Picker(props: {
         {props.buttonIcon ?? current?.icon}
         {!props.iconOnly && (
           <>
-            <span className="picker-value">{shown}</span>
-            <ChevronDown size={13} className="picker-caret" aria-hidden="true" />
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap">{shown}</span>
+            <ChevronDown size={13} className="text-muted-foreground" aria-hidden="true" />
           </>
         )}
       </button>
@@ -170,7 +170,7 @@ export function Picker(props: {
         createPortal(
           <DropdownMenuContent
             ref={menu}
-            className="picker-menu"
+            className="fixed z-30 m-0 max-w-90 max-h-[min(340px,calc(100vh_-_16px))] overflow-y-auto"
             aria-label={props.label}
             onKeyDown={onKey}
           >
@@ -188,9 +188,11 @@ export function Picker(props: {
                   }}
                 >
                   {option.icon}
-                  <span className="picker-option-label">{option.label}</span>
+                  <span className="whitespace-nowrap">{option.label}</span>
                   {option.hint && (
-                    <span className="picker-option-hint small muted">{option.hint}</span>
+                    <span className="small muted flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                      {option.hint}
+                    </span>
                   )}
                   <Check size={14} className="picker-check" aria-hidden="true" />
                 </DropdownMenuItem>
@@ -234,7 +236,7 @@ export function Picker(props: {
                   }}
                 >
                   {props.extra.icon}
-                  <span className="picker-option-label">{props.extra.label}</span>
+                  <span className="whitespace-nowrap">{props.extra.label}</span>
                 </DropdownMenuItem>
               </>
             )}

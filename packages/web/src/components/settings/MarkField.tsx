@@ -97,7 +97,11 @@ export function MarkField(props: {
       <span className="accent-row">
         <AccountIcon account={account} mark={current} size={24} always />
         {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset */}
-        <span className="board-tabs" role="group" aria-label={t("accounts.mark")}>
+        <span
+          className="flex gap-0.5 overflow-x-auto [scrollbar-width:none]"
+          role="group"
+          aria-label={t("accounts.mark")}
+        >
           {KINDS.map((k) => (
             <button
               key={k}

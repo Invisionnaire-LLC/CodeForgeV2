@@ -45,20 +45,24 @@ export function AddMenu(props: {
   return (
     <DropdownMenuContent
       ref={element}
-      className="board-add-menu"
+      className="fixed z-30 min-w-50 m-0"
       aria-label={t("action.addModule")}
       style={{ left: Math.max(8, left), top: Math.max(8, top) }}
     >
       <DropdownMenuLabel>{t("action.addModule")}</DropdownMenuLabel>
-      {addable.length === 0 && <p className="small muted panel-pad">{t("board.addNothing")}</p>}
+      {addable.length === 0 && <p className="small muted py-2 px-3 m-0">{t("board.addNothing")}</p>}
       {addable.map((kind) => (
-        <DropdownMenuItem key={kind} className="icon-label" onClick={() => props.onPick(kind)}>
+        <DropdownMenuItem
+          key={kind}
+          className="inline-flex items-center gap-1.5"
+          onClick={() => props.onPick(kind)}
+        >
           <ModuleIcon kind={kind} />
           {moduleTitle(kind)}
         </DropdownMenuItem>
       ))}
       {props.problem && (
-        <FieldError className="panel-pad m-0" role="alert">
+        <FieldError className="m-0 py-2 px-3" role="alert">
           {props.problem}
         </FieldError>
       )}

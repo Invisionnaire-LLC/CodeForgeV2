@@ -35,7 +35,7 @@ export function RowIconsField() {
     <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
       <span>
         <span className="account-title">{t("display.rowIcons")}</span>
-        <span className="small muted setting-hint">{t("display.rowIconsHint")}</span>
+        <span className="small muted block mt-0.5">{t("display.rowIconsHint")}</span>
       </span>
       <div style={SLOTS}>
         {ROW_ICON_SLOTS.map((slot) => {

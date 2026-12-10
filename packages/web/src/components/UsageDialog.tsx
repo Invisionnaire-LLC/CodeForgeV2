@@ -61,7 +61,11 @@ function Choice<T extends string | number>(props: {
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a form's fieldset
-    <div className="board-tabs" role="group" aria-label={props.label}>
+    <div
+      className="flex gap-0.5 overflow-x-auto [scrollbar-width:none]"
+      role="group"
+      aria-label={props.label}
+    >
       {props.options.map((option) => (
         <button
           key={option}
@@ -79,7 +83,7 @@ function Choice<T extends string | number>(props: {
 
 function ProviderLabel(props: { provider: string; children?: string }) {
   return (
-    <span className="icon-label">
+    <span className="inline-flex items-center gap-1.5">
       {props.provider && <ProviderIcon kind={props.provider} size={14} />}
       {props.children ?? providerName(props.provider)}
     </span>
@@ -119,10 +123,13 @@ function Chart(props: {
   };
   const marks = [series[0], series[Math.floor((series.length - 1) / 2)], series.at(-1)];
   return (
-    <figure className="usage-chart">
-      <figcaption className="usage-heading">{props.caption}</figcaption>
-      <div className="usage-plot">
-        <div className="usage-ticks small muted" aria-hidden="true">
+    <figure className="[grid-column:span_2] min-w-0 m-0">
+      <figcaption className="text-[14px] font-medium m-0">{props.caption}</figcaption>
+      <div className="flex gap-2 h-56 mt-3 mr-0 mb-1.5 ml-0">
+        <div
+          className="small muted w-12 flex flex-col-reverse justify-between text-right leading-[0]"
+          aria-hidden="true"
+        >
           {ticks.map((tick) => (
             <span key={tick}>{props.tick(tick)}</span>
           ))}
@@ -152,7 +159,7 @@ function Chart(props: {
           {point && hover !== null && (
             <>
               <span
-                className="usage-cross"
+                className="absolute inset-[0_auto_0_0] border-l border-[var(--text-muted)] pointer-events-none"
                 style={{ left: `${(hover / (series.length - 1)) * 100}%` }}
               />
               <div className={`usage-tip${hover < series.length / 2 ? " usage-tip-left" : ""}`}>
@@ -176,7 +183,7 @@ function Chart(props: {
           )}
         </div>
       </div>
-      <div className="usage-axis muted" aria-hidden="true">
+      <div className="muted flex justify-between ml-14 uppercase text-[11px]" aria-hidden="true">
         {marks.map((mark, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the first, middle and last mark never reorder
           <span key={index}>{mark ? props.when(mark.at) : ""}</span>
@@ -190,8 +197,13 @@ function Chart(props: {
 function ProviderValue(props: { color?: string | undefined; name: string; value: string }) {
   return (
     <>
-      <span className="usage-provider">
-        {props.color && <span className="usage-dot" style={{ color: props.color }} />}
+      <span className="whitespace-nowrap flex items-center gap-1.5">
+        {props.color && (
+          <span
+            className="flex-none w-2 h-2 rounded-[50%] bg-current"
+            style={{ color: props.color }}
+          />
+        )}
         {props.name}
       </span>
       <span className="usage-num">{props.value}</span>
@@ -226,17 +238,22 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
   const timeLabel = hourly ? t("usage.by.hour") : t("usage.by.day");
   return (
     <>
-      <div className="usage-top">
-        <div className="usage-lead">
-          <strong className="usage-figure">{figure(totals.costUsd, totals.tokens)}</strong>
+      <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,288px),1fr))] gap-6">
+        <div className="flex flex-col gap-1">
+          <strong className="text-[36px] font-semibold leading-[1.1]">
+            {figure(totals.costUsd, totals.tokens)}
+          </strong>
           <span className="small muted">
             {t(cost ? "usage.sessionsEstimate" : "usage.sessions", { count: sessions })}
           </span>
           <ul className="usage-list">
             {providers.map((p) => (
               <li key={p.provider}>
-                <span className="usage-provider">
-                  <span className="usage-dot" style={{ color: colors[p.provider] }} />
+                <span className="whitespace-nowrap flex items-center gap-1.5">
+                  <span
+                    className="flex-none w-2 h-2 rounded-[50%] bg-current"
+                    style={{ color: colors[p.provider] }}
+                  />
                   <ProviderLabel provider={p.provider} />
                   <span className="small muted">{t("usage.sessions", { count: p.sessions })}</span>
                   <span className="usage-num">{figure(p.costUsd, p.tokens)}</span>
@@ -280,7 +297,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
         />
       </div>
       <section>
-        <h3 className="usage-heading">{t("usage.totals")}</h3>
+        <h3 className="text-[14px] font-medium m-0">{t("usage.totals")}</h3>
         <dl className="usage-totals">
           {(
             [
@@ -299,8 +316,10 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
         </dl>
       </section>
       {types.length > 0 && (
-        <section className="usage-split">
-          <h3 className="usage-heading">{t(cost ? "usage.costByType" : "usage.tokensByType")}</h3>
+        <section className="w-[min(100%,464px)]">
+          <h3 className="text-[14px] font-medium m-0">
+            {t(cost ? "usage.costByType" : "usage.tokensByType")}
+          </h3>
           <div className="usage-share" aria-hidden="true">
             {types.map((part) => (
               <span key={part.type} style={{ flexGrow: part.value, opacity: INK[part.type] }} />
@@ -309,7 +328,10 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           <ul className="usage-legend small">
             {types.map((part) => (
               <li key={part.type}>
-                <span className="usage-swatch" style={{ opacity: INK[part.type] }} />
+                <span
+                  className="min-w-1 rounded-[2px] bg-current w-2 h-2"
+                  style={{ opacity: INK[part.type] }}
+                />
                 <span className="muted">{t(`usage.type.${part.type}`)}</span>
                 <span className="usage-num">
                   {cost ? money(part.value) : shortCount(part.value)}
@@ -320,8 +342,8 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
         </section>
       )}
       <section>
-        <div className="usage-bar">
-          <h3 className="usage-heading">{t("usage.breakdown")}</h3>
+        <div className="flex justify-between items-center gap-2 mb-2">
+          <h3 className="text-[14px] font-medium m-0">{t("usage.breakdown")}</h3>
           <Choice<(typeof SPLITS)[number]>
             label={t("usage.by")}
             value={split}
@@ -356,7 +378,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
                       {model.model ?? t("usage.unknownModel")}
                     </ProviderLabel>
                     <span
-                      className="usage-model-bar"
+                      className="block max-w-48 h-0.5 mt-1.5 rounded-[2px] bg-current"
                       style={{
                         width: `max(8px, ${peak > 0 ? (model.share / peak) * 100 : 0}%)`,
                         color: colors[model.provider],
@@ -399,7 +421,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           </table>
         )}
       </section>
-      <p className="small muted usage-note">
+      <p className="small muted m-0">
         {t("usage.note")}
         {totals.unpricedTokens > 0 &&
           ` ${t("usage.unpriced", { tokens: shortCount(totals.unpricedTokens) })}`}
@@ -436,7 +458,7 @@ function AccountTable(props: {
                 {instances.find((i) => i.id === row.account)?.label ?? t("usage.unknownAccount")}
               </ProviderLabel>
               <span
-                className="usage-model-bar"
+                className="block max-w-48 h-0.5 mt-1.5 rounded-[2px] bg-current"
                 style={{
                   width: `max(8px, ${peak > 0 ? (row.share / peak) * 100 : 0}%)`,
                   color: props.colors[row.provider],

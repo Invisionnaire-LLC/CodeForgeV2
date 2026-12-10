@@ -15,9 +15,9 @@ function Step(props: { done: boolean; title: string; children: React.ReactNode }
         {props.done ? <CircleCheck size={16} /> : <Circle size={16} />}
       </span>
       <div>
-        <h2 className="onboarding-title">
+        <h2 className="text-[15px] mb-1">
           {props.title}
-          {props.done && <span className="visually-hidden"> {t("onboarding.done")}</span>}
+          {props.done && <span className="sr-only"> {t("onboarding.done")}</span>}
         </h2>
         {props.children}
       </div>
@@ -39,13 +39,13 @@ export function Onboarding() {
   const ready = providers.some((i) => i.enabled && i.available && i.authState === "ok");
   const palette = bindingOf("palette.open", overrides);
   return (
-    <div className="settings-page onboarding">
+    <div className="onboarding flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("onboarding.title")}</h1>
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="muted">{t("onboarding.intro")}</p>
-        <ol className="onboarding-steps">
+        <ol className="list-none p-0 my-4 mx-0 flex flex-col gap-4">
           <Step done={hasProject} title={t("onboarding.projectTitle")}>
             <p className="small muted">{t("onboarding.projectBody")}</p>
             {admin && (
@@ -57,7 +57,7 @@ export function Onboarding() {
           </Step>
           <Step done={ready} title={t("onboarding.providerTitle")}>
             <p className="small muted">{t("onboarding.providerBody")}</p>
-            <ul className="onboarding-providers">
+            <ul className="mt-1.5 mr-0 mb-2.5 ml-0 pl-4.5">
               {providers.map((i) => (
                 <li key={i.id}>
                   <strong>{i.label}</strong>{" "}

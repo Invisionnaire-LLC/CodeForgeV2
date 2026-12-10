@@ -150,7 +150,11 @@ function wayHint(way: Way, access: RemoteAccess): string {
 function Choice(props: { name: string; hint: string; onPick(): void }) {
   return (
     <li>
-      <button type="button" className="card-section remote-choice" onClick={props.onPick}>
+      <button
+        type="button"
+        className="border border-border rounded-sm py-3 px-3.5 my-2 mx-0 grid w-full text-left [font:inherit] text-inherit bg-transparent cursor-pointer hover:border-primary"
+        onClick={props.onPick}
+      >
         <strong>{props.name}</strong>
         <span className="small muted">{props.hint}</span>
       </button>
@@ -192,7 +196,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
   if (way) {
     return (
       <>
-        <h3 className="section-title">{t(`remote.${way}`)}</h3>
+        <h3 className="text-[14px] mt-0 mr-0 mb-2.5 ml-0">{t(`remote.${way}`)}</h3>
         {way === "tailscale" && <Tailscale access={access} />}
         {way === "twingate" && <Twingate access={access} />}
         {way === "ssh" && <Ssh access={access} />}
@@ -216,7 +220,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
       <p className="small">
         {access.loopback ? t("remote.introLoopback") : t("remote.introNetwork")}
       </p>
-      <ul className="remote-choices">
+      <ul className="list-none p-0">
         {address && (
           <Choice
             name={t("remote.network")}

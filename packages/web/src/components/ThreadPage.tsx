@@ -102,11 +102,11 @@ function RunWorkspace(props: { run: RunView }) {
     return <span className="muted small">{t("run.checkpointPending")}</span>;
   }
   if (run.checkpointState === "failed") {
-    return <span className="chip chip-warning">{t("run.checkpointFailed")}</span>;
+    return <span className="chip text-warning border-warning">{t("run.checkpointFailed")}</span>;
   }
   if (run.checkpointState !== "captured") return null;
   return (
-    <span className="run-workspace">
+    <span className="inline-flex gap-0.5">
       <Button
         type="button"
         variant="ghost"
@@ -174,7 +174,7 @@ function RunActivity(props: { store: Store; run: RunView; working: boolean }) {
   });
   if (!runBusy(props.run)) return <span className="chip">{text}</span>;
   return (
-    <span className="chip chip-busy">
+    <span className="chip inline-flex items-baseline gap-[3px]">
       <span className="chip-shine">{text}</span>
       <span className="chip-dots" aria-hidden="true">
         <span />
@@ -210,7 +210,7 @@ function RunFooter(props: {
   }
   if (run.status === "completed") {
     return run.checkpointState === "none" && !props.hasReply ? null : (
-      <div className="run-footer run-footer-quiet">
+      <div className="run-footer min-h-0">
         {copyReply}
         <RunWorkspace run={run} />
       </div>
@@ -221,7 +221,7 @@ function RunFooter(props: {
     const resetAt = run.failure?.code === "usage_limit" ? (run.failure.resetAt ?? null) : null;
     return (
       <div className={`run-footer run-${run.status}`} role="status">
-        <span className="chip chip-danger">{t(`run.${run.status}`)}</span>
+        <span className="chip text-destructive border-destructive">{t(`run.${run.status}`)}</span>
         {run.failure?.code === "workspace_missing" && <FixPathButton threadId={run.threadId} />}
         {notStarted ? (
           <span>{t("run.notStarted")}</span>
@@ -380,7 +380,9 @@ function SteerBubble(props: { message: MessageView }) {
   const state = props.message.steer;
   return (
     <div className="steer">
-      <div className="bubble bubble-user bubble-steer">{props.message.text}</div>
+      <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-transparent ml-auto max-w-[80%] w-[fit-content] mb-0.5 [border:1px_dashed_var(--accent)]">
+        {props.message.text}
+      </div>
       {state && <p className={`steer-state muted small steer-${state}`}>{t(`steer.${state}`)}</p>}
     </div>
   );
@@ -446,9 +448,13 @@ const RunBlock = memo(function RunBlock(props: {
   return (
     <article className={`run${props.run.rolledBackAt !== null ? " run-rolled-back" : ""}`}>
       {props.userText !== null && props.run.author === "scheduled" && (
-        <span className="chip run-author">{t("run.scheduled")}</span>
+        <span className="chip table mt-0 mr-0 mb-1 ml-auto">{t("run.scheduled")}</span>
       )}
-      {props.userText !== null && <div className="bubble bubble-user">{props.userText}</div>}
+      {props.userText !== null && (
+        <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
+          {props.userText}
+        </div>
+      )}
       <MessageAttachments attachments={props.userAttachments} />
       {foldCommands(props.entries).map((entry) =>
         entry.type === "commands" ? (
@@ -610,7 +616,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
 
   return (
     <div className="timeline" ref={scrollRef} onScroll={onScroll}>
-      <div className="timeline-content" ref={contentRef}>
+      <div className="max-w-190 my-0 mx-auto pt-6 pr-6 pb-2 pl-6" ref={contentRef}>
         {hasOlder && (
           <p className="center">
             <Button
@@ -641,7 +647,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
           </p>
         )}
         {blocks.length === 0 && pendingSends.length === 0 && (
-          <p className="muted center timeline-empty">{t("thread.empty")}</p>
+          <p className="muted center mt-[30vh]">{t("thread.empty")}</p>
         )}
         <ImageLinks value={linkImage}>
           {blocks.map((block) => (
@@ -650,7 +656,9 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         </ImageLinks>
         {pendingSends.map((p) => (
           <article className="run" key={p.commandId}>
-            <div className="bubble bubble-user bubble-pending">{p.text}</div>
+            <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5 opacity-70">
+              {p.text}
+            </div>
             <div className="run-footer" role="status">
               {p.error ? (
                 <FieldError as="span">
@@ -664,7 +672,11 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         ))}
       </div>
       {showJump && (
-        <button type="button" className="jump-pill" onClick={jump}>
+        <button
+          type="button"
+          className="sticky bottom-3 left-[100%] mr-5 flex items-center justify-center w-8.5 h-8.5 rounded-[50%] border border-border bg-card cursor-pointer [box-shadow:0_2px_8px_rgb(0_0_0_/_15%)]"
+          onClick={jump}
+        >
           <ArrowDown size={16} aria-hidden="true" />
         </button>
       )}
@@ -676,7 +688,10 @@ function QueueBar(props: { thread: Thread; waiting: number }) {
   const client = useClient();
   if (!props.thread.queuePaused || props.waiting === 0) return null;
   return (
-    <div className="queue-bar" role="status">
+    <div
+      className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
+      role="status"
+    >
       <span>{t("queue.paused", { count: props.waiting })}</span>
       <Button
         type="button"
@@ -839,7 +854,7 @@ function Composer(props: {
               void files.add([...e.clipboardData.files]);
             }
           }}
-          className="composer-input"
+          className="block w-full resize-none pt-2.5 pr-3 pb-1.5 pl-3 border-0 outline-none bg-transparent text-foreground [font:inherit] placeholder:text-muted-foreground"
           aria-label={t("composer.label")}
           placeholder={t("composer.placeholder")}
           value={text}
@@ -885,14 +900,16 @@ function Composer(props: {
               </Button>
             </>
           )}
-          <div className="composer-settings">{props.settings}</div>
-          <span className="composer-actions">
+          <div className="flex-1 min-w-0 flex items-center gap-0.5 overflow-hidden">
+            {props.settings}
+          </div>
+          <span className="flex items-center gap-1.5 flex-none pt-0 pr-0 pb-0 pl-1.5">
             {steerable && (
               <Button
                 type="button"
                 variant="quiet"
                 size="sm"
-                className="icon-label"
+                className="inline-flex items-center gap-1.5"
                 disabled={!text.trim()}
                 onClick={steer}
                 title={t("composer.steerHint")}
@@ -904,7 +921,7 @@ function Composer(props: {
             {activeRun && (
               <button
                 type="button"
-                className="composer-round composer-stop"
+                className="inline-flex items-center justify-center flex-none w-7.5 h-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-destructive-surface text-destructive disabled:opacity-50"
                 onClick={stop}
                 disabled={activeRun.stopRequestedAt !== null}
                 aria-label={
@@ -919,7 +936,7 @@ function Composer(props: {
             )}
             <button
               type="submit"
-              className="composer-round composer-send"
+              className="inline-flex items-center justify-center flex-none w-7.5 h-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-foreground text-card disabled:bg-secondary disabled:text-muted-foreground"
               disabled={!canSend}
               aria-label={props.busy ? t("composer.queue") : t("composer.send")}
               title={props.busy ? t("composer.queue") : t("composer.send")}
@@ -1132,8 +1149,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         <StatusDot status={thread.status} />
         {projectName && (
           <>
-            <span className="crumb-project">{projectName}</span>
-            <span className="crumb-sep" aria-hidden="true">
+            <span className="text-muted-foreground whitespace-nowrap">{projectName}</span>
+            <span className="text-idle" aria-hidden="true">
               /
             </span>
           </>
@@ -1147,7 +1164,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       </span>
     ),
     chat: (
-      <div className="thread-main">
+      <div className="flex flex-col flex-1 min-w-0 min-h-0">
         <Timeline store={props.store} threadId={props.threadId} />
         <QueueBar thread={thread} waiting={waiting} />
         <Composer
@@ -1171,7 +1188,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           {slot &&
             createPortal(
               <>
-                <span className="thread-header-spacer" />
+                <span className="flex-1" />
                 <Button
                   type="button"
                   variant="ghost"
@@ -1194,12 +1211,18 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               slot,
             )}
           {thread.worktree?.state === "creating" && (
-            <div className="queue-bar" role="status">
+            <div
+              className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
+              role="status"
+            >
               {t("thread.worktreeCreating")}
             </div>
           )}
           {thread.worktree?.state === "failed" && (
-            <div className="queue-bar queue-bar-error" role="alert">
+            <div
+              className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] text-destructive"
+              role="alert"
+            >
               {t("thread.worktreeFailed", { error: thread.worktree.error ?? "" })}
             </div>
           )}
@@ -1212,7 +1235,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             />
           )}
           {boardFailed && (
-            <div className="queue-bar queue-bar-error" role="alert">
+            <div
+              className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] text-destructive"
+              role="alert"
+            >
               {t("board.saveFailed", { error: boardFailed })}
             </div>
           )}
@@ -1230,9 +1256,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             />
             {drawer && (
               <aside className="side-panel" aria-label={moduleTitle(drawer)}>
-                <div className="side-panel-tabs">
+                <div className="flex items-center gap-0.5 py-1 px-2 border-b border-border">
                   <span className="board-tile-title">{moduleTitle(drawer)}</span>
-                  <span className="terminal-tabs-spacer" />
+                  <span className="flex-1" />
                   <Button
                     type="button"
                     variant="link"
@@ -1256,7 +1282,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
                     <X size={14} aria-hidden="true" />
                   </Button>
                 </div>
-                <div className="side-panel-body">
+                <div className="flex-1 overflow-auto min-h-0">
                   <ModuleBody module={{ id: "drawer", kind: drawer }} ctx={moduleContext} />
                 </div>
               </aside>

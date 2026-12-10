@@ -58,7 +58,7 @@ function PickerDialog(props: { onClose(): void }) {
   };
   return (
     <dialog ref={ref} className="palette card" aria-label={t("action.theme")}>
-      <p className="small muted palette-hint">{t("theme.pickerHint")}</p>
+      <p className="small muted mt-0.5 mr-1 mb-1 ml-1">{t("theme.pickerHint")}</p>
       <ul
         ref={list}
         className="palette-list"
@@ -77,7 +77,7 @@ function PickerDialog(props: { onClose(): void }) {
               onMouseEnter={() => move(n)}
               onClick={() => keep(n)}
             >
-              <span className="theme-row">
+              <span className="inline-flex items-center gap-2.5">
                 <Swatch tokens={themeTokens(id, themes)} />
                 {themeLabel(id, themes)}
               </span>

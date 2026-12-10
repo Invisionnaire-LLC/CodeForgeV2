@@ -72,8 +72,11 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
       <DialogTitle>{account ? account.label : t("accounts.addClaude")}</DialogTitle>
       <p className="small">{t("accounts.addClaudeBody")}</p>
       {at.step === "name" && (
-        <form className="form-grid" onSubmit={(e) => void add(e)}>
-          <FieldLabel className="form-wide">
+        <form
+          className="grid [grid-template-columns:1fr_1fr] gap-2.5"
+          onSubmit={(e) => void add(e)}
+        >
+          <FieldLabel className="col-span-full">
             {t("accounts.name")}
             <Input value={name} autoFocus onChange={(e) => setName(e.target.value)} />
             {proposed && (
@@ -82,8 +85,8 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
               </FieldDescription>
             )}
           </FieldLabel>
-          {error && <FieldError className="form-wide">{error}</FieldError>}
-          <FieldActions className="form-wide">
+          {error && <FieldError className="col-span-full">{error}</FieldError>}
+          <FieldActions className="col-span-full">
             <Button type="button" variant="quiet" onClick={props.onClose}>
               {t("addProject.cancel")}
             </Button>

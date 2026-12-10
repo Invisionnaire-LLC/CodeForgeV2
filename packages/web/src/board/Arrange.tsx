@@ -67,7 +67,7 @@ function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }
     <Button
       type="button"
       size="sm"
-      className="icon-label arrange-chip cursor-grab"
+      className="cursor-grab inline-flex items-center gap-1.5 [touch-action:none]"
       title={t("board.addHint")}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -117,8 +117,12 @@ export function ArrangeBar(props: {
   };
 
   return (
-    <div className="arrange-bar" role="toolbar" aria-label={t("board.arrange")}>
-      <span className="small muted icon-label">
+    <div
+      className="flex flex-wrap items-center gap-1.5 py-1.5 px-3.5 border-b border-border"
+      role="toolbar"
+      aria-label={t("board.arrange")}
+    >
+      <span className="small muted inline-flex items-center gap-1.5">
         <Plus size={13} aria-hidden="true" />
         {t("board.add")}
       </span>
@@ -126,8 +130,8 @@ export function ArrangeBar(props: {
       {addable.map((kind) => (
         <AddChip key={kind} kind={kind} onAdd={() => add(kind)} onDrag={props.onDrag} />
       ))}
-      <span className="arrange-bar-gap" />
-      <span className="small muted icon-label">
+      <span className="w-3" />
+      <span className="small muted inline-flex items-center gap-1.5">
         <LayoutGrid size={13} aria-hidden="true" />
         {t("board.layouts")}
       </span>
@@ -146,7 +150,7 @@ export function ArrangeBar(props: {
           {problem}
         </FieldError>
       )}
-      <span className="thread-header-spacer" />
+      <span className="flex-1" />
       <Button type="button" variant="primary" size="sm" onClick={onDone}>
         {t("board.done")}
       </Button>

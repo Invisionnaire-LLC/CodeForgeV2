@@ -22,11 +22,11 @@ export function KeybindingsPage() {
     ),
   );
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("keybindings.title")}</h1>
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="small muted">{t("keybindings.scope")}</p>
         {Object.keys(clashes).length > 0 && (
           <p className="notice notice-warning" role="alert">
@@ -39,7 +39,7 @@ export function KeybindingsPage() {
               <th scope="col">{t("keybindings.action")}</th>
               <th scope="col">{t("keybindings.shortcut")}</th>
               <th scope="col">
-                <span className="visually-hidden">{t("keybindings.change")}</span>
+                <span className="sr-only">{t("keybindings.change")}</span>
               </th>
             </tr>
           </thead>
@@ -75,7 +75,9 @@ export function KeybindingsPage() {
                         }}
                       />
                     ) : binding ? (
-                      <kbd className="palette-key">{formatShortcut(binding)}</kbd>
+                      <kbd className="[font:11px_var(--font-code)] py-[1px] px-1.5 border border-border rounded-[4px] text-muted-foreground">
+                        {formatShortcut(binding)}
+                      </kbd>
                     ) : (
                       <span className="muted small">{t("keybindings.none")}</span>
                     )}
@@ -94,7 +96,7 @@ export function KeybindingsPage() {
                       </FieldError>
                     )}
                   </td>
-                  <td className="keybinding-buttons">
+                  <td className="whitespace-nowrap">
                     <Button type="button" variant="link" size="sm" onClick={() => setRecording(id)}>
                       {t("keybindings.change")}
                     </Button>

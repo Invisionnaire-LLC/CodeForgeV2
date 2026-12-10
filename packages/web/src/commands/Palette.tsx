@@ -116,7 +116,7 @@ export function Palette() {
         onKeyDown={onKeyDown}
       />
       <ul id="palette-list" className="palette-list">
-        {items.length === 0 && <li className="muted small palette-empty">{t("palette.none")}</li>}
+        {items.length === 0 && <li className="muted small py-1.5 px-2">{t("palette.none")}</li>}
         {items.map((item, n) => (
           <li key={item.id}>
             <button
@@ -128,7 +128,11 @@ export function Palette() {
               onClick={() => run(n)}
             >
               <span>{item.label}</span>
-              {item.binding && <kbd className="palette-key">{formatShortcut(item.binding)}</kbd>}
+              {item.binding && (
+                <kbd className="[font:11px_var(--font-code)] py-[1px] px-1.5 border border-border rounded-[4px] text-muted-foreground">
+                  {formatShortcut(item.binding)}
+                </kbd>
+              )}
             </button>
           </li>
         ))}

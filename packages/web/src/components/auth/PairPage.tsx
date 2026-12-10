@@ -45,7 +45,7 @@ function PairForm(props: { initialCode?: string; onPaired(): void }) {
     props.onPaired();
   };
   return (
-    <form className="pair-form" onSubmit={(e) => void submit(e)}>
+    <form className="flex flex-col gap-3 mt-3" onSubmit={(e) => void submit(e)}>
       <FieldLabel>
         {t("pair.code")}
         <Input
@@ -84,7 +84,7 @@ export function PairPage() {
     }
   }, []);
   return (
-    <div className="auth-page">
+    <div className="min-h-full flex items-center justify-center p-5">
       <div className="card auth-card">
         <h1>{t("pair.title")}</h1>
         <p className="small muted">{t("pair.body")}</p>
@@ -108,7 +108,7 @@ export function SignInScreen(props: { revoked: boolean }) {
     if (props.revoked) deviceToken.clear();
   }, [props.revoked]);
   return (
-    <div className="auth-page">
+    <div className="min-h-full flex items-center justify-center p-5">
       <div className="card auth-card">
         <h1>{props.revoked ? t("signin.revokedTitle") : t("signin.title")}</h1>
         <p className="small">{props.revoked ? t("signin.revokedBody") : t("signin.body")}</p>

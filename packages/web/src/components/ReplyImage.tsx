@@ -25,10 +25,11 @@ function LocalImage(props: { path: string; alt: string }) {
       current = false;
     };
   }, [link, props.path]);
-  if (url === null) return <span className="reply-image-missing">{props.alt || props.path}</span>;
+  if (url === null)
+    return <span className="text-muted-foreground italic">{props.alt || props.path}</span>;
   return (
     <img
-      className="reply-image"
+      className="block max-w-full max-h-120 border border-border rounded-sm"
       src={url}
       alt={props.alt}
       loading="lazy"
@@ -48,5 +49,5 @@ export function ReplyImage(props: { src: string; alt: string }) {
       </a>
     );
   }
-  return <span className="reply-image-missing">{props.alt}</span>;
+  return <span className="text-muted-foreground italic">{props.alt}</span>;
 }

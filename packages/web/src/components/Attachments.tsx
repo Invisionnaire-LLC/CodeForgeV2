@@ -135,14 +135,19 @@ export function AttachmentChips(props: {
       {props.items.map((item) => (
         <li key={item.key} className={`attachment-chip attachment-${item.status}`}>
           {item.preview ? (
-            <img src={item.preview} alt="" className="attachment-thumb" />
+            <img src={item.preview} alt="" className="w-9 h-9 [object-fit:cover] rounded-[4px]" />
           ) : (
-            <span className="attachment-icon" aria-hidden="true">
+            <span
+              className="inline-flex justify-center w-6 text-muted-foreground"
+              aria-hidden="true"
+            >
               <FileText size={16} />
             </span>
           )}
-          <span className="attachment-meta">
-            <span className="attachment-name">{item.name}</span>
+          <span className="flex flex-col min-w-0">
+            <span className="text-[12.5px] overflow-hidden text-ellipsis whitespace-nowrap">
+              {item.name}
+            </span>
             <span className="small muted">
               {item.status === "uploading"
                 ? t("attach.uploading")
@@ -188,27 +193,36 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
   }, [client, ids, live]);
   if (props.attachments.length === 0) return null;
   return (
-    <ul className="attachment-chips attachment-sent">
+    <ul className="attachment-chips -mt-1.5 mr-0 mb-3 ml-0 justify-end">
       {props.attachments.map((a) => {
         const url = urls[a.id as AttachmentId];
         return (
           <li key={a.id} className="attachment-chip">
             {a.kind === "image" && url ? (
               <a href={url} target="_blank" rel="noopener noreferrer">
-                <img src={url} alt={a.name} className="attachment-image" />
+                <img src={url} alt={a.name} className="max-w-60 max-h-45 rounded-[6px] block" />
               </a>
             ) : (
               <>
-                <span className="attachment-icon" aria-hidden="true">
+                <span
+                  className="inline-flex justify-center w-6 text-muted-foreground"
+                  aria-hidden="true"
+                >
                   <FileText size={16} />
                 </span>
-                <span className="attachment-meta">
+                <span className="flex flex-col min-w-0">
                   {url ? (
-                    <a className="attachment-name" href={url} download={a.name}>
+                    <a
+                      className="text-[12.5px] overflow-hidden text-ellipsis whitespace-nowrap"
+                      href={url}
+                      download={a.name}
+                    >
                       {a.name}
                     </a>
                   ) : (
-                    <span className="attachment-name">{a.name}</span>
+                    <span className="text-[12.5px] overflow-hidden text-ellipsis whitespace-nowrap">
+                      {a.name}
+                    </span>
                   )}
                   <span className="small muted">{formatBytes(a.size)}</span>
                 </span>

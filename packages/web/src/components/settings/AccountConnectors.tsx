@@ -38,9 +38,9 @@ export function AccountConnectors(props: { instance: InstanceView }) {
   useAction("account.toggleConnectors", toggleAll, { enabled: admin && rows.length > 0 });
 
   return (
-    <section className="card-section">
+    <section className="border border-border rounded-sm py-3 px-3.5 my-3 mx-0">
       <div className="account-title">
-        <h3 className="section-title account-all">{t("connectors.title")}</h3>
+        <h3 className="text-[14px] mt-0 mr-0 mb-2.5 ml-0">{t("connectors.title")}</h3>
         {admin && rows.length > 0 && (
           <Button type="button" size="sm" onClick={toggleAll}>
             {allOff ? t("connectors.allOn") : t("connectors.allOff")}
@@ -55,7 +55,7 @@ export function AccountConnectors(props: { instance: InstanceView }) {
           <ul className="account-list">
             {rows.map((row) => (
               <li key={row.name} className={`account-title${allOff ? " muted" : ""}`}>
-                <label className="setting-toggle account-all">
+                <label className="setting-toggle mr-auto">
                   <input
                     type="checkbox"
                     checked={row.on}

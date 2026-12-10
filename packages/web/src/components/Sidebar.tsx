@@ -325,7 +325,7 @@ function ThreadRow(props: {
           }
         >
           <RailBadge instanceId={thread.instanceId} settled={settled} />
-          <span className="visually-hidden">{thread.title}</span>
+          <span className="sr-only">{thread.title}</span>
           {/* Only a thread that is doing something, or wants something, carries a mark. */}
           {thread.status !== "idle" && (
             <StatusDot status={thread.status} className="absolute right-[3px] bottom-[3px]" />
@@ -907,7 +907,7 @@ export function Sidebar(props: { docked?: boolean }) {
             <input
               id="thread-search"
               type="search"
-              className="flex-1 min-w-0 p-0 border-0 [outline:0] bg-transparent text-foreground [font:13px_var(--font-ui)] placeholder:text-muted-foreground"
+              className="flex-1 min-w-0 p-0 border-0 outline-none bg-transparent text-foreground [font:13px_var(--font-ui)] placeholder:text-muted-foreground"
               value={query}
               placeholder={t("sidebar.searchPlaceholder")}
               aria-label={t("sidebar.search")}

@@ -70,7 +70,7 @@ function LimitMeter(props: { limit: UsageLimit; compact?: boolean }) {
   return (
     <span className={`context-meter limit-meter${level}`} title={title}>
       <span className="context-label small muted">{name}</span>
-      <span className="meter" aria-hidden="true">
+      <span className="w-16 h-1.5 rounded-[3px] bg-accent overflow-hidden" aria-hidden="true">
         <span className="meter-fill" style={{ width: `${used}%` }} />
       </span>
       <span className="small">{props.compact ? `${used}%` : title}</span>
@@ -83,7 +83,7 @@ export function LimitMeters(props: { instance: InstanceView | undefined; compact
   const shown = currentLimits(props.instance?.limits ?? [], Date.now());
   if (shown.length === 0) return null;
   return (
-    <span className="limit-meters">
+    <span className="inline-flex flex-wrap items-center gap-3">
       {shown.map((limit) => (
         <LimitMeter key={limit.id} limit={limit} {...(props.compact ? { compact: true } : {})} />
       ))}

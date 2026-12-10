@@ -27,7 +27,15 @@ function Qr(props: { text: string }) {
     qr.make();
     return qr.createDataURL(5, 8);
   }, [props.text]);
-  return <img className="qr" src={src} alt={t("devices.qrAlt")} width={220} height={220} />;
+  return (
+    <img
+      className="[image-rendering:pixelated] bg-[#fff] rounded-sm"
+      src={src}
+      alt={t("devices.qrAlt")}
+      width={220}
+      height={220}
+    />
+  );
 }
 
 function Countdown(props: { until: number }) {
@@ -93,10 +101,10 @@ function PairDialog(props: { onClose(): void }) {
               onChange={(e) => setLabel(e.target.value)}
             />
           </FieldLabel>
-          <fieldset className="radio-group">
+          <fieldset className="border-0 p-0 mt-0 mr-0 mb-3 ml-0 flex flex-col gap-1">
             <FieldLabel as="legend">{t("devices.scopes")}</FieldLabel>
             {SCOPES.map((s) => (
-              <label key={s} className="checkbox-label">
+              <label key={s} className="inline-flex items-center gap-1.5">
                 <input
                   type="checkbox"
                   disabled={!held(s) || s === "read"}
@@ -146,13 +154,15 @@ function PairDialog(props: { onClose(): void }) {
           {offer.loopbackOnly && (
             <p className="notice notice-warning">{t("devices.loopbackOnly")}</p>
           )}
-          <div className="pair-offer-body">
+          <div className="flex gap-5 items-start flex-wrap">
             {offer.urls[0] && <Qr text={offer.urls[0]} />}
             <div>
               <p className="small">{t("devices.scanOrOpen")}</p>
-              <p className="pair-code-display">{offer.code}</p>
+              <p className="font-mono text-[28px] [letter-spacing:0.12em] my-2 mx-0">
+                {offer.code}
+              </p>
               <Countdown until={offer.expiresAt} />
-              <ul className="pair-urls small">
+              <ul className="small pl-4.5 wrap-anywhere">
                 {offer.urls.map((u) => (
                   <li key={u}>
                     <code>{u}</code>
@@ -213,7 +223,7 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
         </dl>
         {error && <FieldError>{error}</FieldError>}
       </div>
-      <div className="account-actions">
+      <div className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
         {!device.current && device.kind !== "local" && (
           <Button type="button" variant="destructive" size="sm" onClick={() => void revoke()}>
             {t("devices.revoke")}
@@ -246,15 +256,15 @@ export function DevicesPage() {
   }, [client, live]);
   useEffect(refresh, [refresh]);
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("devices.title")}</h1>
-        <span className="thread-header-spacer" />
+        <span className="flex-1" />
         <Button type="button" size="sm" onClick={() => setPairing(true)}>
           {t("devices.pair")}
         </Button>
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         {network &&
           (network.lan ? (
             <p className="notice notice-warning">

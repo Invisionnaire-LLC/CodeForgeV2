@@ -37,7 +37,13 @@ function NotifyButton() {
   useAction("notifications.enable", ask, { enabled: permission === "default" });
   if (permission !== "default") return null;
   return (
-    <Button type="button" variant="link" size="sm" className="icon-label" onClick={ask}>
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="inline-flex items-center gap-1.5"
+      onClick={ask}
+    >
       <Bell size={14} aria-hidden="true" />
       {t("notify.enable")}
     </Button>
@@ -74,7 +80,10 @@ function ConnectionBadge() {
   const status = useConnection((s) => s.status);
   if (status === "version-mismatch") {
     return (
-      <div className="banner banner-error" role="alert">
+      <div
+        className="py-1.5 px-3 rounded-sm text-[13px] bg-destructive-surface text-destructive"
+        role="alert"
+      >
         {t("connection.versionMismatch")}
         <Button type="button" variant="link" onClick={() => window.location.reload()}>
           {t("connection.reload")}
@@ -219,8 +228,8 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
       <div className="app" style={widths}>
         <header className={`topbar${fixedSidebar || inSettings ? " topbar-over-sidebar" : ""}`}>
           <span className="brand">{t("app.title")}</span>
-          <div className="topbar-context" ref={setSlot} />
-          <span className="topbar-actions">
+          <div className="flex-1 min-w-0 flex items-center gap-2" ref={setSlot} />
+          <span className="inline-flex items-center gap-0.5">
             <ConnectionBadge />
             <NotifyButton />
             <EditLayoutButton />

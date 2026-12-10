@@ -42,7 +42,7 @@ function StatusBadge(props: { item: ItemView }) {
   if (props.item.status === "running")
     return <span className="chip">{t("item.commandRunning")}</span>;
   if (props.item.status === "failed")
-    return <span className="chip chip-danger">{t("item.failed")}</span>;
+    return <span className="chip text-destructive border-destructive">{t("item.failed")}</span>;
   if (props.item.status === "stopped") return <span className="chip">{t("run.interrupted")}</span>;
   return null;
 }
@@ -72,7 +72,7 @@ function RowIcon(props: { slot: RowIconSlot }) {
   if (!name) return null;
   return (
     <Suspense fallback={<span style={GLYPH_ROOM} />}>
-      <RowGlyph name={name} size={14} className="work-icon" />
+      <RowGlyph name={name} size={14} className="flex-none" />
     </Suspense>
   );
 }
@@ -86,7 +86,9 @@ function Reasoning(props: { store: Store; item: ItemView }) {
     <details className="work-row reasoning">
       <summary className="work-head">
         <RowIcon slot="reasoning" />
-        <span className="work-label">{t("item.reasoning")}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {t("item.reasoning")}
+        </span>
         <span className="work-chevron" aria-hidden="true" />
         <StatusBadge item={props.item} />
       </summary>
@@ -122,16 +124,23 @@ function CommandItem(props: { item: ItemView }) {
       >
         <RowIcon slot="command" />
         {description ? (
-          <span className="work-label">{description}</span>
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+            {description}
+          </span>
         ) : (
-          <code className="work-label work-command">{command}</code>
+          <code className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [font:12.5px_var(--font-code)]">
+            {command}
+          </code>
         )}
         <span className="work-chevron" aria-hidden="true" />
         {running && <span className="chip">{t("item.commandRunning")}</span>}
         {item.status === "stopped" && <span className="chip">{t("run.interrupted")}</span>}
         {failed && (
-          <span className="work-failed" title={t("item.failed")}>
-            <span className="visually-hidden">{t("item.failed")}</span>
+          <span
+            className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
+            title={t("item.failed")}
+          >
+            <span className="sr-only">{t("item.failed")}</span>
           </span>
         )}
       </button>
@@ -141,10 +150,10 @@ function CommandItem(props: { item: ItemView }) {
           {output ? (
             <pre className="tool-output">{output}</pre>
           ) : (
-            !running && <p className="tool-note muted small">{t("item.noOutput")}</p>
+            !running && <p className="muted small mt-1 mr-0 mb-0 ml-0">{t("item.noOutput")}</p>
           )}
           {exitCode !== null && exitCode !== 0 && (
-            <span className="chip chip-danger">exit {exitCode}</span>
+            <span className="chip text-destructive border-destructive">exit {exitCode}</span>
           )}
         </div>
       )}
@@ -167,7 +176,7 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
   const keepOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const open = groupOpen(choice, keepOpen);
   return (
-    <div className="work-group">
+    <div className="my-0.5 mx-0">
       <button
         type="button"
         className="work-head"
@@ -175,12 +184,17 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
         onClick={() => setChoice(!open)}
       >
         <RowIcon slot="commands" />
-        <span className="work-label">{t("item.ranCommands", { count: commands.length })}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {t("item.ranCommands", { count: commands.length })}
+        </span>
         <span className="work-chevron" aria-hidden="true" />
         {running && !open && <span className="chip">{t("item.commandRunning")}</span>}
         {failed && (
-          <span className="work-failed" title={t("item.failed")}>
-            <span className="visually-hidden">{t("item.failed")}</span>
+          <span
+            className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
+            title={t("item.failed")}
+          >
+            <span className="sr-only">{t("item.failed")}</span>
           </span>
         )}
       </button>
@@ -227,11 +241,15 @@ function FileChange(props: { item: ItemView }) {
   const previews = changes.filter((c) => c.preview);
   const line = (
     <>
-      {changes.length === 0 && <span className="work-label">{t("item.fileChange")}</span>}
+      {changes.length === 0 && (
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {t("item.fileChange")}
+        </span>
+      )}
       {changes.map((c) => (
-        <span key={c.path} className="work-label">
+        <span key={c.path} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
           {c.kind === "written" ? t("item.fileWritten") : t("item.fileModified")}{" "}
-          <code className="file-chip-path">{c.path}</code>
+          <code className="[font:12px_var(--font-code)]">{c.path}</code>
         </span>
       ))}
       <StatusBadge item={props.item} />
@@ -251,14 +269,12 @@ function FileChange(props: { item: ItemView }) {
           <span className="work-chevron" aria-hidden="true" />
         </button>
       ) : (
-        <div className="work-head work-line">
+        <div className="work-head cursor-default hover:bg-transparent hover:text-muted-foreground">
           <RowIcon slot="file" />
           {line}
         </div>
       )}
-      {str(p.error) && (
-        <FieldError className="work-error mt-0 mb-1 ml-[13px]">{str(p.error)}</FieldError>
-      )}
+      {str(p.error) && <FieldError className="mt-0 mb-1 ml-[13px] mr-0">{str(p.error)}</FieldError>}
       {open && (
         <div className="work-detail">
           {previews.map((c) => (
@@ -278,8 +294,8 @@ function TodoList(props: { item: ItemView }) {
   }[];
   return (
     <div className="tool-card todo">
-      <div className="tool-head">
-        <span className="tool-label">{t("item.todo")}</span>
+      <div className="flex items-center gap-2 flex-wrap text-[13px]">
+        <span className="text-[12.5px] font-medium text-muted-foreground">{t("item.todo")}</span>
       </div>
       <ul className="todo-list">
         {entries.map((e) => (
@@ -298,15 +314,19 @@ function ToolCall(props: { item: ItemView; label: string; summary: string; slot:
   const p = props.item.payload as Payload;
   return (
     <div className={`work-row status-${props.item.status}`}>
-      <div className="work-head work-line">
+      <div className="work-head cursor-default hover:bg-transparent hover:text-muted-foreground">
         <RowIcon slot={props.slot} />
-        <span className="work-label work-tool">{props.label}</span>
-        {props.summary && <span className="tool-summary">{props.summary}</span>}
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap flex-none text-foreground">
+          {props.label}
+        </span>
+        {props.summary && (
+          <span className="min-w-0 [font:12px_var(--font-code)] overflow-hidden text-ellipsis whitespace-nowrap">
+            {props.summary}
+          </span>
+        )}
         <StatusBadge item={props.item} />
       </div>
-      {str(p.error) && (
-        <FieldError className="work-error mt-0 mb-1 ml-[13px]">{str(p.error)}</FieldError>
-      )}
+      {str(p.error) && <FieldError className="mt-0 mb-1 ml-[13px] mr-0">{str(p.error)}</FieldError>}
     </div>
   );
 }
@@ -329,10 +349,14 @@ function Subagent(props: { store: Store; item: ItemView }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`tool-card tool subagent status-${item.status}`}>
-      <div className="tool-head">
+      <div className="flex items-center gap-2 flex-wrap text-[13px]">
         <RowIcon slot="subagent" />
-        <span className="tool-label">{t("item.subagent")}</span>
-        <span className="tool-summary">{str(p.label)}</span>
+        <span className="text-[12.5px] font-medium text-muted-foreground">
+          {t("item.subagent")}
+        </span>
+        <span className="min-w-0 [font:12px_var(--font-code)] overflow-hidden text-ellipsis whitespace-nowrap">
+          {str(p.label)}
+        </span>
         {str(p.agentType) && <span className="chip">{str(p.agentType)}</span>}
         <StatusBadge item={item} />
         {children.length > 0 && (
@@ -349,7 +373,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
       </div>
       {str(p.error) && <FieldError>{str(p.error)}</FieldError>}
       {open && children.length > 0 && (
-        <div className="subagent-items">
+        <div className="mt-2 mr-0 mb-0 ml-1.5 pl-2.5 [border-left:2px_solid_var(--card-border)]">
           {children.map((child) => (
             <ItemBlock key={child.id} store={props.store} item={child} />
           ))}
@@ -449,8 +473,10 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
     case "plan":
       return (
         <div className="tool-card">
-          <div className="tool-head">
-            <span className="tool-label">{t("item.plan")}</span>
+          <div className="flex items-center gap-2 flex-wrap text-[13px]">
+            <span className="text-[12.5px] font-medium text-muted-foreground">
+              {t("item.plan")}
+            </span>
           </div>
           <div className="assistant-text">
             <Markdown text={str(p.text)} />
@@ -488,7 +514,9 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
       return <PageFrame item={item} />;
     default:
       return (
-        <div className="item-unknown muted small">{t("item.unknown", { kind: item.kind })}</div>
+        <div className="muted small [border:1px_dashed_var(--card-border)] rounded-sm py-1.5 px-2.5 mb-2">
+          {t("item.unknown", { kind: item.kind })}
+        </div>
       );
   }
 });

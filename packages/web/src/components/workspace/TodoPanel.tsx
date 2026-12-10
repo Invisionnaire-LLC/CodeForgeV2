@@ -97,9 +97,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   };
 
   return (
-    <div className="todo-panel">
+    <div className="flex flex-col">
       {hasItems && (
-        <div className="panel-subhead">
+        <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
           <Input
             ref={searchInput}
             size="sm"
@@ -117,7 +117,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
           />
         </div>
       )}
-      <div className="todo-scroll">
+      <div className="flex-1 min-h-0 overflow-auto py-1.5 px-2.5 text-[13px]">
         {read.error && <FieldError>{errorText(read.error.code)}</FieldError>}
         {problem && <FieldError role="alert">{problem}</FieldError>}
         {list && list.file === null && (
@@ -130,9 +130,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         {shown.map((section) => (
           <section key={section.line ?? -1}>
             {section.title !== null && (
-              <h3 className="todo-heading small muted">{section.title}</h3>
+              <h3 className="small muted mt-2 mr-0 mb-0 ml-0">{section.title}</h3>
             )}
-            <ul className="todo-items">
+            <ul className="list-none m-0 py-1 px-0">
               {section.items.map((item) => (
                 <Item
                   key={item.line}
@@ -149,7 +149,10 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         ))}
       </div>
       {canEdit && list && (
-        <form className="todo-add" onSubmit={(e) => void add(e)}>
+        <form
+          className="flex gap-1.5 py-2 px-2.5 border-t border-border"
+          onSubmit={(e) => void add(e)}
+        >
           <Input
             ref={input}
             size="sm"

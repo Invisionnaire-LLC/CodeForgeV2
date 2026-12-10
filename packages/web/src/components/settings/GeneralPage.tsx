@@ -43,11 +43,11 @@ export function GeneralPage() {
     }
   };
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("settings.general")}</h1>
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         {error && <FieldError>{error}</FieldError>}
         {settings && (
           <ul className="account-list">
@@ -62,7 +62,7 @@ export function GeneralPage() {
                   />
                   <span>
                     <span className="account-title">{t(toggle.label)}</span>
-                    <span className="small muted setting-hint">{t(toggle.hint)}</span>
+                    <span className="small muted block mt-0.5">{t(toggle.hint)}</span>
                   </span>
                 </label>
               </li>

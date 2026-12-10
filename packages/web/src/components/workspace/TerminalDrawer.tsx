@@ -186,7 +186,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
 
   return (
     <section className="terminal-drawer" aria-label={t("panel.terminal")}>
-      <div className="terminal-tabs" role="tablist">
+      <div className="flex items-center gap-0.5 py-1 px-2 border-b border-border" role="tablist">
         {terminals.map((term) => (
           <span
             key={term.id}
@@ -196,7 +196,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
               type="button"
               role="tab"
               aria-selected={term.id === active}
-              className="terminal-tab-label"
+              className="bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
               onClick={() => setActive(term.id)}
               onDoubleClick={() => void rename(term)}
               title={t("terminal.renameHint")}
@@ -226,9 +226,9 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
           <Plus size={14} aria-hidden="true" />
         </Button>
       </div>
-      <div className="terminal-body">
+      <div className="flex-1 min-h-0 relative">
         {loaded && terminals.length === 0 && (
-          <p className="muted small panel-pad">
+          <p className="muted small py-2 px-3 m-0">
             {t("terminal.none")}{" "}
             <Button type="button" variant="link" size="sm" onClick={() => void open()}>
               {t("terminal.new")}

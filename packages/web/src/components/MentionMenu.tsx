@@ -102,8 +102,14 @@ export function MentionMenu(props: {
             }}
           >
             <Icon size={14} aria-hidden="true" />
-            <span className="mention-name">{file.path.slice(slash + 1)}</span>
-            {slash >= 0 && <span className="mention-dir">{file.path.slice(0, slash)}</span>}
+            <span className="flex-none max-w-[60%] overflow-hidden text-ellipsis whitespace-nowrap">
+              {file.path.slice(slash + 1)}
+            </span>
+            {slash >= 0 && (
+              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-muted-foreground">
+                {file.path.slice(0, slash)}
+              </span>
+            )}
           </div>
         );
       })}

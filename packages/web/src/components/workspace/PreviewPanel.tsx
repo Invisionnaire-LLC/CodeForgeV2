@@ -47,7 +47,7 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
   const problem = props.url ? problemWith(props.url) : null;
 
   return (
-    <div className="preview-panel">
+    <div className="flex flex-col h-full">
       <form
         className="preview-bar"
         onSubmit={(e) => {
@@ -94,11 +94,13 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
       ) : (
         <>
           {problem === "elsewhere" && (
-            <div className="notice-bar small">{t("preview.elsewhere")}</div>
+            <div className="small py-1.5 px-2.5 border-b border-border">
+              {t("preview.elsewhere")}
+            </div>
           )}
           <iframe
             key={`${props.url}#${reloads}`}
-            className="preview-frame"
+            className="flex-1 w-full border-0 bg-[#fff]"
             title={t("preview.frameTitle")}
             src={props.url}
             // The page keeps its own origin: it cannot read CodeForge or navigate its window.

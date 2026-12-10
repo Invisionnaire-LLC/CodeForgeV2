@@ -21,7 +21,7 @@ export function SettingRow(props: { title: string; hint: string; children: React
     <li className="account-row">
       <span>
         <span className="account-title">{props.title}</span>
-        <span className="small muted setting-hint">{props.hint}</span>
+        <span className="small muted block mt-0.5">{props.hint}</span>
       </span>
       {props.children}
     </li>

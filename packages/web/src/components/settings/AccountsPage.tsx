@@ -139,7 +139,7 @@ export function SignInTerminal(props: { instanceId: string }) {
         </>
       )}
       {setup?.terminal && (
-        <div className="setup-terminal">
+        <div className="h-80 relative border border-border rounded-sm my-2 mx-0">
           <Suspense fallback={null}>
             <TerminalPane terminalId={setup.terminal.id} visible />
           </Suspense>
@@ -215,9 +215,12 @@ function AddAccount(props: { onDone(): void }) {
     else props.onDone();
   };
   return (
-    <form className="card-section" onSubmit={(e) => void submit(e)}>
-      <h3 className="section-title">{t("accounts.add")}</h3>
-      <div className="form-grid">
+    <form
+      className="border border-border rounded-sm py-3 px-3.5 my-3 mx-0"
+      onSubmit={(e) => void submit(e)}
+    >
+      <h3 className="text-[14px] mt-0 mr-0 mb-2.5 ml-0">{t("accounts.add")}</h3>
+      <div className="grid [grid-template-columns:1fr_1fr] gap-2.5">
         <FieldLabel>
           {t("accounts.kind")}
           <span className="kind-select">
@@ -252,14 +255,14 @@ function AddAccount(props: { onDone(): void }) {
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </FieldLabel>
         {!acp && (
-          <FieldLabel className="form-wide">
+          <FieldLabel className="col-span-full">
             {t("accounts.home")}
             <Input value={home} onChange={(e) => setHome(e.target.value)} />
             <FieldDescription as="span">{t("accounts.homeHint")}</FieldDescription>
           </FieldLabel>
         )}
         {acp && !custom && (
-          <FieldLabel as="div" className="form-wide">
+          <FieldLabel as="div" className="col-span-full">
             {t("accounts.agentStarts")}
             <div>
               <code>{launchLine({ kind, binaryPath: null, launchArgs: null })}</code>
@@ -269,12 +272,12 @@ function AddAccount(props: { onDone(): void }) {
         )}
         {custom && (
           <>
-            <FieldLabel className="form-wide">
+            <FieldLabel className="col-span-full">
               {t("accounts.agentCommand")}
               <Input value={command} required onChange={(e) => setCommand(e.target.value)} />
               <FieldDescription as="span">{t("accounts.agentCommandHint")}</FieldDescription>
             </FieldLabel>
-            <FieldLabel className="form-wide">
+            <FieldLabel className="col-span-full">
               {t("accounts.agentArgs")}
               <Textarea rows={2} value={args} onChange={(e) => setArgs(e.target.value)} />
               <FieldDescription as="span">{t("accounts.agentArgsHint")}</FieldDescription>
@@ -464,7 +467,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
         <div className="account-title">
           {instance.accentColor && (
             <span
-              className="accent-dot"
+              className="inline-block w-2.5 h-2.5 rounded-[50%] mr-1.5"
               style={{ background: instance.accentColor }}
               aria-hidden="true"
             />
@@ -533,7 +536,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
         {acp && !instance.available && <InstallHint kind={instance.kind} />}
         {message && <FieldError>{message}</FieldError>}
       </div>
-      <div className="account-actions">
+      <div className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
         {signIn && instance.available && (
           <>
             <Button type="button" size="sm" onClick={props.onSetup}>
@@ -628,17 +631,17 @@ export function AccountsPage() {
   const [adding, setAdding] = useState(false);
   const [setupFor, setSetupFor] = useState<InstanceView | null>(null);
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("accounts.title")}</h1>
-        <span className="thread-header-spacer" />
+        <span className="flex-1" />
         {!adding && (
           <Button type="button" size="sm" onClick={() => setAdding(true)}>
             {t("accounts.add")}
           </Button>
         )}
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="muted small">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}
         <ul className="account-list">

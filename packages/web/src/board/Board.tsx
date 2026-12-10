@@ -615,7 +615,7 @@ export function Board(props: {
             label.current = node;
             placeLabel();
           }}
-          className="board-add-drag icon-label"
+          className="fixed z-30 mt-3 mr-0 mb-0 ml-3 py-1 px-[9px] border border-primary rounded-[6px] bg-card text-foreground text-[12.5px] font-medium whitespace-nowrap pointer-events-none [box-shadow:0_8px_22px_rgb(0_0_0_/_30%)] inline-flex items-center gap-1.5"
           aria-hidden="true"
         >
           <ModuleIcon kind={drag.drag.kind} size={13} />
@@ -631,7 +631,7 @@ export function Board(props: {
           onClose={() => setAdding(null)}
         />
       )}
-      <div className="visually-hidden" aria-live="polite">
+      <div className="sr-only" aria-live="polite">
         {said}
       </div>
     </div>
@@ -720,7 +720,7 @@ function Tile(props: {
         {arranging && (
           <button
             type="button"
-            className="board-handle"
+            className="inline-flex items-center bg-transparent border-0 cursor-grab text-muted-foreground text-[14px] py-0 px-1 [touch-action:none]"
             aria-label={t("board.handle", { name })}
             title={t("board.handle", { name })}
             onPointerDown={props.onMoveStart}
@@ -734,7 +734,7 @@ function Tile(props: {
             {moduleTitle(only.kind)}
           </span>
         ) : (
-          <div className="board-tabs" role="tablist">
+          <div className="flex gap-0.5 overflow-x-auto [scrollbar-width:none]" role="tablist">
             {tile.modules.map((module, index) => (
               <span key={module.id} className="board-tab-wrap">
                 <button
@@ -766,7 +766,12 @@ function Tile(props: {
           <ModuleBody module={active} ctx={props.ctx} />
         </div>
       )}
-      {arranging && <div className="board-tile-shield" aria-hidden="true" />}
+      {arranging && (
+        <div
+          className="absolute inset-[34px_0_0_0] z-1 bg-[color-mix(in_srgb,var(--card)_35%,transparent)]"
+          aria-hidden="true"
+        />
+      )}
       {arranging &&
         // Every side and corner resizes (decision 198). The bottom-right corner is the one a
         // screen reader finds; Shift and the arrow keys resize from the keyboard.
@@ -775,7 +780,7 @@ function Tile(props: {
             <button
               key={handle}
               type="button"
-              className="board-grip board-grip-se"
+              className="board-grip [background:linear-gradient(135deg,transparent_50%,var(--accent)_50%)] w-3 h-3 bottom-0 right-0 cursor-nwse-resize [border-bottom-right-radius:var(--radius-small)]"
               aria-label={t("board.resize", { name })}
               title={t("board.resize", { name })}
               onPointerDown={(e) => props.onResizeStart(e, handle)}

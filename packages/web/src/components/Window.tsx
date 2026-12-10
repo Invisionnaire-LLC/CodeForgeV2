@@ -82,14 +82,16 @@ export function Window(props: {
   return (
     <dialog ref={ref} className="window" aria-label={props.title}>
       <header
-        className="window-head"
+        className="flex-none flex items-center gap-2 min-h-12 pt-0 pr-2 pb-0 pl-5 border-b border-border cursor-grab select-none"
         onPointerDown={grab}
         onPointerMove={move}
         onPointerUp={drop}
         onPointerCancel={drop}
       >
-        <h2 className="window-title">{props.title}</h2>
-        <span className="window-note small muted">{props.note}</span>
+        <h2 className="text-[14px] font-medium">{props.title}</h2>
+        <span className="small muted flex-1 min-w-0 overflow-hidden whitespace-nowrap">
+          {props.note}
+        </span>
         {props.tools}
         <Button
           type="button"
@@ -102,8 +104,10 @@ export function Window(props: {
           <X size={16} aria-hidden="true" />
         </Button>
       </header>
-      <div className="window-body">
-        <div className="window-page">{props.children}</div>
+      <div className="flex-1 overflow-auto">
+        <div className="flex flex-col gap-6 max-w-256 my-0 mx-auto pt-6 pr-6 pb-12 pl-6">
+          {props.children}
+        </div>
       </div>
     </dialog>
   );

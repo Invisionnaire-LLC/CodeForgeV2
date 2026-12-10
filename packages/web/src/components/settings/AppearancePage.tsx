@@ -88,7 +88,7 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
         <ul className="account-list">
           {results.ok.map((item) => (
             <li key={item.theme.id} className="account-row">
-              <span className="theme-row">
+              <span className="inline-flex items-center gap-2.5">
                 <Swatch tokens={item.theme.dark ?? item.theme.light} />
                 <span>
                   <strong>{item.theme.name}</strong>{" "}
@@ -98,18 +98,18 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                       .join(" + ")}
                   </span>
                   {item.fallbacks.length > 0 && (
-                    <span className="small muted theme-note">
+                    <span className="small muted block">
                       {t("theme.fallbacks", { count: item.fallbacks.length })}
                     </span>
                   )}
                   {item.lowContrast.length > 0 && (
-                    <FieldError as="span" className="theme-note">
+                    <FieldError as="span" className="block">
                       {t("theme.lowContrast", { pairs: item.lowContrast.join(", ") })}
                     </FieldError>
                   )}
                 </span>
               </span>
-              <span className="account-actions">
+              <span className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
                 <Button
                   type="button"
                   size="sm"
@@ -193,7 +193,7 @@ function TimelineOptions() {
           />
           <span>
             <span className="account-title">{t("display.toolCalls")}</span>
-            <span className="small muted setting-hint">{t("display.toolCallsHint")}</span>
+            <span className="small muted block mt-0.5">{t("display.toolCallsHint")}</span>
           </span>
         </label>
       </li>
@@ -206,7 +206,7 @@ function TimelineOptions() {
           />
           <span>
             <span className="account-title">{t("display.runUsage")}</span>
-            <span className="small muted setting-hint">{t("display.runUsageHint")}</span>
+            <span className="small muted block mt-0.5">{t("display.runUsageHint")}</span>
           </span>
         </label>
       </li>
@@ -218,7 +218,7 @@ function TimelineOptions() {
           <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
           <span>
             <span className="account-title">{t("display.debug")}</span>
-            <span className="small muted setting-hint">{t("display.debugHint")}</span>
+            <span className="small muted block mt-0.5">{t("display.debugHint")}</span>
           </span>
         </label>
       </li>
@@ -244,10 +244,10 @@ export function AppearancePage() {
   };
   const ids = [...BUILTIN_THEMES, ...themes.map((th) => th.id)];
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("theme.title")}</h1>
-        <span className="thread-header-spacer" />
+        <span className="flex-1" />
         {admin && (
           <Button type="button" size="sm" onClick={() => input.current?.click()}>
             {t("theme.import")}
@@ -262,7 +262,7 @@ export function AppearancePage() {
           onChange={onFiles}
         />
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         <LanguagePicker />
         <TimelineOptions />
         <p className="small muted">{t("theme.scope")}</p>
@@ -271,7 +271,7 @@ export function AppearancePage() {
             const theme = themes.find((th) => th.id === id);
             return (
               <li key={id} className={`account-row${selected === id ? " theme-selected" : ""}`}>
-                <label className="theme-row">
+                <label className="inline-flex items-center gap-2.5">
                   <input
                     type="radio"
                     name="theme"
@@ -292,7 +292,7 @@ export function AppearancePage() {
                   </span>
                 </label>
                 {theme && admin && (
-                  <span className="account-actions">
+                  <span className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
                     <Button
                       type="button"
                       variant="destructive"

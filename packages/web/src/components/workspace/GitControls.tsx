@@ -198,7 +198,9 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         {status.branch ? t("git.branch", { branch: status.branch }) : t("git.detached")}
       </span>
       {changed > 0 && (
-        <span className="chip chip-warning">{t("git.changes", { count: changed })}</span>
+        <span className="chip text-warning border-warning">
+          {t("git.changes", { count: changed })}
+        </span>
       )}
       {status.ahead > 0 && <span className="chip">{t("git.ahead", { count: status.ahead })}</span>}
       {status.behind > 0 && (
@@ -206,7 +208,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       {pr?.pr && (
         <a
-          className="chip chip-link icon-label"
+          className="chip inline-flex text-primary no-underline items-center gap-1.5"
           href={pr.pr.url}
           target="_blank"
           rel="noreferrer"

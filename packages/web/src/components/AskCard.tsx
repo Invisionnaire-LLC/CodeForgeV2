@@ -72,8 +72,8 @@ function OpenAsk(props: { ask: AskView }) {
       className="ask-card"
       aria-label={ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
     >
-      <header className="ask-head">
-        <span className="ask-badge">
+      <header className="flex flex-col gap-1 mb-1.5">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-warning">
           {ask.kind === "question" ? (
             <CircleHelp size={14} aria-hidden="true" />
           ) : (
@@ -82,14 +82,16 @@ function OpenAsk(props: { ask: AskView }) {
           {ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
         </span>
         {/* A question's own text follows; the provider's prompt for one only says there is one. */}
-        {ask.kind !== "question" && <span className="ask-prompt">{ask.prompt}</span>}
+        {ask.kind !== "question" && <span className="font-semibold">{ask.prompt}</span>}
       </header>
       {((ask.detail.toolName && ask.kind !== "question") || ask.detail.path) && (
-        <p className="ask-facts muted small">
+        <p className="muted small flex flex-wrap items-center gap-2 mt-0 mr-0 mb-1 ml-0">
           {ask.detail.toolName && ask.kind !== "question" && (
             <span>{t("ask.tool", { tool: ask.detail.toolName })}</span>
           )}
-          {ask.detail.path && <code className="ask-path">{ask.detail.path}</code>}
+          {ask.detail.path && (
+            <code className="[font:12px_var(--font-code)] text-foreground">{ask.detail.path}</code>
+          )}
         </p>
       )}
       {ask.detail.command && <pre className="ask-command">$ {ask.detail.command}</pre>}
@@ -105,7 +107,7 @@ function OpenAsk(props: { ask: AskView }) {
         <fieldset key={q.question} className="ask-question">
           <legend>{q.question}</legend>
           {q.options.map((o) => (
-            <label key={o.label} className="ask-choice">
+            <label key={o.label} className="flex gap-2 items-baseline py-[3px] px-0">
               <input
                 type={q.multiSelect ? "checkbox" : "radio"}
                 name={q.question}
@@ -134,7 +136,7 @@ function OpenAsk(props: { ask: AskView }) {
 
       {error && <FieldError role="alert">{error}</FieldError>}
       {declining ? (
-        <form className="ask-decline" onSubmit={decline}>
+        <form className="mt-2.5" onSubmit={decline}>
           <Textarea
             rows={2}
             value={feedback}
@@ -152,7 +154,7 @@ function OpenAsk(props: { ask: AskView }) {
           </FieldActions>
         </form>
       ) : (
-        <div className="ask-actions">
+        <div className="flex flex-wrap gap-1.5 mt-3">
           {ask.kind === "question" ? (
             <Button
               type="button"

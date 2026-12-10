@@ -100,7 +100,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     render: (ctx) => (
       <div className="changes-module">
         <GitControls ui={ctx.ui} />
-        <div className="changes-scroll">
+        <div className="flex-1 min-h-0 overflow-auto">
           <DiffView ui={ctx.ui} />
         </div>
       </div>

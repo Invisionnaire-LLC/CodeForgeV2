@@ -29,10 +29,10 @@ function Folder(props: {
     `${props.dir}:${props.version}`,
   );
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  if (error) return <FieldError className="tree-pad">{errorText(error.code)}</FieldError>;
+  if (error) return <FieldError className="py-1 px-3">{errorText(error.code)}</FieldError>;
   if (!data) return null;
   if (data.entries.length === 0 && props.depth === 0) {
-    return <p className="muted small panel-pad">{t("files.empty")}</p>;
+    return <p className="muted small py-2 px-3 m-0">{t("files.empty")}</p>;
   }
   const row = (entry: FileEntry) => {
     const pad = { paddingLeft: `${10 + props.depth * 14}px` };
@@ -42,12 +42,12 @@ function Folder(props: {
         <li key={entry.path}>
           <button
             type="button"
-            className="tree-row"
+            className="flex items-center gap-2 w-full py-1 px-3 bg-transparent border-0 text-left cursor-pointer hover:bg-accent"
             style={pad}
             aria-expanded={expanded}
             onClick={() => setOpen({ ...open, [entry.path]: !expanded })}
           >
-            <span className="tree-twisty" aria-hidden="true">
+            <span className="inline-flex w-3 text-muted-foreground" aria-hidden="true">
               {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </span>
             <span className={entry.ignored ? "muted" : ""}>{entry.name}</span>
@@ -71,11 +71,11 @@ function Folder(props: {
       <li key={entry.path}>
         <button
           type="button"
-          className="tree-row"
+          className="flex items-center gap-2 w-full py-1 px-3 bg-transparent border-0 text-left cursor-pointer hover:bg-accent"
           style={pad}
           onClick={() => props.onOpen(entry.path)}
         >
-          <span className="tree-twisty" />
+          <span className="inline-flex w-3 text-muted-foreground" />
           <span>{entry.name}</span>
         </button>
       </li>
@@ -84,7 +84,7 @@ function Folder(props: {
   return (
     <ul className="tree">
       {data.entries.map(row)}
-      {data.truncated && <li className="muted small tree-pad">{t("files.truncated")}</li>}
+      {data.truncated && <li className="muted small py-1 px-3">{t("files.truncated")}</li>}
     </ul>
   );
 }
@@ -108,36 +108,42 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
   };
   return (
     <div className="file-preview">
-      <div className="panel-subhead">
+      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
         <Button
           type="button"
           variant="link"
           size="sm"
-          className="icon-label"
+          className="inline-flex items-center gap-1.5"
           onClick={props.onBack}
         >
           <ArrowLeft size={13} aria-hidden="true" />
           {t("files.back")}
         </Button>
-        <code className="diff-file-path">{props.path}</code>
-        <span className="thread-header-spacer" />
+        <code className="overflow-hidden text-ellipsis whitespace-nowrap text-[12px]">
+          {props.path}
+        </code>
+        <span className="flex-1" />
         {canEdit && (
           <Button type="button" variant="link" size="sm" onClick={() => void openInEditor()}>
             {t("files.openInEditor")}
           </Button>
         )}
       </div>
-      {problem && <FieldError className="panel-pad m-0">{problem}</FieldError>}
-      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
+      {problem && <FieldError className="m-0 py-2 px-3">{problem}</FieldError>}
+      {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
       {data?.kind === "binary" && (
-        <p className="muted small panel-pad">
+        <p className="muted small py-2 px-3 m-0">
           {t("files.binary", { size: formatBytes(data.size) })}
         </p>
       )}
       {data?.kind === "text" && (
         <>
-          {data.truncated && <p className="muted small panel-pad">{t("files.truncatedFile")}</p>}
-          <pre className="file-text">{data.text}</pre>
+          {data.truncated && (
+            <p className="muted small py-2 px-3 m-0">{t("files.truncatedFile")}</p>
+          )}
+          <pre className="m-0 py-2.5 px-3 [font:12.5px_/_1.5_var(--font-code)] whitespace-pre overflow-auto">
+            {data.text}
+          </pre>
         </>
       )}
     </div>
@@ -159,7 +165,7 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
   if (file) return <Preview ui={ui} path={file} version={version} onBack={() => setFile(null)} />;
   return (
     <div className="file-browser">
-      <div className="panel-subhead panel-search">
+      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1 flex-wrap">
         <Input
           size="sm"
           type="search"
@@ -168,7 +174,7 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <label className="small muted checkbox-label">
+        <label className="small muted inline-flex items-center gap-1.5">
           <input type="checkbox" checked={content} onChange={(e) => setContent(e.target.checked)} />
           {t("files.searchContent")}
         </label>
@@ -176,16 +182,24 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
       {query.trim().length >= 2 ? (
         <ul className="tree">
           {search.data?.matches.length === 0 && (
-            <li className="muted small panel-pad">{t("files.noMatches")}</li>
+            <li className="muted small py-2 px-3 m-0">{t("files.noMatches")}</li>
           )}
           {search.data?.matches.map((m) => (
             <li key={`${m.path}:${m.line ?? 0}:${m.column ?? 0}`}>
-              <button type="button" className="tree-row tree-match" onClick={() => setFile(m.path)}>
-                <span className="diff-file-name">
+              <button
+                type="button"
+                className="flex items-start gap-0 w-full py-1 px-3 bg-transparent border-0 text-left cursor-pointer hover:bg-accent flex-col"
+                onClick={() => setFile(m.path)}
+              >
+                <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12.5px]">
                   {m.path}
                   {m.line ? `:${m.line}` : ""}
                 </span>
-                {m.text && <span className="muted small match-text">{m.text.trim()}</span>}
+                {m.text && (
+                  <span className="muted small font-mono whitespace-nowrap overflow-hidden text-ellipsis max-w-full">
+                    {m.text.trim()}
+                  </span>
+                )}
               </button>
             </li>
           ))}

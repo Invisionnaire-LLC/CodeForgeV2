@@ -103,8 +103,8 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
     <Dialog onClose={props.onClose} size="wide">
       <DialogTitle>{t("addProject.title")}</DialogTitle>
       <p className="small muted">{t("addProject.intro")}</p>
-      <form className="folder-path" onSubmit={go}>
-        <label className="visually-hidden" htmlFor="add-project-path">
+      <form className="flex gap-2 mt-2.5 mr-0 mb-2 ml-0" onSubmit={go}>
+        <label className="sr-only" htmlFor="add-project-path">
           {t("addProject.label")}
         </label>
         <Input
@@ -118,7 +118,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           {t("addProject.go")}
         </Button>
       </form>
-      <div className="folder-nav">
+      <div className="flex items-center gap-2 mb-2">
         <Button
           type="button"
           size="sm"
@@ -150,7 +150,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
             ))}
           </NativeSelect>
         )}
-        <label className="folder-hidden small">
+        <label className="small ml-auto">
           <input
             type="checkbox"
             checked={showHidden}
@@ -164,7 +164,10 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
         {listing?.git && <span className="chip">{t("addProject.git")}</span>}
       </div>
       {error && <FieldError role="alert">{error}</FieldError>}
-      <ul className="folder-list" aria-label={t("addProject.folders")}>
+      <ul
+        className="list-none mt-0 mr-0 mb-2.5 ml-0 p-1 h-[min(46vh,380px)] overflow-y-auto border border-border rounded-sm"
+        aria-label={t("addProject.folders")}
+      >
         {listing?.folders.map((folder) => (
           <li key={folder.path}>
             <button
@@ -177,7 +180,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           </li>
         ))}
         {listing && listing.folders.length === 0 && (
-          <li className="small muted folder-empty">{t("addProject.empty")}</li>
+          <li className="small muted p-2">{t("addProject.empty")}</li>
         )}
       </ul>
       {listing?.truncated && (
@@ -190,7 +193,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           <Button
             type="button"
             variant="quiet"
-            className="folder-system"
+            className="mr-auto"
             disabled={busy}
             onClick={() => void pickWithSystem()}
           >

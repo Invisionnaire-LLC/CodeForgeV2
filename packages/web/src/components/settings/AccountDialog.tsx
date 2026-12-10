@@ -50,9 +50,9 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   return (
     <Dialog onClose={props.onClose}>
       <DialogTitle>{instance.label}</DialogTitle>
-      <dl className="account-facts account-view">
+      <dl className="account-facts gap-y-2 gap-x-4 mt-1 mr-0 mb-3.5 ml-0 items-center">
         <dt>{t("accounts.kind")}</dt>
-        <dd className="icon-label">
+        <dd className="inline-flex items-center gap-1.5">
           <ProviderIcon kind={instance.kind} size={16} />
           {kindLabel(instance.kind)}
         </dd>
@@ -114,7 +114,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
           <Button
             type="button"
             variant="quiet"
-            className="icon-label account-all"
+            className="inline-flex items-center gap-1.5 mr-auto"
             onClick={() => {
               props.onClose();
               void navigate({ to: "/settings/accounts" });
@@ -131,7 +131,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
           <Button
             type="button"
             variant="primary"
-            className="icon-label"
+            className="inline-flex items-center gap-1.5"
             onClick={() => setEditing(true)}
           >
             <Pencil size={14} aria-hidden="true" />

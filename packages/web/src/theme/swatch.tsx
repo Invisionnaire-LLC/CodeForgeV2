@@ -15,9 +15,12 @@ export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
       aria-hidden="true"
       style={{ background: tk.bg, borderColor: tk["card-border"] }}
     >
-      <span className="swatch-card" style={{ background: tk.card }}>
-        <span className="swatch-text" style={{ background: tk.text }} />
-        <span className="swatch-accent" style={{ background: tk.accent }} />
+      <span
+        className="flex-1 rounded-[3px] flex flex-col justify-center gap-[3px] py-0 px-1"
+        style={{ background: tk.card }}
+      >
+        <span className="h-[3px] w-[70%] rounded-[2px]" style={{ background: tk.text }} />
+        <span className="h-[5px] w-[45%] rounded-[2px]" style={{ background: tk.accent }} />
       </span>
     </span>
   );

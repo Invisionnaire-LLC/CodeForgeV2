@@ -221,7 +221,7 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
           </FieldLabel>
         )}
         {kind === "interval" && (
-          <div className="schedule-every">
+          <div className="flex gap-2 items-end">
             <FieldLabel>
               {t("schedules.every")}
               <Input
@@ -247,10 +247,10 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
               {t("schedules.time")}
               <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </FieldLabel>
-            <fieldset className="schedule-days">
+            <fieldset className="border-0 m-0 p-0 flex flex-wrap gap-y-1 gap-x-3">
               <FieldLabel as="legend">{t("schedules.days")}</FieldLabel>
               {DAYS.map((d) => (
-                <label key={d} className="schedule-day">
+                <label key={d} className="flex gap-1 items-center cursor-pointer">
                   <input
                     type="checkbox"
                     checked={days.includes(d)}
@@ -274,7 +274,7 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
               {t("schedules.delete")}
             </Button>
           )}
-          <span className="thread-header-spacer" />
+          <span className="flex-1" />
           <Button type="button" variant="quiet" onClick={props.onClose}>
             {t("rollback.cancel")}
           </Button>
@@ -326,7 +326,7 @@ function ScheduleRow(props: {
     }
   };
   return (
-    <li className="account-row schedule-row">
+    <li className="account-row justify-start items-start">
       {props.canRun && <PaletteEntry schedule={schedule} run={() => void runNow()} />}
       <label className="setting-toggle schedule-toggle">
         <input
@@ -337,7 +337,7 @@ function ScheduleRow(props: {
           onChange={(e) => void toggle(e.target.checked)}
         />
       </label>
-      <div className="schedule-main">
+      <div className="flex flex-col gap-[3px] flex-1 min-w-0">
         <span className="account-title">{schedule.label}</span>
         <span className="small muted">
           {describe(schedule)} · {project?.name ?? "?"} ·{" "}
@@ -379,7 +379,7 @@ function ScheduleRow(props: {
           </FieldError>
         )}
       </div>
-      <span className="schedule-buttons">
+      <span className="flex gap-1.5 shrink-0">
         {props.canRun && (
           <Button type="button" size="sm" onClick={() => void runNow()}>
             {t("schedules.runNow")}
@@ -411,17 +411,17 @@ export function SchedulesPage() {
   const [editing, setEditing] = useState<ScheduleView | "new" | null>(null);
   useAction("schedules.new", () => setEditing("new"), { enabled: admin && hasProjects });
   return (
-    <div className="settings-page">
+    <div className="flex flex-col w-full min-h-0">
       <header className="thread-header">
         <h1 className="thread-heading">{t("schedules.title")}</h1>
-        <span className="thread-header-spacer" />
+        <span className="flex-1" />
         {admin && (
           <Button type="button" size="sm" disabled={!hasProjects} onClick={() => setEditing("new")}>
             {t("schedules.new")}
           </Button>
         )}
       </header>
-      <div className="settings-body">
+      <div className="overflow-auto py-4 px-5 max-w-225">
         <p className="small muted">{t("schedules.intro")}</p>
         {schedules.length === 0 ? (
           <p className="muted">{hasProjects ? t("schedules.empty") : t("schedules.noProjects")}</p>

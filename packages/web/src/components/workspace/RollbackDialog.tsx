@@ -67,9 +67,9 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
   return (
     <Dialog onClose={props.onClose}>
       <DialogTitle>{t("rollback.title")}</DialogTitle>
-      <fieldset className="radio-group">
+      <fieldset className="border-0 p-0 mt-0 mr-0 mb-3 ml-0 flex flex-col gap-1">
         {(["before", "after"] as const).map((value) => (
-          <label key={value} className="checkbox-label">
+          <label key={value} className="inline-flex items-center gap-1.5">
             <input
               type="radio"
               name="position"
@@ -95,10 +95,10 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
           {p.written.length > 0 && <p>{t("rollback.written", { files: list(p.written) })}</p>}
           {p.deleted.length > 0 && <p>{t("rollback.deleted", { files: list(p.deleted) })}</p>}
           {needsDiscard && (
-            <div className="notice notice-warning rollback-dirty">
+            <div className="notice notice-warning flex-col items-start gap-1.5">
               <span>{t("rollback.dirty")}</span>
               <code className="small">{list(p.dirty)}</code>
-              <label className="checkbox-label">
+              <label className="inline-flex items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={discard}

@@ -88,7 +88,7 @@ interface Comment {
 function CommentBox(props: { onSave(text: string): void; onCancel(): void }) {
   const [text, setText] = useState("");
   return (
-    <div className="diff-comment-box">
+    <div className="mt-1 mr-0 mb-2 ml-[7em] whitespace-normal">
       <Textarea
         rows={2}
         value={text}
@@ -133,11 +133,14 @@ function Patch(props: {
       : t("diff.removedLineLabel", { line: row.old ?? 0 });
   const gutter = (row: Row | null, side: "old" | "new") => {
     const n = row ? (side === "old" ? row.old : row.new) : null;
-    if (row === null || row.kind === "hunk" || n === null) return <span className="diff-no" />;
+    if (row === null || row.kind === "hunk" || n === null)
+      return (
+        <span className="flex-[0_0_3.5em] text-right pr-1.5 text-muted-foreground select-none [font:inherit] bg-transparent border-0" />
+      );
     return (
       <button
         type="button"
-        className="diff-no diff-no-button"
+        className="flex-[0_0_3.5em] text-right pr-1.5 text-muted-foreground select-none [font:inherit] bg-transparent border-0 cursor-pointer hover:text-primary hover:underline"
         title={t("diff.commentOn", { line: labelOf(row) })}
         onClick={() => setEditing(row)}
       >
@@ -152,7 +155,10 @@ function Patch(props: {
     return (
       <>
         {mine.map((c) => (
-          <div key={`${c.key}-${c.text}`} className="diff-comment">
+          <div
+            key={`${c.key}-${c.text}`}
+            className="mt-1 mr-0 mb-1 ml-[7em] py-1.5 px-2 [border-left:3px_solid_var(--accent)] bg-card whitespace-pre-wrap [font-family:var(--font-ui,inherit)]"
+          >
             {c.text}
           </div>
         ))}
@@ -170,7 +176,7 @@ function Patch(props: {
   };
   if (props.split) {
     return (
-      <div className="diff diff-full diff-split">
+      <div className="diff diff-split border-0 rounded-none m-0 max-h-[none]">
         {splitRows(rows).map(([left, right], n) =>
           left?.kind === "hunk" ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
@@ -202,7 +208,7 @@ function Patch(props: {
     );
   }
   return (
-    <div className="diff diff-full">
+    <div className="diff border-0 rounded-none m-0 max-h-[none]">
       {rows.map((row, n) =>
         row.kind === "hunk" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional and never reorder
@@ -269,19 +275,21 @@ function FileDiff(props: {
   };
   return (
     <div className="diff-file">
-      <div className="panel-subhead">
+      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
         <Button
           type="button"
           variant="link"
           size="sm"
-          className="icon-label"
+          className="inline-flex items-center gap-1.5"
           onClick={props.onBack}
         >
           <ArrowLeft size={13} aria-hidden="true" />
           {t("diff.back")}
         </Button>
-        <code className="diff-file-path">{props.path}</code>
-        <span className="thread-header-spacer" />
+        <code className="overflow-hidden text-ellipsis whitespace-nowrap text-[12px]">
+          {props.path}
+        </code>
+        <span className="flex-1" />
         <Button type="button" variant="link" size="sm" onClick={toggleSplit}>
           {split ? t("diff.unified") : t("diff.split")}
         </Button>
@@ -292,23 +300,23 @@ function FileDiff(props: {
         )}
       </div>
       {comments.length > 0 && (
-        <div className="panel-subhead diff-comments-bar">
+        <div className="flex items-center gap-2.5 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
           <span className="small">{t("diff.commentCount", { count: comments.length })}</span>
           <Button type="button" size="sm" onClick={send}>
             {t("diff.commentsSend")}
           </Button>
         </div>
       )}
-      {note && <p className="muted small panel-pad">{note}</p>}
-      {loading && <p className="muted small panel-pad">{t("diff.loading")}</p>}
-      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
+      {note && <p className="muted small py-2 px-3 m-0">{note}</p>}
+      {loading && <p className="muted small py-2 px-3 m-0">{t("diff.loading")}</p>}
+      {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
       {data?.binary && (
-        <p className="muted small panel-pad">
+        <p className="muted small py-2 px-3 m-0">
           {t("diff.binary", { size: formatBytes(data.newSize ?? data.oldSize) })}
         </p>
       )}
       {data?.tooLarge && (
-        <p className="muted small panel-pad">
+        <p className="muted small py-2 px-3 m-0">
           {t("diff.tooLarge", {
             size: formatBytes(Math.max(data.newSize ?? 0, data.oldSize ?? 0)),
           })}
@@ -380,7 +388,7 @@ export function DiffView(props: { ui: WorkspaceUi }) {
   }
   return (
     <div className="diff-view">
-      <div className="panel-subhead">
+      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
         <NativeSelect
           size="sm"
           value={targetKey(target)}
@@ -396,30 +404,38 @@ export function DiffView(props: { ui: WorkspaceUi }) {
           ))}
         </NativeSelect>
       </div>
-      {loading && !data && <p className="muted small panel-pad">{t("diff.loading")}</p>}
-      {error && <FieldError className="panel-pad m-0">{errorText(error.code)}</FieldError>}
-      {data?.state === "pending" && <p className="muted small panel-pad">{t("diff.pending")}</p>}
+      {loading && !data && <p className="muted small py-2 px-3 m-0">{t("diff.loading")}</p>}
+      {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
+      {data?.state === "pending" && (
+        <p className="muted small py-2 px-3 m-0">{t("diff.pending")}</p>
+      )}
       {data?.state === "unavailable" && (
-        <p className="muted small panel-pad">{t("diff.unavailable")}</p>
+        <p className="muted small py-2 px-3 m-0">{t("diff.unavailable")}</p>
       )}
       {data?.state === "ready" && data.files.length === 0 && (
-        <p className="muted small panel-pad">{t("diff.empty")}</p>
+        <p className="muted small py-2 px-3 m-0">{t("diff.empty")}</p>
       )}
       {data?.state === "ready" && data.files.length > 0 && (
-        <ul className="diff-files">
+        <ul className="list-none m-0 py-1 px-0">
           {data.files.map((f) => (
             <li key={f.path}>
-              <button type="button" className="diff-file-row" onClick={() => setFile(f.path)}>
+              <button
+                type="button"
+                className="flex items-center gap-2 w-full py-1 px-3 bg-transparent border-0 text-left cursor-pointer hover:bg-accent"
+                onClick={() => setFile(f.path)}
+              >
                 <span className={`diff-kind diff-kind-${f.change}`} title={t(`diff.${f.change}`)}>
                   {f.change.charAt(0).toUpperCase()}
                 </span>
-                <span className="diff-file-name">{f.path}</span>
+                <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12.5px]">
+                  {f.path}
+                </span>
                 {f.binary ? (
                   <span className="muted small">{t("diff.binShort")}</span>
                 ) : (
                   <span className="diff-counts small">
-                    <span className="diff-plus">+{f.additions}</span>{" "}
-                    <span className="diff-minus">−{f.deletions}</span>
+                    <span className="text-success">+{f.additions}</span>{" "}
+                    <span className="text-destructive">−{f.deletions}</span>
                   </span>
                 )}
               </button>
