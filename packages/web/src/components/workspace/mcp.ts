@@ -1,5 +1,6 @@
 import type { InstanceView, ItemStatus, ItemView, McpUsage } from "@codeforge/contracts";
 import { connectorRows } from "../settings/connectors.ts";
+import { localMcpRows } from "../settings/localMcp.ts";
 
 export type McpState = "connected" | "needs-auth" | "pending" | "failed" | "off";
 
@@ -15,8 +16,11 @@ export interface McpServer {
   /** The server's name as it appears in tool names, which calls are matched by. */
   key: string;
   label: string;
-  /** CodeForge's own tools, an account's claude.ai connector, or a server only its calls show. */
-  source: "codeforge" | "claudeai" | "agent";
+  /**
+   * CodeForge's own tools, an account's claude.ai connector, a server set up on this machine and
+   * turned on for the account (decision 280), or a server only its calls show.
+   */
+  source: "codeforge" | "claudeai" | "local" | "agent";
   state: McpState;
   /** The thread's calls to it, oldest first. */
   calls: McpCall[];
@@ -53,7 +57,10 @@ function serverKey(name: string): string {
  * calls by name, with those turned off last. The order holds while calls come and go.
  */
 export function mcpServers(
-  instance: Pick<InstanceView, "kind" | "connectors" | "connectorsOff"> | undefined,
+  instance:
+    | (Pick<InstanceView, "kind" | "connectors" | "connectorsOff"> &
+        Partial<Pick<InstanceView, "localMcp" | "localMcpOn">>)
+    | undefined,
   items: readonly ItemView[],
 ): McpServer[] {
   const servers = new Map<string, McpServer>();
@@ -64,6 +71,13 @@ export function mcpServers(
   for (const row of instance ? connectorRows(instance) : []) {
     const key = serverKey(row.name);
     if (!servers.has(key)) add(key, row.label, "claudeai", row.state);
+  }
+  const local = instance
+    ? localMcpRows({ localMcp: instance.localMcp ?? [], localMcpOn: instance.localMcpOn ?? [] })
+    : [];
+  for (const row of local) {
+    const key = serverKey(row.name);
+    if (row.on && !servers.has(key)) add(key, row.name, "local", row.state);
   }
   const calls = items
     .filter((item) => item.kind === "tool-call")

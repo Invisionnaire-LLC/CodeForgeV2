@@ -131,3 +131,25 @@ describe("mcpProjectUse (decision 276)", () => {
     });
   });
 });
+
+describe("mcpServers with local servers (decision 280)", () => {
+  it("lists the account's on local servers, and an off one only when its calls name it", () => {
+    const account = {
+      ...claude,
+      localMcp: [
+        { name: "unityMCP", source: "claude-desktop" as const, transport: "local" as const },
+        { name: "godot", source: "claude-code" as const, transport: "local" as const },
+      ],
+      localMcpOn: ["unityMCP"],
+    };
+    const servers = mcpServers(account, []);
+    expect(servers.find((s) => s.key === "unityMCP")).toMatchObject({
+      label: "unityMCP",
+      source: "local",
+      state: "pending",
+    });
+    expect(servers.find((s) => s.key === "godot")).toBeUndefined();
+    const called = mcpServers(account, [call("mcp__godot__run_project")]);
+    expect(called.find((s) => s.key === "godot")?.source).toBe("agent");
+  });
+});

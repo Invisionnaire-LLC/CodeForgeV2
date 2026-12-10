@@ -405,6 +405,8 @@ export const es: Record<MessageKey, string> = {
   "error.instance_disabled": "Esa cuenta está desactivada o no está disponible.",
   "error.kind_unknown": "CodeForge no puede añadir cuentas de ese tipo.",
   "error.connectors_unsupported": "Solo las cuentas de Claude tienen conectores de claude.ai.",
+  "error.local_mcp_unsupported":
+    "Solo las cuentas de Claude usan los servidores MCP de este equipo.",
   "error.usage_limit": "Se alcanzó el límite de uso.",
   "error.provider_not_installed": "La CLI del proveedor no está instalada.",
 
@@ -947,6 +949,16 @@ export const es: Record<MessageKey, string> = {
   "connectors.state.failed": "Error",
   "connectors.state.off": "Desactivado",
   "connectors.signIn": "Inicia sesión en claude.ai",
+  "localMcp.title": "Servidores MCP de este equipo",
+  "localMcp.hint":
+    "Configurados para Claude Code o la app de escritorio de Claude. Desactivados hasta que los actives; sus herramientas piden permiso antes de ejecutarse. Los cambios en la configuración de esas apps se ven desde el siguiente hilo.",
+  "localMcp.empty":
+    "Ni Claude Code ni la app de escritorio de Claude tienen servidores MCP configurados aquí.",
+  "localMcp.switch": "Usar {server}",
+  "localMcp.source.claude-code": "Claude Code",
+  "localMcp.source.claude-desktop": "Claude escritorio",
+  "localMcp.transport.local": "se ejecuta aquí",
+  "localMcp.transport.remote": "remoto",
   "accounts.models": "Modelos",
   "accounts.modelCount": "{count} ({source})",
   "accounts.source.bundled": "lista incluida",
@@ -1140,6 +1152,7 @@ export const es: Record<MessageKey, string> = {
   "mcp.source.codeforge": "integrado",
   "mcp.source.claudeai": "claude.ai",
   "mcp.source.agent": "agente",
+  "mcp.source.local": "este equipo",
   "mcp.calling": "llamando",
   "mcp.unused": "Listo · sin usar en este hilo",
   "mcp.hint.pending": "Conectando",
