@@ -2523,3 +2523,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        Change, Remove and Default on the right, a clash in red under the action. A filter beside
        the section's title narrows the actions by name.
      - The table and language picker styles went; the stylesheet stays at 12.3 KB.
+281. **The Settings pages still to come are in the menu, locked.** Asked by the user after the
+     TODO.md review of 10 December 2026.
+     - Each page of T3 Code's Settings that CodeForge does not have yet (TODO.md, "Settings from
+       T3 Code") is a menu row with its icon, greyed, with a lock and a Coming soon badge. It is
+       not a link and has no route; the search does not find it.
+     - They sit in the groups they will belong to: Chat, Diffs & pull requests and Voice first;
+       Tools, Scheduled tasks and Archive under Agents; Projects, Source control and Worktrees
+       under a new Code group; Browser, Simulators, SnapShots, Environments and Secrets under
+       Connections; Maintenance, Labs and About under a new System group. Providers and Sharing &
+       access are Accounts and Devices, which exist.
+     - A page that gets built moves from the group's `soon` list to its `pages` in
+       `settingsIndex.ts`.

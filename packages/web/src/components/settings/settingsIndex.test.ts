@@ -32,6 +32,14 @@ describe("the Settings search (decision 278)", () => {
     expect(searchSettings("accounts", text, true)).toHaveLength(1);
   });
 
+  it("lists the pages still to come, locked, and the search leaves them out (decision 281)", () => {
+    const soon = SETTINGS_GROUPS.flatMap((g) => g.soon);
+    expect(soon.length).toBeGreaterThan(0);
+    const live = new Set(SETTINGS_GROUPS.flatMap((g) => g.pages.map((p) => p.label)));
+    for (const page of soon) expect(live.has(page.label), page.label).toBe(false);
+    expect(searchSettings("voice", text, true)).toEqual([]);
+  });
+
   it("finds nothing for an empty query", () => {
     expect(searchSettings("  ", text, true)).toEqual([]);
   });

@@ -408,6 +408,31 @@ h2 {
   background: var(--active);
   font-weight: 600;
 }
+/* A page still to come (decision 281): greyed, not a link, with a lock and a badge. */
+.settings-nav-link.is-locked {
+  color: var(--text-muted);
+  cursor: default;
+}
+.settings-nav-link.is-locked:hover {
+  background: none;
+}
+.settings-nav-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+}
 /* Settings (decision 278): a menu with a search box and groups; each page a centred column of
    titled sections, each a card of rows with the name and a short line on the left and the
    control on the right. */

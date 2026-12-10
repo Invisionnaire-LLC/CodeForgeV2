@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Lock, Search } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useCan } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
@@ -80,7 +80,7 @@ export function SettingsNav(props: { back: string }) {
       ) : (
         SETTINGS_GROUPS.map((group) => {
           const pages = group.pages.filter((p) => admin || !p.admin);
-          if (pages.length === 0) return null;
+          if (pages.length === 0 && group.soon.length === 0) return null;
           return (
             <Fragment key={group.label ?? "main"}>
               {group.label && <h2 className="settings-group">{t(group.label)}</h2>}
@@ -98,6 +98,19 @@ export function SettingsNav(props: { back: string }) {
                       <page.icon size={15} aria-hidden="true" />
                       {t(page.label)}
                     </Link>
+                  </li>
+                ))}
+                {/* Pages still to come: locked, no link (decision 281). */}
+                {group.soon.map((page) => (
+                  <li key={page.label}>
+                    <span className="settings-nav-link is-locked" aria-disabled="true">
+                      <page.icon size={15} aria-hidden="true" />
+                      <span className="settings-nav-name">{t(page.label)}</span>
+                      <span className="soon-badge">
+                        <Lock size={10} aria-hidden="true" />
+                        {t("settings.comingSoon")}
+                      </span>
+                    </span>
                   </li>
                 ))}
               </ul>

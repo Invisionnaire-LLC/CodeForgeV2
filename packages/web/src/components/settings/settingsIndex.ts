@@ -1,11 +1,28 @@
 import {
+  Archive,
+  CalendarClock,
+  Camera,
+  FlaskConical,
+  FolderGit2,
+  GitBranch,
+  GitCompare,
+  GitFork,
+  Globe,
+  HardDrive,
+  Info,
   Keyboard,
+  KeyRound,
   type LucideIcon,
+  MessageSquare,
   MessagesSquare,
+  Mic,
   MonitorSmartphone,
   Palette,
+  Server,
   SlidersHorizontal,
+  Smartphone,
   Users,
+  Wrench,
 } from "lucide-react";
 import type { MessageKey } from "../../i18n/en.ts";
 
@@ -25,10 +42,20 @@ export interface SettingsPageEntry {
   admin: boolean;
 }
 
-/** The menu's groups, in order; a group without a name comes first (decision 278). */
+/** A page planned in TODO.md and not built yet: shown locked, with no link (decision 281). */
+interface SettingsSoonEntry {
+  label: MessageKey;
+  icon: LucideIcon;
+}
+
+/**
+ * The menu's groups, in order; a group without a name comes first (decision 278). `soon` lists
+ * the pages still to come, shown locked after the group's pages (decision 281).
+ */
 export const SETTINGS_GROUPS: readonly {
   label: MessageKey | null;
   pages: readonly SettingsPageEntry[];
+  soon: readonly SettingsSoonEntry[];
 }[] = [
   {
     label: null,
@@ -37,6 +64,11 @@ export const SETTINGS_GROUPS: readonly {
       { to: "/settings/appearance", label: "theme.title", icon: Palette, admin: false },
       { to: "/settings/keybindings", label: "keybindings.title", icon: Keyboard, admin: false },
     ],
+    soon: [
+      { label: "settings.page.chat", icon: MessageSquare },
+      { label: "settings.page.diffs", icon: GitCompare },
+      { label: "settings.page.voice", icon: Mic },
+    ],
   },
   {
     label: "settings.group.agents",
@@ -44,11 +76,41 @@ export const SETTINGS_GROUPS: readonly {
       { to: "/settings/accounts", label: "accounts.title", icon: Users, admin: true },
       { to: "/settings/threads", label: "settings.threads", icon: MessagesSquare, admin: false },
     ],
+    soon: [
+      { label: "settings.page.tools", icon: Wrench },
+      { label: "settings.page.scheduled", icon: CalendarClock },
+      { label: "settings.page.archive", icon: Archive },
+    ],
+  },
+  {
+    label: "settings.group.code",
+    pages: [],
+    soon: [
+      { label: "settings.page.projects", icon: FolderGit2 },
+      { label: "settings.page.sourceControl", icon: GitBranch },
+      { label: "settings.page.worktrees", icon: GitFork },
+    ],
   },
   {
     label: "settings.group.connections",
     pages: [
       { to: "/settings/devices", label: "devices.title", icon: MonitorSmartphone, admin: true },
+    ],
+    soon: [
+      { label: "settings.page.browser", icon: Globe },
+      { label: "settings.page.simulators", icon: Smartphone },
+      { label: "settings.page.snapshots", icon: Camera },
+      { label: "settings.page.environments", icon: Server },
+      { label: "settings.page.secrets", icon: KeyRound },
+    ],
+  },
+  {
+    label: "settings.group.system",
+    pages: [],
+    soon: [
+      { label: "settings.page.maintenance", icon: HardDrive },
+      { label: "settings.page.labs", icon: FlaskConical },
+      { label: "settings.page.about", icon: Info },
     ],
   },
 ];
