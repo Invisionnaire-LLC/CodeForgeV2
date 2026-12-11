@@ -2903,3 +2903,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      branch's name; the user had it taken out the same day, since an agent asked for a branch makes
      one. A thread still starts in a worktree of its own when the project says so (decision 246),
      and `thread.create` still takes a new-worktree binding.
+
+307. **Agents are asked to put commands in one-line bash blocks.** Asked by the user on 2026-12-11,
+     after an agent gave a command in an untagged block, which gets no Run button (decision 305).
+     CodeForge's tool server tells every agent at `initialize` to put a command for the user to run
+     alone on one line in a ```bash block (`INSTRUCTIONS`, `agentTools.ts`). The injected text grows
+     from 1,280 B to 1,390 B, within its 1.5 KB budget (`notes/budgets.md`). The web client still
+     guesses nothing: an untagged block has no Run button, since it may be output, a path or a
+     configuration. An agent that does not show MCP servers' instructions to its model is not
+     reached by this.

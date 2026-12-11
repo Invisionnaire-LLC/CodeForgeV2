@@ -24,8 +24,13 @@ const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05
 const BODY_LIMIT = 512 * 1024;
 const BUILTIN_THEMES = ["system", "light", "dark"];
 
-/** Sent once at `initialize`; kept short because agents pay for it on every turn (12). */
-export const INSTRUCTIONS = "Tools for the CodeForge thread this session works in.";
+/**
+ * Sent once at `initialize`; kept short because agents pay for it on every turn (12). The second
+ * sentence gets shell commands a Run button: only a one-line block tagged with a shell has one
+ * (decision 305, `web/src/components/shellRun.ts`).
+ */
+export const INSTRUCTIONS =
+  "Tools for the CodeForge thread this session works in. Put a command for the user to run alone on one line in a ```bash block, so the app shows a Run button for it.";
 
 const object = (properties: Record<string, unknown>, required: string[]) => ({
   type: "object",
