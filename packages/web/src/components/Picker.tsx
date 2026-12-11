@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
+import { layerFor, raise } from "./topLayer.ts";
 
 export interface PickerOption {
   value: string;
@@ -30,7 +31,7 @@ export interface PickerOption {
 
 /**
  * Places a floating panel by its button and closes it when the page moves on. The panel is drawn
- * over the page, so no tile clips it: beside the button, above it when there is more room there,
+ * over the page, so no tile clips it, and over the window it opens in (decision 304): beside the button, above it when there is more room there,
  * and always inside the window. A press outside, a scroll of the page or a resize closes it.
  * `contents` stands for what the panel shows: a change places it again, for a list that loads.
  */
@@ -49,6 +50,7 @@ export function useFloating(
     const from = button.current;
     const list = panel.current;
     if (!open || !from || !list) return;
+    raise(list);
     const rect = from.getBoundingClientRect();
     list.style.minWidth = `${rect.width}px`;
     const below = window.innerHeight - rect.bottom - 8;
@@ -257,7 +259,7 @@ export function Picker(props: {
               </>
             )}
           </DropdownMenuContent>,
-          document.body,
+          layerFor(button.current),
         )}
     </>
   );

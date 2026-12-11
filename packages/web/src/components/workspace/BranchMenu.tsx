@@ -17,6 +17,7 @@ import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { useFloating } from "../Picker.tsx";
+import { layerFor } from "../topLayer.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -408,7 +409,7 @@ export function BranchMenu(props: {
               </>
             )}
           </DropdownMenuContent>,
-          document.body,
+          layerFor(button.current),
         )}
     </>
   );

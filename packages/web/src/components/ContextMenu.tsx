@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
+import { layerFor, raise } from "./topLayer.ts";
 
 export interface ContextMenuItem {
   id: string;
@@ -32,9 +33,12 @@ export function ContextMenu(props: {
   const menu = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   const [place, setPlace] = useState(props.at);
+  // Over the window it opens in, if any (decision 304): focus is still where the menu came from.
+  const [host] = useState(() => layerFor(document.activeElement));
 
   // Keep the whole menu on screen: flip it to the other side of the pointer near an edge.
   useLayoutEffect(() => {
+    if (menu.current) raise(menu.current);
     const box = menu.current?.getBoundingClientRect();
     if (!box) return;
     const x = props.at.x + box.width > window.innerWidth - 8 ? props.at.x - box.width : props.at.x;
@@ -125,6 +129,6 @@ export function ContextMenu(props: {
         </Fragment>
       ))}
     </DropdownMenuContent>,
-    document.body,
+    host,
   );
 }

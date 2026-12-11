@@ -2857,3 +2857,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      action, for the reason decision 302 gives. They took the app scripts to 401.3 KB against
      a 400 KB ceiling that was already at 399.8 KB, so the ceiling is now 420 KB
      (`notes/budgets.md`).
+
+304. **A floating menu opens over the window it is in.** Reported by the user on 2026-12-11: a
+     picker in a project's settings opened behind the window. Windows and dialogs are native
+     modal `<dialog>`s (decision 285), which the browser draws on its top layer and which make
+     the page under them inert, while the pickers, the branch menu and context menus were drawn
+     on the page's body with a z-index: behind the window whatever the z-index, and not
+     clickable. Now each is drawn inside the window it opens from (or the window on top, for a
+     context menu) and shown as a manual popover, so it is on the top layer too
+     (`topLayer.ts`): over the window, placed against the screen even after the window has been
+     dragged, and not cut off by the window's scrolling. A popover's own box is reset in
+     `index.css` so the menus keep their placement and the page's text colour. The board's add
+     menu and the project actions panel open on the page or in place, never from a window, and
+     were left as they are.

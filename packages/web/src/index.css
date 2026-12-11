@@ -33,6 +33,12 @@
   dialog {
     margin: revert;
   }
+  /* A floating panel on the top layer (decision 304) is placed by its own left and top and keeps
+     the page's text colour, not the browser's popover box. */
+  [popover] {
+    inset: auto;
+    color: inherit;
+  }
   ul,
   ol,
   menu {
