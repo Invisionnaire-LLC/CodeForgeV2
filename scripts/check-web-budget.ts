@@ -19,7 +19,7 @@ const BUDGET = {
   // is checked, and none is part of `totalJs` (decision 271).
   langJs: 24 * 1024,
   // Tailwind's base styles and utilities sit beside the older stylesheet while screens move over
-  // to it (decision 276); the older one shrinks as they do.
+  // to it (decision 283); the older one shrinks as they do.
   totalCss: 16 * 1024,
 };
 

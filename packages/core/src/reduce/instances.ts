@@ -8,6 +8,8 @@ export const instanceReducers: {
   "instance.catalogChanged": Reducer<"instance.catalogChanged">;
   "instance.connectorsChanged": Reducer<"instance.connectorsChanged">;
   "instance.connectorsOffChanged": Reducer<"instance.connectorsOffChanged">;
+  "instance.localMcpChanged": Reducer<"instance.localMcpChanged">;
+  "instance.localMcpOnChanged": Reducer<"instance.localMcpOnChanged">;
   "instance.limitsUpdated": Reducer<"instance.limitsUpdated">;
   "instance.healthChanged": Reducer<"instance.healthChanged">;
 } = {
@@ -34,6 +36,12 @@ export const instanceReducers: {
   },
   "instance.connectorsOffChanged": ({ instanceId, connectorsOff }, { write }) => {
     write.updateInstance(instanceId, { connectorsOff });
+  },
+  "instance.localMcpChanged": ({ instanceId, servers }, { write }) => {
+    write.updateInstance(instanceId, { localMcp: servers });
+  },
+  "instance.localMcpOnChanged": ({ instanceId, on }, { write }) => {
+    write.updateInstance(instanceId, { localMcpOn: on });
   },
   "instance.limitsUpdated": ({ instanceId, limits }, { write }) => {
     write.updateInstance(instanceId, { limits });

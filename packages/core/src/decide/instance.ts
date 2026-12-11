@@ -238,6 +238,8 @@ export function decideInstanceAdd(
               limits: [],
               connectors: [],
               connectorsOff: { all: false, names: [] },
+              localMcp: [],
+              localMcpOn: [],
               binaryPath,
               envAllowlist: payload.envAllowlist ?? null,
               launchArgs:
@@ -421,6 +423,27 @@ export function decideInstanceSetConnectors(
   ]);
 }
 
+/** Turns one of this machine's MCP servers on or off (decision 280); Claude accounts only. */
+export function decideInstanceSetLocalMcp(
+  payload: CommandPayload<"instance.setLocalMcp">,
+  read: ReadModel,
+): Decision {
+  const instance = read.instance(payload.instanceId);
+  if (!instance) return reject("not_found", "No such account.");
+  if (instance.kind !== "claude") {
+    return reject("local_mcp_unsupported", "Only Claude accounts use this machine's MCP servers.");
+  }
+  const names = new Set(instance.localMcpOn);
+  if (payload.on) names.add(payload.name);
+  else names.delete(payload.name);
+  if (names.size > 100) return reject("validation_failed", "At most 100 servers can be on.");
+  const on = [...names].sort();
+  if (JSON.stringify(on) === JSON.stringify(instance.localMcpOn)) return accept([]);
+  return accept([
+    { event: { type: "instance.localMcpOnChanged", payload: { instanceId: instance.id, on } } },
+  ]);
+}
+
 export function decideInstanceReport(
   command: Extract<
     InternalCommand,
@@ -431,6 +454,7 @@ export function decideInstanceReport(
         | "instance.auth"
         | "instance.catalog"
         | "instance.connectors"
+        | "instance.localMcp"
         | "instance.limits";
     }
   >,
@@ -485,6 +509,20 @@ export function decideInstanceReport(
           event: {
             type: "instance.connectorsChanged",
             payload: { instanceId: instance.id, connectors },
+          },
+        },
+      ]);
+    }
+    case "instance.localMcp": {
+      const servers = [...command.payload.servers].sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+      );
+      if (same(instance.localMcp, servers)) return { kind: "drop", reason: "unchanged" };
+      return accept([
+        {
+          event: {
+            type: "instance.localMcpChanged",
+            payload: { instanceId: instance.id, servers },
           },
         },
       ]);

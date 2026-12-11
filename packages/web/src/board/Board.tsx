@@ -42,7 +42,7 @@ import {
   swapTarget,
   swapTiles,
 } from "./grid.ts";
-import { ModuleBody, type ModuleContext, ModuleIcon, moduleTitle } from "./modules.tsx";
+import { ModuleBody, type ModuleContext, ModuleHead, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { tileNode, useGlide } from "./motion.ts";
 import { cellAt, DRAG_SLOP_PX, type StartAdding, seamAt, sideAt, zoneAt } from "./pointer.ts";
 import { type Side, showBoard } from "./sides.ts";
@@ -774,6 +774,7 @@ function Tile(props: {
             ))}
           </div>
         )}
+        {!arranging && !props.folded && active && <ModuleHead kind={active.kind} ctx={props.ctx} />}
         {chat && props.ctx.chatHead}
         {arranging && !chat && only && (
           <RemoveButton kind={only.kind} onClick={() => props.onRemove(only.id)} />

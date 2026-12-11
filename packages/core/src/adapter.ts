@@ -207,7 +207,20 @@ export interface ProviderAdapter {
    * adapter (decision 272). A session that refuses keeps them as they were until it ends.
    */
   applyConnectors?(off: ConnectorsOff): Promise<void>;
+  /**
+   * Claude: brings every session open on this adapter to the account's turned-on local MCP
+   * servers, given with their full configuration (decision 280).
+   */
+  applyLocalMcp?(on: Record<string, LocalMcpConfig>): Promise<void>;
 }
+
+/**
+ * A local MCP server as Claude Code or the Claude desktop app sets it up. It holds secrets (env
+ * values, headers), so it never leaves the server.
+ */
+export type LocalMcpConfig =
+  | { type: "stdio"; command: string; args?: string[]; env?: Record<string, string> }
+  | { type: "http" | "sse"; url: string; headers?: Record<string, string> };
 
 interface SideCallInput {
   cwd: string;

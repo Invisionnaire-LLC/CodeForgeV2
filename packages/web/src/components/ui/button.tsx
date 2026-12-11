@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "~/lib/utils.ts";
 
 /**
- * CodeForge's buttons, in shadcn's shape (decision 276). A plain `<button>`: it keeps the native
+ * CodeForge's buttons, in shadcn's shape (decision 283). A plain `<button>`: it keeps the native
  * `type` (submit inside a form), as the buttons it replaced did.
  */
 const variants = cva(

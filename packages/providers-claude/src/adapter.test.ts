@@ -400,3 +400,120 @@ describe("connectors (decision 272)", () => {
     }
   });
 });
+
+describe("local MCP servers (decision 280)", () => {
+  const unity = { type: "stdio" as const, command: "uvx", args: ["mcp-for-unity"] };
+  const godot = { type: "stdio" as const, command: "npx", env: { KEY: "s3cret" } };
+
+  function fakeLocal(on: Record<string, typeof unity | typeof godot>) {
+    let options: Record<string, unknown> = {};
+    const calls: unknown[] = [];
+    const never = new Promise<never>(() => {});
+    const query = ((args: Parameters<Query>[0]) => {
+      options = (args.options ?? {}) as Record<string, unknown>;
+      return {
+        setPermissionMode: async () => undefined,
+        setModel: async () => {},
+        applyFlagSettings: async () => {},
+        interrupt: async () => {},
+        mcpServerStatus: async () => [],
+        toggleMcpServer: async (name: string, enabled: boolean) => {
+          calls.push(["toggle", name, enabled]);
+        },
+        setMcpServers: async (servers: Record<string, unknown>) => {
+          calls.push(["set", Object.keys(servers).sort()]);
+          return { added: [], removed: [], errors: {} };
+        },
+        [Symbol.asyncIterator]: () => ({ next: () => never }),
+      };
+    }) as unknown as Query;
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query,
+      connectorsOff: () => ({ all: false, names: [] }),
+      reportConnectors: () => {},
+      localMcp: () => on,
+    });
+    const openOne = (toolServer = true) =>
+      adapter.openSession({
+        sessionId: "ses_1" as never,
+        threadId: "thr_1" as never,
+        cwd: "/work/app",
+        runtimeMode: "supervised",
+        ...(toolServer
+          ? {
+              toolServer: {
+                name: "codeforge",
+                url: "http://127.0.0.1:1/mcp",
+                headers: {},
+                tools: ["rename_thread"],
+              },
+            }
+          : {}),
+      });
+    return { adapter, calls, options: () => options, openOne };
+  }
+
+  it("starts a session with the account's on local servers", async () => {
+    const { options, openOne } = fakeLocal({ unityMCP: unity });
+    await openOne();
+    const servers = options().mcpServers as Record<string, unknown>;
+    expect(Object.keys(servers).sort()).toEqual(["codeforge", "unityMCP"]);
+    expect(servers.unityMCP).toEqual(unity);
+    // Only CodeForge's own tools run without asking.
+    expect(options().allowedTools).toEqual(["mcp__codeforge__rename_thread"]);
+  });
+
+  it("leaves the options as before with none on", async () => {
+    const withTools = fakeLocal({});
+    await withTools.openOne();
+    expect(Object.keys(withTools.options().mcpServers as object)).toEqual(["codeforge"]);
+    const bare = fakeLocal({});
+    await bare.openOne(false);
+    expect(bare.options().mcpServers).toBeUndefined();
+    const onlyLocal = fakeLocal({ unityMCP: unity });
+    await onlyLocal.openOne(false);
+    expect(Object.keys(onlyLocal.options().mcpServers as object)).toEqual(["unityMCP"]);
+    expect(onlyLocal.options().allowedTools).toBeUndefined();
+  });
+
+  it("turns servers off and on in an open session", async () => {
+    const { adapter, calls, openOne } = fakeLocal({ unityMCP: unity });
+    await openOne();
+    await adapter.applyLocalMcp?.({});
+    await adapter.applyLocalMcp?.({ unityMCP: unity });
+    // One the session did not start with is added; turning it off later is a toggle.
+    await adapter.applyLocalMcp?.({ unityMCP: unity, godot });
+    await adapter.applyLocalMcp?.({ unityMCP: unity });
+    await adapter.applyLocalMcp?.({ unityMCP: unity, godot });
+    expect(calls).toEqual([
+      ["toggle", "unityMCP", false],
+      ["toggle", "unityMCP", true],
+      ["set", ["godot"]],
+      ["toggle", "godot", false],
+      ["toggle", "godot", true],
+    ]);
+  });
+
+  it("runs connector and local switches one at a time, in order", async () => {
+    const { adapter, calls, openOne } = fakeLocal({ unityMCP: unity });
+    await openOne();
+    await Promise.all([
+      adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] }),
+      adapter.applyLocalMcp?.({}),
+      adapter.applyConnectors?.({ all: false, names: [] }),
+    ]);
+    expect(calls).toEqual([
+      ["toggle", "claude.ai Gmail", false],
+      ["toggle", "unityMCP", false],
+      ["toggle", "claude.ai Gmail", true],
+    ]);
+  });
+});

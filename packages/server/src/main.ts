@@ -91,6 +91,8 @@ async function serve(config: ServerConfig): Promise<number> {
       replay: { withAgentProcess: process.env.CODEFORGE_REPLAY_PROCESS === "1" },
       // Claude accounts' usage windows from Anthropic (decision 256), never in replay-only runs.
       claudeLimits: process.env.CODEFORGE_PROVIDERS !== "replay",
+      // The MCP servers set up here for Claude (decision 280), never in replay-only runs.
+      localMcp: process.env.CODEFORGE_PROVIDERS !== "replay",
       // Tests that must never touch the machine's provider CLIs (not even passive checks).
       ...(process.env.CODEFORGE_PROVIDERS === "replay"
         ? { clis: { claude: null, codex: null } }

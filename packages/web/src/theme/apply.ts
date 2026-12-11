@@ -66,7 +66,7 @@ export function resolveTheme(
 
 /**
  * Whether the page shows dark: Tailwind's `dark:` variant reads it as a class on the root
- * (index.css). A theme without a mode follows the system (decision 276).
+ * (index.css). A theme without a mode follows the system (decision 283).
  */
 export function showsDark(mode: "light" | "dark" | null, prefersDark: boolean): boolean {
   return (mode ?? (prefersDark ? "dark" : "light")) === "dark";

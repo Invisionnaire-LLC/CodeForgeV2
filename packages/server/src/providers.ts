@@ -50,6 +50,8 @@ import {
 import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import { bundledCatalog } from "./catalog.ts";
 import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
+import { createLocalMcpState } from "./mcp/localMcpState.ts";
+import type { LocalMcpEntry } from "./mcp/localServers.ts";
 import type { ProcessHost } from "./processes.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
@@ -480,6 +482,8 @@ export function builtinInstances(): InstanceView[] {
     mark: null,
     connectors: [],
     connectorsOff: { all: false, names: [] },
+    localMcp: [],
+    localMcpOn: [],
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },
@@ -500,6 +504,8 @@ export interface ProviderRegistry {
   readLimits(id: InstanceId): Promise<UsageLimit[] | null>;
   /** Brings the account's open sessions to its connectors' new off-list (decision 272). */
   connectorsChanged(id: InstanceId): Promise<void>;
+  /** Brings the account's open sessions to its turned-on local MCP servers (decision 280). */
+  localMcpChanged(id: InstanceId): Promise<void>;
   /** The environment and login command for an account's setup terminal. */
   setup(id: InstanceId): { command: string; env: Record<string, string | undefined> } | null;
 }
@@ -515,6 +521,11 @@ export interface RegistryDeps {
   processes: ProcessHost;
   ids: IdGenerator;
   appVersion: string;
+  /**
+   * Reads the MCP servers set up on this machine for Claude Code and the Claude desktop app
+   * (decision 280). Left out, Claude accounts list none: tests and replay-only runs.
+   */
+  localMcp?: () => LocalMcpEntry[];
   /** Set once the engine exists (it needs `lookup` first). */
   engine?: Engine;
 }
@@ -542,6 +553,15 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     if (!engine) return;
     engine.submit(deps.ids.next("command"), command);
   };
+  const loadLocalMcp = deps.localMcp;
+  const localMcp = loadLocalMcp
+    ? createLocalMcpState({
+        instances: () => read.instances(),
+        instance: (id) => read.instance(id) ?? undefined,
+        load: loadLocalMcp,
+        submit: (payload) => submit({ type: "instance.localMcp", payload }),
+      })
+    : null;
 
   /** A spawned child as the JSON-RPC adapters see it: decoded text, one exit report. */
   function rpcChild(
@@ -729,6 +749,14 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       connectorsOff: () => read.instance(instance.id)?.connectorsOff ?? { all: false, names: [] },
       reportConnectors: (connectors) =>
         submit({ type: "instance.connectors", payload: { instanceId: instance.id, connectors } }),
+      // Read afresh when each session opens, so an edited file shows from the next thread (280).
+      ...(localMcp
+        ? {
+            localMcp: () => localMcp.onFor(instance.id),
+            reportLocalMcp: (list: Parameters<typeof localMcp.report>[1]) =>
+              localMcp.report(instance.id, list),
+          }
+        : {}),
       carryConversation: async (id) => {
         await carryConversation({
           target: homeOf("claude", instance.homeDir),
@@ -942,6 +970,10 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       if (instance && adapter?.applyConnectors)
         await adapter.applyConnectors(instance.connectorsOff);
     },
+    async localMcpChanged(id) {
+      const adapter = adapters.get(id)?.adapter;
+      if (localMcp && adapter?.applyLocalMcp) await adapter.applyLocalMcp(localMcp.onFor(id));
+    },
     lookup: {
       get(id) {
         const instance = read.instance(id);
@@ -969,6 +1001,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     },
     refreshHealth() {
       if (closed) return;
+      // At startup, once the accounts are seeded, and whenever one is added or changed (280).
+      localMcp?.refresh();
       for (const instance of read.instances()) {
         const h = health(instance);
         submit({

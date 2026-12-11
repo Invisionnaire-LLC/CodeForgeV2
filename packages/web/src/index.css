@@ -1,4 +1,4 @@
-/* The web client's styles, laid out as T3 Code's are (decision 276): Tailwind for layout and
+/* The web client's styles, laid out as T3 Code's are (decision 283): Tailwind for layout and
    components, shadcn components on Base UI in `components/ui`, and hand-written CSS where
    utilities fall short (the board's drag states, streaming text, code colours, the terminal).
    Later layers win: utilities override components, and the theme's own CSS (added unlayered by

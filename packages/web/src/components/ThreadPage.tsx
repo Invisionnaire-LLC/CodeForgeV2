@@ -1034,7 +1034,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     },
     [changeBoard],
   );
-  const [diffTarget, setDiffTarget] = useState<DiffTarget>({ kind: "thread" });
+  const [diffTarget, setDiffTarget] = useState<DiffTarget>({ kind: "uncommitted" });
   const [rollbackRun, setRollbackRun] = useState<RunView | null>(null);
   const [terminalFocus, setTerminalFocus] = useState<WorkspaceUi["terminalFocus"]>(null);
   const [hooksOpen, setHooksOpen] = useState(false);

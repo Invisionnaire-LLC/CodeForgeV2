@@ -275,6 +275,116 @@ h2 {
     opacity: 1;
   }
 }
+/* A running subagent: a soft light sweeps across its card and its icon pulses, so you can tell
+   it is working. Still when finished, and for people who ask for less motion. The card is
+   `subagent-running`, its icon `subagent-icon`; the rest of the card is utilities. */
+@media (prefers-reduced-motion: no-preference) {
+  .subagent-running {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--accent) 14%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: subagent-sweep 2.2s linear infinite;
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--card-border));
+  }
+  .subagent-running .subagent-icon {
+    animation: subagent-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes subagent-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes subagent-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* The branch menu's fetch button turns while it fetches (decision 279). */
+@media (prefers-reduced-motion: no-preference) {
+  .is-spinning > svg {
+    animation: branch-spin 0.9s linear infinite;
+  }
+}
+@keyframes branch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* The MCP module (decision 275): a server's row in use, and for a few seconds after (decision
+   277), takes a tint from the left, the accent bar and a light crossing it; a busy server's dot
+   pings. The rows are utilities; `mcp-live`, `mcp-after` and `mcp-busy` mark these states. */
+.mcp-live::after,
+.mcp-after::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 2px 0 var(--accent);
+  background:
+    linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--accent) 10%, transparent) 50%,
+      transparent 70%
+    )
+    no-repeat,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%);
+  background-size:
+    250% 100%,
+    100% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mcp-live::after {
+    animation: mcp-sweep 2.2s linear infinite;
+  }
+  .mcp-after::after {
+    animation:
+      mcp-sweep 2.2s linear infinite,
+      mcp-fade 5s linear forwards;
+  }
+  .mcp-busy {
+    animation: mcp-ping 1.4s infinite;
+  }
+}
+@keyframes mcp-sweep {
+  from {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -100% 0,
+      0 0;
+  }
+}
+/* Fully lit for three seconds, then fading over the last two. */
+@keyframes mcp-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mcp-ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     /* biome-ignore lint/complexity/noImportantStyles: the OS setting must win over every component */
@@ -293,22 +403,15 @@ h2 {
 .board {
   /* A folded tile's row: the height of a title bar (decision 244). */
   --board-bar: 34px;
-  /* The canvas behind the tiles (decision 197): black with a fine dot grid in a dark theme, the
-     page's own colour in a light one. */
-  --board-dot: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  /* The canvas behind the tiles: plain black in a dark theme, the page's own colour in a light
+     one (decisions 197, 280). */
   background-color: var(--board-canvas);
-  background-image: radial-gradient(var(--board-dot) 1px, transparent 1.5px);
-  background-size: 22px 22px;
 }
-/* While arranging, brighter dots mark the snap grid's cells over the canvas's fine ones, and a
-   dashed line marks each tile as something to move. */
+/* While arranging, dots mark the snap grid's cells on the canvas, and a dashed line marks each
+   tile as something to move. */
 .board-arranging {
-  background-image:
-    radial-gradient(var(--accent) 1.5px, transparent 2px),
-    radial-gradient(var(--board-dot) 1px, transparent 1.5px);
-  background-size:
-    calc((100% - 12px) / 12) calc((100% - 12px) / 12),
-    22px 22px;
+  background-image: radial-gradient(var(--accent) 1.5px, transparent 2px);
+  background-size: calc((100% - 12px) / 12) calc((100% - 12px) / 12);
   background-position: 6px 6px;
   background-origin: border-box;
   user-select: none;

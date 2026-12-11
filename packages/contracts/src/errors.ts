@@ -23,6 +23,7 @@ export const errorCodes = [
   "instance_in_use",
   "kind_unknown",
   "connectors_unsupported",
+  "local_mcp_unsupported",
   "provider_not_installed",
   "provider_version_unsupported",
   "usage_limit",

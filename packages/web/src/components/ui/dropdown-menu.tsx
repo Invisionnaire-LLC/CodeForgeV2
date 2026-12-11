@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "~/lib/utils.ts";
 
 /*
- * A menu's parts, in shadcn's names, as plain elements (decision 278). Where a menu opens, how it
+ * A menu's parts, in shadcn's names, as plain elements (decision 285). Where a menu opens, how it
  * is placed and how the keys move through it stay with each menu: a context menu, a picker and a
  * board's add menu each do that their own way.
  */

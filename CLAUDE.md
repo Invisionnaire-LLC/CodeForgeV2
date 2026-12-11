@@ -61,6 +61,9 @@ The package layout and commands are in `README.md`.
 - A Claude account lists its claude.ai connectors and can turn them off (decision 272): the
   adapter reads them from the session (`providers-claude/src/connectors.ts`) and starts sessions
   with the off ones denied; the switch is `instance.setConnectors`.
+- It also lists the MCP servers set up on the server's machine for Claude Code (`~/.claude.json`)
+  and the Claude desktop app, read only (`server/src/mcp/`, decision 280); they are off until
+  turned on (`instance.setLocalMcp`), and their configurations never leave the server.
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
   text it injects is budgeted at 1.5 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small

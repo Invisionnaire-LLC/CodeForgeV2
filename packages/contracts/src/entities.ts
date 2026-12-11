@@ -603,6 +603,22 @@ export const ConnectorsOff = z.object({
 export type ConnectorsOff = z.infer<typeof ConnectorsOff>;
 export const NO_CONNECTORS_OFF: ConnectorsOff = { all: false, names: [] };
 
+/** Which app's settings a local MCP server comes from (decision 280). */
+export const LocalMcpSource = z.enum(["claude-code", "claude-desktop"]);
+export type LocalMcpSource = z.infer<typeof LocalMcpSource>;
+/**
+ * An MCP server set up on the server's machine for Claude Code or the Claude desktop app. Only its
+ * name, where it comes from, whether it runs here and its state: its command, URL and secrets stay
+ * on the server.
+ */
+export const LocalMcpServer = z.object({
+  name: ConnectorName,
+  source: LocalMcpSource,
+  transport: z.enum(["local", "remote"]),
+  status: z.optional(ConnectorStatus),
+});
+export type LocalMcpServer = z.infer<typeof LocalMcpServer>;
+
 export const InstanceView = z.object({
   id: InstanceId,
   kind: z.string(),
@@ -637,6 +653,10 @@ export const InstanceView = z.object({
   /** The claude.ai connectors the account's last session reported, by name (decision 272). */
   connectors: z._default(z.array(Connector).check(z.maxLength(100)), []),
   connectorsOff: z._default(ConnectorsOff, NO_CONNECTORS_OFF),
+  /** The MCP servers set up on this machine for Claude (decision 280); Claude accounts only. */
+  localMcp: z._default(z.array(LocalMcpServer).check(z.maxLength(100)), []),
+  /** The local servers turned on for this account; every other one is off. */
+  localMcpOn: z._default(z.array(ConnectorName).check(z.maxLength(100)), []),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

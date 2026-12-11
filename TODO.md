@@ -21,7 +21,64 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
       (`Specs For building/01-product-and-scope.md`, "thread forking across providers"); it needs
       a provider's `fork` capability (05) or a summarized handoff (S42) where there is none.
 
+- [ ] **Every model through Claude Code.** Claude Code is the harness for every model, not only
+      Anthropic's. An account points it at a gateway with `ANTHROPIC_BASE_URL`: LiteLLM, or a
+      provider's own Anthropic-style endpoint (Kimi's, GLM's). Bedrock models (Kimi, GLM,
+      DeepSeek, Qwen) and others then get the Claude adapter's rollback, usage and permission
+      modes, which ACP agents lack. Needs:
+
+      - per-account environment values (base URL, token, model names), kept as secrets;
+      - a model list for the account that can be edited or is read from the gateway, in place of
+        the bundled `opus`, `sonnet` and `haiku`, with `haiku`'s small jobs mapped to one of them;
+      - the sign-in check, usage windows and pricing working for gateway accounts.
+
+      Some Claude Code features do not work on other models: web search runs on Anthropic's side,
+      and prompt caching and effort depend on the model. Tried by hand on 9 December 2026: Claude
+      Code through a local LiteLLM in front of Bedrock wrote, tested and passed a small task with
+      Kimi K3.1 (18 s) and GLM 5.3 (100 s), with no tool errors. Claude Code's own cost figure was
+      wrong for them: it prices unknown models at Anthropic's rates.
+## P3
+
+### Threads and terminals
+
+- [ ] **Focus what was just opened.** Opening a new thread or a new terminal leaves focus where it
+      was, so the user has to click into it before typing. A new thread should put the cursor in
+      its message box, and a new terminal should take the keyboard, from every way of opening them
+      (button, shortcut, command palette).
+
+### Start screen
+
+- [ ] **Something to start from when no thread is open.** Starting the app with no thread shows an
+      empty area. Put a message box there that starts a new thread, as Claude Desktop and T3 Code
+      do: T3 Code centers "What should we build in <project>?" over the box, with "or start
+      without a project", and the model, checkout, branch and access mode around it. Claude
+      Desktop lists recent projects and an environment picker above its box, plus shortcuts such
+      as importing Claude Code CLI sessions. The user shared screenshots of both.
+
+### Todo module
+
+- [ ] **Better design.** The module (`workspace/TodoPanel.tsx`) needs a cleaner look; what to
+      change is still to be said.
+- [ ] **Search behind a button.** Today the search box is always shown at the top. Make it a
+      button that opens the box.
+- [ ] **Add at the top.** The add box and its section picker are at the bottom of the list. Move
+      adding to the top, possibly as a button that opens the box.
+
+### Board modules
+
+- [ ] **Settings for each module.** Each module could have its own settings. What that looks like
+      is still to be decided: where they open (a gear in the tile's title bar, a page in
+      Settings, or both), and whether a setting belongs to the board's tile or to the module
+      everywhere. Settings that already live elsewhere stay there: an MCP server is turned off,
+      and its connector signed in to, from the account in Settings › Accounts (decision 272).
+
 ## Later
+
+- [ ] **Pick the harness for a model.** For now every model runs through Claude Code (P0, "Every
+      model through Claude Code"). Later the user chooses which agent runs a model: Claude Code,
+      OpenCode, Codex or another ACP agent. OpenCode works today through ACP, with its models in
+      the picker (decision 269) but no usage, undo or permission modes; a dedicated adapter over
+      `opencode serve` would add them.
 
 - [ ] **Install themes from GitHub.** Built-in themes and editor-theme import work today. Installing
       a theme from a GitHub repository needs a sandboxed JavaScript engine to run its code safely
@@ -258,10 +315,13 @@ model list and limits, and ACP agents with a custom command.
 ### Tools
 
 Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: a Claude account's
-claude.ai connectors (decision 272).
+claude.ai connectors (decision 272), and the MCP servers set up here for Claude Code and the
+Claude desktop app (decision 280).
 
 - [x] **Connectors.** A Claude account lists its claude.ai connectors with their state, and turns
       one or all of them off (decision 272).
+- [x] **This computer's MCP servers.** A Claude account lists the servers set up for Claude Code
+      and the Claude desktop app, off until turned on (decision 280).
 - [ ] **MCP servers.** Add, edit, remove, sign in to and sign out of HTTP MCP servers once, and
       every agent gets them.
 - [ ] **Found in your agents.** Lists the MCP servers in each agent's own config and copies one

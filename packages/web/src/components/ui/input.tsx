@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "~/lib/utils.ts";
 
-/** A text field's look, shared by `Input`, `Textarea` and `NativeSelect` (decision 277). */
+/** A text field's look, shared by `Input`, `Textarea` and `NativeSelect` (decision 284). */
 const fieldVariants = cva(
   "w-full rounded-sm border border-border bg-background font-sans text-[13px] leading-[normal] font-normal text-foreground",
   {

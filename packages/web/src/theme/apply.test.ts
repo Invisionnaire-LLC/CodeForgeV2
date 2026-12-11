@@ -25,7 +25,7 @@ describe("resolving a theme (10)", () => {
     expect(resolveTheme("gone", [], false)).toMatchObject({ known: false, tokens: null });
   });
 
-  it("marks the page dark from the theme's mode, or the system's when it has none (decision 276)", () => {
+  it("marks the page dark from the theme's mode, or the system's when it has none (decision 283)", () => {
     expect(showsDark("dark", false)).toBe(true);
     expect(showsDark("light", true)).toBe(false);
     expect(showsDark(null, true)).toBe(true);

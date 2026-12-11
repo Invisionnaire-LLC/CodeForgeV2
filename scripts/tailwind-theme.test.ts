@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { THEME_TOKENS } from "../packages/contracts/src/entities.ts";
 
 // The `@theme inline` block of the web client's stylesheet: Tailwind's colour names, each read
-// from a theme token (decision 276).
+// from a theme token (decision 283).
 const indexCss = readFileSync(new URL("../packages/web/src/index.css", import.meta.url), "utf8");
 const themeBlock = /@theme inline \{([\s\S]*?)\n\}/.exec(indexCss)?.[1];
 const stylesCss = readFileSync(new URL("../packages/web/src/styles.css", import.meta.url), "utf8");
@@ -22,7 +22,7 @@ describe("Tailwind follows the theme", () => {
 });
 
 describe("the narrow window", () => {
-  // The screens change at one width, the `narrow:` variant's (decisions 279 and 282): the
+  // The screens change at one width, the `narrow:` variant's (decisions 286 and 289): the
   // stylesheet keeps no narrow-window rule of its own that could drift from it.
   it("is the `narrow:` variant's width alone", () => {
     expect(indexCss).toMatch(/@custom-variant narrow \(@media \(max-width: 720px\)\);/);

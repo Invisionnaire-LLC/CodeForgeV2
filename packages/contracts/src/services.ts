@@ -106,6 +106,24 @@ export const FilesSearchResult = z.object({
 });
 export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
 
+// MCP calls across a thread's project, for the MCP module's breakdown (decision 276)
+
+/**
+ * The project's tool calls that name an MCP server, by tool name as the provider gave it. `codex`
+ * says the thread runs on a Codex account, whose calls read `server: tool`.
+ */
+export const McpUsage = z.object({
+  calls: z.array(
+    z.object({
+      name: z.string(),
+      codex: z.boolean(),
+      count: z.int().check(z.nonnegative()),
+      failed: z.int().check(z.nonnegative()),
+    }),
+  ),
+});
+export type McpUsage = z.infer<typeof McpUsage>;
+
 // To-do list: the TODO.md at the top of the thread's folder (decision 240)
 
 export const TodoItem = z.object({
@@ -174,6 +192,8 @@ export const DiffTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("thread") }),
   /** Edits made since the latest checkpoint. */
   z.object({ kind: z.literal("working") }),
+  /** What git has not committed yet: the last commit against the files on disk. */
+  z.object({ kind: z.literal("uncommitted") }),
 ]);
 export type DiffTarget = z.infer<typeof DiffTarget>;
 
@@ -234,6 +254,46 @@ export const GitCommitResult = z.object({
   hooksSkipped: z.boolean(),
 });
 export type GitCommitResult = z.infer<typeof GitCommitResult>;
+
+/** A branch the Changes module's branch menu lists. */
+export const GitBranch = z.object({
+  /** `feature/x` for a local branch, `origin/feature/x` for a remote one. */
+  name: z.string(),
+  remote: z.boolean(),
+  /** The tip's commit time, in ms. */
+  committedAt: z.number(),
+  subject: z.string(),
+  /** Checked out in another worktree, so it can't be checked out here. */
+  elsewhere: z.boolean(),
+  /** A local branch's upstream, and how far it is ahead of and behind it; null without one. */
+  upstream: z.nullable(z.string()),
+  ahead: z.nullable(z.int()),
+  behind: z.nullable(z.int()),
+  /** A local branch whose commits are all in the default branch. */
+  merged: z.boolean(),
+});
+export type GitBranch = z.infer<typeof GitBranch>;
+export const GitBranches = z.object({
+  current: z.nullable(z.string()),
+  /** What origin's HEAD names, else `main` or `master` where one exists. */
+  defaultBranch: z.nullable(z.string()),
+  /** Up to three local branches last checked out here, newest first, without the current one. */
+  recent: z.array(z.string()),
+  /** Local branches, then remote ones without a local branch of the same name; newest first. */
+  branches: z.array(GitBranch),
+  /** The thread works in a worktree of its own branch, so it doesn't switch. */
+  worktree: z.boolean(),
+});
+export type GitBranches = z.infer<typeof GitBranches>;
+export const GitSwitchBranchParams = z.object({
+  threadId: ThreadId,
+  branch: z.string().check(z.minLength(1), z.maxLength(500)),
+});
+
+export const GitCreateBranchParams = z.object({
+  threadId: ThreadId,
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(250)),
+});
 
 export const GitPushResult = z.object({ remote: z.string(), branch: z.string() });
 export type GitPushResult = z.infer<typeof GitPushResult>;
@@ -556,13 +616,18 @@ export const serviceScopes = {
   "page.url": "read",
   "files.search": "read",
   "todo.read": "read",
+  "mcp.usage": "read",
   "todo.add": "files-write",
   "todo.setDone": "files-write",
   "git.status": "read",
   "git.diff": "read",
   "git.diffFile": "read",
   "checkpoint.preview": "read",
+  "git.branches": "read",
   "git.commit": "run",
+  "git.switchBranch": "run",
+  "git.createBranch": "run",
+  "git.fetch": "run",
   "git.push": "run",
   "git.createPullRequest": "run",
   "git.pullRequestStatus": "read",

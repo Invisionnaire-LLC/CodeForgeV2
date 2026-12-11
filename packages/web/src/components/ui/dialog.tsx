@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils.ts";
 /**
  * Shows a native `<dialog>` as a modal while the component is mounted: the browser keeps focus
  * inside it and puts it above the page. Esc calls `onCancel` instead of closing it, so the owner
- * decides (decision 278).
+ * decides (decision 285).
  */
 export function useModalDialog(ref: RefObject<HTMLDialogElement | null>, onCancel: () => void) {
   useEffect(() => {

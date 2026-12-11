@@ -18,6 +18,8 @@ import { cn } from "~/lib/utils.ts";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
+import { BranchMenu } from "./BranchMenu.tsx";
+import { canPush } from "./canPush.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import { useCall } from "./useCall.ts";
 
@@ -163,14 +165,23 @@ export function GitControls(props: { ui: WorkspaceUi }) {
     status?.remote ? `pr:${ui.gitVersion}` : null,
   ).data;
   const [dialog, setDialog] = useState<"commit" | "pr" | null>(null);
+  /** The branch to switch to once the commit box's commit is made (decision 279). */
+  const [switchAfter, setSwitchAfter] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const pending = status ? status.staged + status.unstaged + status.untracked : 0;
-  useAction("git.commit", () => setDialog("commit"), {
-    enabled: status?.repo === true && pending > 0 && !busy,
-  });
+  useAction(
+    "git.commit",
+    () => {
+      setSwitchAfter(null);
+      setDialog("commit");
+    },
+    {
+      enabled: status?.repo === true && pending > 0 && !busy,
+    },
+  );
   useAction("git.push", () => void pushRef.current(), {
-    enabled: status?.repo === true && !!status.remote && !busy,
+    enabled: !!status && canPush(status) && !busy,
   });
   const canOpenPr = pr?.host !== "cli_missing" && pr?.host !== "unsupported";
   useAction("git.pr", () => setDialog("pr"), {
@@ -201,9 +212,17 @@ export function GitControls(props: { ui: WorkspaceUi }) {
 
   return (
     <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border px-2.5 py-1.5">
-      <Badge title={status.upstream ?? undefined}>
-        {status.branch ? t("git.branch", { branch: status.branch }) : t("git.detached")}
-      </Badge>
+      <BranchMenu
+        ui={ui}
+        branch={status.branch}
+        upstream={status.upstream}
+        changed={changed}
+        hasRemote={!!status.remote}
+        onCommitFirst={(branch) => {
+          setSwitchAfter(branch);
+          setDialog("commit");
+        }}
+      />
       {changed > 0 && <Badge variant="warning">{t("git.changes", { count: changed })}</Badge>}
       {status.ahead > 0 && <Badge>{t("git.ahead", { count: status.ahead })}</Badge>}
       {status.behind > 0 && <Badge>{t("git.behind", { count: status.behind })}</Badge>}
@@ -232,12 +251,20 @@ export function GitControls(props: { ui: WorkspaceUi }) {
         type="button"
         size="sm"
         disabled={changed === 0 || busy}
-        onClick={() => setDialog("commit")}
+        onClick={() => {
+          setSwitchAfter(null);
+          setDialog("commit");
+        }}
       >
         {t("git.commit")}
       </Button>
       {status.remote && (
-        <Button type="button" size="sm" disabled={busy} onClick={() => void push()}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || !canPush(status)}
+          onClick={() => void push()}
+        >
           {busy ? t("git.working") : t("git.push")}
         </Button>
       )}
@@ -267,11 +294,24 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       {dialog === "commit" && (
         <TextPrompt
-          title={t("git.commitTitle")}
+          title={
+            switchAfter
+              ? t("branches.commitThenSwitch", { branch: switchAfter })
+              : t("git.commitTitle")
+          }
           label={t("git.commitMessage")}
-          submit={t("git.commitSubmit")}
-          onSubmit={(text) => run("git.commit", text ? { message: text } : {})}
-          onClose={() => setDialog(null)}
+          submit={switchAfter ? t("branches.commitAndSwitch") : t("git.commitSubmit")}
+          onSubmit={async (text) => {
+            const failed = await run("git.commit", text ? { message: text } : {});
+            if (failed || !switchAfter) return failed;
+            // The commit is made, so a switch that fails says so here, not in the commit box.
+            setMessage(await run("git.switchBranch", { branch: switchAfter }));
+            return null;
+          }}
+          onClose={() => {
+            setDialog(null);
+            setSwitchAfter(null);
+          }}
           suggest={async () => {
             try {
               const r = (await client.call("git.suggestCommitMessage", {

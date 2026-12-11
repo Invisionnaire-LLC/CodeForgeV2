@@ -6,10 +6,17 @@ import {
   type SpawnedProcess,
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { AskAnswer, Connector, ConnectorsOff, RuntimeMode } from "@codeforge/contracts";
+import type {
+  AskAnswer,
+  Connector,
+  ConnectorStatus,
+  ConnectorsOff,
+  RuntimeMode,
+} from "@codeforge/contracts";
 import {
   type AdapterEvent,
   type Capabilities,
+  type LocalMcpConfig,
   type ProviderAdapter,
   type ProviderSession,
   type TurnRef,
@@ -70,6 +77,13 @@ export interface ClaudeHost {
   connectorsOff?(): ConnectorsOff;
   /** Receives the claude.ai connectors a session lists, by name and state only. */
   reportConnectors?(list: Connector[]): void;
+  /**
+   * The account's turned-on local MCP servers with their full configuration, read when each
+   * session opens (decision 280). They hold secrets: they go to the CLI and nowhere else.
+   */
+  localMcp?(): Record<string, LocalMcpConfig>;
+  /** Receives the state of the local servers a session runs, by name. */
+  reportLocalMcp?(list: { name: string; status: ConnectorStatus }[]): void;
   /** Receives fixture entries when recording is on. */
   record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
 }
@@ -157,6 +171,8 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
   const startQuery = host.query ?? query;
   /** Each open session's switch for its connectors (decision 272). */
   const liveConnectors = new Set<(off: ConnectorsOff) => Promise<void>>();
+  /** Each open session's switch for its local MCP servers (decision 280). */
+  const liveLocal = new Set<(on: Record<string, LocalMcpConfig>) => Promise<void>>();
   /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
   const carry = async (id: string) => {
     await host.carryConversation?.(id).catch((error: unknown) => {
@@ -170,6 +186,9 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
     capabilities,
     async applyConnectors(off) {
       await Promise.all([...liveConnectors].map((apply) => apply(off)));
+    },
+    async applyLocalMcp(on) {
+      await Promise.all([...liveLocal].map((apply) => apply(on)));
     },
     async rollbackConversation({ cwd, resumeRef, toTurnRef }) {
       // A fork keeps the original transcript intact and is addressed by an absolute entry id, so
@@ -273,6 +292,23 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       // The connectors this session runs without; the account may change them while it runs.
       let appliedOff: ConnectorsOff = host.connectorsOff?.() ?? { all: false, names: [] };
       const startSettings = connectorSettings(appliedOff);
+      // The local MCP servers this session starts with; the account may change them while it runs.
+      const startLocal = host.localMcp?.() ?? {};
+      let appliedLocal: Record<string, LocalMcpConfig> = startLocal;
+      /** Servers added while the session runs, which the SDK replaces as a set. */
+      const addedLocal: Record<string, LocalMcpConfig> = {};
+      const mcpServers: Options["mcpServers"] = {
+        ...(toolServer
+          ? {
+              [toolServer.name]: {
+                type: "http" as const,
+                url: toolServer.url,
+                headers: toolServer.headers,
+              },
+            }
+          : {}),
+        ...startLocal,
+      };
       const emit = (events: AdapterEvent[]) => {
         for (const event of events) for (const listener of listeners) listener(event);
       };
@@ -304,18 +340,11 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
           settingSources: [],
           ...(Object.keys(startSettings).length > 0 ? { settings: startSettings } : {}),
+          // The account's local servers ask before their tools run, like any other (decision 280).
+          ...(Object.keys(mcpServers).length > 0 ? { mcpServers } : {}),
           // CodeForge's own tools act on this thread only, so they run without asking (M8).
           ...(toolServer
-            ? {
-                mcpServers: {
-                  [toolServer.name]: {
-                    type: "http" as const,
-                    url: toolServer.url,
-                    headers: toolServer.headers,
-                  },
-                },
-                allowedTools: toolServer.tools.map((t) => `mcp__${toolServer.name}__${t}`),
-              }
+            ? { allowedTools: toolServer.tools.map((t) => `mcp__${toolServer.name}__${t}`) }
             : {}),
           permissionMode: permissionModes[runtimeMode],
           allowDangerouslySkipPermissions: runtimeMode === "full-access",
@@ -370,14 +399,16 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         );
       }
 
-      const { reportConnectors } = host;
+      const { reportConnectors, reportLocalMcp } = host;
       const connectors = watchConnectors({
         read:
-          reportConnectors && typeof session.mcpServerStatus === "function"
+          (reportConnectors || reportLocalMcp) && typeof session.mcpServerStatus === "function"
             ? () => session.mcpServerStatus()
             : undefined,
         report: (list) => reportConnectors?.(list),
-        allOff: () => appliedOff.all,
+        allOff: () => appliedOff.all || !reportConnectors,
+        localNames: () => new Set(Object.keys(appliedLocal)),
+        ...(reportLocalMcp ? { reportLocal: reportLocalMcp } : {}),
         logger: host.logger,
       });
 
@@ -412,15 +443,48 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           });
         }
       };
+      /**
+       * Brings this session to the account's turned-on local servers: one it started with or added
+       * is switched by name; a new one is added, with the others added earlier, as the SDK replaces
+       * that set whole (decision 280).
+       */
+      const switchLocal = async (on: Record<string, LocalMcpConfig>) => {
+        try {
+          const names = [...new Set([...Object.keys(appliedLocal), ...Object.keys(on)])].sort();
+          for (const name of names) {
+            const wasOn = name in appliedLocal;
+            const nowOn = name in on;
+            if (wasOn === nowOn) continue;
+            const config = on[name];
+            if (nowOn && config && !(name in startLocal) && !(name in addedLocal)) {
+              addedLocal[name] = config;
+              await session.setMcpServers(addedLocal);
+            } else {
+              await session.toggleMcpServer(name, nowOn);
+            }
+          }
+          appliedLocal = on;
+        } catch (error) {
+          host.logger.warn("local MCP servers not switched in an open session", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      };
       // One switch at a time, so two quick ones each start from where the last one left off.
       let switching: Promise<void> = Promise.resolve();
       const applyConnectors = (off: ConnectorsOff) => {
         switching = switching.then(() => switchConnectors(off));
         return switching;
       };
+      const applyLocal = (on: Record<string, LocalMcpConfig>) => {
+        switching = switching.then(() => switchLocal(on));
+        return switching;
+      };
       liveConnectors.add(applyConnectors);
+      liveLocal.add(applyLocal);
       const forget = () => {
         liveConnectors.delete(applyConnectors);
+        liveLocal.delete(applyLocal);
         connectors.stop();
       };
 

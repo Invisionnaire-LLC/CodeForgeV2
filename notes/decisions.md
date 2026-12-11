@@ -2377,7 +2377,134 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `refreshCatalog` do nothing) and an exiting process stays recorded (the next boot's
      `reapSurvivors` forgets it). A normal shutdown closes both too. The server now prints
      `listen EADDRINUSE …` and exits with code 1 at once.
-275. **The web client is styled as T3 Code's is: Tailwind, shadcn components and its own CSS
+275. **An MCP module lists the thread's servers and lights the one in use.** Asked for: a module
+     that lists the MCP servers and their state and shows when one is being used; the user picked
+     the "server list" of three mockups (a list, a node map, activity lanes). It uses only what
+     the client already has, so no contract or server change beyond the module kind:
+     - CodeForge's own tool server, always first; the thread's account's claude.ai connectors,
+       through the account dialog's `connectorRows` (so an off one shows as off); and any other
+       server that only the thread's calls name, as "agent".
+     - Calls are the thread's `tool-call` items named `mcp__server__tool` (Claude) or, on a Codex
+       account only, `server: tool`: an ACP agent's tool titles have that shape too. A connector
+       matches its calls by its name with what is not a letter, digit, `_` or `-` turned into `_`,
+       as Claude names the tools (`claude.ai Gmail` → `claude_ai_Gmail`).
+     - "In use" is a call still running: its row glows, a light crosses it and it shows the tool
+       and a timer. The order does not change while calls come and go; off servers go last.
+     - Each row has a short line of its last 12 calls (height by duration, red failed) and opens
+       on the last 5. Counts cover the history the client has loaded.
+     - The panel loads from the Usage chunk, as the To-do module does (decision 262).
+     - Not shown: servers from the user's own Claude or Codex configs (sessions do not load them,
+       decision 43), a connector's tool list (not kept, decision 272), switching a connector
+       from the module (the account dialog does that).
+276. **Each MCP row charts the project's calls to its server, by tool.** Asked for: a chart in the
+     module's rows of which MCP servers the project uses. A first try drew one bar split by server
+     above the list; the user turned it down as not the design they picked (mockup A), so the
+     numbers live in the rows' own chart instead. The client holds only the open thread's items,
+     so a new read-only service, `mcp.usage` (scope `read`, by thread), counts the tool calls of
+     every thread in the thread's project, archived ones included, by tool name: `mcp__…` names,
+     and `server: tool` names on threads whose account is Codex. It sends names and counts only,
+     at most 500. Each row's chart is one bar per tool of that server, rising to the most used,
+     with a red bar for its failures and the tool running now in the accent; under it, the
+     project's count ("7 calls · 1 failed"). Until the counts arrive a row shows its thread's.
+     They are read again whenever a call in the open thread starts or ends. A thread that moved
+     accounts counts under its current account's kind. Matching the mockup also brought: "1 in
+     use" in the tile's title bar (a module may now add to its title bar, `head` in `MODULES`),
+     bold counts in the summary, tinted logos only for connected servers, and "off" for servers
+     turned off.
+277. **An MCP row stays lit for five seconds after a call.** Asked for: make the row glow when a
+     server is used. It already glowed while a call ran, but most calls end in milliseconds, so
+     nobody saw it. A row now also lights when its last call ended less than five seconds ago,
+     with the same look as a running call, the mockup's: a tint from the left, the accent bar and a
+     light crossing the row. It holds for three seconds, then fades over the last two (no moving
+     light for people who ask for less motion). A first try lit the whole row with a solid inner
+     glow; the user asked for the mockup's shine instead. The
+     module's clock ticks fast until the afterglow ends, then goes back to twice a minute.
+278. **The branch chip opens the repository's branches.** Asked for: click the branch in the
+     Changes module and see the other branches. The chip is a button now; its menu lists the
+     local branches, then the remote ones with no local branch of the same name, each newest
+     first with the age of its last commit, and a filter once there are more than eight. A
+     click checks the branch out (`git.switchBranch`, scope `run`); a remote one becomes a
+     local branch that tracks it. A switch is refused while a run is going or queued, with
+     uncommitted changes (the menu says to commit first rather than carry the agent's work to
+     another branch), during a merge or rebase, for a branch checked out in another worktree
+     ("in another worktree"), and in a thread's own worktree, which stays on its branch. Only
+     names the list holds are checked out, and the post-checkout hook is held to the same
+     approval as a commit's hooks. The thread gets a notice either way. The palette has
+     "Switch branch", which opens the menu.
+279. **The branch menu fetches, makes branches and commits before a switch.** Asked for: all
+     the improvements offered after decision 278, with the design kept good. A filter field and
+     a fetch button (`git.fetch`, `fetch --prune origin`, scope `run`) head the menu, and typing
+     anywhere in it goes to the filter; Enter there takes the first branch it leaves. The last
+     three branches checked out (from the reflog) come first under Recent, then Local and
+     Remote. Each row has its last commit's subject under the name, "↑2 ↓1" against its
+     upstream, and a "merged" tag when a merge brought it into the default branch (origin's
+     HEAD, else `main` or `master`); a branch whose tip is on the default branch's first-parent
+     line is only behind it, so it is not called merged. "New branch…" at the menu's foot names
+     a branch made where the folder stands (`git.createBranch`): uncommitted changes come
+     along, the usual way to move work begun on the wrong branch. With uncommitted changes,
+     picking a branch opens the commit box ("Commit, then switch to …") instead of refusing;
+     the switch follows the commit, and if it fails the commit stays made and the strip says
+     why. The palette has "New branch" and "Fetch branches".
+280. **Local MCP servers: a Claude account uses the servers set up here for Claude Code and the
+     Claude desktop app.** Asked for: a Unity project's thread could not reach the Unity editor,
+     whose MCP server is set up only in the Claude desktop app; CodeForge's sessions start with
+     `settingSources: []` and only their own tool server, so no server from any file reached them.
+     The user chose to read both apps' files where they are, and off until turned on (local servers
+     start a program in every session). Design and plan:
+     `docs/superpowers/specs/2026-12-10-local-mcp-servers-design.md`,
+     `docs/superpowers/plans/2026-12-10-local-mcp-servers.md`.
+     - Read only, on the server's machine: the top-level `mcpServers` of `~/.claude.json` (the
+       machine user's home, not an account's `homeDir`) and of `claude_desktop_config.json` (macOS
+       `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`, Linux
+       `~/.config/Claude/`). Read at startup, when an account is added or changed, and whenever a
+       Claude session opens, so an edit shows
+       from the next thread (`server/src/mcp/localServers.ts`). stdio, http and sse entries; what
+       cannot run is dropped; a broken file gives none and one warning naming the file.
+     - A desktop server whose name Claude Code uses gets `_desktop` (`scialign_desktop`); a server
+       named `codeforge` is dropped. At most 100, by name.
+     - Accounts keep `localMcp` (name, source, local or remote, and the state their sessions last
+       read) and `localMcpOn` (`instance.setLocalMcp`, admin, Claude accounts only). Migration 25.
+       Commands, URLs, env values and headers stay in the server's memory
+       (`server/src/mcp/localMcpState.ts`) and go only to the CLI.
+     - Checked live (CLI 2.1.341, SDK 0.3.337) before building: servers passed in `mcpServers`
+       list with `scope: "dynamic"` and read `connected` at once; `toggleMcpServer` turns one off
+       and on; `setMcpServers` adds one to a running session and leaves the start-time servers,
+       CodeForge's included; a server whose program is missing reads `failed` and the session goes
+       on. So an open session turns a server off or back on by name and adds a new one with
+       `setMcpServers` (the set of servers added that way, which the SDK replaces whole), one
+       switch at a time with the connector switches.
+     - Their tools ask before they run, like any tool; only CodeForge's own are allowed up front.
+     - A server removed from its file is not started and not listed, and stays turned on, so it is
+       on again if it comes back.
+     - The account dialog has "MCP servers on this computer" under Connectors; the MCP module
+       lists the on ones as "this computer". No new CSS.
+     - My calls: the registry's bookkeeping is a module of its own with its own tests, since no
+       test builds the registry; the app takes `localMcp: true` (like `claudeLimits`) and builds
+       the reader itself; the MCP panel keeps its letter badge for these.
+     - Not done: project-level servers (`projects.*.mcpServers`, a repository's `.mcp.json`),
+       Codex and ACP accounts, other apps' files, editing either file, per-thread switches.
+
+281. **The board canvas has no dot grid.** Asked for: remove the background dots and leave it
+     black. The canvas is plain black in a dark theme (the page's colour in a light one, as in
+     decision 197); the fine 22 px dots are gone. While arranging, the accent dots that mark the
+     snap grid's cells still show, since they are what a dragged tile snaps to.
+
+282. **The Changes module opens on what git has not committed, and Push is off with nothing to
+     push.** Asked for: after a commit and push the module still listed the thread's files and
+     Push stayed clickable, which read as work left to do.
+     - A new diff target, `uncommitted`, compares the last commit's tree (the empty tree before
+       the first commit) with a snapshot of the folder, staged and unstaged together, scoped to
+       the project like the others. It needs no checkpoint, so it works in a repository the
+       thread has not checkpointed yet. It is the module's default and empties once everything
+       is committed ("Nothing left to commit.").
+     - "All runs in this thread", each run, and the edits since the last checkpoint stay as
+       choices for reviewing what the agent did; that last one lost "Uncommitted" from its label
+       so the two are not confused.
+     - Push is on only for a branch with commits its upstream lacks, or with no upstream yet
+       (the first push sets it); the palette's push action follows the same rule (`canPush`).
+     - Like the other targets, the list refetches when a checkpoint lands or a git action in the
+       panel finishes, not when files change outside a run.
+283. **The web client is styled as T3 Code's is: Tailwind, shadcn components and its own CSS
      where needed.** Asked for. `index.css` loads Tailwind v4 (through `@tailwindcss/vite`) and
      the older `styles.css` into Tailwind's `components` layer, so a utility always wins over an
      older rule and screens move over one at a time. The theme system is unchanged: themes set
@@ -2397,7 +2524,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      before and after: the same, but for the squeezed icons, now square. The CSS ceiling goes
      from 12 to 16 KB while both stylesheets ship; tailwind-merge and class-variance-authority
      add 9.7 KB to the entry script.
-276. **Fields and forms are shadcn-shaped components.** Part of decision 276. `components/ui/input.tsx`
+284. **Fields and forms are shadcn-shaped components.** Part of decision 283. `components/ui/input.tsx`
      has `Input`, `Textarea` and `NativeSelect` (the browser's own `<select>`, so its menu stays
      the system's), one look with a small size; `components/ui/field.tsx` has `FieldLabel`,
      `FieldDescription`, `FieldError`, `FieldGroup` (the stacked account, schedule and action
@@ -2408,8 +2535,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      taken the colour picker's frame, a select's group headings and a legend's padding; the
      base block gives them back. Compared on the account, schedule, project and key forms:
      the same.
-277. **Dialogs and menus are shadcn-shaped but built on the browser, not Base UI.** Part of
-     decision 276. shadcn's base-mira style, which T3 Code uses, builds them on Base UI, and the
+285. **Dialogs and menus are shadcn-shaped but built on the browser, not Base UI.** Part of
+     decision 283. shadcn's base-mira style, which T3 Code uses, builds them on Base UI, and the
      two were shown side by side: Base UI's dialog, popover and menu together add 65 KB
      (gzipped) to the entry script, which would put it about 41 KB over its 280 KB ceiling, for
      animations, typeahead and its own focus handling. The user picked the browser's own.
@@ -2422,7 +2549,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      them: the context menu, the picker, the board's add menu, the project menu, the actions
      list and the @ file list. Each menu keeps its own opening, placement and keys. Compared
      with every menu and dialog open: the same.
-278. **The screens move from the stylesheet to utilities, the sidebar first.** Part of decision
+286. **The screens move from the stylesheet to utilities, the sidebar first.** Part of decision
      276. A screen's rules become Tailwind classes on its own elements, and the rule goes: the
      sidebar, its rail and the Settings list are classes now, with `group/thread` and
      `group/project` for what shows under the pointer, `cn()` for a row's states (an active row
@@ -2434,7 +2561,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      comparing every element's computed style on 16 screens (the rail among them) before and
      after: the same. Each screen moved adds its class names to the scripts (the sidebar:
      1.1 KB to the entry script) and takes its rules from the stylesheet.
-279. **Every rule of one class moves to utilities at once.** Part of decision 276. A script took
+287. **Every rule of one class moves to utilities at once.** Part of decision 283. A script took
      each rule whose selector is one class (with `:hover`, `:focus-visible`, `:disabled` and the
      like as variants) and whose class appears only as a fixed `className`, worked out per
      element which of its classes' declarations won before, and wrote those as utilities in
@@ -2445,8 +2572,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      dialogs and forms open: the same. The stylesheet drops 1 KB (gzipped); the entry script
      gains 1.8 KB and the app 3 KB. What is left is what longer selectors style; each screen
      moves by hand, as the sidebar did.
-280. **Settings' lists, toggles and the shortcuts table are shadcn-shaped components.** Part of
-     decision 276. `components/ui/item.tsx` has `ItemGroup`, `Item`, `ItemTitle` and
+288. **Settings' lists, toggles and the shortcuts table are shadcn-shaped components.** Part of
+     decision 283. `components/ui/item.tsx` has `ItemGroup`, `Item`, `ItemTitle` and
      `ItemFacts` (shadcn's item list, with a description list for an item's facts): the
      account, device, theme, setting and schedule lists use them. `components/ui/table.tsx`
      has `Table`, `TableHead` and `TableCell`, for the shortcuts. `FieldToggle` in
@@ -2457,10 +2584,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      rules are gone. One change shows: the chosen theme's frame is in the accent colour, as
      `.theme-selected` meant; `.account-row`, later in the stylesheet, had hidden it. Otherwise
      compared on every screen with eight menus, dialogs and forms open: the same.
-281. **The thread page and the board are utilities and shadcn-shaped components; the board's
-     drag states stay CSS.** Part of decision 276. New in `components/ui`: `Badge` (the run,
+289. **The thread page and the board are utilities and shadcn-shaped components; the board's
+     drag states stay CSS.** Part of decision 283. New in `components/ui`: `Badge` (the run,
      tag and status chips, with `destructive`, `warning` and `success` variants; a status's
-     tone picks the variant, `TONE_VARIANT`, in place of decision 281's `TONE_CLASS`), `Alert`
+     tone picks the variant, `TONE_VARIANT`, in place of decision 288's `TONE_CLASS`), `Alert`
      (the notices; `alertVariant` reads a server notice's level), `PageHeader` and `PageTitle`
      (every page's header), `CodeFrame` and `CodeLine` (command output, diffs and previews; a
      command as typed) and `tabTriggerVariants` (a tile's tabs and the other tab rows). The
@@ -2479,8 +2606,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      app 2.2 KB. Compared on 16 screens and with nine menus and dialogs open: the same.
      Diffs, the file tree, to-do and actions lists, asks and tool cards had no data in the
      copied folder to show; their classes were checked against the built CSS, each with a rule.
-282. **The rest of the screens and the helper classes are utilities; the stylesheet keeps only
-     what a class cannot say.** Part of decision 276. The Usage window (its chart, totals,
+290. **The rest of the screens and the helper classes are utilities; the stylesheet keeps only
+     what a class cannot say.** Part of decision 283. The Usage window (its chart, totals,
      share bar, legend and breakdown tables), the usage-limit lines and bars, the context meter,
      the command palette and theme picker (`components/ui/command.tsx`: `COMMAND_DIALOG`,
      `COMMAND_LIST`, `commandItemClass`), the theme swatch, onboarding's steps, the sign-in and
@@ -2490,9 +2617,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `flex-none`, and `card` is spelled out where it was used. A script made the swap, leaving
      out a helper where a utility on the same element already set that property, as the
      stylesheet's order had; a hint inside a field's label is now a `FieldDescription`. The
-     stylesheet is 511 lines (from 1,766 before decision 276): tokens and base rules, the
+     stylesheet is 511 lines (from 1,766 before decision 283): tokens and base rules, the
      desktop title bar, Markdown in replies, diagrams, code colours, streamed text, the busy
      chip's animation, the terminal's background and the board's drag states. Compared on 14
      screens and with ten menus, dialogs and windows open (the Usage window among them): the
      same, apart from live usage figures. The Usage window's Limits tab, not in the baseline,
      was checked against the old rules' values.
+291. **Main's MCP module, branch menu and local MCP servers come over as utilities.** Part of
+     decision 283, on merging main's decisions 275–282 into it. The MCP module's rows, logos,
+     state dots, chips and tool chart, the branch menu (a `DropdownMenuContent` with
+     `DropdownMenuItem` rows, `Input`, `Button` and the field parts) and the account dialog's
+     local servers (as its connectors are: `ItemGroup`, `FieldToggle`, `Badge`) are utilities,
+     each value taken from the rules main wrote. What moves stays in the stylesheet beside the
+     busy chip's animation, on hook classes: a running subagent's sweep and its icon's pulse
+     (`subagent-running`, `subagent-icon`), the fetch button's turn (`is-spinning`) and an MCP
+     row's glow and a busy server's ping (`mcp-live`, `mcp-after`, `mcp-busy`), all still for
+     people who ask for less motion. The board's canvas loses its dots as main's decision 281
+     says. Not compared in the browser.

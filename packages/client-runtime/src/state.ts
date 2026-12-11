@@ -298,6 +298,19 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         };
         break;
       }
+      case "instance.localMcpChanged":
+      case "instance.localMcpOnChanged": {
+        const { instanceId } = event.payload;
+        const patch: Partial<InstanceView> =
+          event.type === "instance.localMcpChanged"
+            ? { localMcp: event.payload.servers }
+            : { localMcpOn: event.payload.on };
+        next = {
+          ...next,
+          instances: next.instances.map((i) => (i.id === instanceId ? { ...i, ...patch } : i)),
+        };
+        break;
+      }
       case "thread.renamed":
       case "thread.statusChanged":
       case "thread.read":

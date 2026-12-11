@@ -208,3 +208,46 @@ describe("threadShellEnvironment (decision 266)", () => {
     expect(threadShellEnvironment(base, null)).toEqual({ PATH: "/bin" });
   });
 });
+
+describe("local MCP servers in the registry (decision 280)", () => {
+  it("lists them for accounts that exist only after startup, at each health refresh", async () => {
+    const { createProviderRegistry } = await import("./providers.ts");
+    const { createIdGenerator, noopLogger } = await import("@codeforge/shared");
+    const instances: { id: string; kind: string; localMcpOn: string[] }[] = [];
+    const submitted: { type: string; payload: { instanceId?: string } }[] = [];
+    const registry = createProviderRegistry({
+      read: {
+        instances: () => instances,
+        instance: (id: string) => instances.find((i) => i.id === id) ?? null,
+      } as never,
+      replay: {} as never,
+      clis: { claude: null, codex: null },
+      logger: noopLogger,
+      env: {},
+      processes: {} as never,
+      ids: createIdGenerator({ now: () => 0 }),
+      appVersion: "0.0.0",
+      localMcp: () => [
+        {
+          name: "unityMCP",
+          source: "claude-desktop",
+          transport: "local",
+          config: { type: "stdio", command: "uvx" },
+        },
+      ],
+    });
+    registry.attach({ submit: (_id: unknown, c: never) => submitted.push(c) } as never);
+    // Seeded after the registry is attached, as on a first boot or when an account is added.
+    instances.push({ id: "ins_new", kind: "claude", localMcpOn: [] });
+    registry.refreshHealth();
+    expect(submitted.filter((c) => c.type === "instance.localMcp")).toEqual([
+      {
+        type: "instance.localMcp",
+        payload: {
+          instanceId: "ins_new",
+          servers: [{ name: "unityMCP", source: "claude-desktop", transport: "local" }],
+        },
+      },
+    ]);
+  });
+});

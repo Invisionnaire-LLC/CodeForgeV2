@@ -110,12 +110,12 @@ const GLYPH_ROOM = { flex: "none", width: 14, height: 14 } as const;
  * The icon at the start of a timeline row, so a command, a group of them, the reasoning, a
  * subagent and each sort of tool tell apart (decision 257). Settings may change or drop it.
  */
-function RowIcon(props: { slot: RowIconSlot }) {
+function RowIcon(props: { slot: RowIconSlot; className?: string }) {
   const name = useDisplayPrefs((s) => rowIcon(props.slot, s.rowIcons));
   if (!name) return null;
   return (
     <Suspense fallback={<span style={GLYPH_ROOM} />}>
-      <RowGlyph name={name} size={14} className="flex-none" />
+      <RowGlyph name={name} size={14} className={cn("flex-none", props.className)} />
     </Suspense>
   );
 }
@@ -405,9 +405,12 @@ function Subagent(props: { store: Store; item: ItemView }) {
   );
   const [open, setOpen] = useState(false);
   return (
-    <ToolCard failed={item.status === "failed"}>
+    <ToolCard
+      failed={item.status === "failed"}
+      className={item.status === "running" ? "subagent-running" : undefined}
+    >
       <div className="flex items-center gap-2 flex-wrap text-[13px]">
-        <RowIcon slot="subagent" />
+        <RowIcon slot="subagent" className="subagent-icon" />
         <span className="text-[12.5px] font-medium text-muted-foreground">
           {t("item.subagent")}
         </span>

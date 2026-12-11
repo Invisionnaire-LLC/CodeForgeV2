@@ -12,6 +12,7 @@ import { t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
+import { AccountLocalMcp } from "./AccountLocalMcp.tsx";
 import { AccountForm, Identity, launchLine, statusText, TONE_VARIANT } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
@@ -109,6 +110,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         )}
       </ItemFacts>
       {instance.kind === "claude" && <AccountConnectors instance={instance} />}
+      {instance.kind === "claude" && <AccountLocalMcp instance={instance} />}
       <FieldActions>
         {admin && (
           <Button

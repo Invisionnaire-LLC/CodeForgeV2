@@ -13,10 +13,12 @@ import {
   FoldersBrowseParams,
   GitApproveHooksParams,
   GitCommitParams,
+  GitCreateBranchParams,
   GitDiffFileParams,
   GitDiffParams,
   type GitHostKind,
   GitPullRequestParams,
+  GitSwitchBranchParams,
   HistoryPageParams,
   type InstanceId,
   InstanceParams,
@@ -303,6 +305,12 @@ export function createServices(deps: ServicesDeps): Services {
       const { cwd } = placeOf(store, threadId);
       return mode === "name" ? searchNames(cwd, query, limit) : searchContent(cwd, query, limit);
     },
+    // The project's MCP calls, by tool name (decision 276).
+    "mcp.usage": (p) => {
+      const thread = store.read.thread(parse(ThreadParams, p).threadId);
+      if (!thread) throw new ServiceError("not_found", "No such thread.");
+      return { calls: store.mcpCalls(thread.projectId) };
+    },
     "todo.read": (p) => readTodo(placeOf(store, parse(ThreadParams, p).threadId).cwd),
     "todo.add": (p) => {
       const { threadId, text, section } = parse(TodoAddParams, p);
@@ -340,6 +348,16 @@ export function createServices(deps: ServicesDeps): Services {
       return gitService.commit(threadId, message);
     },
     "git.push": (p) => gitService.push(parse(ThreadParams, p).threadId),
+    "git.branches": (p) => gitService.branches(parse(ThreadParams, p).threadId),
+    "git.switchBranch": (p) => {
+      const { threadId, branch } = parse(GitSwitchBranchParams, p);
+      return gitService.switchBranch(threadId, branch);
+    },
+    "git.createBranch": (p) => {
+      const { threadId, name } = parse(GitCreateBranchParams, p);
+      return gitService.createBranch(threadId, name);
+    },
+    "git.fetch": (p) => gitService.fetch(parse(ThreadParams, p).threadId),
     "git.createPullRequest": (p) => gitService.createPullRequest(parse(GitPullRequestParams, p)),
     "git.pullRequestStatus": (p) => gitService.pullRequestStatus(parse(ThreadParams, p).threadId),
     "git.hooks": (p) => gitService.hooks(parse(ThreadParams, p).threadId),
