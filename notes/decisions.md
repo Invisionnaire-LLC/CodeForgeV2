@@ -2873,26 +2873,33 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
 
 305. **A one-line shell block in a reply has a Run button.** Asked by the user on 2026-12-11, as
      Claude's desktop app and T3 Code do: a fenced block tagged `bash`, `sh`, `shell`, `zsh`,
-     `fish`, `console`, `powershell` or `pwsh` whose code is one line gets a play button beside
-     its copy button (`CodeBlock.tsx`). A click opens a new terminal of the thread, in its folder,
+     `fish`, `console`, `powershell` or `pwsh` whose code is one line gets a play button beside its
+     copy button (`CodeBlock.tsx`). A click opens a new terminal of the thread, in its folder,
      titled with the command, types the command and Enter, and brings the terminal module forward
-     (`showTerminal`), as a project action does. A leading `$ ` prompt is left out. Only one line of at most 300 characters runs, and a line holding a control character, a space other than the plain one, or an invisible or direction-changing character gets no button (`shellRun.ts`); the block wraps instead of scrolling sideways, and a block still being written has no button, so what the reader sees is the whole of what the shell gets. A reply's text is untrusted and only the user's click runs it; these limits were added after a security review of the first version. The thread page provides the runner (`ShellRunner`) only
-     when the device has the terminal scope; markdown drawn elsewhere (the To-do module) has no
-     button. Like the copy button (decision 302) it has no palette action: the palette cannot say
-     which block. Each click opens its own terminal rather than typing into one the user may be
-     using.
+     (`showTerminal`), as a project action does. A leading `$ ` prompt is left out. Only one line of
+     at most 300 characters runs, and a line holding a control character, a space other than the
+     plain one, or an invisible or direction-changing character gets no button (`shellRun.ts`); the
+     block wraps instead of scrolling sideways, and a block still being written has no button, so
+     what the reader sees is the whole of what the shell gets. A reply's text is untrusted and only
+     the user's click runs it; these limits were added after a security review of the first version.
+     The thread page provides the runner (`ShellRunner`) only when the device has the terminal
+     scope; markdown drawn elsewhere (the To-do module) has no button. Like the copy button
+     (decision 302) it has no palette action: the palette cannot say which block. Each click opens
+     its own terminal rather than typing into one the user may be using.
 
-306. **A project's More menu floats, in groups with icons.** Asked by the user on 2026-12-11:
-     the menu opened inside the sidebar's flow and pushed the threads under it down. It is now
-     the context menu (`ContextMenu.tsx`), opened under the button with its right edge there
-     (`align: "end"`), on the top layer as decision 304 places menus, and closed by Escape, a
-     press elsewhere or a scroll. Its rows are grouped under quiet headings: New thread, one row
-     per account with the account's own icon and its name in quotes ("Claude Personal"); New
-     thread on a new branch, the same for each account that can start one; and Project, with
-     the project folder (when threads start in worktrees), Project settings and Remove. The
-     headings carry the verb, so the rows stay short enough not to wrap in the menu's 300 px,
-     and each row's full sentence ("New "Claude Personal" thread") is its accessible name. An
-     account that cannot start a thread is a disabled row with the reason on a second line (the
-     CLI's own message, or "Turned off in Settings"), and the arrow keys pass over it. The menu
-     can still grow wider than the sidebar, since it floats. The context menu gained disabled
-     rows, a detail line, headings and accessible names for this.
+306. **A project's More menu floats, in groups with icons.** Asked by the user on 2026-12-11: the
+     menu opened inside the sidebar's flow and pushed the threads under it down. It is now the
+     context menu (`ContextMenu.tsx`), opened under the button with its right edge there (`align:
+     "end"`), on the top layer as decision 304 places menus, and closed by Escape, a press elsewhere
+     or a scroll. Its rows are grouped under quiet headings: New thread, one row per account with
+     the account's own icon and its name in quotes ("Claude Personal"); and Project, with the
+     project folder (when threads start in worktrees), Project settings and Remove. The headings
+     carry the verb, so the rows stay short, and each row's full sentence ("New "Claude Personal"
+     thread") is its accessible name. An account that cannot start a thread is a disabled row with
+     the reason on a second line (the CLI's own message, or "Turned off in Settings"), and the arrow
+     keys pass over it. The menu can still grow wider than the sidebar, since it floats. The context
+     menu gained disabled rows, a detail line, headings and accessible names for this. A first
+     version also had a group for a thread on a new branch, one row per account, which asked for the
+     branch's name; the user had it taken out the same day, since an agent asked for a branch makes
+     one. A thread still starts in a worktree of its own when the project says so (decision 246),
+     and `thread.create` still takes a new-worktree binding.

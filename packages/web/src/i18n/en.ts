@@ -145,9 +145,7 @@ export const en = {
   "sidebar.newThreadWith": "New “{provider}” thread",
   "sidebar.accountOff": "Turned off in Settings",
   "sidebar.accountQuoted": "“{provider}”",
-  "sidebar.accountQuotedMore": "“{provider}”…",
   "sidebar.menuNewThread": "New thread",
-  "sidebar.menuNewBranch": "New thread on a new branch",
   "sidebar.menuProject": "Project",
 
   "composer.placeholder": "Ask anything. @ for files, Shift+Enter for a new line",
@@ -334,7 +332,6 @@ export const en = {
     "The worktree has uncommitted changes that will be lost:\n{files}\n\nRemove it anyway?",
   "thread.worktreeCreating": "Creating worktree…",
   "thread.worktreeFailed": "The worktree could not be created: {error}",
-  "sidebar.newThreadBranch": "New “{provider}” thread on a new branch…",
   "sidebar.projectMenu": "More for {project}",
   "sidebar.unread": "Unread",
   "sidebar.pin": "Pin",
@@ -362,7 +359,6 @@ export const en = {
   "sidebar.default": "Default",
   "sidebar.defaultModel": "Default · {model}",
   "sidebar.newThreadsUse": "New threads use",
-  "sidebar.branchPrompt": "Branch name for the new worktree:",
 
   "notice.rolledBack":
     "Rolled back: {runs} runs left the conversation, {written} files restored, {deleted} deleted.",

@@ -150,9 +150,7 @@ export const es: Record<MessageKey, string> = {
   "sidebar.newThreadWith": "Nuevo hilo de «{provider}»",
   "sidebar.accountOff": "Desactivada en Ajustes",
   "sidebar.accountQuoted": "«{provider}»",
-  "sidebar.accountQuotedMore": "«{provider}»…",
   "sidebar.menuNewThread": "Nuevo hilo",
-  "sidebar.menuNewBranch": "Nuevo hilo en una rama nueva",
   "sidebar.menuProject": "Proyecto",
 
   "composer.placeholder": "Pregunta lo que quieras. @ para archivos, Mayús+Enter para otra línea",
@@ -342,7 +340,6 @@ export const es: Record<MessageKey, string> = {
     "El worktree tiene cambios sin confirmar que se perderán:\n{files}\n\n¿Quitarlo de todos modos?",
   "thread.worktreeCreating": "Creando el worktree…",
   "thread.worktreeFailed": "No se pudo crear el worktree: {error}",
-  "sidebar.newThreadBranch": "Nuevo hilo de «{provider}» en una rama nueva…",
   "sidebar.projectMenu": "Más para {project}",
   "sidebar.unread": "Sin leer",
   "sidebar.pin": "Fijar",
@@ -370,7 +367,6 @@ export const es: Record<MessageKey, string> = {
   "sidebar.default": "Predeterminada",
   "sidebar.defaultModel": "Predeterminada · {model}",
   "sidebar.newThreadsUse": "Los hilos nuevos usan",
-  "sidebar.branchPrompt": "Nombre de la rama para el nuevo worktree:",
 
   "notice.rolledBack":
     "Revertido: {runs} ejecuciones salieron de la conversación, {written} archivos restaurados, {deleted} eliminados.",

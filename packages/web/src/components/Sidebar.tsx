@@ -521,17 +521,13 @@ function ProjectGroup(props: {
 
   async function newThread(
     instanceId: InstanceId | null,
-    where: "default" | "branch" | "project" = "default",
+    where: "default" | "project" = "default",
   ) {
     setMenuAt(null);
-    const branchName =
-      where === "branch" ? window.prompt(t("sidebar.branchPrompt"))?.trim() : undefined;
-    if (where === "branch" && !branchName) return;
     // The server decides the rest from the defaults (decision 246).
     const result = await client.command("thread.create", {
       projectId: project.id,
       ...(instanceId ? { instanceId } : props.from),
-      ...(branchName ? { binding: { kind: "new-worktree" as const, branchName } } : {}),
       ...(where === "project" ? { binding: { kind: "project-root" as const } } : {}),
     });
     if (result.status === "rejected") {
@@ -548,12 +544,11 @@ function ProjectGroup(props: {
   });
 
   /**
-   * The project's menu, in groups under quiet headings: a thread on each account, the same on a
-   * new branch, then the project itself. Each row has an icon and names its account in quotes
+   * The project's menu, in groups under quiet headings: a thread on each account, then the
+   * project itself. Each row has an icon and names its account in quotes
    * (decision 306).
    */
   function projectMenuItems(): ContextMenuItem[] {
-    const ready = instances.filter((instance) => instance.available && instance.enabled);
     const items: ContextMenuItem[] = instances.map((instance, index) => ({
       id: `new-${instance.id}`,
       label: t("sidebar.accountQuoted", { provider: instance.label }),
@@ -568,16 +563,6 @@ function ProjectGroup(props: {
           : {}),
       run: () => void newThread(instance.id),
     }));
-    items.push(
-      ...ready.map((instance, index) => ({
-        id: `branch-${instance.id}`,
-        label: t("sidebar.accountQuotedMore", { provider: instance.label }),
-        ariaLabel: t("sidebar.newThreadBranch", { provider: instance.label }),
-        icon: <AccountIcon account={instance} size={14} />,
-        ...(index === 0 ? { separated: true, heading: t("sidebar.menuNewBranch") } : {}),
-        run: () => void newThread(instance.id, "branch"),
-      })),
-    );
     const own: ContextMenuItem[] = [];
     if (startIn === "worktree")
       own.push({
