@@ -199,7 +199,7 @@ export function Picker(props: {
                   {option.icon}
                   <span className="whitespace-nowrap">{option.label}</span>
                   {option.hint && (
-                    <span className="small muted flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                    <span className="text-[12px] text-muted-foreground flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
                       {option.hint}
                     </span>
                   )}

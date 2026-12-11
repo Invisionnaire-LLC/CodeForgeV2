@@ -56,10 +56,12 @@ export function PageFrame(props: { item: ItemView }) {
   const title = named?.title || t("page.untitled");
   return (
     <section className="my-2 mx-0 border border-border rounded-sm bg-card overflow-hidden">
-      <header className="small py-1.5 px-3 text-muted-foreground border-b border-border">
+      <header className="text-[12px] py-1.5 px-3 text-muted-foreground border-b border-border">
         {title}
       </header>
-      {(named === null || error) && <p className="muted small">{t("page.gone")}</p>}
+      {(named === null || error) && (
+        <p className="text-muted-foreground text-[12px]">{t("page.gone")}</p>
+      )}
       {url !== null && (
         <iframe
           ref={frame}

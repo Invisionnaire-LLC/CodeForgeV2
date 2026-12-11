@@ -86,7 +86,7 @@ function OpenAsk(props: { ask: AskView }) {
         {ask.kind !== "question" && <span className="font-semibold">{ask.prompt}</span>}
       </header>
       {((ask.detail.toolName && ask.kind !== "question") || ask.detail.path) && (
-        <p className="muted small flex flex-wrap items-center gap-2 mt-0 mr-0 mb-1 ml-0">
+        <p className="text-muted-foreground text-[12px] flex flex-wrap items-center gap-2 mt-0 mr-0 mb-1 ml-0">
           {ask.detail.toolName && ask.kind !== "question" && (
             <span>{t("ask.tool", { tool: ask.detail.toolName })}</span>
           )}
@@ -117,7 +117,9 @@ function OpenAsk(props: { ask: AskView }) {
               />
               <span>
                 {o.label}
-                {o.description && <span className="muted small"> — {o.description}</span>}
+                {o.description && (
+                  <span className="text-muted-foreground text-[12px]"> — {o.description}</span>
+                )}
               </span>
             </label>
           ))}

@@ -2479,3 +2479,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      app 2.2 KB. Compared on 16 screens and with nine menus and dialogs open: the same.
      Diffs, the file tree, to-do and actions lists, asks and tool cards had no data in the
      copied folder to show; their classes were checked against the built CSS, each with a rule.
+282. **The rest of the screens and the helper classes are utilities; the stylesheet keeps only
+     what a class cannot say.** Part of decision 276. The Usage window (its chart, totals,
+     share bar, legend and breakdown tables), the usage-limit lines and bars, the context meter,
+     the command palette and theme picker (`components/ui/command.tsx`: `COMMAND_DIALOG`,
+     `COMMAND_LIST`, `commandItemClass`), the theme swatch, onboarding's steps, the sign-in and
+     pairing card and Add project's folder list are utilities on their elements. The helpers
+     go too: `muted` is `text-muted-foreground`, `small` is `text-[12px]` (not `text-xs`, which
+     would change the line height), `center` is `text-center`, `icon` and `provider-icon` are
+     `flex-none`, and `card` is spelled out where it was used. A script made the swap, leaving
+     out a helper where a utility on the same element already set that property, as the
+     stylesheet's order had; a hint inside a field's label is now a `FieldDescription`. The
+     stylesheet is 511 lines (from 1,766 before decision 276): tokens and base rules, the
+     desktop title bar, Markdown in replies, diagrams, code colours, streamed text, the busy
+     chip's animation, the terminal's background and the board's drag states. Compared on 14
+     screens and with ten menus, dialogs and windows open (the Usage window among them): the
+     same, apart from live usage figures. The Usage window's Limits tab, not in the baseline,
+     was checked against the old rules' values.

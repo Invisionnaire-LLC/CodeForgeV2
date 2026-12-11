@@ -85,9 +85,9 @@ export function PairPage() {
   }, []);
   return (
     <div className="min-h-full flex items-center justify-center p-5">
-      <div className="card auth-card">
+      <div className="w-[min(440px,100%)] min-h-0 rounded-lg border border-border bg-card p-6 [&_h1]:mb-2 [&_h1]:text-[20px]">
         <h1>{t("pair.title")}</h1>
-        <p className="small muted">{t("pair.body")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("pair.body")}</p>
         <PairForm
           initialCode={code}
           onPaired={() => {
@@ -109,10 +109,10 @@ export function SignInScreen(props: { revoked: boolean }) {
   }, [props.revoked]);
   return (
     <div className="min-h-full flex items-center justify-center p-5">
-      <div className="card auth-card">
+      <div className="w-[min(440px,100%)] min-h-0 rounded-lg border border-border bg-card p-6 [&_h1]:mb-2 [&_h1]:text-[20px]">
         <h1>{props.revoked ? t("signin.revokedTitle") : t("signin.title")}</h1>
-        <p className="small">{props.revoked ? t("signin.revokedBody") : t("signin.body")}</p>
-        <p className="small muted">{t("signin.cli")}</p>
+        <p className="text-[12px]">{props.revoked ? t("signin.revokedBody") : t("signin.body")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("signin.cli")}</p>
         <PairForm
           onPaired={() => {
             if (props.revoked) window.location.reload();

@@ -81,7 +81,9 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
           </label>
         ))}
       </fieldset>
-      {preview.loading && <p className="muted small">{t("rollback.loading")}</p>}
+      {preview.loading && (
+        <p className="text-muted-foreground text-[12px]">{t("rollback.loading")}</p>
+      )}
       {preview.error && <FieldError>{errorText(preview.error.code)}</FieldError>}
       {p && (
         <div className="text-[12px] [&_p]:mx-0 [&_p]:my-1.5">
@@ -98,7 +100,7 @@ export function RollbackDialog(props: { ui: WorkspaceUi; run: RunView; onClose()
           {needsDiscard && (
             <Alert variant="warning" className="flex-col items-start gap-1.5">
               <span>{t("rollback.dirty")}</span>
-              <code className="small">{list(p.dirty)}</code>
+              <code className="text-[12px]">{list(p.dirty)}</code>
               <label className="inline-flex items-center gap-1.5">
                 <input
                   type="checkbox"

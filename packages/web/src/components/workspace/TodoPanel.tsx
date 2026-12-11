@@ -134,16 +134,24 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         {read.error && <FieldError>{errorText(read.error.code)}</FieldError>}
         {problem && <FieldError role="alert">{problem}</FieldError>}
         {list && list.file === null && (
-          <p className="muted small">{t(canEdit ? "todo.noneAdd" : "todo.none")}</p>
+          <p className="text-muted-foreground text-[12px]">
+            {t(canEdit ? "todo.noneAdd" : "todo.none")}
+          </p>
         )}
         {list?.file && !hasItems && (
-          <p className="muted small">{t("todo.empty", { file: list.file })}</p>
+          <p className="text-muted-foreground text-[12px]">
+            {t("todo.empty", { file: list.file })}
+          </p>
         )}
-        {searching && shown.length === 0 && <p className="muted small">{t("todo.noMatches")}</p>}
+        {searching && shown.length === 0 && (
+          <p className="text-muted-foreground text-[12px]">{t("todo.noMatches")}</p>
+        )}
         {shown.map((section) => (
           <section key={section.line ?? -1}>
             {section.title !== null && (
-              <h3 className="small muted mt-2 mr-0 mb-0 ml-0">{section.title}</h3>
+              <h3 className="text-[12px] text-muted-foreground mt-2 mr-0 mb-0 ml-0">
+                {section.title}
+              </h3>
             )}
             <ul className="list-none m-0 py-1 px-0">
               {section.items.map((item) => (

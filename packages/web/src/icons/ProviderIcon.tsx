@@ -144,7 +144,7 @@ export function ProviderIcon(props: { kind: string; size?: number; className?: s
   const id = `pi${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const size = props.size ?? 16;
   const logo = logoOf(props.kind);
-  const className = `provider-icon${props.className ? ` ${props.className}` : ""}`;
+  const className = props.className ? `flex-none ${props.className}` : "flex-none";
   if (!logo) return <Bot size={size} className={className} aria-hidden="true" />;
   return (
     <svg

@@ -242,7 +242,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       </div>
       <div className="flex-1 min-h-0 relative">
         {loaded && terminals.length === 0 && (
-          <p className="muted small py-2 px-3 m-0">
+          <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
             {t("terminal.none")}{" "}
             <Button type="button" variant="link" size="sm" onClick={() => void open()}>
               {t("terminal.new")}

@@ -70,7 +70,7 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
   return (
     <Dialog onClose={props.onClose} size={at.step === "sign-in" ? "wide" : "default"}>
       <DialogTitle>{account ? account.label : t("accounts.addClaude")}</DialogTitle>
-      <p className="small">{t("accounts.addClaudeBody")}</p>
+      <p className="text-[12px]">{t("accounts.addClaudeBody")}</p>
       {at.step === "name" && (
         <form
           className="grid [grid-template-columns:1fr_1fr] gap-2.5"
@@ -96,10 +96,12 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
           </FieldActions>
         </form>
       )}
-      {at.step === "adding" && <p className="small muted">{t("git.working")}</p>}
+      {at.step === "adding" && (
+        <p className="text-[12px] text-muted-foreground">{t("git.working")}</p>
+      )}
       {at.step === "sign-in" && account && (
         <>
-          <p className="small">{t("accounts.addClaudeSignIn")}</p>
+          <p className="text-[12px]">{t("accounts.addClaudeSignIn")}</p>
           <SignInTerminal instanceId={account.id} />
           <FieldActions>
             <Button type="button" variant="quiet" onClick={props.onClose}>
@@ -113,10 +115,10 @@ export function AddClaudeAccount(props: { onClose(): void; onAdded(instanceId: s
       )}
       {at.step === "signed-in" && account && (
         <>
-          <p className="small">
+          <p className="text-[12px]">
             {t("accounts.identity")}: <Identity value={account.identity} />
           </p>
-          <p className="small muted">{t("accounts.addClaudeReady")}</p>
+          <p className="text-[12px] text-muted-foreground">{t("accounts.addClaudeReady")}</p>
           <FieldActions>
             <Button type="button" variant="primary" onClick={() => props.onAdded(account.id)}>
               {t("accounts.setupDone")}

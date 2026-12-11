@@ -122,16 +122,18 @@ export function ArrangeBar(props: {
       role="toolbar"
       aria-label={t("board.arrange")}
     >
-      <span className="small muted inline-flex items-center gap-1.5">
+      <span className="text-[12px] text-muted-foreground inline-flex items-center gap-1.5">
         <Plus size={13} aria-hidden="true" />
         {t("board.add")}
       </span>
-      {addable.length === 0 && <span className="small muted">{t("board.addNothing")}</span>}
+      {addable.length === 0 && (
+        <span className="text-[12px] text-muted-foreground">{t("board.addNothing")}</span>
+      )}
       {addable.map((kind) => (
         <AddChip key={kind} kind={kind} onAdd={() => add(kind)} onDrag={props.onDrag} />
       ))}
       <span className="w-3" />
-      <span className="small muted inline-flex items-center gap-1.5">
+      <span className="text-[12px] text-muted-foreground inline-flex items-center gap-1.5">
         <LayoutGrid size={13} aria-hidden="true" />
         {t("board.layouts")}
       </span>

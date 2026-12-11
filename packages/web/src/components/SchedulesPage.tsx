@@ -274,7 +274,9 @@ function ScheduleDialog(props: { schedule: ScheduleView | null; onClose(): void 
             </fieldset>
           </>
         )}
-        <p className="small muted">{t("schedules.zoneNote", { zone: localZone() })}</p>
+        <p className="text-[12px] text-muted-foreground">
+          {t("schedules.zoneNote", { zone: localZone() })}
+        </p>
         {error && <FieldError>{error}</FieldError>}
         <FieldActions>
           {schedule && (
@@ -347,13 +349,13 @@ function ScheduleRow(props: {
       </FieldToggle>
       <div className="flex flex-col gap-[3px] flex-1 min-w-0">
         <ItemTitle as="span">{schedule.label}</ItemTitle>
-        <span className="small muted">
+        <span className="text-[12px] text-muted-foreground">
           {describe(schedule)} · {project?.name ?? "?"} ·{" "}
           {schedule.threadId
             ? t("schedules.intoThread", { title: target?.title ?? "?" })
             : t("schedules.newThreadEachTime")}
         </span>
-        <span className="small">
+        <span className="text-[12px]">
           {schedule.nextRunAt !== null
             ? t("schedules.next", { when: formatReset(schedule.nextRunAt) })
             : t("schedules.off")}
@@ -430,9 +432,11 @@ export function SchedulesPage() {
         )}
       </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
-        <p className="small muted">{t("schedules.intro")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("schedules.intro")}</p>
         {schedules.length === 0 ? (
-          <p className="muted">{hasProjects ? t("schedules.empty") : t("schedules.noProjects")}</p>
+          <p className="text-muted-foreground">
+            {hasProjects ? t("schedules.empty") : t("schedules.noProjects")}
+          </p>
         ) : (
           <ItemGroup>
             {schedules.map((s) => (

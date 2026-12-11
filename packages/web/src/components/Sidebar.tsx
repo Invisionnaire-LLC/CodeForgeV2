@@ -367,7 +367,7 @@ function ThreadRow(props: {
         <AccountBadge instanceId={thread.instanceId} />
         {thread.worktree && (
           <span
-            className="small muted flex-none font-mono max-w-[35%] overflow-hidden text-ellipsis whitespace-nowrap"
+            className="text-[12px] text-muted-foreground flex-none font-mono max-w-[35%] overflow-hidden text-ellipsis whitespace-nowrap"
             title={thread.worktree.path}
           >
             {thread.worktree.branch}
@@ -459,9 +459,9 @@ function SettledShelf(props: {
           onClick={() => setOpen(!open)}
         >
           {expanded ? (
-            <ChevronDown size={13} className="icon" aria-hidden="true" />
+            <ChevronDown size={13} className="flex-none" aria-hidden="true" />
           ) : (
-            <ChevronRight size={13} className="icon" aria-hidden="true" />
+            <ChevronRight size={13} className="flex-none" aria-hidden="true" />
           )}
           <span>{t("sidebar.settled")}</span>
           <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
@@ -615,9 +615,9 @@ function ProjectGroup(props: {
           onClick={props.onToggle}
         >
           {props.collapsed ? (
-            <ChevronRight size={14} className="icon" aria-hidden="true" />
+            <ChevronRight size={14} className="flex-none" aria-hidden="true" />
           ) : (
-            <ChevronDown size={14} className="icon" aria-hidden="true" />
+            <ChevronDown size={14} className="flex-none" aria-hidden="true" />
           )}
           <span className="overflow-hidden text-ellipsis">{project.name}</span>
           {props.threads.length > 0 && (
@@ -715,7 +715,9 @@ function ProjectGroup(props: {
         <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
       )}
       {props.collapsed ? null : props.threads.length === 0 ? (
-        <p className="muted small m-0 pt-0.5 pr-2 pb-1.5 pl-6.5">{t("sidebar.noThreads")}</p>
+        <p className="text-muted-foreground text-[12px] m-0 pt-0.5 pr-2 pb-1.5 pl-6.5">
+          {t("sidebar.noThreads")}
+        </p>
       ) : null}
       {shown.length > 0 && (
         <ul className={threadListClass(false)}>
@@ -873,7 +875,7 @@ export function Sidebar(props: { docked?: boolean }) {
         >
           {!rail && (
             <span className={cn(TILE_TITLE, "flex-1")}>
-              <PanelLeft size={14} className="icon" aria-hidden="true" />
+              <PanelLeft size={14} className="flex-none" aria-hidden="true" />
               {t("module.projects")}
             </span>
           )}
@@ -987,10 +989,10 @@ export function Sidebar(props: { docked?: boolean }) {
           </section>
         )}
         {query && groups.length === 0 && settled.length === 0 && (
-          <p className="muted small px-2">{t("sidebar.noMatches")}</p>
+          <p className="text-muted-foreground text-[12px] px-2">{t("sidebar.noMatches")}</p>
         )}
         {loaded && groups.length === 0 && !query && !adding && !rail && (
-          <p className="muted small px-2">{t("sidebar.empty")}</p>
+          <p className="text-muted-foreground text-[12px] px-2">{t("sidebar.empty")}</p>
         )}
         {groups.map(({ project, threads: list }) => (
           <ProjectGroup

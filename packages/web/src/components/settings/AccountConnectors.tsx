@@ -51,13 +51,16 @@ export function AccountConnectors(props: { instance: InstanceView }) {
         )}
       </ItemTitle>
       {rows.length === 0 ? (
-        <p className="small muted">{t("connectors.empty")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("connectors.empty")}</p>
       ) : (
         <>
-          <p className="small muted">{t("connectors.hint")}</p>
+          <p className="text-[12px] text-muted-foreground">{t("connectors.hint")}</p>
           <ItemGroup>
             {rows.map((row) => (
-              <li key={row.name} className={cn("flex items-center gap-2.5", allOff && "muted")}>
+              <li
+                key={row.name}
+                className={cn("flex items-center gap-2.5", allOff && "text-muted-foreground")}
+              >
                 <FieldToggle className="mr-auto">
                   <input
                     type="checkbox"
@@ -71,7 +74,9 @@ export function AccountConnectors(props: { instance: InstanceView }) {
                   <span>{row.label}</span>
                 </FieldToggle>
                 {row.state === "needs-auth" && (
-                  <span className="small muted">{t("connectors.signIn")}</span>
+                  <span className="text-[12px] text-muted-foreground">
+                    {t("connectors.signIn")}
+                  </span>
                 )}
                 <Badge variant={TONE[row.state]}>{t(`connectors.state.${row.state}`)}</Badge>
               </li>

@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
 import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
@@ -128,7 +129,7 @@ function Chart(props: {
       <figcaption className="text-[14px] font-medium m-0">{props.caption}</figcaption>
       <div className="flex gap-2 h-56 mt-3 mr-0 mb-1.5 ml-0">
         <div
-          className="small muted w-12 flex flex-col-reverse justify-between text-right leading-[0]"
+          className="text-[12px] text-muted-foreground w-12 flex flex-col-reverse justify-between text-right leading-[0]"
           aria-hidden="true"
         >
           {ticks.map((tick) => (
@@ -136,23 +137,43 @@ function Chart(props: {
           ))}
         </div>
         <div
-          className="usage-area"
+          className="relative flex-1"
           role="img"
           aria-label={props.caption}
           onMouseMove={pick}
           onMouseLeave={() => setHover(null)}
         >
-          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+          <svg
+            className="size-full overflow-visible"
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
             {ticks.map((tick) => {
               const y = HEIGHT - (top > 0 ? tick / top : 0) * HEIGHT;
-              return <line key={tick} x1={0} x2={WIDTH} y1={y} y2={y} />;
+              return (
+                <line
+                  key={tick}
+                  className="fill-none stroke-border stroke-1 [vector-effect:non-scaling-stroke]"
+                  x1={0}
+                  x2={WIDTH}
+                  y1={y}
+                  y2={y}
+                />
+              );
             })}
             {areas.map((area, index) => {
               const provider = props.providers[index] ?? "";
               return (
                 <g key={provider} style={{ color: props.colors[provider] }}>
-                  <path className="usage-fill" d={area.area} />
-                  <path d={area.line} />
+                  <path
+                    className="fill-current stroke-none [fill-opacity:0.12] [vector-effect:non-scaling-stroke]"
+                    d={area.area}
+                  />
+                  <path
+                    className="fill-none stroke-current stroke-2 [vector-effect:non-scaling-stroke]"
+                    d={area.line}
+                  />
                 </g>
               );
             })}
@@ -163,8 +184,13 @@ function Chart(props: {
                 className="absolute inset-[0_auto_0_0] border-l border-[var(--text-muted)] pointer-events-none"
                 style={{ left: `${(hover / (series.length - 1)) * 100}%` }}
               />
-              <div className={`usage-tip${hover < series.length / 2 ? " usage-tip-left" : ""}`}>
-                <span className="muted">{props.when(point.at)}</span>
+              <div
+                className={cn(
+                  "absolute top-0 left-2 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 rounded-sm border border-border bg-popover px-2 py-1.5 text-[12px] whitespace-nowrap [&>:first-child]:col-span-full",
+                  hover < series.length / 2 && "right-2 left-auto",
+                )}
+              >
+                <span className="text-muted-foreground">{props.when(point.at)}</span>
                 {props.providers.map((provider, index) => (
                   <ProviderValue
                     key={provider}
@@ -184,7 +210,10 @@ function Chart(props: {
           )}
         </div>
       </div>
-      <div className="muted flex justify-between ml-14 uppercase text-[11px]" aria-hidden="true">
+      <div
+        className="text-muted-foreground flex justify-between ml-14 uppercase text-[11px]"
+        aria-hidden="true"
+      >
         {marks.map((mark, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the first, middle and last mark never reorder
           <span key={index}>{mark ? props.when(mark.at) : ""}</span>
@@ -207,7 +236,7 @@ function ProviderValue(props: { color?: string | undefined; name: string; value:
         )}
         {props.name}
       </span>
-      <span className="usage-num">{props.value}</span>
+      <span className="text-right tabular-nums">{props.value}</span>
     </>
   );
 }
@@ -220,7 +249,8 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
     ? SPLITS.filter((option) => option !== "account")
     : SPLITS;
   const split = splits.includes(picked) ? picked : "model";
-  if (summary.buckets.length === 0) return <p className="muted small">{t("usage.empty")}</p>;
+  if (summary.buckets.length === 0)
+    return <p className="text-muted-foreground text-[12px]">{t("usage.empty")}</p>;
   const cost = metric === "cost";
   const hourly = summary.bucketMs < DAY;
   const totals = usageTotals(summary.buckets);
@@ -244,10 +274,10 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           <strong className="text-[36px] font-semibold leading-[1.1]">
             {figure(totals.costUsd, totals.tokens)}
           </strong>
-          <span className="small muted">
+          <span className="text-[12px] text-muted-foreground">
             {t(cost ? "usage.sessionsEstimate" : "usage.sessions", { count: sessions })}
           </span>
-          <ul className="usage-list">
+          <ul className="mx-0 mt-4 mb-0 grid list-none gap-5 p-0">
             {providers.map((p) => (
               <li key={p.provider}>
                 <span className="whitespace-nowrap flex items-center gap-1.5">
@@ -256,10 +286,14 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
                     style={{ color: colors[p.provider] }}
                   />
                   <ProviderLabel provider={p.provider} />
-                  <span className="small muted">{t("usage.sessions", { count: p.sessions })}</span>
-                  <span className="usage-num">{figure(p.costUsd, p.tokens)}</span>
+                  <span className="text-[12px] text-muted-foreground">
+                    {t("usage.sessions", { count: p.sessions })}
+                  </span>
+                  <span className="ml-auto text-right font-medium tabular-nums">
+                    {figure(p.costUsd, p.tokens)}
+                  </span>
                 </span>
-                <span className="small muted">
+                <span className="text-[12px] text-muted-foreground">
                   {cost
                     ? t("usage.shareOfCost", {
                         share: percent(p.share),
@@ -299,7 +333,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
       </div>
       <section>
         <h3 className="text-[14px] font-medium m-0">{t("usage.totals")}</h3>
-        <dl className="usage-totals">
+        <dl className="mx-0 mt-3 mb-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-x-6 gap-y-4 [&_dd]:m-0 [&_dd]:text-[16px] [&_dd]:font-medium">
           {(
             [
               ["usage.processed", shortCount(totals.tokens)],
@@ -310,7 +344,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
             ] as const
           ).map(([label, value]) => (
             <div key={label}>
-              <dt className="small muted">{t(label)}</dt>
+              <dt className="text-[12px] text-muted-foreground">{t(label)}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -321,20 +355,23 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           <h3 className="text-[14px] font-medium m-0">
             {t(cost ? "usage.costByType" : "usage.tokensByType")}
           </h3>
-          <div className="usage-share" aria-hidden="true">
+          <div
+            className="mx-0 my-2.5 flex h-2 gap-0.5 text-foreground *:min-w-1 *:rounded-[4px] *:bg-current"
+            aria-hidden="true"
+          >
             {types.map((part) => (
               <span key={part.type} style={{ flexGrow: part.value, opacity: INK[part.type] }} />
             ))}
           </div>
-          <ul className="usage-legend small">
+          <ul className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-[12px] [&>li]:flex [&>li]:items-center [&>li]:gap-1.5">
             {types.map((part) => (
               <li key={part.type}>
                 <span
                   className="min-w-1 rounded-[2px] bg-current w-2 h-2"
                   style={{ opacity: INK[part.type] }}
                 />
-                <span className="muted">{t(`usage.type.${part.type}`)}</span>
-                <span className="usage-num">
+                <span className="text-muted-foreground">{t(`usage.type.${part.type}`)}</span>
+                <span className="text-right tabular-nums">
                   {cost ? money(part.value) : shortCount(part.value)}
                 </span>
               </li>
@@ -360,9 +397,9 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           />
         </div>
         {split === "model" ? (
-          <table className="usage-table">
+          <table className={USAGE_TABLE}>
             <thead>
-              <tr className="small muted">
+              <tr className="text-[12px] text-muted-foreground">
                 <th>{t("usage.col.rank")}</th>
                 <th className="is-text">{t("usage.by.model")}</th>
                 <th>{t("usage.col.cost")}</th>
@@ -373,7 +410,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
             <tbody>
               {models.map((model, index) => (
                 <tr key={`${model.provider}|${model.model ?? ""}`}>
-                  <td className="small muted">{index + 1}</td>
+                  <td className="text-[12px] text-muted-foreground">{index + 1}</td>
                   <td className="is-text">
                     <ProviderLabel provider={model.provider}>
                       {model.model ?? t("usage.unknownModel")}
@@ -396,9 +433,9 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
         ) : split === "account" ? (
           <AccountTable summary={summary} metric={metric} colors={colors} />
         ) : (
-          <table className="usage-table">
+          <table className={USAGE_TABLE}>
             <thead>
-              <tr className="small muted">
+              <tr className="text-[12px] text-muted-foreground">
                 <th className="is-text">{timeLabel}</th>
                 {names.map((provider) => (
                   <th key={provider}>{providerName(provider)}</th>
@@ -422,7 +459,7 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
           </table>
         )}
       </section>
-      <p className="small muted m-0">
+      <p className="text-[12px] text-muted-foreground m-0">
         {t("usage.note")}
         {totals.unpricedTokens > 0 &&
           ` ${t("usage.unpriced", { tokens: shortCount(totals.unpricedTokens) })}`}
@@ -432,6 +469,10 @@ function Overview(props: { summary: UsageSummary; metric: UsageMetric; oneAccoun
 }
 
 /** The period by account (decision 267): what each account's agent used, under its name. */
+/** The breakdown's tables: figures to the right, the name column taking the rest. */
+const USAGE_TABLE =
+  "w-full border-collapse text-[14px] tabular-nums [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-2 [&_:is(th,td)]:text-right [&_:is(th,td)]:font-normal [&_:is(th,td)]:whitespace-nowrap [&_.is-text]:w-full [&_.is-text]:text-left [&_td]:border-t [&_td]:border-border [&_tbody_tr:hover]:bg-accent";
+
 function AccountTable(props: {
   summary: UsageSummary;
   metric: UsageMetric;
@@ -441,9 +482,9 @@ function AccountTable(props: {
   const rows = usageAccounts(props.summary, props.metric);
   const peak = Math.max(...rows.map((r) => r.share), 0);
   return (
-    <table className="usage-table">
+    <table className={USAGE_TABLE}>
       <thead>
-        <tr className="small muted">
+        <tr className="text-[12px] text-muted-foreground">
           <th className="is-text">{t("usage.by.account")}</th>
           <th>{t("usage.col.cost")}</th>
           <th>{t("usage.col.share")}</th>
@@ -606,7 +647,7 @@ export function UsageDialog(props: { onClose(): void }) {
           oneAccount={account !== null}
         />
       ) : (
-        <p className="muted small">{t("git.working")}</p>
+        <p className="text-muted-foreground text-[12px]">{t("git.working")}</p>
       )}
     </Window>
   );

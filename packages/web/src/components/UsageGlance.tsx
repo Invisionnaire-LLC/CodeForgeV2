@@ -39,7 +39,7 @@ function Bar(props: {
   return (
     <div title={props.title}>
       <div style={LINE}>
-        <span className="small" style={NAME}>
+        <span className="text-[12px]" style={NAME}>
           {props.name}
         </span>
         <span style={TRACK} aria-hidden="true">
@@ -67,12 +67,15 @@ function Bar(props: {
             />
           )}
         </span>
-        <span className="small muted" style={VALUE}>
+        <span className="text-[12px] text-muted-foreground" style={VALUE}>
           {props.value}
         </span>
       </div>
       {props.detail && (
-        <span className="small muted" style={{ display: "block", marginTop: 2 }}>
+        <span
+          className="text-[12px] text-muted-foreground"
+          style={{ display: "block", marginTop: 2 }}
+        >
           {props.detail}
         </span>
       )}

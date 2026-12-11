@@ -11,7 +11,7 @@ export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
   if (!tk) return null;
   return (
     <span
-      className="swatch"
+      className="inline-flex h-[30px] w-11 flex-none rounded-[6px] border p-1"
       aria-hidden="true"
       style={{ background: tk.bg, borderColor: tk["card-border"] }}
     >

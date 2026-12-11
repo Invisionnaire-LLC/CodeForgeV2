@@ -43,11 +43,11 @@ function LimitRow(props: { limit: UsageLimit; color: string | undefined }) {
   ].join(" ");
   return (
     <div>
-      <div className="limit-line small">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] tabular-nums [&>strong]:text-[14px] [&>strong]:font-medium">
         <strong>{name}</strong>
         <span>{t("usage.used", { used })}</span>
-        <span className="muted">{t("usage.left", { left: 100 - used })}</span>
-        <span className="muted flex items-baseline gap-2 flex-wrap tabular-nums ml-auto">
+        <span className="text-muted-foreground">{t("usage.left", { left: 100 - used })}</span>
+        <span className="text-muted-foreground flex items-baseline gap-2 flex-wrap tabular-nums ml-auto">
           {pace && Icon && (
             <span role="img" title={t(`usage.pace.${pace.pace}`)}>
               <Icon size={13} aria-hidden="true" />
@@ -56,7 +56,10 @@ function LimitRow(props: { limit: UsageLimit; color: string | undefined }) {
           {limit.resetAt !== null && t("usage.resets", { when: until(limit.resetAt, now) })}
         </span>
       </div>
-      <div className="limit-bar" title={about}>
+      <div
+        className="relative h-6 before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-[6px] before:bg-accent"
+        title={about}
+      >
         <span
           className="absolute inset-[6px_0] rounded-[6px] bg-current right-auto"
           style={{ width: `${used}%`, color }}
@@ -78,7 +81,8 @@ function LimitRow(props: { limit: UsageLimit; color: string | undefined }) {
  */
 export function UsageAccounts() {
   const instances = useShell((s) => s.instances).filter((i) => i.enabled);
-  if (instances.length === 0) return <p className="small muted">{t("usage.noAccounts")}</p>;
+  if (instances.length === 0)
+    return <p className="text-[12px] text-muted-foreground">{t("usage.noAccounts")}</p>;
   const kinds = [...new Set(instances.map((i) => i.kind))];
   const colors = usageColors(kinds);
   return kinds.map((kind) => (
@@ -102,7 +106,7 @@ export function UsageAccounts() {
                 <strong>{instance.label}</strong>
               </span>
               {shown.length === 0 ? (
-                <span className="small muted">{t("usage.none")}</span>
+                <span className="text-[12px] text-muted-foreground">{t("usage.none")}</span>
               ) : (
                 shown.map((limit) => <LimitRow key={limit.id} limit={limit} color={color} />)
               )}

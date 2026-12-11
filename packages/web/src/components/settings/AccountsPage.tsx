@@ -67,7 +67,7 @@ function InstallHint(props: { kind: string }) {
   const agent = acpAgent(props.kind);
   if (!agent) return null;
   return (
-    <p className="small muted">
+    <p className="text-[12px] text-muted-foreground">
       {agent.install ? (
         <>
           {t("accounts.agentInstall")} <code>{agent.install}</code>{" "}
@@ -83,7 +83,7 @@ function InstallHint(props: { kind: string }) {
 /** The identity stays masked until clicked (05, set up). */
 export function Identity(props: { value: string | null }) {
   const [shown, setShown] = useState(false);
-  if (!props.value) return <span className="muted">—</span>;
+  if (!props.value) return <span className="text-muted-foreground">—</span>;
   return shown ? (
     <span>{props.value}</span>
   ) : (
@@ -133,7 +133,7 @@ export function SignInTerminal(props: { instanceId: string }) {
       {error && <FieldError>{error}</FieldError>}
       {setup && !setup.terminal && (
         <>
-          <p className="small">{t("accounts.setupManual")}</p>
+          <p className="text-[12px]">{t("accounts.setupManual")}</p>
           <CodeFrame>
             {Object.entries(setup.env)
               .map(([k, v]) => `$env:${k} = "${v}"`)
@@ -158,7 +158,7 @@ function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
   return (
     <Dialog onClose={onClose} size="wide">
       <DialogTitle>{t("accounts.setupTitle", { account: instance.label })}</DialogTitle>
-      <p className="small">{t("accounts.setupBody")}</p>
+      <p className="text-[12px]">{t("accounts.setupBody")}</p>
       <SignInTerminal instanceId={instance.id} />
       <FieldActions>
         <Button type="button" variant="primary" onClick={onClose}>
@@ -395,7 +395,9 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
                 placeholder={acpAgent(instance.kind)?.args.join("\n")}
                 onChange={(e) => setArgs(e.target.value)}
               />
-              <span className="small muted">{t("accounts.agentArgsHint")}</span>
+              <FieldDescription as="span" className="block font-normal">
+                {t("accounts.agentArgsHint")}
+              </FieldDescription>
             </FieldLabel>
           )}
           <FieldLabel>
@@ -406,7 +408,9 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
               placeholder={t("accounts.envAllowlistPlaceholder")}
               onChange={(e) => setAllowlist(e.target.value)}
             />
-            <span className="small muted">{t("accounts.envAllowlistHint")}</span>
+            <FieldDescription as="span" className="block font-normal">
+              {t("accounts.envAllowlistHint")}
+            </FieldDescription>
           </FieldLabel>
         </>
       )}
@@ -422,7 +426,9 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           <Button type="button" variant="link" size="sm" onClick={() => setAccent(null)}>
             {t("accounts.noAccent")}
           </Button>
-          <span className="small muted">{accent ?? t("accounts.noAccentSet")}</span>
+          <span className="text-[12px] text-muted-foreground">
+            {accent ?? t("accounts.noAccentSet")}
+          </span>
         </span>
       </FieldLabel>
       <MarkField
@@ -484,7 +490,7 @@ function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
           <strong>{instance.label}</strong>
           <Badge variant={TONE_VARIANT[tone]}>{status}</Badge>
         </ItemTitle>
-        <ItemFacts className="small">
+        <ItemFacts className="text-[12px]">
           {acp && (
             <>
               <dt>{t("accounts.agentStarts")}</dt>
@@ -650,7 +656,7 @@ export function AccountsPage() {
         )}
       </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
-        <p className="muted small">{t("accounts.intro")}</p>
+        <p className="text-muted-foreground text-[12px]">{t("accounts.intro")}</p>
         {adding && <AddAccount onDone={() => setAdding(false)} />}
         <ItemGroup>
           {instances.map((instance) => (

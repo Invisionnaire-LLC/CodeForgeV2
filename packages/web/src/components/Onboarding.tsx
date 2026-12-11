@@ -3,6 +3,7 @@ import { Circle, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
+import { cn } from "~/lib/utils.ts";
 import { useCan, useShell } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { bindingOf, useRegistry } from "../commands/registry.ts";
@@ -11,8 +12,14 @@ import { AddProjectDialog } from "./AddProject.tsx";
 
 function Step(props: { done: boolean; title: string; children: React.ReactNode }) {
   return (
-    <li className={`onboarding-step${props.done ? " onboarding-done" : ""}`}>
-      <span className="onboarding-mark" aria-hidden="true">
+    <li className="flex gap-3 rounded-sm border border-border px-3.5 py-3">
+      <span
+        className={cn(
+          "inline-flex w-[1.2em] pt-0.5 text-[18px]",
+          props.done ? "text-success" : "text-muted-foreground",
+        )}
+        aria-hidden="true"
+      >
         {props.done ? <CircleCheck size={16} /> : <Circle size={16} />}
       </span>
       <div>
@@ -40,15 +47,15 @@ export function Onboarding() {
   const ready = providers.some((i) => i.enabled && i.available && i.authState === "ok");
   const palette = bindingOf("palette.open", overrides);
   return (
-    <div className="onboarding flex flex-col w-full min-h-0">
+    <div className="flex w-full min-h-0 flex-col">
       <PageHeader>
         <PageTitle>{t("onboarding.title")}</PageTitle>
       </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
-        <p className="muted">{t("onboarding.intro")}</p>
+        <p className="text-muted-foreground">{t("onboarding.intro")}</p>
         <ol className="list-none p-0 my-4 mx-0 flex flex-col gap-4">
           <Step done={hasProject} title={t("onboarding.projectTitle")}>
-            <p className="small muted">{t("onboarding.projectBody")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("onboarding.projectBody")}</p>
             {admin && (
               <Button type="button" size="sm" onClick={() => setAdding(true)}>
                 {t("sidebar.addProject")}
@@ -57,12 +64,12 @@ export function Onboarding() {
             {adding && <AddProjectDialog onClose={() => setAdding(false)} />}
           </Step>
           <Step done={ready} title={t("onboarding.providerTitle")}>
-            <p className="small muted">{t("onboarding.providerBody")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("onboarding.providerBody")}</p>
             <ul className="mt-1.5 mr-0 mb-2.5 ml-0 pl-4.5">
               {providers.map((i) => (
                 <li key={i.id}>
                   <strong>{i.label}</strong>{" "}
-                  <span className="small muted">
+                  <span className="text-[12px] text-muted-foreground">
                     {!i.available
                       ? (i.detail ?? t("accounts.unavailable"))
                       : i.authState === "ok"
@@ -79,10 +86,10 @@ export function Onboarding() {
             )}
           </Step>
           <Step done={false} title={t("onboarding.tryTitle")}>
-            <p className="small muted">{t("onboarding.tryBody")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("onboarding.tryBody")}</p>
           </Step>
         </ol>
-        <p className="small muted">
+        <p className="text-[12px] text-muted-foreground">
           {palette
             ? t("onboarding.paletteTip", { keys: formatShortcut(palette) })
             : t("onboarding.paletteTipUnbound")}

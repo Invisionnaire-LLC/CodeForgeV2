@@ -50,7 +50,7 @@ function Countdown(props: { until: number }) {
   }, []);
   const left = Math.max(0, Math.round((props.until - now) / 1000));
   return (
-    <span className={left === 0 ? "text-[12px] text-destructive" : "muted"}>
+    <span className={left === 0 ? "text-[12px] text-destructive" : "text-muted-foreground"}>
       {left === 0
         ? t("devices.expired")
         : t("devices.expiresIn", {
@@ -96,7 +96,7 @@ function PairDialog(props: { onClose(): void }) {
         <ConnectionPicker onContinue={toForm} onClose={props.onClose} />
       ) : !offer ? (
         <>
-          <p className="small">{t("devices.pairBody")}</p>
+          <p className="text-[12px]">{t("devices.pairBody")}</p>
           <FieldLabel>
             {t("devices.label")}
             <Input
@@ -121,7 +121,7 @@ function PairDialog(props: { onClose(): void }) {
                 />
                 <span>
                   <strong>{t(`scope.${s}`)}</strong>{" "}
-                  <span className="muted small">{t(`scope.${s}.hint`)}</span>
+                  <span className="text-muted-foreground text-[12px]">{t(`scope.${s}.hint`)}</span>
                 </span>
               </label>
             ))}
@@ -165,12 +165,12 @@ function PairDialog(props: { onClose(): void }) {
           <div className="flex gap-5 items-start flex-wrap">
             {offer.urls[0] && <Qr text={offer.urls[0]} />}
             <div>
-              <p className="small">{t("devices.scanOrOpen")}</p>
+              <p className="text-[12px]">{t("devices.scanOrOpen")}</p>
               <p className="font-mono text-[28px] [letter-spacing:0.12em] my-2 mx-0">
                 {offer.code}
               </p>
               <Countdown until={offer.expiresAt} />
-              <ul className="small pl-4.5 wrap-anywhere">
+              <ul className="text-[12px] pl-4.5 wrap-anywhere">
                 {offer.urls.map((u) => (
                   <li key={u}>
                     <code>{u}</code>
@@ -221,7 +221,7 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
           {device.current && <Badge variant="success">{t("devices.thisDevice")}</Badge>}
           <Badge>{t(`devices.kind.${device.kind}`)}</Badge>
         </ItemTitle>
-        <ItemFacts className="small">
+        <ItemFacts className="text-[12px]">
           <dt>{t("devices.scopes")}</dt>
           <dd>{device.scopes.map((s) => t(`scope.${s}`)).join(", ")}</dd>
           <dt>{t("devices.ceiling")}</dt>
@@ -279,7 +279,7 @@ export function DevicesPage() {
               {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
             </Alert>
           ) : (
-            <p className="small muted">{t("devices.lanOff")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("devices.lanOff")}</p>
           ))}
         {error && <FieldError>{error}</FieldError>}
         <ItemGroup>
@@ -288,7 +288,9 @@ export function DevicesPage() {
           ))}
         </ItemGroup>
         {list && list.pairings.length > 0 && (
-          <p className="small muted">{t("devices.openOffers", { count: list.pairings.length })}</p>
+          <p className="text-[12px] text-muted-foreground">
+            {t("devices.openOffers", { count: list.pairings.length })}
+          </p>
         )}
       </div>
       {pairing && (

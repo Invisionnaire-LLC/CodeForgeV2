@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { COMMAND_DIALOG, COMMAND_LIST, commandItemClass } from "~/components/ui/command.tsx";
 import { useModalDialog } from "~/components/ui/dialog.tsx";
 import { useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
@@ -57,11 +58,13 @@ function PickerDialog(props: { onClose(): void }) {
     }
   };
   return (
-    <dialog ref={ref} className="palette card" aria-label={t("action.theme")}>
-      <p className="small muted mt-0.5 mr-1 mb-1 ml-1">{t("theme.pickerHint")}</p>
+    <dialog ref={ref} className={COMMAND_DIALOG} aria-label={t("action.theme")}>
+      <p className="text-[12px] text-muted-foreground mt-0.5 mr-1 mb-1 ml-1">
+        {t("theme.pickerHint")}
+      </p>
       <ul
         ref={list}
-        className="palette-list"
+        className={COMMAND_LIST}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the list takes the arrow keys
         tabIndex={0}
         aria-label={t("action.theme")}
@@ -73,7 +76,7 @@ function PickerDialog(props: { onClose(): void }) {
               type="button"
               tabIndex={-1}
               aria-current={n === index ? "true" : undefined}
-              className={`palette-item${n === index ? " palette-item-active" : ""}`}
+              className={commandItemClass(n === index)}
               onMouseEnter={() => move(n)}
               onClick={() => keep(n)}
             >
@@ -81,7 +84,9 @@ function PickerDialog(props: { onClose(): void }) {
                 <Swatch tokens={themeTokens(id, themes)} />
                 {themeLabel(id, themes)}
               </span>
-              {id === selected && <span className="small muted">{t("theme.current")}</span>}
+              {id === selected && (
+                <span className="text-[12px] text-muted-foreground">{t("theme.current")}</span>
+              )}
             </button>
           </li>
         ))}

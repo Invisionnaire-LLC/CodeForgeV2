@@ -22,7 +22,7 @@ export function SettingRow(props: { title: string; hint: string; children: React
     <Item>
       <span>
         <ItemTitle as="span">{props.title}</ItemTitle>
-        <span className="small muted block mt-0.5">{props.hint}</span>
+        <span className="text-[12px] text-muted-foreground block mt-0.5">{props.hint}</span>
       </span>
       {props.children}
     </Item>

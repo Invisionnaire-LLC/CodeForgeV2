@@ -6,7 +6,7 @@ type As<T extends string> = { as?: T | undefined };
 
 /**
  * A field's name, wrapping its control: a control inside sits under the name with a little
- * room, and a `.small` hint under the control.
+ * room; a `FieldDescription` hint may follow.
  */
 function FieldLabel({
   as = "label",
@@ -19,7 +19,7 @@ function FieldLabel({
     <Tag
       data-slot="field-label"
       className={cn(
-        "mb-1 block text-[12px] font-semibold [&>.small]:mt-1 [&>.small]:block [&>.small]:font-normal [&>:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:mt-1.5",
+        "mb-1 block text-[12px] font-semibold [&>:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:mt-1.5",
         className,
       )}
       {...(props as ComponentProps<"div">)}

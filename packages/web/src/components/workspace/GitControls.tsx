@@ -43,8 +43,10 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
   return (
     <Dialog onClose={props.onClose} size="wide">
       <DialogTitle>{t("hooks.title")}</DialogTitle>
-      <p className="small">{t("hooks.body")}</p>
-      {data?.hooks.length === 0 && <p className="muted small">{t("hooks.none")}</p>}
+      <p className="text-[12px]">{t("hooks.body")}</p>
+      {data?.hooks.length === 0 && (
+        <p className="text-muted-foreground text-[12px]">{t("hooks.none")}</p>
+      )}
       {data?.hooks.map((hook) => (
         <details key={hook.name} open>
           <summary className="mx-0 mt-2 mb-1 cursor-pointer">
@@ -53,7 +55,9 @@ export function HooksDialog(props: { ui: WorkspaceUi; onClose(): void }) {
           <CodeFrame>{hook.content}</CodeFrame>
         </details>
       ))}
-      {data?.approved && data.hooks.length > 0 && <p className="small">{t("hooks.approved")}</p>}
+      {data?.approved && data.hooks.length > 0 && (
+        <p className="text-[12px]">{t("hooks.approved")}</p>
+      )}
       {error && <FieldError>{error}</FieldError>}
       <FieldActions>
         <Button type="button" variant="quiet" onClick={props.onClose}>
@@ -115,7 +119,7 @@ function TextPrompt(props: {
             onChange={(e) => setText(e.target.value)}
           />
         </FieldLabel>
-        {note && <p className="muted small">{note}</p>}
+        {note && <p className="text-muted-foreground text-[12px]">{note}</p>}
         {error && <FieldError>{error}</FieldError>}
         <FieldActions>
           {props.suggest && (

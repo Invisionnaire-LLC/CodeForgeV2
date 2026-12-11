@@ -32,7 +32,7 @@ function Folder(props: {
   if (error) return <FieldError className="py-1 px-3">{errorText(error.code)}</FieldError>;
   if (!data) return null;
   if (data.entries.length === 0 && props.depth === 0) {
-    return <p className="muted small py-2 px-3 m-0">{t("files.empty")}</p>;
+    return <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("files.empty")}</p>;
   }
   const row = (entry: FileEntry) => {
     const pad = { paddingLeft: `${10 + props.depth * 14}px` };
@@ -50,9 +50,9 @@ function Folder(props: {
             <span className="inline-flex w-3 text-muted-foreground" aria-hidden="true">
               {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </span>
-            <span className={entry.ignored ? "muted" : ""}>{entry.name}</span>
+            <span className={entry.ignored ? "text-muted-foreground" : ""}>{entry.name}</span>
             {entry.ignored && !expanded && (
-              <span className="muted small"> · {t("files.ignored")}</span>
+              <span className="text-muted-foreground text-[12px]"> · {t("files.ignored")}</span>
             )}
           </button>
           {expanded && (
@@ -84,7 +84,9 @@ function Folder(props: {
   return (
     <ul className="m-0 list-none px-0 py-1">
       {data.entries.map(row)}
-      {data.truncated && <li className="muted small py-1 px-3">{t("files.truncated")}</li>}
+      {data.truncated && (
+        <li className="text-muted-foreground text-[12px] py-1 px-3">{t("files.truncated")}</li>
+      )}
     </ul>
   );
 }
@@ -132,14 +134,16 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
       {problem && <FieldError className="m-0 py-2 px-3">{problem}</FieldError>}
       {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
       {data?.kind === "binary" && (
-        <p className="muted small py-2 px-3 m-0">
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
           {t("files.binary", { size: formatBytes(data.size) })}
         </p>
       )}
       {data?.kind === "text" && (
         <>
           {data.truncated && (
-            <p className="muted small py-2 px-3 m-0">{t("files.truncatedFile")}</p>
+            <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
+              {t("files.truncatedFile")}
+            </p>
           )}
           <pre className="m-0 py-2.5 px-3 [font:12.5px_/_1.5_var(--font-code)] whitespace-pre overflow-auto">
             {data.text}
@@ -174,7 +178,7 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <label className="small muted inline-flex items-center gap-1.5">
+        <label className="text-[12px] text-muted-foreground inline-flex items-center gap-1.5">
           <input type="checkbox" checked={content} onChange={(e) => setContent(e.target.checked)} />
           {t("files.searchContent")}
         </label>
@@ -182,7 +186,9 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
       {query.trim().length >= 2 ? (
         <ul className="m-0 list-none px-0 py-1">
           {search.data?.matches.length === 0 && (
-            <li className="muted small py-2 px-3 m-0">{t("files.noMatches")}</li>
+            <li className="text-muted-foreground text-[12px] py-2 px-3 m-0">
+              {t("files.noMatches")}
+            </li>
           )}
           {search.data?.matches.map((m) => (
             <li key={`${m.path}:${m.line ?? 0}:${m.column ?? 0}`}>
@@ -196,7 +202,7 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
                   {m.line ? `:${m.line}` : ""}
                 </span>
                 {m.text && (
-                  <span className="muted small font-mono whitespace-nowrap overflow-hidden text-ellipsis max-w-full">
+                  <span className="text-muted-foreground text-[12px] font-mono whitespace-nowrap overflow-hidden text-ellipsis max-w-full">
                     {m.text.trim()}
                   </span>
                 )}

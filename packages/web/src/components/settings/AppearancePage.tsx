@@ -92,7 +92,7 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
   return (
     <Dialog onClose={close} size="wide">
       <DialogTitle>{t("theme.importTitle")}</DialogTitle>
-      {!results && <p className="muted small">{t("theme.reading")}</p>}
+      {!results && <p className="text-muted-foreground text-[12px]">{t("theme.reading")}</p>}
       {results && (
         <ItemGroup>
           {results.ok.map((item) => (
@@ -101,13 +101,13 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                 <Swatch tokens={item.theme.dark ?? item.theme.light} />
                 <span>
                   <strong>{item.theme.name}</strong>{" "}
-                  <span className="small muted">
+                  <span className="text-[12px] text-muted-foreground">
                     {[item.theme.light && t("theme.light"), item.theme.dark && t("theme.dark")]
                       .filter(Boolean)
                       .join(" + ")}
                   </span>
                   {item.fallbacks.length > 0 && (
-                    <span className="small muted block">
+                    <span className="text-[12px] text-muted-foreground block">
                       {t("theme.fallbacks", { count: item.fallbacks.length })}
                     </span>
                   )}
@@ -203,7 +203,9 @@ function TimelineOptions() {
           />
           <span>
             <ItemTitle as="span">{t("display.toolCalls")}</ItemTitle>
-            <span className="small muted block mt-0.5">{t("display.toolCallsHint")}</span>
+            <span className="text-[12px] text-muted-foreground block mt-0.5">
+              {t("display.toolCallsHint")}
+            </span>
           </span>
         </FieldToggle>
       </Item>
@@ -216,7 +218,9 @@ function TimelineOptions() {
           />
           <span>
             <ItemTitle as="span">{t("display.runUsage")}</ItemTitle>
-            <span className="small muted block mt-0.5">{t("display.runUsageHint")}</span>
+            <span className="text-[12px] text-muted-foreground block mt-0.5">
+              {t("display.runUsageHint")}
+            </span>
           </span>
         </FieldToggle>
       </Item>
@@ -228,7 +232,9 @@ function TimelineOptions() {
           <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
           <span>
             <ItemTitle as="span">{t("display.debug")}</ItemTitle>
-            <span className="small muted block mt-0.5">{t("display.debugHint")}</span>
+            <span className="text-[12px] text-muted-foreground block mt-0.5">
+              {t("display.debugHint")}
+            </span>
           </span>
         </FieldToggle>
       </Item>
@@ -275,7 +281,7 @@ export function AppearancePage() {
       <div className="overflow-auto py-4 px-5 max-w-225">
         <LanguagePicker />
         <TimelineOptions />
-        <p className="small muted">{t("theme.scope")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("theme.scope")}</p>
         <ItemGroup aria-label={t("theme.title")}>
           {ids.map((id) => {
             const theme = themes.find((th) => th.id === id);
@@ -292,7 +298,7 @@ export function AppearancePage() {
                   <span>
                     <strong>{themeLabel(id, themes)}</strong>
                     {theme && (
-                      <span className="small muted">
+                      <span className="text-[12px] text-muted-foreground">
                         {" "}
                         {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
                           .filter(Boolean)

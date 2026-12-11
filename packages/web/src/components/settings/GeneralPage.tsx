@@ -64,7 +64,9 @@ export function GeneralPage() {
                   />
                   <span>
                     <ItemTitle as="span">{t(toggle.label)}</ItemTitle>
-                    <span className="small muted block mt-0.5">{t(toggle.hint)}</span>
+                    <span className="text-[12px] text-muted-foreground block mt-0.5">
+                      {t(toggle.hint)}
+                    </span>
                   </span>
                 </FieldToggle>
               </Item>

@@ -12,7 +12,9 @@ export function Home() {
       <h1 className="mb-2 text-[20px]">
         {hasProjects ? t("home.pickTitle") : t("home.welcomeTitle")}
       </h1>
-      <p className="muted">{hasProjects ? t("home.pickBody") : t("home.welcomeBody")}</p>
+      <p className="text-muted-foreground">
+        {hasProjects ? t("home.pickBody") : t("home.welcomeBody")}
+      </p>
     </div>
   );
 }

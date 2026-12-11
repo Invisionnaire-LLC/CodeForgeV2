@@ -103,7 +103,7 @@ function RunWorkspace(props: { run: RunView }) {
   const { run } = props;
   if (!ui || run.rolledBackAt !== null) return null;
   if (run.checkpointState === "pending") {
-    return <span className="muted small">{t("run.checkpointPending")}</span>;
+    return <span className="text-muted-foreground text-[12px]">{t("run.checkpointPending")}</span>;
   }
   if (run.checkpointState === "failed") {
     return <Badge variant="warning">{t("run.checkpointFailed")}</Badge>;

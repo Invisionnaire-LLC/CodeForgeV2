@@ -424,7 +424,7 @@ export function ProjectActionsMenu(props: {
           role="menu"
         >
           {global.length + own.length === 0 && fileRows.length === 0 && (
-            <p className="muted small py-2 px-3 m-0">{t("actions.none")}</p>
+            <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("actions.none")}</p>
           )}
           <ul className="list-none m-0 p-0">
             {listOf("global").map((a) => row(a, "global"))}

@@ -50,7 +50,9 @@ export function AddMenu(props: {
       style={{ left: Math.max(8, left), top: Math.max(8, top) }}
     >
       <DropdownMenuLabel>{t("action.addModule")}</DropdownMenuLabel>
-      {addable.length === 0 && <p className="small muted py-2 px-3 m-0">{t("board.addNothing")}</p>}
+      {addable.length === 0 && (
+        <p className="text-[12px] text-muted-foreground py-2 px-3 m-0">{t("board.addNothing")}</p>
+      )}
       {addable.map((kind) => (
         <DropdownMenuItem
           key={kind}

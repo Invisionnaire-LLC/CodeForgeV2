@@ -32,7 +32,7 @@ export function Diagram(props: { source: string }) {
       <div ref={host} hidden={failed} />
       {failed && (
         <>
-          <p className="muted small">{t("diagram.failed")}</p>
+          <p className="text-muted-foreground text-[12px]">{t("diagram.failed")}</p>
           <pre>
             <code>{source}</code>
           </pre>

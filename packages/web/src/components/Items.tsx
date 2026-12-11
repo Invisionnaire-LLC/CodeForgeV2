@@ -95,7 +95,9 @@ const AssistantText = memo(function AssistantText(props: { store: Store; item: I
   return (
     <div className="assistant-text" data-streaming={streaming ? "" : undefined}>
       <Markdown text={shown} streaming={streaming} />
-      {props.item.status === "stopped" && <p className="muted small">{t("item.stopped")}</p>}
+      {props.item.status === "stopped" && (
+        <p className="text-muted-foreground text-[12px]">{t("item.stopped")}</p>
+      )}
     </div>
   );
 });
@@ -196,7 +198,11 @@ function CommandItem(props: { item: ItemView }) {
           {output ? (
             <CodeFrame>{output}</CodeFrame>
           ) : (
-            !running && <p className="muted small mt-1 mr-0 mb-0 ml-0">{t("item.noOutput")}</p>
+            !running && (
+              <p className="text-muted-foreground text-[12px] mt-1 mr-0 mb-0 ml-0">
+                {t("item.noOutput")}
+              </p>
+            )
           )}
           {exitCode !== null && exitCode !== 0 && (
             <Badge variant="destructive" className="mt-1.5">
@@ -565,7 +571,7 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
       return <PageFrame item={item} />;
     default:
       return (
-        <div className="muted small [border:1px_dashed_var(--card-border)] rounded-sm py-1.5 px-2.5 mb-2">
+        <div className="text-muted-foreground text-[12px] [border:1px_dashed_var(--card-border)] rounded-sm py-1.5 px-2.5 mb-2">
           {t("item.unknown", { kind: item.kind })}
         </div>
       );

@@ -157,7 +157,7 @@ export function AttachmentChips(props: {
             <span className="text-[12.5px] overflow-hidden text-ellipsis whitespace-nowrap">
               {item.name}
             </span>
-            <span className="small muted">
+            <span className="text-[12px] text-muted-foreground">
               {item.status === "uploading"
                 ? t("attach.uploading")
                 : item.error
@@ -236,7 +236,7 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
                       {a.name}
                     </span>
                   )}
-                  <span className="small muted">{formatBytes(a.size)}</span>
+                  <span className="text-[12px] text-muted-foreground">{formatBytes(a.size)}</span>
                 </span>
               </>
             )}

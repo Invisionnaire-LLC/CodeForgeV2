@@ -48,21 +48,22 @@ function Tailscale(props: { access: RemoteAccess }) {
   const servePort = tailscale.serveUrl ? new URL(tailscale.serveUrl).port || "443" : "443";
   if (tailscale.state === "missing")
     return (
-      <p className="small">
+      <p className="text-[12px]">
         {t("remote.tailscaleMissing")}{" "}
         <a href="https://tailscale.com/download" target="_blank" rel="noreferrer">
           {t("remote.tailscaleInstall")}
         </a>
       </p>
     );
-  if (tailscale.state === "stopped") return <p className="small">{t("remote.tailscaleStopped")}</p>;
+  if (tailscale.state === "stopped")
+    return <p className="text-[12px]">{t("remote.tailscaleStopped")}</p>;
   if (!tailscale.serveUrl)
     return (
       <>
-        <p className="small">{t("remote.tailscaleServe")}</p>
+        <p className="text-[12px]">{t("remote.tailscaleServe")}</p>
         <CommandLine command={`tailscale serve --bg ${target}`} />
         {tailscale.dnsName && (
-          <p className="small muted">
+          <p className="text-[12px] text-muted-foreground">
             {t("remote.tailscaleWillBe", { url: `https://${tailscale.dnsName}` })}
           </p>
         )}
@@ -71,7 +72,7 @@ function Tailscale(props: { access: RemoteAccess }) {
   return (
     <>
       <Alert as="p">{t("remote.tailscaleServing", { url: tailscale.serveUrl })}</Alert>
-      <p className="small">{t("remote.tailscaleStop")}</p>
+      <p className="text-[12px]">{t("remote.tailscaleStop")}</p>
       <CommandLine command={`tailscale serve --https=${servePort} off`} />
     </>
   );
@@ -97,20 +98,22 @@ function Twingate(props: { access: RemoteAccess }) {
         </Alert>
       ) : (
         <>
-          <p className="small">{t("remote.twingateResource", { port: access.port })}</p>
+          <p className="text-[12px]">{t("remote.twingateResource", { port: access.port })}</p>
           {addresses.map((address) => (
             <CommandLine key={address} command={address} />
           ))}
-          <p className="small muted">{t("remote.twingateLoopbackName")}</p>
-          <p className="small">
+          <p className="text-[12px] text-muted-foreground">{t("remote.twingateLoopbackName")}</p>
+          <p className="text-[12px]">
             {t("remote.twingateThen", {
               url: `${scheme}://${access.lanAddresses[0]}:${access.port}`,
             })}
           </p>
-          {!access.tls && <p className="small muted">{t("remote.twingatePlain")}</p>}
+          {!access.tls && (
+            <p className="text-[12px] text-muted-foreground">{t("remote.twingatePlain")}</p>
+          )}
         </>
       )}
-      <p className="small">
+      <p className="text-[12px]">
         <a href="https://www.twingate.com/docs/resources" target="_blank" rel="noreferrer">
           {t("remote.twingateDocs")}
         </a>
@@ -130,12 +133,14 @@ function Ssh(props: { access: RemoteAccess }) {
           {t("remote.sshOff")}
         </Alert>
       )}
-      <p className="small">{t("remote.sshBody")}</p>
+      <p className="text-[12px]">{t("remote.sshBody")}</p>
       <CommandLine
         command={`ssh -N -L ${port}:127.0.0.1:${port} ${access.ssh.user}@${access.ssh.host}`}
       />
-      <p className="small">{t("remote.sshThen", { url: local })}</p>
-      <p className="small muted">{t("remote.sshHost", { host: access.ssh.host })}</p>
+      <p className="text-[12px]">{t("remote.sshThen", { url: local })}</p>
+      <p className="text-[12px] text-muted-foreground">
+        {t("remote.sshHost", { host: access.ssh.host })}
+      </p>
     </>
   );
 }
@@ -164,7 +169,7 @@ function Choice(props: { name: string; hint: string; onPick(): void }) {
         onClick={props.onPick}
       >
         <strong>{props.name}</strong>
-        <span className="small muted">{props.hint}</span>
+        <span className="text-[12px] text-muted-foreground">{props.hint}</span>
       </button>
     </li>
   );
@@ -200,7 +205,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
       .finally(() => setChecking(false));
   }, [client, onContinue]);
   useEffect(check, [check]);
-  if (!access) return <p className="small muted">{t("remote.checking")}</p>;
+  if (!access) return <p className="text-[12px] text-muted-foreground">{t("remote.checking")}</p>;
   if (way) {
     return (
       <>
@@ -225,7 +230,7 @@ export function ConnectionPicker(props: { onContinue(): void; onClose(): void })
   const address = access.loopback ? undefined : access.lanAddresses[0];
   return (
     <>
-      <p className="small">
+      <p className="text-[12px]">
         {access.loopback ? t("remote.introLoopback") : t("remote.introNetwork")}
       </p>
       <ul className="list-none p-0">

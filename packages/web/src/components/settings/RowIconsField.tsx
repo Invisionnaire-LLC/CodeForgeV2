@@ -37,7 +37,9 @@ export function RowIconsField() {
     <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
       <span>
         <ItemTitle as="span">{t("display.rowIcons")}</ItemTitle>
-        <span className="small muted block mt-0.5">{t("display.rowIconsHint")}</span>
+        <span className="text-[12px] text-muted-foreground block mt-0.5">
+          {t("display.rowIconsHint")}
+        </span>
       </span>
       <div style={SLOTS}>
         {ROW_ICON_SLOTS.map((slot) => {
@@ -59,10 +61,10 @@ export function RowIconsField() {
                     <RowGlyph name={name} size={16} />
                   </Suspense>
                 ) : (
-                  <span className="small">–</span>
+                  <span className="text-[12px]">–</span>
                 )}
               </Button>
-              <span className="small">{t(`rowSlot.${slot}`)}</span>
+              <span className="text-[12px]">{t(`rowSlot.${slot}`)}</span>
             </span>
           );
         })}

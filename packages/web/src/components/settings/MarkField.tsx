@@ -7,7 +7,7 @@ import {
 } from "@codeforge/contracts";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
-import { FieldLabel } from "~/components/ui/field.tsx";
+import { FieldDescription, FieldLabel } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
@@ -168,11 +168,11 @@ export function MarkField(props: {
           onChange={(e) => void pickImage(e.target.files?.[0])}
         />
       )}
-      <span className="small muted">
+      <FieldDescription as="span" className="block font-normal">
         {value === "invalid" || problem
           ? (problem ?? t("accounts.markInvalid"))
           : t(`accounts.markHint.${kind}`, { letters: auto })}
-      </span>
+      </FieldDescription>
     </FieldLabel>
   );
 }

@@ -103,7 +103,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
   return (
     <Dialog onClose={props.onClose} size="wide">
       <DialogTitle>{t("addProject.title")}</DialogTitle>
-      <p className="small muted">{t("addProject.intro")}</p>
+      <p className="text-[12px] text-muted-foreground">{t("addProject.intro")}</p>
       <form className="flex gap-2 mt-2.5 mr-0 mb-2 ml-0" onSubmit={go}>
         <label className="sr-only" htmlFor="add-project-path">
           {t("addProject.label")}
@@ -151,7 +151,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
             ))}
           </NativeSelect>
         )}
-        <label className="small ml-auto">
+        <label className="text-[12px] ml-auto">
           <input
             type="checkbox"
             checked={showHidden}
@@ -173,7 +173,7 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           <li key={folder.path}>
             <button
               type="button"
-              className="folder-item"
+              className="block w-full cursor-pointer rounded-sm border-0 bg-transparent px-2 py-[5px] text-left text-inherit before:mr-2 before:inline-block before:h-[11px] before:w-3.5 before:rounded-[2px] before:bg-primary before:align-[-1px] before:opacity-70 hover:bg-accent focus-visible:bg-accent"
               onClick={() => void browse(folder.path, showHidden)}
             >
               {folder.name}
@@ -181,11 +181,11 @@ export function AddProjectDialog(props: { onClose(): void; from?: NewThreadFrom 
           </li>
         ))}
         {listing && listing.folders.length === 0 && (
-          <li className="small muted p-2">{t("addProject.empty")}</li>
+          <li className="text-[12px] text-muted-foreground p-2">{t("addProject.empty")}</li>
         )}
       </ul>
       {listing?.truncated && (
-        <p className="small muted">
+        <p className="text-[12px] text-muted-foreground">
           {t("addProject.truncated", { count: listing.folders.length })}
         </p>
       )}

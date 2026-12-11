@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { COMMAND_DIALOG, COMMAND_LIST, commandItemClass } from "~/components/ui/command.tsx";
 import { useModalDialog } from "~/components/ui/dialog.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { t } from "../i18n/t.ts";
@@ -115,15 +116,17 @@ export function Palette() {
         }}
         onKeyDown={onKeyDown}
       />
-      <ul id="palette-list" className="palette-list">
-        {items.length === 0 && <li className="muted small py-1.5 px-2">{t("palette.none")}</li>}
+      <ul id="palette-list" className={COMMAND_LIST}>
+        {items.length === 0 && (
+          <li className="text-muted-foreground text-[12px] py-1.5 px-2">{t("palette.none")}</li>
+        )}
         {items.map((item, n) => (
           <li key={item.id}>
             <button
               type="button"
               tabIndex={-1}
               aria-current={n === index ? "true" : undefined}
-              className={`palette-item${n === index ? " palette-item-active" : ""}`}
+              className={commandItemClass(n === index)}
               onMouseEnter={() => setIndex(n)}
               onClick={() => run(n)}
             >
@@ -156,7 +159,7 @@ function PaletteDialog(props: { onClose(): void; children: ReactNode }) {
     return () => dialog.removeEventListener("mousedown", outside);
   }, [onClose]);
   return (
-    <dialog ref={ref} className="palette card" aria-label={t("action.palette")}>
+    <dialog ref={ref} className={COMMAND_DIALOG} aria-label={t("action.palette")}>
       {props.children}
     </dialog>
   );

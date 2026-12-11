@@ -30,7 +30,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
     return (
       <Dialog onClose={props.onClose}>
         <DialogTitle>{t("accounts.title")}</DialogTitle>
-        <p className="small muted">{t("accounts.gone")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("accounts.gone")}</p>
         <FieldActions>
           <Button type="button" variant="primary" onClick={props.onClose}>
             {t("hooks.close")}

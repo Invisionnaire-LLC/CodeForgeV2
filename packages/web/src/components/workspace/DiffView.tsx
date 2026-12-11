@@ -324,22 +324,24 @@ function FileDiff(props: {
       </div>
       {comments.length > 0 && (
         <div className="flex items-center gap-2.5 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
-          <span className="small">{t("diff.commentCount", { count: comments.length })}</span>
+          <span className="text-[12px]">{t("diff.commentCount", { count: comments.length })}</span>
           <Button type="button" size="sm" onClick={send}>
             {t("diff.commentsSend")}
           </Button>
         </div>
       )}
-      {note && <p className="muted small py-2 px-3 m-0">{note}</p>}
-      {loading && <p className="muted small py-2 px-3 m-0">{t("diff.loading")}</p>}
+      {note && <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{note}</p>}
+      {loading && (
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("diff.loading")}</p>
+      )}
       {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
       {data?.binary && (
-        <p className="muted small py-2 px-3 m-0">
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
           {t("diff.binary", { size: formatBytes(data.newSize ?? data.oldSize) })}
         </p>
       )}
       {data?.tooLarge && (
-        <p className="muted small py-2 px-3 m-0">
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
           {t("diff.tooLarge", {
             size: formatBytes(Math.max(data.newSize ?? 0, data.oldSize ?? 0)),
           })}
@@ -427,16 +429,18 @@ export function DiffView(props: { ui: WorkspaceUi }) {
           ))}
         </NativeSelect>
       </div>
-      {loading && !data && <p className="muted small py-2 px-3 m-0">{t("diff.loading")}</p>}
+      {loading && !data && (
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("diff.loading")}</p>
+      )}
       {error && <FieldError className="m-0 py-2 px-3">{errorText(error.code)}</FieldError>}
       {data?.state === "pending" && (
-        <p className="muted small py-2 px-3 m-0">{t("diff.pending")}</p>
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("diff.pending")}</p>
       )}
       {data?.state === "unavailable" && (
-        <p className="muted small py-2 px-3 m-0">{t("diff.unavailable")}</p>
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("diff.unavailable")}</p>
       )}
       {data?.state === "ready" && data.files.length === 0 && (
-        <p className="muted small py-2 px-3 m-0">{t("diff.empty")}</p>
+        <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("diff.empty")}</p>
       )}
       {data?.state === "ready" && data.files.length > 0 && (
         <ul className="list-none m-0 py-1 px-0">
@@ -457,9 +461,9 @@ export function DiffView(props: { ui: WorkspaceUi }) {
                   {f.path}
                 </span>
                 {f.binary ? (
-                  <span className="muted small">{t("diff.binShort")}</span>
+                  <span className="text-muted-foreground text-[12px]">{t("diff.binShort")}</span>
                 ) : (
-                  <span className="diff-counts small">
+                  <span className="diff-counts text-[12px]">
                     <span className="text-success">+{f.additions}</span>{" "}
                     <span className="text-destructive">−{f.deletions}</span>
                   </span>

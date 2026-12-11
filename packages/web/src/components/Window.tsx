@@ -80,7 +80,11 @@ export function Window(props: {
     drag.current = null;
   };
   return (
-    <dialog ref={ref} className="window" aria-label={props.title}>
+    <dialog
+      ref={ref}
+      className="h-[min(960px,100vh_-_48px)] max-h-none w-[min(1280px,100vw_-_48px)] max-w-none overflow-hidden rounded-[16px] border border-border bg-background p-0 text-foreground [box-shadow:0_24px_48px_-12px_rgb(0_0_0/40%)] open:flex open:flex-col backdrop:[background:none]"
+      aria-label={props.title}
+    >
       <header
         className="flex-none flex items-center gap-2 min-h-12 pt-0 pr-2 pb-0 pl-5 border-b border-border cursor-grab select-none"
         onPointerDown={grab}
@@ -89,7 +93,7 @@ export function Window(props: {
         onPointerCancel={drop}
       >
         <h2 className="text-[14px] font-medium">{props.title}</h2>
-        <span className="small muted flex-1 min-w-0 overflow-hidden whitespace-nowrap">
+        <span className="text-[12px] text-muted-foreground flex-1 min-w-0 overflow-hidden whitespace-nowrap">
           {props.note}
         </span>
         {props.tools}

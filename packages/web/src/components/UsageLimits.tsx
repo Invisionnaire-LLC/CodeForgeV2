@@ -1,5 +1,6 @@
 import type { InstanceView, UsageLimit } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
+import { cn } from "~/lib/utils.ts";
 import { t } from "../i18n/t.ts";
 
 /** A reset time in local time: "14:05" today, "Tue 14:05" within the week, else a date (S17). */
@@ -59,7 +60,7 @@ function LimitMeter(props: { limit: UsageLimit; compact?: boolean }) {
   if (limit.resetAt !== null && reset) return null;
   const used = limit.exceeded ? 100 : (limit.usedPercent ?? 0);
   // Amber at 20% remaining, red at 10% (10).
-  const level = used >= 90 ? " meter-red" : used >= 80 ? " meter-amber" : "";
+  const fill = used >= 90 ? "bg-destructive" : used >= 80 ? "bg-warning" : "bg-primary";
   const name = windowName(limit);
   const resets = limit.resetAt === null ? "" : formatReset(limit.resetAt);
   const title = limit.exceeded
@@ -68,12 +69,12 @@ function LimitMeter(props: { limit: UsageLimit; compact?: boolean }) {
       ? t("limits.tooltipNoReset", { window: name, used })
       : t("limits.tooltip", { window: name, used, time: resets });
   return (
-    <span className={`context-meter limit-meter${level}`} title={title}>
-      <span className="context-label small muted">{name}</span>
+    <span className="inline-flex items-center gap-1.5" title={title}>
+      <span className="text-[12px] text-muted-foreground">{name}</span>
       <span className="w-16 h-1.5 rounded-[3px] bg-accent overflow-hidden" aria-hidden="true">
-        <span className="meter-fill" style={{ width: `${used}%` }} />
+        <span className={cn("block h-full", fill)} style={{ width: `${used}%` }} />
       </span>
-      <span className="small">{props.compact ? `${used}%` : title}</span>
+      <span className="text-[12px]">{props.compact ? `${used}%` : title}</span>
     </span>
   );
 }

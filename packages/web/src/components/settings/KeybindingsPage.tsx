@@ -31,7 +31,7 @@ export function KeybindingsPage() {
         <PageTitle>{t("keybindings.title")}</PageTitle>
       </PageHeader>
       <div className="overflow-auto py-4 px-5 max-w-225">
-        <p className="small muted">{t("keybindings.scope")}</p>
+        <p className="text-[12px] text-muted-foreground">{t("keybindings.scope")}</p>
         {Object.keys(clashes).length > 0 && (
           <Alert as="p" variant="warning" role="alert">
             {t("keybindings.conflicts", { count: Object.keys(clashes).length })}
@@ -88,7 +88,9 @@ export function KeybindingsPage() {
                         {formatShortcut(binding)}
                       </kbd>
                     ) : (
-                      <span className="muted small">{t("keybindings.none")}</span>
+                      <span className="text-muted-foreground text-[12px]">
+                        {t("keybindings.none")}
+                      </span>
                     )}
                     {clash && (
                       <FieldError as="span">

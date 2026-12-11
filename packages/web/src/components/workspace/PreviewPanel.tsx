@@ -98,7 +98,7 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
       ) : (
         <>
           {problem === "elsewhere" && (
-            <div className="small py-1.5 px-2.5 border-b border-border">
+            <div className="text-[12px] py-1.5 px-2.5 border-b border-border">
               {t("preview.elsewhere")}
             </div>
           )}
