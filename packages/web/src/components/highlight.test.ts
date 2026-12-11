@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ShellRunner } from "./CodeBlock.tsx";
 import { highlight, languageFor, loadHighlighter, onHighlighter } from "./highlight.ts";
 import { Markdown } from "./Markdown.tsx";
 
@@ -65,8 +66,25 @@ describe("code blocks are highlighted (decision 235)", () => {
 
   it("names the block's language above it, beside a copy button (decision 302)", () => {
     const html = render(fence("ts", "const answer = 42;"));
-    expect(html).toContain('<div class="code-block-header"><span>ts</span><button');
+    expect(html).toContain(
+      '<div class="code-block-header"><span>ts</span><span class="code-block-actions"><button',
+    );
     expect(html).toContain('aria-label="Copy code"');
+  });
+
+  it("gives a one-line shell block a Run button on the thread page only (decision 305)", () => {
+    const onPage = (text: string) =>
+      renderToStaticMarkup(
+        createElement(
+          ShellRunner,
+          { value: async () => undefined },
+          createElement(Markdown, { text }),
+        ),
+      );
+    expect(onPage(fence("bash", "pnpm verify"))).toContain('aria-label="Run in a terminal"');
+    expect(onPage(fence("bash", "cd app\nnpm test"))).not.toContain("Run in a terminal");
+    expect(onPage(fence("ts", "const a = 1;"))).not.toContain("Run in a terminal");
+    expect(render(fence("bash", "pnpm verify"))).not.toContain("Run in a terminal");
   });
 
   it("keeps the code's own text, markup in it included", async () => {

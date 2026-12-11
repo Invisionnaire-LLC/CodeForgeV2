@@ -1,7 +1,16 @@
-import { Check, Copy } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ServiceCallError } from "@codeforge/client-runtime";
+import { Check, Copy, Play } from "lucide-react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "~/components/ui/button.tsx";
-import { t } from "../i18n/t.ts";
+import { errorText, t } from "../i18n/t.ts";
 import { copyText } from "./copyText.ts";
 import {
   type CodeTree,
@@ -11,6 +20,13 @@ import {
   loadHighlighter,
   onHighlighter,
 } from "./highlight.ts";
+import { runnableCommand } from "./shellRun.ts";
+
+/**
+ * Runs a command in a new terminal of the thread. The thread page provides it when the device may
+ * open terminals; markdown drawn anywhere else has no Run button.
+ */
+export const ShellRunner = createContext<((command: string) => Promise<unknown>) | null>(null);
 
 type TreeNode = CodeTree["children"][number];
 
@@ -61,7 +77,50 @@ function CopyCode(props: { text: string }) {
 }
 
 /**
- * A fenced code block, under a strip with its language and a copy button (decision 302). It is
+ * Runs a one-line shell block in a new terminal of the thread, in its folder, and brings the
+ * terminal forward (decision 305). A failure says why in the button's tooltip for five seconds.
+ */
+function RunCode(props: { command: string }) {
+  const runner = useContext(ShellRunner);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (failed === null) return;
+    const timer = window.setTimeout(() => setFailed(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
+  if (!runner) return null;
+  const run = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await runner(props.command);
+    } catch (e) {
+      setFailed(e instanceof ServiceCallError ? errorText(e.code) : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label = failed === null ? t("code.run") : t("code.runFailed", { reason: failed });
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      data-failed={failed === null ? undefined : ""}
+      onClick={() => void run()}
+    >
+      <Play size={13} aria-hidden="true" />
+    </Button>
+  );
+}
+
+/**
+ * A fenced code block, under a strip with its language and a copy button (decision 302), and a Run
+ * button when it is one line of shell (decision 305). It is
  * drawn plain at once and in its language's colours when the highlighter has loaded (decision
  * 235).
  */
@@ -76,11 +135,15 @@ export function CodeBlock(props: { language: string; text: string }) {
     () => (language ? highlight(language, props.text) : null),
     [language, props.text, loaded],
   );
+  const command = runnableCommand(props.language, props.text);
   return (
     <div className="code-block">
       <div className="code-block-header">
         <span>{props.language}</span>
-        <CopyCode text={props.text} />
+        <span className="code-block-actions">
+          {command !== null && <RunCode command={command} />}
+          <CopyCode text={props.text} />
+        </span>
       </div>
       <pre>
         <code>{tree ? spans(tree.children) : props.text}</code>

@@ -8,6 +8,7 @@ import {
   type ItemView,
   type MessageView,
   type RunView,
+  type TerminalView,
   type ThreadView as Thread,
   type ThreadId,
 } from "@codeforge/contracts";
@@ -64,6 +65,7 @@ import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
+import { ShellRunner } from "./CodeBlock.tsx";
 import { copyText } from "./copyText.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
@@ -78,6 +80,7 @@ import { retryAccount } from "./retryAccount.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
+import { terminalTitle } from "./shellRun.ts";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -552,6 +555,22 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
       client.call("files.openInEditor", { threadId: props.threadId, ...target }),
     [client, props.threadId],
   );
+  // A one-line shell block runs in a new terminal of this thread, brought forward (decision 305).
+  const ui = useWorkspaceUi();
+  const canTerminal = useCan("terminal");
+  const runShell = useCallback(
+    async (command: string) => {
+      const view = (await client.call("terminal.open", {
+        threadId: props.threadId,
+        cols: 100,
+        rows: 20,
+        title: terminalTitle(command),
+      })) as TerminalView;
+      await client.call("terminal.input", { terminalId: view.id, data: `${command}\r` });
+      ui?.showTerminal(view.id);
+    },
+    [client, props.threadId, ui],
+  );
   const shown = useRef(new Map<string, Entry[]>());
   const blocks = useMemo(() => {
     const itemsByRun = new Map<string, ItemView[]>();
@@ -682,9 +701,11 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         )}
         <ImageLinks value={linkImage}>
           <FileLinks value={openFile}>
-            {blocks.map((block) => (
-              <RunBlock key={block.run.id} store={store} {...block} />
-            ))}
+            <ShellRunner value={canTerminal ? runShell : null}>
+              {blocks.map((block) => (
+                <RunBlock key={block.run.id} store={store} {...block} />
+              ))}
+            </ShellRunner>
           </FileLinks>
         </ImageLinks>
         {pendingSends.map((p) => (

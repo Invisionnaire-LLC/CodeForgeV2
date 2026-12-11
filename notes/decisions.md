@@ -2870,3 +2870,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `index.css` so the menus keep their placement and the page's text colour. The board's add
      menu and the project actions panel open on the page or in place, never from a window, and
      were left as they are.
+
+305. **A one-line shell block in a reply has a Run button.** Asked by the user on 2026-12-11, as
+     Claude's desktop app and T3 Code do: a fenced block tagged `bash`, `sh`, `shell`, `zsh`,
+     `fish`, `console`, `powershell` or `pwsh` whose code is one line gets a play button beside
+     its copy button (`CodeBlock.tsx`). A click opens a new terminal of the thread, in its folder,
+     titled with the command, types the command and Enter, and brings the terminal module forward
+     (`showTerminal`), as a project action does. A leading `$ ` prompt is left out. Only one line
+     runs, and a line holding a control, invisible or direction-changing character gets no button
+     (`shellRun.ts`), so what the reader sees is all the shell gets; a reply's text is untrusted
+     and only the user's click runs it. The thread page provides the runner (`ShellRunner`) only
+     when the device has the terminal scope; markdown drawn elsewhere (the To-do module) has no
+     button. Like the copy button (decision 302) it has no palette action: the palette cannot say
+     which block. Each click opens its own terminal rather than typing into one the user may be
+     using.

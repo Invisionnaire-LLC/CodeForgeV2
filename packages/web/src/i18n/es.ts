@@ -228,6 +228,8 @@ export const es: Record<MessageKey, string> = {
 
   "run.changes": "Cambios",
   "code.copy": "Copiar código",
+  "code.run": "Ejecutar en una terminal",
+  "code.runFailed": "No se pudo ejecutar: {reason}",
   "table.copy": "Copiar la tabla",
   "table.copyMarkdown": "Copiar como Markdown",
   "table.copyCsv": "Copiar como CSV",

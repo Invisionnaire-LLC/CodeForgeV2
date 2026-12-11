@@ -222,6 +222,8 @@ export const en = {
 
   "run.changes": "Changes",
   "code.copy": "Copy code",
+  "code.run": "Run in a terminal",
+  "code.runFailed": "Could not run: {reason}",
   "table.copy": "Copy table",
   "table.copyMarkdown": "Copy as Markdown",
   "table.copyCsv": "Copy as CSV",
