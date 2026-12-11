@@ -30,6 +30,21 @@
         "/Users/adrianrosario/Documents/GeneralApps/CodeForgeV2/packages/web/dist"
       ],
       "port": 4321
+    },
+    {
+      "name": "branch-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/server/src/main.ts",
+        "serve",
+        "--port",
+        "4323",
+        "--data-dir",
+        "/private/tmp/claude-501/s/235033179853/scratchpad/cf-data",
+        "--web-dir",
+        "/Users/adrianrosario/Documents/GeneralApps/CodeForgeV2/packages/web/dist"
+      ],
+      "port": 4323
     }
   ]
 }
