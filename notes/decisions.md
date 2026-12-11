@@ -2876,10 +2876,7 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `fish`, `console`, `powershell` or `pwsh` whose code is one line gets a play button beside
      its copy button (`CodeBlock.tsx`). A click opens a new terminal of the thread, in its folder,
      titled with the command, types the command and Enter, and brings the terminal module forward
-     (`showTerminal`), as a project action does. A leading `$ ` prompt is left out. Only one line
-     runs, and a line holding a control, invisible or direction-changing character gets no button
-     (`shellRun.ts`), so what the reader sees is all the shell gets; a reply's text is untrusted
-     and only the user's click runs it. The thread page provides the runner (`ShellRunner`) only
+     (`showTerminal`), as a project action does. A leading `$ ` prompt is left out. Only one line of at most 300 characters runs, and a line holding a control character, a space other than the plain one, or an invisible or direction-changing character gets no button (`shellRun.ts`); the block wraps instead of scrolling sideways, and a block still being written has no button, so what the reader sees is the whole of what the shell gets. A reply's text is untrusted and only the user's click runs it; these limits were added after a security review of the first version. The thread page provides the runner (`ShellRunner`) only
      when the device has the terminal scope; markdown drawn elsewhere (the To-do module) has no
      button. Like the copy button (decision 302) it has no palette action: the palette cannot say
      which block. Each click opens its own terminal rather than typing into one the user may be

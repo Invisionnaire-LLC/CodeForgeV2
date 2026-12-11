@@ -27,10 +27,13 @@ describe("a one-line shell block can be run (decision 305)", () => {
     expect(runnableCommand("bash", "ls \u202e txt.sh")).toBeNull();
     expect(runnableCommand("bash", "echo\u200bhi")).toBeNull();
     expect(runnableCommand("bash", "echo\thi")).toBeNull();
+    expect(runnableCommand("bash", "ls\u00a0-la")).toBeNull();
+    expect(runnableCommand("bash", "ls\u2003-la")).toBeNull();
+    expect(runnableCommand("bash", "ls\u3000-la")).toBeNull();
   });
 
   it("gives no button to a very long line", () => {
-    expect(runnableCommand("bash", `echo ${"x".repeat(2000)}`)).toBeNull();
+    expect(runnableCommand("bash", `echo ${"x".repeat(300)}`)).toBeNull();
   });
 
   it("titles the terminal with the command, cut short", () => {

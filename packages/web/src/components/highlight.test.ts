@@ -85,6 +85,15 @@ describe("code blocks are highlighted (decision 235)", () => {
     expect(onPage(fence("bash", "cd app\nnpm test"))).not.toContain("Run in a terminal");
     expect(onPage(fence("ts", "const a = 1;"))).not.toContain("Run in a terminal");
     expect(render(fence("bash", "pnpm verify"))).not.toContain("Run in a terminal");
+    // A block still being written may not be the whole command yet.
+    const writing = renderToStaticMarkup(
+      createElement(
+        ShellRunner,
+        { value: async () => undefined },
+        createElement(Markdown, { text: fence("bash", "rm -rf build"), streaming: true }),
+      ),
+    );
+    expect(writing).not.toContain("Run in a terminal");
   });
 
   it("keeps the code's own text, markup in it included", async () => {

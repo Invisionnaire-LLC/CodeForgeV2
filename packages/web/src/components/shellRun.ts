@@ -2,15 +2,20 @@
 const SHELLS = new Set(["bash", "sh", "shell", "zsh", "fish", "console", "powershell", "pwsh"]);
 
 /**
- * Control characters, and the invisible and direction-changing ones that can make a line read
- * differently from what the shell gets. A block holding any of them gets no Run button.
+ * Control characters, spaces other than the plain one, and the invisible and direction-changing
+ * characters that can make a line read differently from what the shell gets. A block holding any of them gets no Run button.
  */
 const HIDDEN: readonly (readonly [number, number])[] = [
   [0x00, 0x1f],
-  [0x7f, 0x9f],
+  [0x7f, 0xa0],
+  [0x1680, 0x1680],
+  [0x180e, 0x180e],
+  [0x2000, 0x200a],
   [0x200b, 0x200f],
   [0x2028, 0x202e],
+  [0x205f, 0x2060],
   [0x2066, 0x2069],
+  [0x3000, 0x3000],
   [0xfeff, 0xfeff],
 ];
 
@@ -22,7 +27,8 @@ function hasHidden(line: string): boolean {
   return false;
 }
 
-const MAX_LENGTH = 2000;
+/** Long enough for a real command, short enough to read whole in its wrapped block. */
+const MAX_LENGTH = 300;
 
 /**
  * The command a fenced block runs when its Run button is clicked, or null when it gets no button:

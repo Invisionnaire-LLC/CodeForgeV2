@@ -64,7 +64,7 @@ const componentsFor = (settled: boolean): Components => ({
     const code = fenced(node);
     if (!code) return <pre>{children}</pre>;
     if (settled && code.language.toLowerCase() === "mermaid") return <Diagram source={code.text} />;
-    return <CodeBlock language={code.language} text={code.text} />;
+    return <CodeBlock language={code.language} text={code.text} settled={settled} />;
   },
 });
 const SETTLED = componentsFor(true);

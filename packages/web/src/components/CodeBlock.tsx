@@ -124,7 +124,7 @@ function RunCode(props: { command: string }) {
  * drawn plain at once and in its language's colours when the highlighter has loaded (decision
  * 235).
  */
-export function CodeBlock(props: { language: string; text: string }) {
+export function CodeBlock(props: { language: string; text: string; settled?: boolean }) {
   const language = languageFor(props.language);
   const loaded = useSyncExternalStore(onHighlighter, highlighterLoaded, highlighterLoaded);
   useEffect(() => {
@@ -135,9 +135,10 @@ export function CodeBlock(props: { language: string; text: string }) {
     () => (language ? highlight(language, props.text) : null),
     [language, props.text, loaded],
   );
-  const command = runnableCommand(props.language, props.text);
+  // A block still being written may not be the whole command yet: it gets no Run button.
+  const command = props.settled === false ? null : runnableCommand(props.language, props.text);
   return (
-    <div className="code-block">
+    <div className="code-block" data-runnable={command === null ? undefined : ""}>
       <div className="code-block-header">
         <span>{props.language}</span>
         <span className="code-block-actions">
