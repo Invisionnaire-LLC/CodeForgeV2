@@ -3,18 +3,30 @@ import { createPortal } from "react-dom";
 import {
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
 import { layerFor, raise } from "./topLayer.ts";
+
+/** The items the keys move through: a disabled one is passed over. */
+const ITEMS = '[role="menuitem"]:not(:disabled)';
 
 export interface ContextMenuItem {
   id: string;
   label: string;
   icon?: ReactNode;
   danger?: boolean;
+  /** Shown but not run, and skipped by the arrow keys. */
+  disabled?: boolean;
+  /** A quieter second line under the label, such as why the item is disabled. */
+  detail?: string;
   /** Starts a new group: a line is drawn above this item. */
   separated?: boolean;
+  /** A quiet title above this item, naming the group it starts. */
+  heading?: string;
+  /** What assistive technology reads when the label alone does not say what the item does. */
+  ariaLabel?: string;
   run(): void;
 }
 
@@ -25,6 +37,8 @@ export interface ContextMenuItem {
  */
 export function ContextMenu(props: {
   at: { x: number; y: number };
+  /** `end`: `at` is the menu's top-right corner, for a menu opened from a button at a right edge. */
+  align?: "start" | "end";
   label: string;
   items: readonly ContextMenuItem[];
   onClose(): void;
@@ -41,15 +55,16 @@ export function ContextMenu(props: {
     if (menu.current) raise(menu.current);
     const box = menu.current?.getBoundingClientRect();
     if (!box) return;
-    const x = props.at.x + box.width > window.innerWidth - 8 ? props.at.x - box.width : props.at.x;
+    const left = props.align === "end" ? props.at.x - box.width : props.at.x;
+    const x = left + box.width > window.innerWidth - 8 ? props.at.x - box.width : left;
     const y =
       props.at.y + box.height > window.innerHeight - 8 ? props.at.y - box.height : props.at.y;
     setPlace({ x: Math.max(8, x), y: Math.max(8, y) });
-  }, [props.at]);
+  }, [props.at, props.align]);
 
   useEffect(() => {
     opener.current = document.activeElement;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    menu.current?.querySelector<HTMLElement>(ITEMS)?.focus();
     const onDown = (e: PointerEvent) => {
       if (e.target instanceof Node && !menu.current?.contains(e.target)) onClose();
     };
@@ -69,7 +84,7 @@ export function ContextMenu(props: {
   }, [onClose]);
 
   const move = (step: number | "first" | "last") => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const next =
       step === "first"
@@ -110,21 +125,42 @@ export function ContextMenu(props: {
       {props.items.map((item) => (
         <Fragment key={item.id}>
           {item.separated && <DropdownMenuSeparator />}
+          {item.heading && (
+            <DropdownMenuLabel className="pt-1.5 pb-1 text-[11px] font-medium" aria-hidden="true">
+              {item.heading}
+            </DropdownMenuLabel>
+          )}
           <DropdownMenuItem
             variant={item.danger ? "destructive" : "default"}
             className="flex items-center gap-[9px] focus-visible:bg-[color-mix(in_srgb,var(--text)_11%,transparent)] focus-visible:outline-none"
+            disabled={item.disabled}
+            aria-label={item.ariaLabel}
+            title={item.detail}
             onClick={() => {
               onClose();
               item.run();
             }}
           >
             <span
-              className={cn("inline-flex w-3.5 flex-none", !item.danger && "text-muted-foreground")}
+              className={cn(
+                "inline-flex w-4 flex-none justify-center",
+                !item.danger && "text-muted-foreground",
+                item.disabled && "opacity-50",
+              )}
               aria-hidden="true"
             >
               {item.icon}
             </span>
-            {item.label}
+            {item.detail ? (
+              <span className="flex min-w-0 flex-col">
+                <span>{item.label}</span>
+                <span className="text-[11.5px] leading-snug text-muted-foreground">
+                  {item.detail}
+                </span>
+              </span>
+            ) : (
+              item.label
+            )}
           </DropdownMenuItem>
         </Fragment>
       ))}

@@ -2881,3 +2881,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      button. Like the copy button (decision 302) it has no palette action: the palette cannot say
      which block. Each click opens its own terminal rather than typing into one the user may be
      using.
+
+306. **A project's More menu floats, in groups with icons.** Asked by the user on 2026-12-11:
+     the menu opened inside the sidebar's flow and pushed the threads under it down. It is now
+     the context menu (`ContextMenu.tsx`), opened under the button with its right edge there
+     (`align: "end"`), on the top layer as decision 304 places menus, and closed by Escape, a
+     press elsewhere or a scroll. Its rows are grouped under quiet headings: New thread, one row
+     per account with the account's own icon and its name in quotes ("Claude Personal"); New
+     thread on a new branch, the same for each account that can start one; and Project, with
+     the project folder (when threads start in worktrees), Project settings and Remove. The
+     headings carry the verb, so the rows stay short enough not to wrap in the menu's 300 px,
+     and each row's full sentence ("New "Claude Personal" thread") is its accessible name. An
+     account that cannot start a thread is a disabled row with the reason on a second line (the
+     CLI's own message, or "Turned off in Settings"), and the arrow keys pass over it. The menu
+     can still grow wider than the sidebar, since it floats. The context menu gained disabled
+     rows, a detail line, headings and accessible names for this.

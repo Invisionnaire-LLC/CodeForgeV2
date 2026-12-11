@@ -245,15 +245,15 @@ h2 {
 .code-block-actions [data-failed] {
   color: var(--danger);
 }
-/* A block that can run wraps, so the whole command is in view before it runs (decision 305). */
-.assistant-text .code-block[data-runnable] pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .assistant-text .code-block pre {
   margin: 0;
   border: 0;
   border-radius: 0;
+}
+/* A block that can run wraps, so the whole command is in view before it runs (decision 305). */
+.assistant-text .code-block[data-runnable] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 /* Tables: rules between rows only, cells that wrap at word boundaries, and a sideways scroll
    when the columns are wider than the reply. */

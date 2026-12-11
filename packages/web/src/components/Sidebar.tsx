@@ -8,6 +8,7 @@ import {
   Copy,
   Ellipsis,
   Eye,
+  FolderOpen,
   FolderPlus,
   PanelLeft,
   PanelLeftClose,
@@ -23,19 +24,9 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
-import {
-  lazy,
-  type MouseEvent,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { lazy, type MouseEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
-import { DropdownMenuContent, DropdownMenuItem } from "~/components/ui/dropdown-menu.tsx";
 import { cn } from "~/lib/utils.ts";
 import { TILE_HEAD, TILE_TITLE } from "../board/tile.ts";
 import { useSides } from "../board/useSides.ts";
@@ -521,24 +512,9 @@ function ProjectGroup(props: {
   const { project } = props;
 
   const instances = useShell((s) => s.instances);
-  const [menuOpen, setMenuOpen] = useState(false);
-  // The project's menu closes on Escape or a press anywhere else.
-  const group = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (e.target instanceof Node && !group.current?.contains(e.target)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
+  // The project's menu floats under its button, over the threads (decision 306).
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenuAt(null), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The project's own setting, else the server's (decision 246).
   const startIn = project.threadDefaults?.startIn ?? props.serverStartIn;
@@ -547,7 +523,7 @@ function ProjectGroup(props: {
     instanceId: InstanceId | null,
     where: "default" | "branch" | "project" = "default",
   ) {
-    setMenuOpen(false);
+    setMenuAt(null);
     const branchName =
       where === "branch" ? window.prompt(t("sidebar.branchPrompt"))?.trim() : undefined;
     if (where === "branch" && !branchName) return;
@@ -570,6 +546,67 @@ function ProjectGroup(props: {
   useAction("project.settings", () => setSettingsOpen(true), {
     enabled: props.current && admin,
   });
+
+  /**
+   * The project's menu, in groups under quiet headings: a thread on each account, the same on a
+   * new branch, then the project itself. Each row has an icon and names its account in quotes
+   * (decision 306).
+   */
+  function projectMenuItems(): ContextMenuItem[] {
+    const ready = instances.filter((instance) => instance.available && instance.enabled);
+    const items: ContextMenuItem[] = instances.map((instance, index) => ({
+      id: `new-${instance.id}`,
+      label: t("sidebar.accountQuoted", { provider: instance.label }),
+      ariaLabel: t("sidebar.newThreadWith", { provider: instance.label }),
+      icon: <AccountIcon account={instance} size={14} />,
+      ...(index === 0 ? { heading: t("sidebar.menuNewThread") } : {}),
+      disabled: !instance.available || !instance.enabled,
+      ...(!instance.available && instance.detail
+        ? { detail: instance.detail }
+        : instance.available && !instance.enabled
+          ? { detail: t("sidebar.accountOff") }
+          : {}),
+      run: () => void newThread(instance.id),
+    }));
+    items.push(
+      ...ready.map((instance, index) => ({
+        id: `branch-${instance.id}`,
+        label: t("sidebar.accountQuotedMore", { provider: instance.label }),
+        ariaLabel: t("sidebar.newThreadBranch", { provider: instance.label }),
+        icon: <AccountIcon account={instance} size={14} />,
+        ...(index === 0 ? { separated: true, heading: t("sidebar.menuNewBranch") } : {}),
+        run: () => void newThread(instance.id, "branch"),
+      })),
+    );
+    const own: ContextMenuItem[] = [];
+    if (startIn === "worktree")
+      own.push({
+        id: "project-folder",
+        label: t("sidebar.newThreadProjectFolder"),
+        icon: <FolderOpen size={14} />,
+        run: () => void newThread(null, "project"),
+      });
+    if (admin)
+      own.push(
+        {
+          id: "settings",
+          label: t("project.settings"),
+          icon: <Settings size={14} />,
+          run: () => setSettingsOpen(true),
+        },
+        {
+          id: "remove",
+          label: t("sidebar.removeProject", { project: project.name }),
+          icon: <Trash2 size={14} />,
+          danger: true,
+          run: () => void remove(),
+        },
+      );
+    const [first, ...rest] = own;
+    if (first)
+      items.push({ ...first, separated: true, heading: t("sidebar.menuProject") }, ...rest);
+    return items;
+  }
 
   async function remove() {
     if (!window.confirm(t("sidebar.removeConfirm", { project: project.name }))) return;
@@ -605,7 +642,7 @@ function ProjectGroup(props: {
   }
 
   return (
-    <section className={projectGroupClass(false)} aria-label={project.name} ref={group}>
+    <section className={projectGroupClass(false)} aria-label={project.name}>
       <div className="flex items-center justify-between gap-0.5 min-h-7">
         <button
           type="button"
@@ -627,7 +664,7 @@ function ProjectGroup(props: {
         <span
           className={cn(
             "flex gap-0.5 opacity-0 [transition:opacity_120ms] focus-within:opacity-100 group-hover/project:opacity-100",
-            menuOpen && "opacity-100",
+            menuAt !== null && "opacity-100",
           )}
         >
           {/* Plus makes the thread straight away, on the account new threads use here; the
@@ -646,9 +683,13 @@ function ProjectGroup(props: {
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setMenuOpen(!menuOpen)}
+            onClick={(e) => {
+              if (menuAt) return setMenuAt(null);
+              const box = e.currentTarget.getBoundingClientRect();
+              setMenuAt({ x: box.right, y: box.bottom + 4 });
+            }}
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
+            aria-expanded={menuAt !== null}
             aria-label={t("sidebar.projectMenu", { project: project.name })}
             title={t("sidebar.projectMenu", { project: project.name })}
           >
@@ -656,60 +697,14 @@ function ProjectGroup(props: {
           </Button>
         </span>
       </div>
-      {menuOpen && (
-        <DropdownMenuContent className="mx-2 mt-0.5 mb-1.5">
-          {instances.map((instance) => (
-            <DropdownMenuItem
-              key={instance.id}
-              disabled={!instance.available || !instance.enabled}
-              onClick={() => void newThread(instance.id)}
-              title={instance.detail}
-            >
-              {instance.available
-                ? t("sidebar.newThreadWith", { provider: instance.label })
-                : t("sidebar.providerUnavailable", {
-                    provider: instance.label,
-                    reason: instance.detail ?? "",
-                  })}
-            </DropdownMenuItem>
-          ))}
-          {instances
-            .filter((instance) => instance.available && instance.enabled)
-            .map((instance) => (
-              <DropdownMenuItem
-                key={`${instance.id}-branch`}
-                onClick={() => void newThread(instance.id, "branch")}
-              >
-                {t("sidebar.newThreadBranch", { provider: instance.label })}
-              </DropdownMenuItem>
-            ))}
-          {startIn === "worktree" && (
-            <DropdownMenuItem onClick={() => void newThread(null, "project")}>
-              {t("sidebar.newThreadProjectFolder")}
-            </DropdownMenuItem>
-          )}
-          {admin && (
-            <DropdownMenuItem
-              onClick={() => {
-                setMenuOpen(false);
-                setSettingsOpen(true);
-              }}
-            >
-              {t("project.settings")}
-            </DropdownMenuItem>
-          )}
-          {admin && (
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => {
-                setMenuOpen(false);
-                void remove();
-              }}
-            >
-              {t("sidebar.removeProject", { project: project.name })}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
+      {menuAt && (
+        <ContextMenu
+          at={menuAt}
+          align="end"
+          label={t("sidebar.projectMenu", { project: project.name })}
+          onClose={closeMenu}
+          items={projectMenuItems()}
+        />
       )}
       {settingsOpen && (
         <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
