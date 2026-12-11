@@ -246,7 +246,47 @@ h2 {
    when the columns are wider than the reply. */
 .md-table {
   max-width: 100%;
+}
+.md-table-scroll {
   overflow-x: auto;
+}
+.md-table-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+/* A file a reply points at (decision 303): a chip that opens it in the editor. Inline, so it
+   wraps with the sentence and a triple-click still selects the whole line. */
+.file-chip {
+  display: inline;
+  padding: 0.05em 0.35em;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: text;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.file-chip[data-code] {
+  font: 0.86em var(--font-code);
+}
+.file-chip:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.file-chip > svg {
+  display: inline;
+  margin-inline-end: 0.25em;
+  vertical-align: -0.1em;
+}
+.file-chip-failed {
+  margin-inline-start: 0.4em;
+  color: var(--danger);
+  font-size: 0.86em;
 }
 .assistant-text table {
   width: 100%;

@@ -2839,3 +2839,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      copies one block and has no palette action: the palette cannot say which block, and
      "Copy the last reply" (decision 212) is the reply-wide action. T3 Code's table copy menu,
      file-link chips and Shiki highlighting were left out.
+
+303. **A reply's tables can be copied, and the files it names open in the editor.** Asked by the
+     user on 2026-12-10, after decision 302, as the two pieces of T3 Code's chat left out there.
+     A button under each table (`ReplyTable.tsx`) opens a menu that copies it as Markdown, as
+     CSV, or for documents and spreadsheets: HTML for apps that paste formatting with
+     tab-separated text beside it, so a spreadsheet gets cells either way (`copyRich`). T3 Code's
+     PNG copy and "copy for chat apps" were left out. The table is read from markdown's tree,
+     not the page, so the forms are plain functions (`tableCopy.ts`). A link whose address is a
+     path or a `file:` URL, with an optional line (`:42`, `:42:7`, `#L42`), and inline code that
+     is all a path with a folder (`src/app.ts:42`; a bare `app.ts` is often just a name), are
+     drawn as chips (`FileChip.tsx`, `fileLinks.ts`) that call `files.openInEditor` as the
+     terminal's file links do, so the server still refuses anything outside the thread's folder.
+     A link to a file used to be passed through as a web link that led nowhere. Where it cannot
+     open, the reason shows beside the chip for five seconds. Markdown drawn off the thread page
+     (the To-do module) has no opener and shows the path as text. Neither button has a palette
+     action, for the reason decision 302 gives. They took the app scripts to 401.3 KB against
+     a 400 KB ceiling that was already at 399.8 KB, so the ceiling is now 420 KB
+     (`notes/budgets.md`).

@@ -222,6 +222,13 @@ export const en = {
 
   "run.changes": "Changes",
   "code.copy": "Copy code",
+  "table.copy": "Copy table",
+  "table.copyMarkdown": "Copy as Markdown",
+  "table.copyCsv": "Copy as CSV",
+  "table.copyRich": "Copy for documents and spreadsheets",
+  "file.open": "Open {path} in the editor",
+  "file.openAt": "Open {path} at line {line} in the editor",
+  "file.openFailed": "Could not open it: {reason}",
   "run.copy": "Copy reply",
   "run.copied": "Copied",
   "run.copyFailed": "Could not copy",

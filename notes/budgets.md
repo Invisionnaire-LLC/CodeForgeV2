@@ -26,6 +26,9 @@ the app scripts (decision 271): the Spanish one is 16.5 KB against 24 KB, and th
 382.2 KB. With the shared schemas on zod/mini (decision 273): entry script 245.6 KB, app scripts
 365.2 KB. With Tailwind and the first shadcn component, the button (decision 283): entry
 script 255.3 KB, app scripts 374.9 KB, all CSS 14.7 KB against a ceiling raised to 16 KB.
+With a reply's table copy menu and file chips (decision 303, 2026-12-10): entry script
+273.1 KB, app scripts 401.3 KB against a ceiling raised to 420 KB, all CSS 15.1 KB. The app
+scripts were already at 399.8 KB before them, after the gateway-accounts Settings (decision 300).
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

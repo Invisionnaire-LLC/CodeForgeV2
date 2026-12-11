@@ -65,6 +65,8 @@ import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { copyText } from "./copyText.ts";
+import { FileLinks } from "./FileChip.tsx";
+import type { FileTarget } from "./fileLinks.ts";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
@@ -544,6 +546,12 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         .then((r) => (r as FilesImageResult).url),
     [client, props.threadId],
   );
+  // A file a reply points at opens in the editor, relative to this thread's folder (decision 303).
+  const openFile = useCallback(
+    (target: FileTarget) =>
+      client.call("files.openInEditor", { threadId: props.threadId, ...target }),
+    [client, props.threadId],
+  );
   const shown = useRef(new Map<string, Entry[]>());
   const blocks = useMemo(() => {
     const itemsByRun = new Map<string, ItemView[]>();
@@ -673,9 +681,11 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
           <p className="mt-[30vh] text-center text-muted-foreground">{t("thread.empty")}</p>
         )}
         <ImageLinks value={linkImage}>
-          {blocks.map((block) => (
-            <RunBlock key={block.run.id} store={store} {...block} />
-          ))}
+          <FileLinks value={openFile}>
+            {blocks.map((block) => (
+              <RunBlock key={block.run.id} store={store} {...block} />
+            ))}
+          </FileLinks>
         </ImageLinks>
         {pendingSends.map((p) => (
           <article className="mb-6.5" key={p.commandId}>
