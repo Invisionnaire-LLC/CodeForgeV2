@@ -227,6 +227,7 @@ export const es: Record<MessageKey, string> = {
   "terminal.none": "Todavía no hay terminales.",
 
   "run.changes": "Cambios",
+  "code.copy": "Copiar código",
   "run.copy": "Copiar respuesta",
   "run.copied": "Copiado",
   "run.copyFailed": "No se pudo copiar",

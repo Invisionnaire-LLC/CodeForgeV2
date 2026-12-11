@@ -105,35 +105,109 @@ h2 {
   height: 40px;
   -webkit-app-region: drag;
 }
+/* A reply's markdown (decision 302), drawn as T3 Code draws its chat: small headings, even
+   spacing between blocks, tables with row rules, code in a framed block with its language and
+   a copy button. Sizes are in em so the reasoning's smaller text scales with them. */
 .assistant-text {
-  word-wrap: break-word;
+  overflow-wrap: break-word;
   line-height: 1.6;
   margin-bottom: 8px;
 }
 .assistant-text > :first-child {
   margin-top: 0;
 }
-.assistant-text p,
-.assistant-text ul,
-.assistant-text ol,
-.assistant-text blockquote,
-.assistant-text pre {
-  margin: 0 0 10px;
+.assistant-text > :last-child {
+  margin-bottom: 0;
 }
-.assistant-text ul,
-.assistant-text ol {
-  padding-left: 22px;
+.assistant-text :is(p, ul, ol, blockquote, pre, .md-table, .code-block, .diagram) {
+  margin: 0.65em 0;
 }
-.assistant-text blockquote {
-  border-left: 3px solid var(--card-border);
-  padding: 2px 0 2px 12px;
+.assistant-text :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.25em 0 0.45em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.assistant-text h1 {
+  font-size: 1.3em;
+}
+.assistant-text h2 {
+  font-size: 1.17em;
+}
+.assistant-text h3 {
+  font-size: 1.05em;
+}
+.assistant-text :is(h4, h5, h6) {
+  font-size: 1em;
+}
+.assistant-text h6 {
   color: var(--text-muted);
 }
-.assistant-text code {
-  font: 0.92em var(--font-code);
-  background: var(--hover);
-  border-radius: 5px;
-  padding: 1px 5px;
+.assistant-text strong {
+  font-weight: 650;
+}
+.assistant-text :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+.assistant-text ul {
+  list-style-type: disc;
+}
+.assistant-text ol {
+  list-style-type: decimal;
+}
+.assistant-text ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+.assistant-text ul ul {
+  list-style-type: circle;
+}
+.assistant-text ul ul ul {
+  list-style-type: square;
+}
+.assistant-text li > :is(ul, ol) {
+  margin: 0.25em 0;
+}
+.assistant-text li + li {
+  margin-top: 0.25em;
+}
+.assistant-text li > p {
+  margin: 0;
+}
+/* GitHub's task lists: the check box takes the bullet's place. */
+.assistant-text li.task-list-item {
+  list-style-type: none;
+}
+.assistant-text li.task-list-item input[type="checkbox"] {
+  margin: 0 0.4em 0.15em -1.4em;
+  vertical-align: middle;
+}
+.assistant-text blockquote {
+  border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
+  padding-inline-start: 0.8em;
+  color: var(--text-muted);
+}
+.assistant-text hr {
+  margin: 1.1em 0;
+  border: 0;
+  border-top: 1px solid var(--card-border);
+}
+.assistant-text img {
+  display: inline-block;
+}
+.assistant-text a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.assistant-text a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.assistant-text :not(pre) > code {
+  font: 0.86em var(--font-code);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  border-radius: 4px;
+  padding: 0.12em 0.38em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .assistant-text pre {
   background: var(--bg);
@@ -141,10 +215,66 @@ h2 {
   border-radius: var(--radius-small);
   padding: 10px 12px;
   overflow-x: auto;
+  font: 0.86em / 1.55 var(--font-code);
 }
 .assistant-text pre code {
-  background: none;
-  padding: 0;
+  font: inherit;
+}
+/* A fenced block: its language and a copy button above the code, in one frame. */
+.code-block {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--bg);
+  overflow: hidden;
+}
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 2px 12px;
+  border-bottom: 1px solid var(--card-border);
+  color: var(--text-muted);
+  font: 12px / 1.6 var(--font-code);
+}
+.assistant-text .code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* Tables: rules between rows only, cells that wrap at word boundaries, and a sideways scroll
+   when the columns are wider than the reply. */
+.md-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.assistant-text table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  font-size: 0.93em;
+}
+.assistant-text :is(th, td) {
+  padding: 0.45em 0.75em;
+  text-align: start;
+  vertical-align: top;
+  text-wrap: pretty;
+  max-width: 24rem;
+  overflow-wrap: break-word;
+  border-bottom: 1px solid color-mix(in srgb, var(--card-border) 75%, transparent);
+}
+.assistant-text :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.assistant-text :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+.assistant-text th {
+  font-weight: 600;
+  border-bottom-color: var(--card-border);
+}
+.assistant-text tbody tr:last-child td {
+  border-bottom: 0;
 }
 /* A mermaid diagram (decision 236), in the theme's colours. */
 .diagram {
@@ -205,9 +335,6 @@ h2 {
 }
 .hljs-strong {
   font-weight: 600;
-}
-.assistant-text a {
-  color: var(--accent);
 }
 /* A streaming reply arrives a paragraph, list item or code block at a time (decision 230): each
    fades in so it does not pop. @starting-style applies only when an element is inserted, and

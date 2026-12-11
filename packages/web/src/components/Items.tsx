@@ -138,7 +138,7 @@ function Reasoning(props: { store: Store; item: ItemView }) {
         <StatusBadge item={props.item} />
       </summary>
       <div
-        className="mx-0 mt-0.5 mb-2 ml-[13px] text-[13px] text-muted-foreground"
+        className="assistant-text mx-0 mt-0.5 mb-2 ml-[13px] text-[13px] text-muted-foreground"
         data-streaming={streaming ? "" : undefined}
       >
         <Markdown text={shown} streaming={streaming} />

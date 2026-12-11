@@ -2823,3 +2823,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      ceilings (106.1 of 125 MB, 254.4 of 300 MB). The ceiling is the measured count plus about 20%,
      as the others were set. Windows (60) and Linux (45) were not measured; a CI run will show
      whether their ceilings need the same.
+
+302. **Replies' markdown is drawn as T3 Code draws its chat.** Asked by the user on 2026-12-10:
+     a reply's table showed with no lines or padding, and its headings at the browser's own
+     sizes, because Tailwind's reset took the browser defaults away and `index.css` brought back
+     only margins, never anything for tables. `.assistant-text` in `styles.css` now follows T3
+     Code's `.chat-markdown` rules (read from github.com/pingdotgg/t3code, `apps/web/src/index.css`):
+     headings from 1.3em down to the text's size, 0.65em between blocks, nested bullets that
+     change shape, task-list boxes in the bullet's place, quiet inline code, links in the accent
+     colour underlined on hover, and tables with a rule under each row, a heavier one under the
+     header, cells that wrap at word boundaries up to 24rem, and a sideways scroll in their own
+     box (`md-table`, from `Markdown.tsx`) when the columns are wider than the reply. Sizes are in
+     em so the reasoning, which now uses the same class, scales with its smaller text. A fenced
+     block sits under a strip with its language and a copy button (`CodeBlock.tsx`). That button
+     copies one block and has no palette action: the palette cannot say which block, and
+     "Copy the last reply" (decision 212) is the reply-wide action. T3 Code's table copy menu,
+     file-link chips and Shiki highlighting were left out.

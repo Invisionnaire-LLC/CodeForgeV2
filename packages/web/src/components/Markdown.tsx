@@ -35,6 +35,12 @@ const link: Components["a"] = ({ href, children }) => (
  */
 const componentsFor = (settled: boolean): Components => ({
   a: link,
+  // A table wider than the reply scrolls sideways on its own instead of widening the page.
+  table: ({ children }) => (
+    <div className="md-table">
+      <table>{children}</table>
+    </div>
+  ),
   img: ({ src, alt }) => <ReplyImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
   pre: ({ node, children }) => {
     const code = fenced(node);

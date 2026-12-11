@@ -221,6 +221,7 @@ export const en = {
   "terminal.none": "No terminals yet.",
 
   "run.changes": "Changes",
+  "code.copy": "Copy code",
   "run.copy": "Copy reply",
   "run.copied": "Copied",
   "run.copyFailed": "Could not copy",

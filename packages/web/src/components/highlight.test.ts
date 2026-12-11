@@ -15,6 +15,8 @@ const textOf = (html: string) =>
     .replace(/&quot;/g, '"')
     .replace(/&#x27;/g, "'")
     .replace(/&amp;/g, "&");
+/** The code a block shows, without the strip above it that names the language. */
+const codeOf = (html: string) => textOf(html.slice(html.indexOf("<pre>")));
 
 describe("code blocks are highlighted (decision 235)", () => {
   it("knows the names agents write for a language", () => {
@@ -58,7 +60,13 @@ describe("code blocks are highlighted (decision 235)", () => {
     const html = render(fence("ts", "const answer = 42;"));
     expect(html).toContain('<span class="hljs-keyword">const</span>');
     expect(html).toContain('<span class="hljs-number">42</span>');
-    expect(textOf(html)).toBe("const answer = 42;\n");
+    expect(codeOf(html)).toBe("const answer = 42;\n");
+  });
+
+  it("names the block's language above it, beside a copy button (decision 302)", () => {
+    const html = render(fence("ts", "const answer = 42;"));
+    expect(html).toContain('<div class="code-block-header"><span>ts</span><button');
+    expect(html).toContain('aria-label="Copy code"');
   });
 
   it("keeps the code's own text, markup in it included", async () => {
@@ -67,14 +75,14 @@ describe("code blocks are highlighted (decision 235)", () => {
     const html = render(fence("html", code));
     expect(html).not.toContain("<script>");
     expect(html).toContain("hljs-");
-    expect(textOf(html)).toBe(`${code}\n`);
+    expect(codeOf(html)).toBe(`${code}\n`);
   });
 
   it("leaves a block plain when it names no language, or one not known", () => {
     for (const language of ["", "brainfuck"]) {
       const html = render(fence(language, "const answer = 42;"));
       expect(html).not.toContain("hljs-");
-      expect(textOf(html)).toBe("const answer = 42;\n");
+      expect(codeOf(html)).toBe("const answer = 42;\n");
     }
   });
 
