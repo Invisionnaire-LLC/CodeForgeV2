@@ -23,7 +23,8 @@ const TARGETS = {
     unpacked: "mac-arm64",
     installerBytes: 125 * MB,
     unpackedBytes: 300 * MB,
-    files: 90,
+    // 110 from 90: the web client's split chunks (decision 301).
+    files: 110,
   },
   linux: {
     installer: ".AppImage",

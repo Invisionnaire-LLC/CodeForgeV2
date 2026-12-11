@@ -31,8 +31,12 @@ Desktop payloads per platform are in
 
 | Platform             | Installer | Unpacked | Files | Ceilings (installer / unpacked / files) |
 | -------------------- | --------- | -------- | ----- | --------------------------------------- |
-| macOS arm64 (dmg)    | 104.5 MB  | 252.9 MB | 71    | 125 MB / 300 MB / 90                    |
+| macOS arm64 (dmg)    | 104.5 MB  | 252.9 MB | 71    | 125 MB / 300 MB / 110                   |
 | Linux x64 (AppImage) | 95.3 MB   | 269.8 MB | 33    | 120 MB / 320 MB / 45                    |
+
+The signed macOS build of 2026-12-10 is 106.1 MB, 254.4 MB and 94 files: the web client now
+loads Settings, Schedules, the language catalogs and other pieces as chunks of their own, so the
+file ceiling went to 110 (decision 301). Windows and Linux were not measured then.
 
 The Linux tar.gz is 113.5 MB; the budget checks the AppImage. macOS counts the framework's
 symbolic links as files but does not follow them.

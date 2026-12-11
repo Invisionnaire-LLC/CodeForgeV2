@@ -2815,3 +2815,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      class the row adds and removes. Keyboard shortcuts became rows, so `ui/table.tsx`
      (decision 288) went with no screen left using it. Its migrations follow main's: 25 is main's local MCP, so the
      branch's 25–27 became 26–28, which no released database had run.
+
+301. **The macOS package may hold 110 files.** Found building the signed app on 2026-12-10: it
+     had 94 files against a ceiling of 90. The web client now loads Settings, Schedules, the
+     language catalogs, connectors and local MCP lists as chunks of their own, each a file, which
+     is the point of splitting them; installer and unpacked sizes stayed well inside their
+     ceilings (106.1 of 125 MB, 254.4 of 300 MB). The ceiling is the measured count plus about 20%,
+     as the others were set. Windows (60) and Linux (45) were not measured; a CI run will show
+     whether their ceilings need the same.
