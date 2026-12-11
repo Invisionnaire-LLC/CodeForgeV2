@@ -16,6 +16,19 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@codeforge/web", "dev", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "mcp-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/server/src/main.ts",
+        "serve",
+        "--port",
+        "4321",
+        "--web-dir",
+        "/Users/adrianrosario/Documents/GeneralApps/CodeForgeV2/packages/web/dist"
+      ],
+      "port": 4321
     }
   ]
 }

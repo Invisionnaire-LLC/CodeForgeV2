@@ -2411,6 +2411,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      use" in the tile's title bar (a module may now add to its title bar, `head` in `MODULES`),
      bold counts in the summary, tinted logos only for connected servers, and "off" for servers
      turned off.
+277. **An MCP row stays lit for five seconds after a call.** Asked for: make the row glow when a
+     server is used. It already glowed while a call ran, but most calls end in milliseconds, so
+     nobody saw it. A row now also lights when its last call ended less than five seconds ago,
+     with the same look as a running call, the mockup's: a tint from the left, the accent bar and a
+     light crossing the row. It holds for three seconds, then fades over the last two (no moving
+     light for people who ask for less motion). A first try lit the whole row with a solid inner
+     glow; the user asked for the mockup's shine instead. The
+     module's clock ticks fast until the afterglow ends, then goes back to twice a minute.
 278. **The branch chip opens the repository's branches.** Asked for: click the branch in the
      Changes module and see the other branches. The chip is a button now; its menu lists the
      local branches, then the remote ones with no local branch of the same name, each newest
@@ -2475,6 +2483,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        the reader itself; the MCP panel keeps its letter badge for these.
      - Not done: project-level servers (`projects.*.mcpServers`, a repository's `.mcp.json`),
        Codex and ACP accounts, other apps' files, editing either file, per-thread switches.
+
+281. **The board canvas has no dot grid.** Asked for: remove the background dots and leave it
+     black. The canvas is plain black in a dark theme (the page's colour in a light one, as in
+     decision 197); the fine 22 px dots are gone. While arranging, the accent dots that mark the
+     snap grid's cells still show, since they are what a dragged tile snaps to.
 
 282. **The Changes module opens on what git has not committed, and Push is off with nothing to
      push.** Asked for: after a commit and push the module still listed the thread's files and

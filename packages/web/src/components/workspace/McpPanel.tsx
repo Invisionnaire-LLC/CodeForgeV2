@@ -5,6 +5,8 @@ import { useShallow } from "zustand/shallow";
 import { t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import {
+  AFTERGLOW_MS,
+  justUsed,
   type McpCall,
   type McpServer,
   type McpUse,
@@ -20,14 +22,22 @@ const TOOLS = 8;
 const HISTORY = 5;
 const STATES = ["connected", "needs-auth", "pending", "failed", "off"] as const;
 
-/** The clock the module reads: every 200 ms while a call runs, so its timer moves, else twice a minute. */
-function useNow(fast: boolean): number {
+/**
+ * The clock the module reads: every 200 ms until `fastUntil`, so a running call's timer moves and
+ * a row's afterglow ends on time, else twice a minute.
+ */
+function useNow(fastUntil: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), fast ? 200 : 30_000);
-    return () => clearInterval(timer);
-  }, [fast]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      timer = setTimeout(tick, at < fastUntil ? 200 : 30_000);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [fastUntil]);
   return now;
 }
 
@@ -178,7 +188,9 @@ function Row(props: {
   // The project's count once it has arrived, else what this thread shows.
   const use = props.use ?? (server.calls.length > 0 ? mcpThreadUse(server.calls) : undefined);
   const classes = ["mcp-row"];
+  // Lit while a call runs, then fading for a few seconds after it ends.
   if (server.running) classes.push("mcp-live");
+  else if (justUsed(server, now)) classes.push("mcp-after");
   if (server.state === "off") classes.push("mcp-dim");
   const canOpen = server.calls.length > 0;
   return (
@@ -257,9 +269,10 @@ export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | unde
   const items = useToolCalls(props.ui);
   const servers = useMemo(() => mcpServers(props.instance, items), [props.instance, items]);
   const summary = mcpSummary(servers);
-  const clock = useNow(summary.busy > 0);
+  const lastEnded = Math.max(0, ...items.map((item) => item.endedAt ?? 0));
+  const clock = useNow(summary.busy > 0 ? Number.POSITIVE_INFINITY : lastEnded + AFTERGLOW_MS);
   // A call newer than the last tick still reads as just now, never as later.
-  const now = Math.max(clock, ...items.map((item) => item.startedAt));
+  const now = Math.max(clock, lastEnded, ...items.map((item) => item.startedAt));
   const [open, setOpen] = useState<string | null>(null);
   // The project's calls are read again whenever a call here starts or ends.
   const settled = items.filter((item) => item.status !== "running").length;

@@ -1,6 +1,14 @@
 import type { ItemStatus, ItemView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { mcpCallName, mcpProjectUse, mcpServers, mcpSummary, mcpThreadUse } from "./mcp.ts";
+import {
+  AFTERGLOW_MS,
+  justUsed,
+  mcpCallName,
+  mcpProjectUse,
+  mcpServers,
+  mcpSummary,
+  mcpThreadUse,
+} from "./mcp.ts";
 
 let sequence = 0;
 function call(name: string, status: ItemStatus = "done", kind = "tool-call"): ItemView {
@@ -151,5 +159,17 @@ describe("mcpServers with local servers (decision 280)", () => {
     expect(servers.find((s) => s.key === "godot")).toBeUndefined();
     const called = mcpServers(account, [call("mcp__godot__run_project")]);
     expect(called.find((s) => s.key === "godot")?.source).toBe("agent");
+  });
+});
+
+describe("justUsed (decision 277)", () => {
+  it("keeps a row lit for a few seconds after its last call ends, not while one runs", () => {
+    const [server] = mcpServers(undefined, [call("mcp__codeforge__show_page")]);
+    const ended = server?.calls.at(-1)?.endedAt ?? 0;
+    expect(server && justUsed(server, ended)).toBe(true);
+    expect(server && justUsed(server, ended + AFTERGLOW_MS - 1)).toBe(true);
+    expect(server && justUsed(server, ended + AFTERGLOW_MS)).toBe(false);
+    const [busy] = mcpServers(undefined, [call("mcp__codeforge__show_page", "running")]);
+    expect(busy && justUsed(busy, Date.now())).toBe(false);
   });
 });

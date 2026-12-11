@@ -111,6 +111,16 @@ export function mcpServers(
   return codeforge ? [codeforge, ...rest] : rest;
 }
 
+/** How long a row stays lit after its call ends, so a call too quick to see still shows (decision 277). */
+export const AFTERGLOW_MS = 5_000;
+
+/** A server whose last call ended within the afterglow, with none running now. */
+export function justUsed(server: Pick<McpServer, "running" | "calls">, now: number): boolean {
+  if (server.running) return false;
+  const ended = server.calls.at(-1)?.endedAt;
+  return typeof ended === "number" && now >= ended && now - ended < AFTERGLOW_MS;
+}
+
 /** How many servers are in each state, and how many are in use, for the module's top line. */
 export function mcpSummary(servers: readonly McpServer[]): Record<McpState | "busy", number> {
   const counts = { connected: 0, "needs-auth": 0, pending: 0, failed: 0, off: 0, busy: 0 };
@@ -128,7 +138,7 @@ export interface McpUse {
   tools: { tool: string; count: number; failed: number }[];
 }
 
-function useOf(entries: Iterable<{ tool: string; count: number; failed: number }>): McpUse {
+function tallyOf(entries: Iterable<{ tool: string; count: number; failed: number }>): McpUse {
   const tools = new Map<string, { tool: string; count: number; failed: number }>();
   let count = 0;
   let failed = 0;
@@ -160,12 +170,12 @@ export function mcpProjectUse(calls: McpUsage["calls"]): Map<string, McpUse> {
     list.push({ tool: name.tool, count: call.count, failed: call.failed });
     byServer.set(key, list);
   }
-  return new Map([...byServer].map(([key, list]) => [key, useOf(list)]));
+  return new Map([...byServer].map(([key, list]) => [key, tallyOf(list)]));
 }
 
 /** The same, from one thread's calls: what a row shows until the project's counts arrive. */
 export function mcpThreadUse(calls: readonly McpCall[]): McpUse {
-  return useOf(
+  return tallyOf(
     calls.map((call) => ({
       tool: call.tool,
       count: 1,
