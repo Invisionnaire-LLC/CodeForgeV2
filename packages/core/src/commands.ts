@@ -146,6 +146,7 @@ export type InternalCommand =
         instanceId: InstanceId;
         authState: InstanceView["authState"];
         identity: string | null;
+        gateway?: string | null;
       };
     }
   | { type: "instance.catalog"; payload: { instanceId: InstanceId; catalog: ModelCatalog } }

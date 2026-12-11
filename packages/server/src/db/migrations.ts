@@ -464,6 +464,43 @@ ALTER TABLE provider_instances ADD COLUMN local_mcp TEXT;
 ALTER TABLE provider_instances ADD COLUMN local_mcp_on TEXT;
 `,
   },
+  {
+    version: 26,
+    name: "gateway accounts",
+    sql: `
+-- The models an account offers in place of its provider's list, JSON ids; NULL keeps the
+-- provider's (gateway accounts).
+ALTER TABLE provider_instances ADD COLUMN custom_models TEXT;
+-- Variables an account's CLI gets, set on the account. Written outside the event log, so a secret
+-- value is never in an event or sent to a client; only the server reads it.
+CREATE TABLE account_env (
+  instance_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  value TEXT NOT NULL,
+  secret INTEGER NOT NULL,
+  PRIMARY KEY (instance_id, name)
+);
+`,
+  },
+  {
+    version: 27,
+    name: "gateway address",
+    sql: `
+-- The host a gateway account's CLI talks to, from its ANTHROPIC_BASE_URL; NULL for an account
+-- that signs in to its provider (decision 294).
+ALTER TABLE provider_instances ADD COLUMN gateway TEXT;
+`,
+  },
+  {
+    version: 28,
+    name: "account logo and models switched off",
+    sql: `
+-- Model ids switched off for the picker, JSON; NULL switches none off (decision 295).
+ALTER TABLE provider_instances ADD COLUMN hidden_models TEXT;
+-- A logo shown in place of the agent's, such as aws; NULL shows the agent's (decision 295).
+ALTER TABLE provider_instances ADD COLUMN logo TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

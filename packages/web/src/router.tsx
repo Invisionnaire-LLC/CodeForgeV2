@@ -26,6 +26,7 @@ const threadRoute = createRoute({
  */
 const settingsPage = (
   name:
+    | "AccountPage"
     | "AccountsPage"
     | "AppearancePage"
     | "DevicesPage"
@@ -39,6 +40,13 @@ const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/accounts",
   component: settingsPage("AccountsPage"),
+});
+
+/** One account's settings (decision 297). */
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/accounts/$instanceId",
+  component: settingsPage("AccountPage"),
 });
 
 const devicesRoute = createRoute({
@@ -91,6 +99,7 @@ const pairRoute = createRoute({
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
+    accountRoute,
     indexRoute,
     threadRoute,
     accountsRoute,

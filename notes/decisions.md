@@ -2634,3 +2634,184 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      row's glow and a busy server's ping (`mcp-live`, `mcp-after`, `mcp-busy`), all still for
      people who ask for less motion. The board's canvas loses its dots as main's decision 281
      says. Not compared in the browser.
+292. **Gateway accounts: Claude Code runs other models through a gateway.** Asked for: run the
+     user's Bedrock models (Kimi, GLM, DeepSeek, Qwen) with Claude Code as the harness, so they get
+     the Claude adapter's rollback, usage figures and permission modes, which ACP agents lack; a
+     choice of harness per model comes later (TODO, "Pick the harness for a model"). Tried by hand
+     first: Claude Code through a local LiteLLM in front of Bedrock passed a small coding task with
+     Kimi K3.1 and GLM 5.3, every request answered 200. A gateway account is an ordinary Claude
+     account with two new settings, both in the account form:
+     - **Variables**, set for this account's CLI only (`instance.environment` and
+       `instance.setEnvironment`, admin). They go over the server's own and past the account's
+       allowlist, since the user set them for this account. A name is a shell name; the account's
+       config-folder variables and `CODEFORGE_*` are refused, and so is a name twice. A variable
+       marked secret is never sent back: the form shows it as saved, and sending it back empty
+       keeps it. They are stored in table `account_env` (migration 25), outside the event log, so
+       no event, snapshot or client ever carries a value; removing the account drops its rows.
+       They reach every process that runs the account (sessions, side calls, the sign-in check,
+       Codex's and ACP agents' too) but not a sign-in terminal, which the user reads. A change
+       restarts the account's adapter (a digest of the rows is part of its key) and checks the
+       sign-in again.
+     - **Models**, Claude accounts only (`customModels`, evented on the account, at most 100 ids
+       without spaces). While set they are the account's catalog (source "account") in place of
+       the bundled `opus`, `sonnet` and `haiku`; the first is the default, for threads that pick
+       none and for the small jobs that would run on `haiku` (thread titles, commit messages).
+       Ids are passed to the CLI as typed, so they are whatever the gateway calls its models.
+       Clearing the list brings the bundled catalog back.
+     - No preset for LiteLLM or any gateway: the variables are Claude Code's own
+       (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_DEFAULT_*_MODEL`), and the
+       Models hint names the first two.
+     - Checked live through CodeForge (CLI 2.1.341, LiteLLM in front of Bedrock): a Claude
+       account with the gateway's address and token as variables and `kimi-k3.1`, `glm-5.3` as
+       its models read as signed in; a Supervised thread on its default model asked before
+       writing and before running the tests, wrote and passed them in 47 s, and every response
+       in the session, the thread's title included, came from `kimi-k3.1`. The token was in
+       `account_env` only: not in an event, a log or the page.
+     - Not done: reading the models from the gateway's `/v1/models`; pricing these models (Claude
+       Code prices an unknown model at Anthropic's rates, so its cost figure is wrong for them);
+       usage windows, which are Anthropic's alone; secrets at rest are plain text in the data
+       folder's database, as the CLIs keep their own tokens in their config folders.
+293. **Refresh models reads a gateway account's models from the gateway.** Asked for: the
+     account's model list typed by hand (decision 292) showed only what was typed, while the
+     user's Bedrock account offers dozens of models. A Claude account whose variables set
+     `ANTHROPIC_BASE_URL` now asks `<base>/v1/models` when the user clicks Refresh models, with the
+     account's own `ANTHROPIC_AUTH_TOKEN` (bearer), `ANTHROPIC_API_KEY` (`x-api-key`) and
+     `ANTHROPIC_CUSTOM_HEADERS`, as Claude Code itself would (`server/src/gatewayModels.ts`).
+     - Anthropic's answer and LiteLLM's (OpenAI's) are both a `data` list of objects with an
+       `id`: ids are kept in the gateway's order, once each, without wildcard routes such as
+       `bedrock/*`, at most 100. The account's current default stays first if the gateway still
+       lists it.
+     - The list becomes the account's `customModels` (an `instance.update`, so the user can still
+       trim or reorder it in the form) and its catalog. An account without a gateway address
+       refreshes as before and asks nothing.
+     - Only when the user clicks: no request on start, on a timer or on saving the variables. Ten
+       seconds at most, no redirects, at most 1 MB. A 401 or 403 reaches the client as
+       `auth_required`, anything else as `provider_error`.
+     - The gateway decides what it lists: LiteLLM lists the models in its config file, so a model
+       Bedrock offers but the config does not name is not listed.
+294. **A gateway account shows its gateway and has no CLI sign-in.** Found by the user in dev:
+     Set up on a gateway account typed `claude auth login`, which signs in to Anthropic, not the
+     gateway; the account read "Signed in as oauth_token", the CLI's name for the token type; and
+     Refresh models gave no sign of what it found, so a gateway still serving its old config
+     looked like a broken refresh.
+     - The sign-in check reports `gateway`, the host and port of the account's
+       `ANTHROPIC_BASE_URL` (never its path or any credentials in it), on the account
+       (migration 26, `instance.authChanged`); null when the account has no gateway. A gateway
+       account's identity is left empty.
+     - The account card and dialog show "Gateway" with that host in place of "Signed in as", and
+       no Set up; the server gives such an account no sign-in command either.
+     - Refresh models says what it found under the account's buttons: for a gateway account how
+       many models the gateway lists, with a reminder that more are added on the gateway; for
+       others the count and where the list came from.
+     - The gateway's address is shown to every device with the account list; it is no secret, as
+       the token stays in the account's variables (decision 292).
+295. **The Accounts page is a list beside the chosen account, and each model has a switch.** Asked
+     by the user after trying a Bedrock gateway account, with T3 Code's Providers page as the
+     model. The layout follows it; the code is CodeForge's own (none of T3 Code's is copied).
+     - The page lists every account with its logo, name, status, CLI version or gateway, and an
+       on/off switch. Beside it, the chosen account (the first by default): its status and
+       actions (Set up, Check sign-in, Refresh models, Remove), its settings edited in place (the
+       same form as the dialog, without Cancel; it starts over when the server changes a field
+       it shows, so a refresh never leaves it holding an old model list), its models, and for
+       Claude its connectors. The dialog from the sidebar is unchanged. Turn on, Turn off and Edit
+       are gone from the page: the switch and the form replace them. The few new rules are
+       inline, as the stylesheet's budget is full.
+     - Models: each one in the account's catalog has a switch for whether the model pickers (the
+       thread's and the defaults') offer it, with All on, All off (palette actions too) and a
+       filter past eight models. The account's default cannot be switched off, so a picker always
+       has a model, and a model a thread or default already uses stays in its picker.
+       `hiddenModels` on the account (migration 27, `instance.update`), at most 500 ids; ids the
+       catalog stops listing are kept, so a model that comes back stays off. Any kind of account.
+     - An account's catalog of its own models is alphabetical, numbers by value (glm-5, glm-5.4,
+       glm-10), case ignored; the first of its `customModels` stays the default. Refresh models
+       on a gateway keeps the list in that order, default first. Bundled catalogs keep the CLI's
+       order.
+     - A logo: an account may show AWS or Amazon Bedrock in place of its agent's logo (`logo`,
+       chosen in the form), for an account whose models come from there. Path data from Lobe
+       Icons (MIT, @lobehub/icons-static-svg 1.107.0), like the others (decision 183).
+     - An account's model list may hold 500 ids (was 100): Bedrock alone offers 73 text models
+       to the user's account.
+     - Live check: the dev gateway (LiteLLM) now serves every Bedrock text model on the account,
+       73, each sent one tool-use request; 63 called the tool and 10 answered without it (Gemma
+       3, DeepSeek V3, Grok 4.6, Magistral, MiniMax M2, Palmyra Vision, Voxtral). TwelveLabs
+       Pegasus, a video model, refused text and is left out.
+296. **Settings get a frame of their own, after T3 Code's.** Asked by the user after the
+     Accounts page of decision 295 showed too much at once, with T3 Code's General page as the
+     model. The look follows it; the code is CodeForge's own.
+     - The menu has a search box on top ("/" focuses it, Escape clears it) and the pages in
+       groups: General, Appearance and Keyboard shortcuts; Agents (Accounts, Threads);
+       Connections (Devices). A search lists pages whose name matches, then settings whose name
+       or short line holds every word typed; choosing a setting opens its page, scrolls the row
+       into view and flashes it. The settings it finds are listed in
+       `web/src/components/settings/settingsIndex.ts`, each row passing the same `id`.
+     - Every page is "Settings / {page}" over a centred column (wider for Accounts) of titled
+       sections, each a card of rows: the setting's name, one short line, its control on the
+       right; on/off settings are switches. A longer explanation sits behind an (i) beside the
+       name and shows on hover or keyboard focus, instead of a paragraph under the field. General
+       and Threads are built this way; Appearance, Devices, Keyboard shortcuts and Accounts have
+       the header and column, and their contents move to rows later.
+     - Accounts: the form's long hints (environment allowlist, agent arguments, variables, logo,
+       mark) became tips, and the model list left the form: the Models section is the one place
+       for an account's models, with the count, a Default model choice (the account's own list
+       with the choice first; one switched off comes back on), Add a model by id (only for a
+       Claude account with a list of its own or a gateway, since a list replaces the CLI's own),
+       a filter, and the switches. The account's facts no longer repeat the model count.
+     - Hiding the project sidebar no longer hides the settings menu, the only way between
+       Settings pages.
+     - The stylesheet budget goes from 12 KB to 13 KB gzipped for the frame (switch, rows,
+       cards, tips, search): it was full, and the frame replaces per-page styles as pages move
+       to it. Measured 12.3 KB.
+297. **Accounts are a short list, and each account has its own page.** Asked by the user after
+     decision 296, as the Accounts page still showed everything at once.
+     - The list is one row per account: its logo, name, one line of status (with its CLI version
+       or gateway), its on/off switch and a chevron. A row opens the account's page,
+       `/settings/accounts/<id>`, under "Settings / Accounts / <name>", with Remove at the top
+       right. The account dialog's All settings opens that page.
+     - The account's page has four sections and, for Claude, its connectors: Status (status with
+       Check sign-in and Set up, who it signs in as or its gateway, its CLI or agent version,
+       usage limits), General (name, on, logo, accent colour, mark: each saves as it changes,
+       the name when you leave the field), Models (decisions 295, 296, with Refresh models among
+       its buttons and what it found beside them), and Runtime (config folder, CLI path or agent
+       command and arguments, environment allowlist as one line, variables), which save together
+       with Save since the CLI restarts on them.
+     - The form the account dialog opens for Edit is unchanged.
+     - A field on the right of a row keeps one width (298 px); a control wider than that sits
+       under its row's name.
+298. **Appearance, Devices and Keyboard shortcuts are sections of rows.** Asked by the user after
+     decision 297, finishing what decision 296 left.
+     - Appearance has three sections: Theme (one row per theme, its radio and swatch, Uninstall for
+       an installed one; Import and the note that a theme is per browser beside the title),
+       Timeline (switches for expanded tool calls, usage under replies and debug mode, then the
+       row icons under their name), and Language. Long explanations moved behind (i), each row
+       keeping one short line. The search finds the theme, the four timeline settings and the
+       language.
+     - Devices lists the paired devices one row each: name, This device and kind chips, one line
+       with its scopes, its mode ceiling and when it was last seen, and Revoke. The open pairing
+       offers count sits beside the section's title; the LAN note stays above it.
+     - Keyboard shortcuts is one row per action instead of a table: the action, its shortcut and
+       Change, Remove and Default on the right, a clash in red under the action. A filter beside
+       the section's title narrows the actions by name.
+     - The table and language picker styles went; the stylesheet stays at 12.3 KB.
+299. **The Settings pages still to come are in the menu, locked.** Asked by the user after the
+     TODO.md review of 10 December 2026.
+     - Each page of T3 Code's Settings that CodeForge does not have yet (TODO.md, "Settings from
+       T3 Code") is a menu row with its icon, greyed, with a lock and a Coming soon badge. It is
+       not a link and has no route; the search does not find it.
+     - They sit in the groups they will belong to: Chat, Diffs & pull requests and Voice first;
+       Tools, Scheduled tasks and Archive under Agents; Projects, Source control and Worktrees
+       under a new Code group; Browser, Simulators, SnapShots, Environments and Secrets under
+       Connections; Maintenance, Labs and About under a new System group. Providers and Sharing &
+       access are Accounts and Devices, which exist.
+     - A page that gets built moves from the group's `soon` list to its `pages` in
+       `settingsIndex.ts`.
+300. **Gateway accounts' Settings come over as utilities and shadcn-shaped components.** Part of
+     decision 283. The gateway-accounts branch rebuilt Settings (decisions 292–299) on the old
+     stylesheet while this one moved to Tailwind; merging it took its structure and moved its
+     classes over the same way as the rest. `SettingsFrame` is `PageHeader` and `PageTitle` over
+     the centred column, `SettingsCard` the section's card, `SETTINGS_ROW` a row's utilities, and
+     the on/off switch is `components/ui/switch.tsx`, shadcn's name on the browser's own checkbox.
+     The (i) tip draws its text with `after:` utilities. Only the flash a row gets when the
+     Settings search leads to it stays in the stylesheet (`setting-flash`), as an animation on a
+     class the row adds and removes. Keyboard shortcuts became rows, so `ui/table.tsx`
+     (decision 288) went with no screen left using it. Its migrations follow main's: 25 is main's local MCP, so the
+     branch's 25–27 became 26–28, which no released database had run.

@@ -25,8 +25,8 @@ export const instanceReducers: {
   "instance.removed": ({ instanceId }, { write }) => {
     write.deleteInstance(instanceId);
   },
-  "instance.authChanged": ({ instanceId, authState, identity }, { write }) => {
-    write.updateInstance(instanceId, { authState, identity });
+  "instance.authChanged": ({ instanceId, authState, identity, gateway }, { write }) => {
+    write.updateInstance(instanceId, { authState, identity, gateway: gateway ?? null });
   },
   "instance.catalogChanged": ({ instanceId, catalog }, { write }) => {
     write.updateInstance(instanceId, { catalog });

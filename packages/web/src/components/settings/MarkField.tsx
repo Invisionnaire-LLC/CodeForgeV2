@@ -7,7 +7,7 @@ import {
 } from "@codeforge/contracts";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
-import { FieldDescription, FieldLabel } from "~/components/ui/field.tsx";
+import { FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
 import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
@@ -16,6 +16,7 @@ import { errorText, t } from "../../i18n/t.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { accountLetters } from "../accountMark.ts";
 import { kindLabel } from "./kinds.ts";
+import { InfoTip } from "./settingRow.tsx";
 
 const Glyph = lazy(() => import("../iconSets.tsx").then((m) => ({ default: m.AccountIconGlyph })));
 
@@ -54,7 +55,10 @@ async function shrink(file: File): Promise<Blob> {
  * an emoji, an icon from the set, or an image, which is stored on the server when picked.
  */
 export function MarkField(props: {
-  account: Pick<InstanceView, "id" | "kind" | "label" | "enabled" | "accentColor" | "mark">;
+  account: Pick<
+    InstanceView,
+    "id" | "kind" | "label" | "enabled" | "accentColor" | "mark" | "logo"
+  >;
   value: MarkDraft;
   onChange(next: MarkDraft): void;
 }) {
@@ -94,7 +98,10 @@ export function MarkField(props: {
 
   return (
     <FieldLabel as="div">
-      {t("accounts.mark")}
+      <span className="flex items-center font-medium">
+        {t("accounts.mark")}
+        <InfoTip text={t(`accounts.markHint.${kind}`, { letters: auto })} />
+      </span>
       <span className="mt-1.5 flex items-center gap-2.5">
         <AccountIcon account={account} mark={current} size={24} always />
         {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset */}
@@ -168,11 +175,9 @@ export function MarkField(props: {
           onChange={(e) => void pickImage(e.target.files?.[0])}
         />
       )}
-      <FieldDescription as="span" className="block font-normal">
-        {value === "invalid" || problem
-          ? (problem ?? t("accounts.markInvalid"))
-          : t(`accounts.markHint.${kind}`, { letters: auto })}
-      </FieldDescription>
+      {(value === "invalid" || problem) && (
+        <FieldError as="span">{problem ?? t("accounts.markInvalid")}</FieldError>
+      )}
     </FieldLabel>
   );
 }

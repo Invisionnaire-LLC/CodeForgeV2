@@ -4,6 +4,7 @@ import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
+import { pickerModels } from "./pickerModels.ts";
 
 /**
  * An account, then its model and effort (decision 246): the model list is the account's own, so
@@ -18,7 +19,7 @@ export function ModelDefaultPicker(props: {
   const instances = useShell((s) => s.instances);
   const { value } = props;
   const instance = value ? instances.find((i) => i.id === value.instanceId) : undefined;
-  const models = instance?.catalog?.models ?? [];
+  const models = pickerModels(instance, value?.model);
   const model = models.find((m) => m.id === value?.model);
   const shown = (i: InstanceView) => i.id === value?.instanceId || i.enabled;
 

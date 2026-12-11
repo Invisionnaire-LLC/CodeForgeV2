@@ -396,6 +396,23 @@ export const ProposeHomeParams = z.object({
   label: z.string().check(z.minLength(1)),
 });
 
+/**
+ * A variable set on an account for its CLI (decision 292). A secret's value never leaves the
+ * server: it reads as null, and a null value sent back keeps the stored one.
+ */
+export const AccountEnvEntry = z.object({
+  name: z.string().check(z.trim(), z.regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.maxLength(200)),
+  value: z.nullable(z.string().check(z.maxLength(8192))),
+  secret: z.boolean(),
+});
+export type AccountEnvEntry = z.infer<typeof AccountEnvEntry>;
+export const AccountEnvironment = z.object({ entries: z.array(AccountEnvEntry) });
+export type AccountEnvironment = z.infer<typeof AccountEnvironment>;
+export const InstanceSetEnvironmentParams = z.object({
+  instanceId: InstanceId,
+  entries: z.array(AccountEnvEntry).check(z.maxLength(100)),
+});
+
 // Devices and pairing (08)
 
 export const DeviceView = z.object({
@@ -643,6 +660,8 @@ export const serviceScopes = {
   "instance.checkAuth": "admin",
   "instance.refreshCatalog": "admin",
   "instance.proposeHome": "admin",
+  "instance.environment": "admin",
+  "instance.setEnvironment": "admin",
   "auth.whoami": "read",
   "device.list": "admin",
   "device.createPairing": "admin",

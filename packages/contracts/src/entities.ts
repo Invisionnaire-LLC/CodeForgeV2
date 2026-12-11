@@ -485,8 +485,11 @@ export const ModelCatalog = z.object({
   agentModes: z._default(z.array(AgentMode), []),
   /** The mode a new session starts in, as the agent reported it. */
   defaultAgentMode: z._default(z.nullable(z.string()), null),
-  /** `bundled`: the shipped manifest; `provider`: read from the installed CLI. */
-  source: z.enum(["bundled", "provider"]),
+  /**
+   * `bundled`: the shipped manifest; `provider`: read from the installed CLI; `account`: the
+   * account's own list (a gateway account, decision 292).
+   */
+  source: z.enum(["bundled", "provider", "account"]),
   updatedAt: EpochMs,
 });
 export type ModelCatalog = z.infer<typeof ModelCatalog>;
@@ -544,6 +547,16 @@ export const ACCOUNT_ICONS = [
   "coffee",
 ] as const;
 export type AccountIconName = (typeof ACCOUNT_ICONS)[number];
+
+/**
+ * Logos an account may show in place of its agent's (decision 295): where a gateway account's
+ * models come from, while Claude Code still runs them.
+ */
+export const ACCOUNT_LOGOS = ["aws", "bedrock"] as const;
+export const AccountLogo = z.enum(ACCOUNT_LOGOS);
+export type AccountLogo = z.infer<typeof AccountLogo>;
+/** The most models an account lists, its own or switched off (decisions 292, 295). */
+export const MAX_ACCOUNT_MODELS = 500;
 
 const graphemes = (text: string) =>
   [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length;
@@ -657,6 +670,20 @@ export const InstanceView = z.object({
   localMcp: z._default(z.array(LocalMcpServer).check(z.maxLength(100)), []),
   /** The local servers turned on for this account; every other one is off. */
   localMcpOn: z._default(z.array(ConnectorName).check(z.maxLength(100)), []),
+  /**
+   * Model ids the account offers in place of its provider's list, in order, the first being its
+   * default; empty keeps the provider's (a Claude account behind a gateway, decision 292).
+   */
+  customModels: z._default(z.array(z.string()).check(z.maxLength(MAX_ACCOUNT_MODELS)), []),
+  /** Models switched off on the Providers page: left out of the model picker (decision 295). */
+  hiddenModels: z._default(z.array(z.string()).check(z.maxLength(MAX_ACCOUNT_MODELS)), []),
+  /** A logo shown in place of the agent's, such as AWS for a gateway account (decision 295). */
+  logo: z._default(z.nullable(AccountLogo), null),
+  /**
+   * The gateway a Claude account's CLI talks to in place of Anthropic, as host and port from its
+   * `ANTHROPIC_BASE_URL`; null for an account that signs in to its provider (decision 294).
+   */
+  gateway: z._default(z.nullable(z.string()), null),
 });
 export type InstanceView = z.infer<typeof InstanceView>;
 

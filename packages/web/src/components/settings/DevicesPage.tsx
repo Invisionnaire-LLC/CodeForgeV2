@@ -15,11 +15,10 @@ import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
-import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
-import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useClient, useConnection, useWhoAmI } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ConnectionPicker } from "./ConnectionPicker.tsx";
+import { SettingRow, SettingsFrame, SettingsSection } from "./settingRow.tsx";
 
 const SCOPES: readonly Scope[] = ["read", "run", "files-write", "terminal", "admin"];
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
@@ -33,7 +32,7 @@ function Qr(props: { text: string }) {
   }, [props.text]);
   return (
     <img
-      className="[image-rendering:pixelated] bg-[#fff] rounded-sm"
+      className="rounded-sm bg-white [image-rendering:pixelated]"
       src={src}
       alt={t("devices.qrAlt")}
       width={220}
@@ -105,7 +104,7 @@ function PairDialog(props: { onClose(): void }) {
               onChange={(e) => setLabel(e.target.value)}
             />
           </FieldLabel>
-          <fieldset className="border-0 p-0 mt-0 mr-0 mb-3 ml-0 flex flex-col gap-1">
+          <fieldset className="m-0 mb-3 flex flex-col gap-1 border-0 p-0">
             <FieldLabel as="legend">{t("devices.scopes")}</FieldLabel>
             {SCOPES.map((s) => (
               <label key={s} className="inline-flex items-center gap-1.5">
@@ -162,15 +161,13 @@ function PairDialog(props: { onClose(): void }) {
               {t("devices.loopbackOnly")}
             </Alert>
           )}
-          <div className="flex gap-5 items-start flex-wrap">
+          <div className="flex flex-wrap items-start gap-5">
             {offer.urls[0] && <Qr text={offer.urls[0]} />}
             <div>
               <p className="text-[12px]">{t("devices.scanOrOpen")}</p>
-              <p className="font-mono text-[28px] [letter-spacing:0.12em] my-2 mx-0">
-                {offer.code}
-              </p>
+              <p className="mx-0 my-2 font-mono text-[28px] tracking-[0.12em]">{offer.code}</p>
               <Countdown until={offer.expiresAt} />
-              <ul className="text-[12px] pl-4.5 wrap-anywhere">
+              <ul className="pl-4.5 wrap-anywhere text-[12px]">
                 {offer.urls.map((u) => (
                   <li key={u}>
                     <code>{u}</code>
@@ -200,6 +197,7 @@ function PairDialog(props: { onClose(): void }) {
   );
 }
 
+/** A device: its name and kind, what it may do and when it was last seen, and Revoke. */
 function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
   const client = useClient();
   const { device } = props;
@@ -214,31 +212,27 @@ function DeviceRow(props: { device: DeviceView; onChanged(): void }) {
     }
   };
   return (
-    <Item>
-      <div className="account-main">
-        <ItemTitle>
-          <strong>{device.label}</strong>
+    <SettingRow
+      title={
+        <>
+          {device.label}
           {device.current && <Badge variant="success">{t("devices.thisDevice")}</Badge>}
           <Badge>{t(`devices.kind.${device.kind}`)}</Badge>
-        </ItemTitle>
-        <ItemFacts className="text-[12px]">
-          <dt>{t("devices.scopes")}</dt>
-          <dd>{device.scopes.map((s) => t(`scope.${s}`)).join(", ")}</dd>
-          <dt>{t("devices.ceiling")}</dt>
-          <dd>{t(`mode.${device.modeCeiling}`)}</dd>
-          <dt>{t("devices.lastSeen")}</dt>
-          <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—"}</dd>
-        </ItemFacts>
-        {error && <FieldError>{error}</FieldError>}
-      </div>
-      <div className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
-        {!device.current && device.kind !== "local" && (
-          <Button type="button" variant="destructive" size="sm" onClick={() => void revoke()}>
-            {t("devices.revoke")}
-          </Button>
-        )}
-      </div>
-    </Item>
+        </>
+      }
+      hint={t("devices.line", {
+        scopes: device.scopes.map((s) => t(`scope.${s}`)).join(", "),
+        mode: t(`mode.${device.modeCeiling}`),
+        time: device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "—",
+      })}
+    >
+      {error && <FieldError as="span">{error}</FieldError>}
+      {!device.current && device.kind !== "local" && (
+        <Button type="button" variant="destructive" size="sm" onClick={() => void revoke()}>
+          {t("devices.revoke")}
+        </Button>
+      )}
+    </SettingRow>
   );
 }
 
@@ -264,35 +258,38 @@ export function DevicesPage() {
   }, [client, live]);
   useEffect(refresh, [refresh]);
   return (
-    <div className="flex flex-col w-full min-h-0">
-      <PageHeader>
-        <PageTitle>{t("devices.title")}</PageTitle>
-        <span className="flex-1" />
+    <SettingsFrame
+      title={t("devices.title")}
+      actions={
         <Button type="button" size="sm" onClick={() => setPairing(true)}>
           {t("devices.pair")}
         </Button>
-      </PageHeader>
-      <div className="overflow-auto py-4 px-5 max-w-225">
-        {network &&
-          (network.lan ? (
-            <Alert as="p" variant="warning">
-              {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
-            </Alert>
-          ) : (
-            <p className="text-[12px] text-muted-foreground">{t("devices.lanOff")}</p>
-          ))}
-        {error && <FieldError>{error}</FieldError>}
-        <ItemGroup>
-          {list?.devices.map((d) => (
-            <DeviceRow key={d.id} device={d} onChanged={refresh} />
-          ))}
-        </ItemGroup>
-        {list && list.pairings.length > 0 && (
-          <p className="text-[12px] text-muted-foreground">
-            {t("devices.openOffers", { count: list.pairings.length })}
-          </p>
-        )}
-      </div>
+      }
+    >
+      {network &&
+        (network.lan ? (
+          <Alert as="p" variant="warning">
+            {t("devices.lanOn", { addresses: network.addresses.join(", ") })}
+          </Alert>
+        ) : (
+          <p className="text-[12px] text-muted-foreground">{t("devices.lanOff")}</p>
+        ))}
+      {error && <FieldError>{error}</FieldError>}
+      <SettingsSection
+        title={t("devices.paired")}
+        actions={
+          list &&
+          list.pairings.length > 0 && (
+            <span className="text-[12px] text-muted-foreground">
+              {t("devices.openOffers", { count: list.pairings.length })}
+            </span>
+          )
+        }
+      >
+        {list?.devices.map((d) => (
+          <DeviceRow key={d.id} device={d} onChanged={refresh} />
+        ))}
+      </SettingsSection>
       {pairing && (
         <PairDialog
           onClose={() => {
@@ -301,6 +298,6 @@ export function DevicesPage() {
           }}
         />
       )}
-    </div>
+    </SettingsFrame>
   );
 }

@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import {
+  type AccountEnvironment,
   AttachmentUrlsParams,
   CheckpointPreviewParams,
   type CommandPayload,
@@ -22,6 +23,7 @@ import {
   HistoryPageParams,
   type InstanceId,
   InstanceParams,
+  InstanceSetEnvironmentParams,
   type InstanceSetup,
   InstanceSetupParams,
   type NetworkInfo,
@@ -54,10 +56,12 @@ import {
 import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
 import { z } from "zod/mini";
+import { type AccountEnv, AccountEnvError } from "../accountEnv.ts";
 import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
+import { GatewayModelsError } from "../gatewayModels.ts";
 import type { Pages } from "../pages.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
 import type { RemoteAccessHelpers } from "../remoteAccess.ts";
@@ -87,6 +91,8 @@ export interface ServicesDeps {
   hostClis?: Partial<Record<GitHostKind, HostCli>>;
   /** Accounts: sign-in checks, catalogs, setup environments. */
   providers?: Pick<ProviderRegistry, "checkAuth" | "refreshCatalog" | "setup">;
+  /** Variables set on accounts for their CLIs (decision 292). */
+  accountEnv?: AccountEnv;
   /** Devices and pairing (08). */
   auth?: Auth;
   /** Where other devices can reach this server. */
@@ -430,8 +436,38 @@ export function createServices(deps: ServicesDeps): Services {
     },
     "instance.refreshCatalog": async (p) => {
       const { instanceId } = parse(InstanceParams, p);
-      await deps.providers?.refreshCatalog(instanceId);
+      try {
+        await deps.providers?.refreshCatalog(instanceId);
+      } catch (e) {
+        // A gateway that did not list its models (decision 293).
+        if (e instanceof GatewayModelsError) throw new ServiceError(e.code, e.message);
+        throw e;
+      }
       return store.read.instance(instanceId)?.catalog ?? null;
+    },
+    "instance.environment": (p): AccountEnvironment => {
+      const { instanceId } = parse(InstanceParams, p);
+      if (!store.read.instance(instanceId)) throw new ServiceError("not_found", "No such account.");
+      return { entries: deps.accountEnv?.view(instanceId) ?? [] };
+    },
+    "instance.setEnvironment": (p): AccountEnvironment => {
+      const { instanceId, entries } = parse(InstanceSetEnvironmentParams, p);
+      const instance = store.read.instance(instanceId);
+      if (!instance || instance.kind === "replay") {
+        throw new ServiceError("not_found", "No such account.");
+      }
+      if (!deps.accountEnv) throw new ServiceError("not_found", "Accounts take no variables here.");
+      try {
+        deps.accountEnv.set(instanceId, entries);
+      } catch (error) {
+        if (error instanceof AccountEnvError) {
+          throw new ServiceError("validation_failed", error.message);
+        }
+        throw error;
+      }
+      // A token or address changes what the CLI signs in as; new sessions get the values.
+      void deps.providers?.checkAuth(instanceId);
+      return { entries: deps.accountEnv.view(instanceId) };
     },
     "instance.proposeHome": (p) => {
       const { kind, label } = parse(ProposeHomeParams, p);

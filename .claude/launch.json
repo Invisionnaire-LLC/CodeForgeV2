@@ -9,7 +9,8 @@
         "packages/server/src/main.ts",
         "serve"
       ],
-      "port": 4319
+      "port": 4319,
+      "url": "http://127.0.0.1:4319"
     },
     {
       "name": "web",

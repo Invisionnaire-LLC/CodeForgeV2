@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
-import { ItemTitle } from "~/components/ui/item.tsx";
 import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
 import { t } from "../../i18n/t.ts";
@@ -34,13 +33,7 @@ export function RowIconsField() {
   const [open, setOpen] = useState<RowIconSlot | null>(null);
   const current = open ? (choices[open] ?? DEFAULT_ROW_ICONS[open]) : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
-      <span>
-        <ItemTitle as="span">{t("display.rowIcons")}</ItemTitle>
-        <span className="text-[12px] text-muted-foreground block mt-0.5">
-          {t("display.rowIconsHint")}
-        </span>
-      </span>
+    <>
       <div style={SLOTS}>
         {ROW_ICON_SLOTS.map((slot) => {
           const name = rowIcon(slot, choices);
@@ -104,6 +97,6 @@ export function RowIconsField() {
           </Button>
         </div>
       )}
-    </div>
+    </>
   );
 }

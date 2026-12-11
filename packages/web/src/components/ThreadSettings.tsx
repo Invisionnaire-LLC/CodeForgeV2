@@ -13,6 +13,7 @@ import { useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
+import { pickerModels } from "./pickerModels.ts";
 
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
 /** Asks first, edits on its own, does anything on its own. */
@@ -34,7 +35,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
   const [error, setError] = useState<string | null>(null);
   if (!instance) return null;
 
-  const models = instance.catalog?.models ?? [];
+  const models = pickerModels(instance, thread.modelSelection.model);
   const model = models.find((m) => m.id === thread.modelSelection.model);
   const modes = MODES.filter((m) => instance.capabilities.runtimeModes.includes(m));
   const mode = modes.includes(thread.runtimeMode) ? thread.runtimeMode : "supervised";

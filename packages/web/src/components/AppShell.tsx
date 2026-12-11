@@ -265,10 +265,11 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             )}
           </span>
         </header>
+        {/* Hiding the project sidebar leaves the settings menu, the only way between pages. */}
         <div
           className={cn(
             "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:light-dark(var(--bg),#000)] narrow:flex-col",
-            sidebarHidden && "sidebar-hidden",
+            sidebarHidden && !inSettings && "sidebar-hidden",
           )}
         >
           {inSettings && <SettingsNav back={lastPage.current} />}

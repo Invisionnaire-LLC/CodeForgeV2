@@ -275,6 +275,16 @@ h2 {
     opacity: 1;
   }
 }
+/* A Settings row the search led to flashes a tint that fades (decision 296); `SettingRow` adds
+   and removes `setting-flash`. */
+.setting-flash {
+  animation: setting-flash 1.2s ease-out;
+}
+@keyframes setting-flash {
+  from {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
 /* A running subagent: a soft light sweeps across its card and its icon pulses, so you can tell
    it is working. Still when finished, and for people who ask for less motion. The card is
    `subagent-running`, its icon `subagent-icon`; the rest of the card is utilities. */

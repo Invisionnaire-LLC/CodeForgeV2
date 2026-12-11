@@ -2,6 +2,11 @@
 
 Work set aside for later. Decisions and what was done live in `notes/decisions.md`.
 
+Every open item has a priority, set with the user on 10 December 2026: P0 now, P1 next, P2
+after that, P3 some day. Inside a priority the items keep the Settings page they belong to.
+What each page of CodeForge's Settings has today, and the items done, are under "Settings
+pages today" at the end.
+
 ## P0
 
 - [ ] **Agents start child tasks.** As the earlier CodeForge's orchestrator tools did: an agent
@@ -21,58 +26,26 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
       (`Specs For building/01-product-and-scope.md`, "thread forking across providers"); it needs
       a provider's `fork` capability (05) or a summarized handoff (S42) where there is none.
 
-- [ ] **Every model through Claude Code.** Claude Code is the harness for every model, not only
+- [x] **Every model through Claude Code.** Claude Code is the harness for every model, not only
       Anthropic's. An account points it at a gateway with `ANTHROPIC_BASE_URL`: LiteLLM, or a
       provider's own Anthropic-style endpoint (Kimi's, GLM's). Bedrock models (Kimi, GLM,
       DeepSeek, Qwen) and others then get the Claude adapter's rollback, usage and permission
-      modes, which ACP agents lack. Needs:
+      modes, which ACP agents lack. Done as gateway accounts: per-account variables with secrets
+      kept on the server, and the account's own model list, read from the gateway by Refresh
+      models or typed (decisions 292, 293). Some Claude Code features do not work on other
+      models: web search runs on Anthropic's side, and prompt caching and effort depend on the
+      model.
 
-      - per-account environment values (base URL, token, model names), kept as secrets;
-      - a model list for the account that can be edited or is read from the gateway, in place of
-        the bundled `opus`, `sonnet` and `haiku`, with `haiku`'s small jobs mapped to one of them;
-      - the sign-in check, usage windows and pricing working for gateway accounts.
+- [ ] **Price gateway models.** Claude Code prices a model it does not know at Anthropic's rates,
+      so the cost a gateway account's runs show is wrong (decision 292). LiteLLM's price table
+      (decision 229) has Bedrock's prices; the Usage window and the run's cost line could use it
+      for an account's own models.
 
-      Some Claude Code features do not work on other models: web search runs on Anthropic's side,
-      and prompt caching and effort depend on the model. Tried by hand on 9 December 2026: Claude
-      Code through a local LiteLLM in front of Bedrock wrote, tested and passed a small task with
-      Kimi K3.1 (18 s) and GLM 5.3 (100 s), with no tool errors. Claude Code's own cost figure was
-      wrong for them: it prices unknown models at Anthropic's rates.
-## P3
+## P1
 
-### Threads and terminals
+Next, once P0 is done.
 
-- [ ] **Focus what was just opened.** Opening a new thread or a new terminal leaves focus where it
-      was, so the user has to click into it before typing. A new thread should put the cursor in
-      its message box, and a new terminal should take the keyboard, from every way of opening them
-      (button, shortcut, command palette).
-
-### Start screen
-
-- [ ] **Something to start from when no thread is open.** Starting the app with no thread shows an
-      empty area. Put a message box there that starts a new thread, as Claude Desktop and T3 Code
-      do: T3 Code centers "What should we build in <project>?" over the box, with "or start
-      without a project", and the model, checkout, branch and access mode around it. Claude
-      Desktop lists recent projects and an environment picker above its box, plus shortcuts such
-      as importing Claude Code CLI sessions. The user shared screenshots of both.
-
-### Todo module
-
-- [ ] **Better design.** The module (`workspace/TodoPanel.tsx`) needs a cleaner look; what to
-      change is still to be said.
-- [ ] **Search behind a button.** Today the search box is always shown at the top. Make it a
-      button that opens the box.
-- [ ] **Add at the top.** The add box and its section picker are at the bottom of the list. Move
-      adding to the top, possibly as a button that opens the box.
-
-### Board modules
-
-- [ ] **Settings for each module.** Each module could have its own settings. What that looks like
-      is still to be decided: where they open (a gear in the tile's title bar, a page in
-      Settings, or both), and whether a setting belongs to the board's tile or to the module
-      everywhere. Settings that already live elsewhere stay there: an MCP server is turned off,
-      and its connector signed in to, from the account in Settings › Accounts (decision 272).
-
-## Later
+### Not in Settings
 
 - [ ] **Pick the harness for a model.** For now every model runs through Claude Code (P0, "Every
       model through Claude Code"). Later the user chooses which agent runs a model: Claude Code,
@@ -107,48 +80,38 @@ Work set aside for later. Decisions and what was done live in `notes/decisions.m
       and a look of its own. What to change is still to be said. Also not carried over from the
       earlier app: the dialog for one model and the split of cost by speed.
 
-## Order
+- [ ] **Auto-update.** Signed and notarized macOS builds exist (`pnpm --filter @codeforge/desktop
+      dist:mac:signed`); updates are still installed by hand.
 
-The order agreed on 8 December 2026. Each step builds on the one before.
+### Appearance
 
-1. [x] **Defaults for new threads.** Done (decision 246): default and fallback model, permission
-       mode, where new threads start and the worktree location, server-wide and per project.
-2. [ ] **Safety and small wins.** Confirmation before deleting a thread or closing a terminal with a
-       process running; notification choices (alerts, sound, both) and in-app toasts; archiving
-       threads, with a list of archived threads.
-3. [ ] **Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
-       settings (stacked or side by side, whitespace, files open or folded, color-blind colors);
-       fonts, sizes, word wrap and time format; a search box over all settings.
-4. [ ] **Onboarding.** The first-run questions, setting the board and the defaults from step 1.
-5. [ ] **Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
-       the app); keep the computer awake and resume threads after a restart; the Usage window's
-       new look; installing themes from GitHub, last.
+- [ ] **HTML preview width.** Lets an HTML preview in a chat be wider than the messages.
+- [ ] **Render math.** Typesets LaTeX in messages and Markdown previews.
 
-Left out for now: voice, SnapShots, multiple machines, devices and simulators, T3 Connect and Labs.
+### Chat
 
-## Settings from T3 Code
+- [ ] **Show skills in slash menu.** Lists skills under `/` as well as under `$`.
+- [ ] **Open subagents and side chats in.** The side panel or the main view. Cmd/Ctrl-click or
+      middle-click does the other.
 
-What every page of T3 Code's Settings does, read from the checkout in `Not my Repo/t3code`
-(commit `3e503945cc`, 8 December 2026; the pages are in `apps/web/src/components/settings/`, and
-`settingsSearch.ts` there lists every setting). Nothing here is decided: it is the list to choose
-from. Tick a box when CodeForge has the setting.
+### Tools
 
-CodeForge's Settings today has six pages: General (two switches: name threads with the agent,
-suggest commit messages), Threads, Accounts, Devices, Appearance and Keyboard shortcuts. Each page below
-says what CodeForge already has.
+- [ ] **MCP servers.** Add, edit, remove, sign in to and sign out of HTTP MCP servers once, and
+      every agent gets them.
+- [ ] **Found in your agents.** Lists the MCP servers in each agent's own config and copies one
+      over.
 
-Three things run through all of T3 Code's settings and would need deciding first:
+## P2
 
-- [ ] **A search box over every setting** (`/` focuses it), which jumps to the row and flashes it.
+After P1.
+
+### Across pages
+
 - [ ] **Scopes.** Many settings can be set for every machine, one machine, every project, one
       project or one checkout, with the narrower one winning and a "where this value comes from"
       note. CodeForge has one server and device-only settings, so most of this may not apply.
-- [ ] **A reset button on each changed row,** and "Restore default settings" for a whole page.
 
 ### General
-
-CodeForge today: notifications can be turned on (needs approval, finished, failed), with no
-settings for them. Language is on the Appearance page.
 
 - [ ] **Thread notifications.** System alerts when a thread finishes, fails, or needs input or
       approval: notifications only, notifications with sound, or sound only. Per device.
@@ -157,63 +120,19 @@ settings for them. Language is on the Appearance page.
       the app has focus.
 - [ ] **Navigation entries.** Which links the sidebar shows (pull requests, issues, usage).
       Settings always stays. Per device.
-- [ ] **Project grouping.** Shows the same repository on several machines as one project.
-- [ ] **Project order.** Projects sorted by last user message, by creation date, or by hand.
 - [ ] **Working section.** Folds running threads into a "Working" group that gives a thread back
       to the top of the list when it needs you.
-- [ ] **Unpin confirmation.** Ask before unpinning a thread.
-- [ ] **Archive confirmation.** Archiving takes a second click.
-- [ ] **Delete confirmation.** Ask before deleting a thread and its history.
-- [ ] **Terminal close confirmation.** Ask before closing a terminal that has a process running.
-- [ ] **Quit shortcut** (desktop). Quit at once, on a held key, or on a double press.
-- [ ] **Language.** System default or one of the supported languages.
-- [ ] **Time format.** System default, 12-hour or 24-hour.
 
 ### Appearance
 
-CodeForge today: a theme each for light and dark, theme import from editor themes, language, and
-three timeline switches (keep tool calls expanded, show tokens/cost/time under each reply, debug
-mode).
-
-- [x] **Color scheme.** Follow the system, light, or dark.
-- [x] **Themes.** Pick a theme for light and one for dark, and import themes.
-- [ ] **Theme editor.** Create, duplicate, edit (colors and raw CSS), export and remove themes.
-- [ ] **Contrast.** A slider for how strong colors and borders are.
-- [ ] **Glass opacity.** How solid menus, dialogs and the composer are.
-- [ ] **Chat width.** Comfortable, wide or full, for large screens.
-- [ ] **HTML preview width.** Lets an HTML preview in a chat be wider than the messages.
-- [ ] **Effort display.** Reasoning effort in the composer as a word or as bars.
-- [ ] **Render math.** Typesets LaTeX in messages and Markdown previews.
-- [ ] **Panel animations.** How fast panels open and close.
-- [ ] **Environment identification.** How a dev or nightly build is marked: artwork, a version
-      pill, or nothing.
 - [ ] **Composer context.** Keeps the branch and worktree controls under the composer after a
       thread has started.
-- [ ] **Sidebar thread rows.** A drag-and-drop editor for what each thread row shows and on which
-      line: title, project icon and name, environment, branch and worktree, running terminals,
-      pull request, linked issues, running subagents, time. Also row height.
-- [ ] **Thread details.** Which items the thread details card shows and in what order:
-      environment and worktree, open in editor, project scripts, branch and pull request, git
-      actions, changes, servers, automations, lineage, side chats, agent tasks, usage limits,
-      context window, machine load. (CodeForge's board does this job with modules.)
 - [ ] **Interface font and size.** Everything outside code and the terminal.
 - [ ] **Monospace font and size.** Code blocks, diffs, file previews and the terminal.
-- [ ] **Separate fonts.** Set the prompt, code and terminal fonts one by one.
-- [ ] **Font smoothing** (macOS). Thinner grayscale text.
 - [ ] **Word wrap.** Wrap long lines in code blocks, diffs and file previews by default.
 
 ### Chat
 
-CodeForge today: "Keep tool calls expanded" on the Appearance page.
-
-- [ ] **Rich text composer.** Shows Markdown formatted while typing.
-- [ ] **Send shortcut.** Enter sends; or Cmd/Ctrl+Enter sends for multi-line prompts only; or
-      Cmd/Ctrl+Enter always.
-- [ ] **Show skills in slash menu.** Lists skills under `/` as well as under `$`.
-- [ ] **Follow-up behavior.** A message sent during a run is queued, or steers the run. A
-      modifier does the other one for a single message.
-- [ ] **Open subagents and side chats in.** The side panel or the main view. Cmd/Ctrl-click or
-      middle-click does the other.
 - [ ] **Tool calls in chat.** Show all, hide successful ones, hide all, or "Zen" (final answers
       only). Approvals, questions and errors always show.
 - [ ] **Screen reader announcements.** Status only, status and messages, or everything.
@@ -222,14 +141,199 @@ CodeForge today: "Keep tool calls expanded" on the Appearance page.
 
 ### Diffs & pull requests
 
-CodeForge today: no settings for diffs.
-
 - [ ] **Diff colors.** Red and green, or blue and orange for color-blind use. Applies to change
       counts too.
-- [ ] **Diff layout.** Stacked or side by side. The diff toolbar's toggle changes the same
-      setting.
 - [ ] **Hide whitespace changes.** Whether diffs ignore whitespace-only edits by default.
 - [ ] **Default diff file state.** Files start expanded or collapsed.
+
+### Providers
+
+- [ ] **Update a provider's CLI from the page,** or copy the update command.
+- [ ] **Models.** Favorite, ~~hide from the picker~~, reorder, and add custom models with their own
+      names and options. (Hiding: a switch per model, decision 295.)
+- [ ] **Auto-compact after.** Compact a Claude thread after 100,000 to 1,000,000 tokens.
+- [ ] **ACP registry.** Search the official ACP registry for an agent instead of typing a
+      command.
+- [ ] **Native sessions.** List a CLI's own conversations and import one as a thread.
+- [ ] **Text generators.** A plain model API (OpenAI, OpenRouter, Anthropic, Ollama, LM Studio,
+      or a custom URL) for thread titles, commit messages and transcript cleanup, so none of
+      them starts a coding agent.
+- [ ] **Health check interval.** How often provider status, versions and models refresh in the
+      background. 0 turns it off.
+
+### Threads
+
+- [ ] **Add project starts in.** The folder the "Add project" browser opens at.
+- [ ] **Clone into host folders.** Clones go to `github.com/owner/repo` under that folder.
+- [ ] **Resume after usage limits.** Continue a thread by itself when its limit resets.
+- [ ] **Auto-settle merged threads.** A thread settles when its pull request merges.
+- [ ] **Auto-settle inactive threads.** A thread settles after a number of days with no
+      activity. **Keep threads with a PR** leaves those alone.
+- [ ] **Thread title instructions.** Extra instructions for generated titles.
+
+### Browser
+
+- [ ] **Agent browser access.** Whether agents may use the shared browser. Per project too.
+- [ ] **Auto-show floating preview.** Pops the preview up when an agent opens a browser or
+      device.
+- [ ] **Open links in.** Links in chat and the terminal open in the built-in browser or the
+      system one.
+
+### Scheduled tasks
+
+- [ ] **A task.** Name, project, workspace (new worktree, project checkout or a given checkout),
+      base branch, prompt, model, enabled.
+- [ ] **Schedule type.** At a time on chosen days, once, every interval, or on a webhook.
+- [ ] **Destination.** A new thread each run, one thread that continues, or one thread with a
+      fresh session each run.
+
+### Projects
+
+- [ ] **Name and icon.** Rename the project and give it an icon, emoji or image.
+- [ ] **Pin.** Pinned projects come first in pickers.
+- [ ] **Archive.** Hides a project from pickers and keeps its threads and files.
+- [ ] **Actions.** Commands that run in the checkout or its worktree, with shortcuts, and import
+      from the project's `t3.json`.
+- [ ] **Worktree layout.** Setup and removal commands from the project's file, each needing
+      approval before it runs and again when its text changes.
+
+### Source control & issues
+
+- [ ] **Server environment.** What the server found: Git and each host's CLI, signed in or not,
+      with a rescan button and "offer this host when adding or publishing a project".
+- [ ] **Automatically pull.** Keeps the default branch current when the checkout has no local
+      changes.
+- [ ] **Default merge method.** Merge, squash, rebase, fast-forward, or the last one used.
+- [ ] **Remove agent credits when merging.** Strips agent co-author lines from merge messages.
+- [ ] **Commit and pull request writing.** Follow the repository's conventions, Conventional
+      Commits, or custom instructions.
+- [ ] **Follow pull request templates.**
+- [ ] **Source control writer model.** A separate model for commit messages, pull request text
+      and branch names.
+
+### Worktrees
+
+- [ ] **Start from remote.** New worktrees start from the latest commit on the remote branch.
+- [ ] **Worktree branch naming.** A fixed prefix, a prefix the model picks (`feat/`, `fix/`), or
+      custom instructions.
+- [ ] **Worktree cleanup.** Delete worktrees whose threads are deleted, whose pull request is
+      merged, that are inactive or settled for a number of days, or that have no commits. Per
+      project: inherit, off or custom.
+
+### Sharing & access
+
+- [ ] **Network access.** Whether other devices on the network can reach this machine.
+
+### Maintenance
+
+- [ ] **Provider update checks.** Checks installed CLIs for new versions and fetches model
+      catalog updates.
+- [ ] **Continue threads after restarts.** Resumes interrupted threads after an update, crash or
+      reboot.
+- [ ] **Keep awake while agents work.** Stops the computer sleeping until agents finish.
+- [ ] **Artifacts and logs.** Delete old browser captures and rotated logs after a number of
+      days.
+
+### About
+
+- [ ] **Version.** The current version, with "Check for updates" and install.
+- [ ] **Welcome page.** Reopens first-run setup.
+
+### Archive
+
+- [ ] **Archived threads.** A list of archived threads by project, each with unarchive and
+      delete.
+
+## P3
+
+Some day: whole new areas, and preferences few people change.
+
+### Not in Settings
+
+- [ ] **Background work and wake runs.** Scheduled tasks run while the CodeForge server is running.
+      Waking the computer (or a stopped app) to run them, and the server's `pendingBackgroundWork`
+      report, are not built.
+
+- [ ] **Hand walks of scenarios S31, S35, S40 and S50** (`Specs For building/15-scenarios.md`): checks
+      that need a person and a real provider, not automated tests.
+
+### Threads and terminals
+
+- [ ] **Focus what was just opened.** Opening a new thread or a new terminal leaves focus where it
+      was, so the user has to click into it before typing. A new thread should put the cursor in
+      its message box, and a new terminal should take the keyboard, from every way of opening them
+      (button, shortcut, command palette).
+
+### Start screen
+
+- [ ] **Something to start from when no thread is open.** Starting the app with no thread shows an
+      empty area. Put a message box there that starts a new thread, as Claude Desktop and T3 Code
+      do: T3 Code centers "What should we build in <project>?" over the box, with "or start
+      without a project", and the model, checkout, branch and access mode around it. Claude
+      Desktop lists recent projects and an environment picker above its box, plus shortcuts such
+      as importing Claude Code CLI sessions. The user shared screenshots of both.
+
+### Todo module
+
+- [ ] **Better design.** The module (`workspace/TodoPanel.tsx`) needs a cleaner look; what to
+      change is still to be said.
+- [ ] **Search behind a button.** Today the search box is always shown at the top. Make it a
+      button that opens the box.
+- [ ] **Add at the top.** The add box and its section picker are at the bottom of the list. Move
+      adding to the top, possibly as a button that opens the box.
+
+### Board modules
+
+- [ ] **Settings for each module.** Each module could have its own settings. What that looks like
+      is still to be decided: where they open (a gear in the tile's title bar, a page in
+      Settings, or both), and whether a setting belongs to the board's tile or to the module
+      everywhere. Settings that already live elsewhere stay there: an MCP server is turned off,
+      and its connector signed in to, from the account in Settings › Accounts (decision 272).
+
+### Across pages
+
+- [ ] **A reset button on each changed row,** and "Restore default settings" for a whole page.
+
+### General
+
+- [ ] **Project grouping.** Shows the same repository on several machines as one project.
+- [ ] **Project order.** Projects sorted by last user message, by creation date, or by hand.
+- [ ] **Unpin confirmation.** Ask before unpinning a thread.
+- [ ] **Archive confirmation.** Archiving takes a second click.
+- [ ] **Terminal close confirmation.** Ask before closing a terminal that has a process running.
+- [ ] **Quit shortcut** (desktop). Quit at once, on a held key, or on a double press.
+- [ ] **Time format.** System default, 12-hour or 24-hour.
+
+### Appearance
+
+- [ ] **Theme editor.** Create, duplicate, edit (colors and raw CSS), export and remove themes.
+- [ ] **Contrast.** A slider for how strong colors and borders are.
+- [ ] **Glass opacity.** How solid menus, dialogs and the composer are.
+- [ ] **Chat width.** Comfortable, wide or full, for large screens.
+- [ ] **Effort display.** Reasoning effort in the composer as a word or as bars.
+- [ ] **Panel animations.** How fast panels open and close.
+- [ ] **Environment identification.** How a dev or nightly build is marked: artwork, a version
+      pill, or nothing.
+- [ ] **Sidebar thread rows.** A drag-and-drop editor for what each thread row shows and on which
+      line: title, project icon and name, environment, branch and worktree, running terminals,
+      pull request, linked issues, running subagents, time. Also row height.
+- [ ] **Thread details.** Which items the thread details card shows and in what order:
+      environment and worktree, open in editor, project scripts, branch and pull request, git
+      actions, changes, servers, automations, lineage, side chats, agent tasks, usage limits,
+      context window, machine load. (CodeForge's board does this job with modules.)
+- [ ] **Separate fonts.** Set the prompt, code and terminal fonts one by one.
+- [ ] **Font smoothing** (macOS). Thinner grayscale text.
+
+### Chat
+
+- [ ] **Rich text composer.** Shows Markdown formatted while typing.
+- [ ] **Send shortcut.** Enter sends; or Cmd/Ctrl+Enter sends for multi-line prompts only; or
+      Cmd/Ctrl+Enter always.
+- [ ] **Follow-up behavior.** A message sent during a run is queued, or steers the run. A
+      modifier does the other one for a single message.
+
+### Diffs & pull requests
+
 - [ ] **Open pull requests and changes panels proactively.** Opens a linked pull request when
       there is one, otherwise the changes once an agent has edited 3 files or 50 lines.
 - [ ] **Open pull requests in T3 Code.** A pull request link opens in the app instead of on the
@@ -237,18 +341,12 @@ CodeForge today: no settings for diffs.
 
 ### Keybindings
 
-CodeForge today: change, remove and reset a shortcut, with a warning when two clash.
-
-- [x] **Change, remove and reset shortcuts,** with clash warnings.
-- [ ] **Search** the list by command or key.
 - [ ] **Several shortcuts for one command** ("Add keybinding").
 - [ ] **"When" conditions.** A shortcut that applies only in some state (terminal focused, and so
       on), with a small editor for the condition.
 - [ ] **Open keybindings.json.** The file behind the page, for editing by hand.
 
 ### Voice
-
-CodeForge today: nothing.
 
 - [ ] **Microphone.** An ordered list; the first one connected is used. With a microphone test.
 - [ ] **Dictation shortcut.** Tap to toggle and hold to talk, hold only, or tap only.
@@ -276,8 +374,6 @@ CodeForge today: nothing.
 
 ### SnapShots
 
-CodeForge today: nothing. Desktop only.
-
 - [ ] **SnapShots.** A global shortcut captures a window of any app into the draft.
 - [ ] **Include app text.** Adds the window's text and controls from the accessibility tree.
 - [ ] **Capture shortcut.** Record one, with clash checks. On Linux (Niri, Hyprland) it writes
@@ -287,90 +383,29 @@ CodeForge today: nothing. Desktop only.
 
 ### Providers
 
-CodeForge today: the Accounts page. Per account: name, home folder, binary path, arguments,
-environment allow-list, accent color, enable, disable, remove, check sign-in, refresh models, the
-model list and limits, and ACP agents with a custom command.
-
-- [x] **Provider instances.** Add, enable, disable and remove; display name; accent color;
-      binary path; home or config folder; launch arguments; environment variables.
-- [ ] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
-- [ ] **Update a provider's CLI from the page,** or copy the update command.
-- [ ] **Secret values.** API keys stored apart and never sent back to the app.
-- [ ] **Models.** Favorite, hide from the picker, reorder, and add custom models with their own
-      names and options.
-- [ ] **Auto-compact after.** Compact a Claude thread after 100,000 to 1,000,000 tokens.
 - [ ] **Compact idle threads.** Compact an idle Claude thread over 200,000 tokens when you
       return, just before its prompt cache expires, or never.
-- [ ] **ACP registry.** Search the official ACP registry for an agent instead of typing a
-      command.
-- [ ] **Native sessions.** List a CLI's own conversations and import one as a thread.
 - [ ] **Usage providers.** Extra sources for usage and quota numbers (a CLI proxy hub or an HTTP
       source).
-- [ ] **Text generators.** A plain model API (OpenAI, OpenRouter, Anthropic, Ollama, LM Studio,
-      or a custom URL) for thread titles, commit messages and transcript cleanup, so none of
-      them starts a coding agent.
-- [ ] **Health check interval.** How often provider status, versions and models refresh in the
-      background. 0 turns it off.
-
-### Tools
-
-Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: a Claude account's
-claude.ai connectors (decision 272), and the MCP servers set up here for Claude Code and the
-Claude desktop app (decision 280).
-
-- [x] **Connectors.** A Claude account lists its claude.ai connectors with their state, and turns
-      one or all of them off (decision 272).
-- [x] **This computer's MCP servers.** A Claude account lists the servers set up for Claude Code
-      and the Claude desktop app, off until turned on (decision 280).
-- [ ] **MCP servers.** Add, edit, remove, sign in to and sign out of HTTP MCP servers once, and
-      every agent gets them.
-- [ ] **Found in your agents.** Lists the MCP servers in each agent's own config and copies one
-      over.
 
 ### Threads
 
-CodeForge today: the Threads page sets the defaults for new threads, and a project's Project
-settings its own (decision 246); "Name threads with the agent" is a switch on General.
-
-- [x] **Default model.** The model and effort new threads start with. A project can override it.
-- [x] **Fallback model.** Used for new threads when the default's provider is out of usage.
-- [x] **Permissions.** The default permission mode for new threads.
-- [x] **New threads.** Start in the project checkout, a new worktree, or a specific checkout.
-      (CodeForge: the project folder or a new worktree.)
 - [ ] **Response streaming.** Show text when the turn ends, or paragraph by paragraph.
-- [ ] **Add project starts in.** The folder the "Add project" browser opens at.
-- [ ] **Clone into host folders.** Clones go to `github.com/owner/repo` under that folder.
 - [ ] **Snooze options.** The choices in every snooze menu (later today, tomorrow, a weekday).
-- [ ] **Resume after usage limits.** Continue a thread by itself when its limit resets.
 - [ ] **Snooze until limits reset.** Put a limited thread away until then.
-- [ ] **Auto-settle merged threads.** A thread settles when its pull request merges.
-- [ ] **Auto-settle inactive threads.** A thread settles after a number of days with no
-      activity. **Keep threads with a PR** leaves those alone.
-- [x] **Text generation model.** Which model writes thread titles. (CodeForge: on or off.)
-- [ ] **Thread title instructions.** Extra instructions for generated titles.
 
 ### Browser
 
-CodeForge today: the built-in preview, with no settings.
-
-- [ ] **Agent browser access.** Whether agents may use the shared browser. Per project too.
-- [ ] **Auto-show floating preview.** Pops the preview up when an agent opens a browser or
-      device.
 - [ ] **Browser profiles.** Separate cookies and logins: add, rename, set a default, clear
       cookies and cache, remove, and import cookies from an installed browser.
 - [ ] **Default viewport.** Fill the panel, responsive, or a device size, with rotate.
 - [ ] **Default zoom.** Page zoom for new tabs.
 - [ ] **Default appearance.** The color scheme pages are told to prefer.
-- [ ] **Open links in.** Links in chat and the terminal open in the built-in browser or the
-      system one.
 - [ ] **Search engine.** What the address bar searches, or a custom URL with `%s`.
 - [ ] **Recording frame rate.** 30 or 60 fps.
 - [ ] **Show key presses / mouse presses in recordings.**
 
 ### Devices (simulators)
-
-T3 Code's "Devices" means phone simulators. CodeForge's Devices page is the one T3 Code calls
-"Sharing & access". CodeForge today: nothing.
 
 - [ ] **Use devices.** Open iOS simulators and Android emulators in a Device panel.
 - [ ] **Agents can use devices.** New agent sessions may open and drive them.
@@ -379,74 +414,31 @@ T3 Code's "Devices" means phone simulators. CodeForge's Devices page is the one 
 
 ### Scheduled tasks
 
-CodeForge today: scheduled tasks exist on their own page (decisions 128–134).
-
-- [ ] **A task.** Name, project, workspace (new worktree, project checkout or a given checkout),
-      base branch, prompt, model, enabled.
-- [ ] **Schedule type.** At a time on chosen days, once, every interval, or on a webhook.
-- [ ] **Destination.** A new thread each run, one thread that continues, or one thread with a
-      fresh session each run.
 - [ ] **Webhooks.** A URL that can be rotated; placeholders from the request in the prompt;
       filters on the body; skip old requests; a duplicate-request key; a coalesce key and
       window; a required HMAC signature; and a log of recent deliveries.
-- [ ] **Run now.**
 
 ### Projects
 
-CodeForge today: project actions.
-
-- [ ] **Name and icon.** Rename the project and give it an icon, emoji or image.
-- [ ] **Pin.** Pinned projects come first in pickers.
-- [ ] **Archive.** Hides a project from pickers and keeps its threads and files.
 - [ ] **Checkouts.** Each checkout of the project, with a grouping rule and "Remove checkout".
-- [ ] **Remove project.** Deletes the entry and its threads, not the files.
-- [ ] **Actions.** Commands that run in the checkout or its worktree, with shortcuts, and import
-      from the project's `t3.json`.
 - [ ] **Repositories.** More folders or repositories tracked as part of one project.
-- [ ] **Worktree layout.** Setup and removal commands from the project's file, each needing
-      approval before it runs and again when its text changes.
 - [ ] **Import projects and their threads.**
 
 ### Source control & issues
 
-CodeForge today: "Suggest commit messages with the agent" on General; GitHub and GitLab through
-their CLIs.
-
-- [ ] **Server environment.** What the server found: Git and each host's CLI, signed in or not,
-      with a rescan button and "offer this host when adding or publishing a project".
 - [ ] **Accounts and token per host.** Which CLI login each host uses, a saved token used ahead
       of the CLI, or signing in as a GitHub app.
-- [ ] **Automatically pull.** Keeps the default branch current when the checkout has no local
-      changes.
-- [ ] **Default merge method.** Merge, squash, rebase, fast-forward, or the last one used.
-- [ ] **Remove agent credits when merging.** Strips agent co-author lines from merge messages.
-- [ ] **Commit and pull request writing.** Follow the repository's conventions, Conventional
-      Commits, or custom instructions.
-- [ ] **Follow pull request templates.**
-- [ ] **Source control writer model.** A separate model for commit messages, pull request text
-      and branch names.
 - [ ] **Review guides.** A Guide tab on pull requests where an agent explains the changes, with
       its own model and instructions.
 - [ ] **Issue trackers.** Connect Linear or Jira and bind their teams or projects to projects.
 
 ### Worktrees
 
-CodeForge today: the worktree location is on the Threads page (decision 246).
-
-- [x] **Worktree location.** The folder new worktrees go in.
-- [ ] **Start from remote.** New worktrees start from the latest commit on the remote branch.
 - [ ] **Submodules.** Skip, top level only, or recursive.
-- [ ] **Worktree branch naming.** A fixed prefix, a prefix the model picks (`feat/`, `fix/`), or
-      custom instructions.
-- [ ] **Worktree cleanup.** Delete worktrees whose threads are deleted, whose pull request is
-      merged, that are inactive or settled for a number of days, or that have no commits. Per
-      project: inherit, off or custom.
 - [ ] **Keep worktrees with local changes.** What counts: any local file, uncommitted changes,
       or edited tracked files.
 
 ### Environments
-
-Machines running the server. CodeForge today: one server, so little of this applies yet.
 
 - [ ] **Local environment.** Turn off the server on this computer and use remote ones only.
 - [ ] **Environments.** Add another machine by pairing code, URL or SSH host; pin it, switch it
@@ -461,14 +453,6 @@ Machines running the server. CodeForge today: one server, so little of this appl
 
 ### Sharing & access
 
-CodeForge today: the Devices page. Pairing links with a QR code, access scopes, the highest
-thread mode a device may act on, revoke, and LAN access. Tailscale and SSH helpers (decisions
-164–166).
-
-- [x] **Pairing links and authorized clients.** A one-time link or QR code, limited to chosen
-      permissions; a list of clients with last-connected time; revoke one or all others.
-- [ ] **Network access.** Whether other devices on the network can reach this machine.
-- [ ] **Tailscale HTTPS.** Serves the backend at a MagicDNS HTTPS address.
 - [ ] **WSL backend** (Windows). Run the server inside WSL beside or instead of Windows.
 - [ ] **Preview tunnel.** Lets other devices open this machine's local servers.
 - [ ] **MCP URL.** An address to give an outside agent so it can use the app's tools.
@@ -479,34 +463,21 @@ thread mode a device may act on, revoke, and LAN access. Tailscale and SSH helpe
 
 ### Secrets
 
-Hidden in T3 Code unless the server turns it on. CodeForge today: nothing.
-
 - [ ] **Secret providers.** Add a 1Password account and use it as the source of a provider's
       environment variables.
 
 ### Maintenance
 
-CodeForge today: retention and log level are server settings with no page.
-
-- [ ] **Provider update checks.** Checks installed CLIs for new versions and fetches model
-      catalog updates.
-- [ ] **Continue threads after restarts.** Resumes interrupted threads after an update, crash or
-      reboot.
-- [ ] **Keep awake while agents work.** Stops the computer sleeping until agents finish.
 - [ ] **Background activity.** A power profile (balanced, performance, battery saver, or
       advanced) that decides when background work may run, with pauses when the host is locked
       or on low power.
 - [ ] **Git fetch interval.** How often remote branches refresh in the background.
-- [ ] **Artifacts and logs.** Delete old browser captures and rotated logs after a number of
-      days.
 - [ ] **Delete now.** Runs the cleanup at once and reports what was removed, kept or failed.
 - [ ] **Diagnostics.** Live processes with CPU and memory (and a kill button), resource history,
       latest and most common failures, slowest spans and recent logs.
 - [ ] **OpenTelemetry export.** Send traces, metrics and logs to an OTLP endpoint.
 
 ### Labs
-
-Features switched off by default. CodeForge today: no Labs page.
 
 - [ ] **Boring sidebar.** Groups sidebar threads into project folders, with optional two-line
       rows.
@@ -524,28 +495,246 @@ Features switched off by default. CodeForge today: no Labs page.
 
 ### About
 
-CodeForge today: no About page; updates are installed by hand (see Parked).
-
-- [ ] **Version.** The current version, with "Check for updates" and install.
 - [ ] **Update track.** Stable or nightly.
 - [ ] **`t3` command.** Installs the CLI on the PATH.
 - [ ] **Mobile app.** A QR code to connect a phone.
-- [ ] **Welcome page.** Reopens first-run setup.
 - [ ] **Privacy policy** and **Open source licenses.**
+
+## Settings pages today
+
+What every page of T3 Code's Settings does was read from the checkout in `Not my Repo/t3code`
+(commit `3e503945cc`, 8 December 2026; the pages are in `apps/web/src/components/settings/`, and
+`settingsSearch.ts` there lists every setting). The open items are sorted into P1 to P3 above;
+this part keeps what CodeForge has on each page and the items done. Pages CodeForge does not
+have yet are in the Settings menu, locked (decision 299).
+
+CodeForge's Settings today has six pages, all made of sections of rows (decisions 296–298):
+General (two switches: name threads with the agent, suggest commit messages), Threads, Accounts
+(a list, and a page per account), Devices, Appearance and Keyboard shortcuts.
+
+### Across pages
+
+- [x] **A search box over every setting** (`/` focuses it), which jumps to the row and flashes it.
+      (Decision 296; it finds the settings listed in `settingsIndex.ts`.)
+
+### General
+
+CodeForge today: notifications can be turned on (needs approval, finished, failed), with no
+settings for them. Language is on the Appearance page.
+
+- [x] **Delete confirmation.** Ask before deleting a thread and its history. (CodeForge always
+      asks.)
+- [x] **Language.** System default or one of the supported languages. (On Appearance.)
+
+### Appearance
+
+CodeForge today: a theme each for light and dark, theme import from editor themes, language,
+three timeline switches (keep tool calls expanded, show tokens/cost/time under each reply, debug
+mode) and the timeline's row icons.
+
+- [x] **Color scheme.** Follow the system, light, or dark.
+- [x] **Themes.** Pick a theme for light and one for dark, and import themes.
+
+### Chat
+
+CodeForge today: "Keep tool calls expanded" on the Appearance page.
+
+### Diffs & pull requests
+
+CodeForge today: no settings for diffs.
+
+- [x] **Diff layout.** Stacked or side by side. The diff toolbar's toggle changes the same
+      setting. (The toggle is remembered on the device; no Settings row yet.)
+
+### Keybindings
+
+CodeForge today: change, remove and reset a shortcut, with a warning when two clash, and a
+filter by action or keys.
+
+- [x] **Change, remove and reset shortcuts,** with clash warnings.
+- [x] **Search** the list by command or key. (Decision 298.)
+
+### Voice
+
+CodeForge today: nothing.
+
+### SnapShots
+
+CodeForge today: nothing. Desktop only.
+
+### Providers
+
+CodeForge today: the Accounts page, and a page per account: name, logo, mark, accent color, on or
+off, home folder, binary path, arguments, environment allow-list and variables (secrets kept on the
+server), remove, check sign-in, set up, refresh models, a switch per model and the default model,
+usage limits, and ACP agents with a custom command.
+
+- [x] **Provider instances.** Add, enable, disable and remove; display name; accent color;
+      binary path; home or config folder; launch arguments; environment variables.
+- [x] **Sign in from the page.** A built-in terminal or browser step for the provider's login.
+      (Set up runs the CLI's sign-in in a terminal on the account's page.)
+- [x] **Secret values.** API keys stored apart and never sent back to the app. (An account's
+      secret variables, decision 292.)
+
+### Tools
+
+Hidden in T3 Code unless the Labs "MCP gateway" is on. CodeForge today: a Claude account's
+claude.ai connectors (decision 272), and the MCP servers set up here for Claude Code and the
+Claude desktop app (decision 280).
+
+- [x] **Connectors.** A Claude account lists its claude.ai connectors with their state, and turns
+      one or all of them off (decision 272).
+- [x] **This computer's MCP servers.** A Claude account lists the servers set up for Claude Code
+      and the Claude desktop app, off until turned on (decision 280).
+
+### Threads
+
+CodeForge today: the Threads page sets the defaults for new threads, and a project's Project
+settings its own (decision 246); "Name threads with the agent" is a switch on General.
+
+- [x] **Default model.** The model and effort new threads start with. A project can override it.
+- [x] **Fallback model.** Used for new threads when the default's provider is out of usage.
+- [x] **Permissions.** The default permission mode for new threads.
+- [x] **New threads.** Start in the project checkout, a new worktree, or a specific checkout.
+      (CodeForge: the project folder or a new worktree.)
+- [x] **Text generation model.** Which model writes thread titles. (CodeForge: on or off.)
+
+### Browser
+
+CodeForge today: the built-in preview, with no settings.
+
+### Devices (simulators)
+
+T3 Code's "Devices" means phone simulators. CodeForge's Devices page is the one T3 Code calls
+"Sharing & access". CodeForge today: nothing.
+
+### Scheduled tasks
+
+CodeForge today: scheduled tasks exist on their own page (decisions 128–134).
+
+- [x] **Run now.**
+
+### Projects
+
+CodeForge today: project actions.
+
+- [x] **Remove project.** Deletes the entry and its threads, not the files.
+
+### Source control & issues
+
+CodeForge today: "Suggest commit messages with the agent" on General; GitHub and GitLab through
+their CLIs.
+
+### Worktrees
+
+CodeForge today: the worktree location is on the Threads page (decision 246).
+
+- [x] **Worktree location.** The folder new worktrees go in.
+
+### Environments
+
+Machines running the server. CodeForge today: one server, so little of this applies yet.
+
+### Sharing & access
+
+CodeForge today: the Devices page. Pairing links with a QR code, access scopes, the highest
+thread mode a device may act on, revoke, and LAN access. Tailscale and SSH helpers (decisions
+164–166).
+
+- [x] **Pairing links and authorized clients.** A one-time link or QR code, limited to chosen
+      permissions; a list of clients with last-connected time; revoke one or all others.
+- [x] **Tailscale HTTPS.** Serves the backend at a MagicDNS HTTPS address. (Pair a device,
+      decisions 164–166.)
+
+### Secrets
+
+Hidden in T3 Code unless the server turns it on. CodeForge today: nothing.
+
+### Maintenance
+
+CodeForge today: retention and log level are server settings with no page.
+
+### Labs
+
+Features switched off by default. CodeForge today: no Labs page.
+
+### About
+
+CodeForge today: no About page; updates are installed by hand (Auto-update, P1).
 
 ### Archive
 
 CodeForge today: no archive.
 
-- [ ] **Archived threads.** A list of archived threads by project, each with unarchive and
-      delete.
+## Earlier orders
 
-## Parked (no decision yet)
+Replaced by the priorities on 10 December 2026; the steps not done are struck through.
 
-- [ ] **Background work and wake runs.** Scheduled tasks run while the CodeForge server is running.
-      Waking the computer (or a stopped app) to run them, and the server's `pendingBackgroundWork`
-      report, are not built.
-- [ ] **Hand walks of scenarios S31, S35, S40 and S50** (`Specs For building/15-scenarios.md`): checks
-      that need a person and a real provider, not automated tests.
-- [ ] **Auto-update.** Signed and notarized macOS builds exist (`pnpm --filter @codeforge/desktop
-      dist:mac:signed`); updates are still installed by hand.
+### Order of 8 December 2026
+
+The order agreed on 8 December 2026. Each step builds on the one before.
+
+1. [x] **Defaults for new threads.** Done (decision 246): default and fallback model, permission
+       mode, where new threads start and the worktree location, server-wide and per project.
+2. ~~**Safety and small wins.** Confirmation before deleting a thread or closing a terminal with a
+   process running; notification choices (alerts, sound, both) and in-app toasts; archiving
+   threads, with a list of archived threads.~~
+3. ~~**Daily comfort.** Send shortcut and queue-or-steer for messages sent during a run; diff
+   settings (stacked or side by side, whitespace, files open or folded, color-blind colors);
+   fonts, sizes, word wrap and time format; a search box over all settings (done, decision 296).~~
+4. ~~**Onboarding.** The first-run questions, setting the board and the defaults from step 1.~~
+5. ~~**Bigger pieces, when needed.** Auto-update and an About page (first, if anyone else installs
+   the app); keep the computer awake and resume threads after a restart; the Usage window's new
+   look; installing themes from GitHub, last.~~
+
+Left out for now: voice, SnapShots, multiple machines, devices and simulators, T3 Connect and Labs.
+
+### Settings plan of 10 December 2026
+
+Agreed on 10 December 2026: do every item below, page by page, in this order. Each step is one
+decision and one commit or a few; tick the items as they land. Cheap settings kept on the device
+come first, then settings that need the server, then whole new features.
+
+1. ~~**Settings basics.** A reset on each changed row and "Restore default settings" per page;
+   several shortcuts for one action; export and import of the shortcuts as a file (CodeForge keeps
+   them in the browser, so there is no keybindings.json to open). Scopes: write down which
+   settings are server-wide, per project or per device, and show that on each row.~~
+2. ~~**General.** Notification choice (alerts, sound, both) and in-app toasts; confirmations for
+   unpin, archive and closing a terminal with a process running; time format; which links the
+   sidebar shows; project order; a Working group; the quit shortcut (desktop).~~
+3. ~~**Chat.** Send shortcut; queue or steer by default (both exist today, queue first); how tool
+   calls show (all, hide successful, hide all, final answers only); where subagents open; skills
+   in the slash menu; screen reader announcements and window title. The rich text composer last.~~
+4. ~~**Appearance.** Chat width, interface and code fonts and sizes (one by one too), font
+   smoothing, word wrap, contrast, menu and dialog opacity, panel animations, render math, effort
+   as a word or bars, composer context after start, how a dev build is marked, HTML preview width.
+   Then the theme editor and the sidebar row editor. Thread details: the board does this job;
+   decide whether anything is missing.~~
+5. ~~**Diffs and pull requests.** Diff colors (red/green or blue/orange), hide whitespace, files
+   open or folded, the layout as a Settings row, open the changes or pull request by themselves,
+   open pull requests in CodeForge.~~
+6. ~~**Threads and archive.** Archiving threads and the Archive page; auto-settle merged or
+   inactive threads; title instructions; resume or snooze after usage limits (snooze first needs
+   snoozing); response streaming; where Add project starts; cloning into host folders.~~
+7. ~~**Providers.** Price gateway models (P0); update a CLI from the page; favorite, reorder and
+   name custom models; auto-compact and compact idle threads; the ACP registry; import a CLI's own
+   sessions; text generators (a plain model API for titles and commit messages); health check
+   interval; usage providers.~~
+8. ~~**Source control and worktrees.** What the server found (git, gh, glab), accounts and tokens
+   per host, auto pull, merge method, removing agent credits, commit and pull request writing and
+   templates, a writer model; worktrees from the remote, submodules, branch naming, cleanup and
+   what counts as local changes. Then review guides and issue trackers (Linear, Jira).~~
+9. ~~**Projects and scheduled tasks.** Project name and icon, pin, archive, checkouts, more
+   repositories per project, setup and removal commands with approval, importing projects; a
+   task's workspace and base branch, a fresh session each run, and webhooks.~~
+10. ~~**Tools and browser.** MCP servers for every agent and the ones found in the agents' own
+    configs; the built-in browser's settings (agent access, auto-show, profiles, viewport, zoom,
+    appearance, where links open, search engine, recordings).~~
+11. ~~**Sharing, maintenance and About.** A switch for network access (a server flag today), a
+    preview tunnel, an MCP URL for outside agents, the server's icon, WSL; update checks, continue
+    after restarts, keep awake, background activity, git fetch interval, a page for retention with
+    Delete now, diagnostics, OpenTelemetry; the About page (pairs with auto-update, Parked).~~
+12. ~~**New areas, last.** Voice (dictation and read aloud), SnapShots, device simulators,
+    environments (more machines), 1Password secrets, and the Labs items. Some were left out on 8
+    December ("Order", above); T3 Connect, guest links and agent feedback are T3's own service and
+    need a CodeForge answer of their own before they can be built.~~

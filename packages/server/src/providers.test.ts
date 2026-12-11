@@ -2,9 +2,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { bundledCatalog } from "./catalog.ts";
 import {
+  accountCatalog,
   acpLaunch,
   childEnvironment,
+  claudeCatalogChange,
   claudeConversationExists,
   claudeRestoredCost,
   instanceEnvironment,
@@ -44,6 +47,50 @@ describe("S40 — accounts never share state", () => {
     expect(work.CODEX_HOME).toBeUndefined();
     expect(codex).toMatchObject({ CODEX_HOME: "/home/sam/.codex-work", PATH: "/usr/bin" });
     expect(codex.CLAUDE_CONFIG_DIR).toBeUndefined();
+  });
+
+  it("gives an account the values set on it, over the server's own and past its allowlist (decision 292)", () => {
+    const base = { PATH: "/usr/bin", ANTHROPIC_BASE_URL: "https://elsewhere", SECRET: "x" };
+    const env = instanceEnvironment("claude", "/home/sam/.claude-gw", base, ["PATH"], {
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:4401",
+      ANTHROPIC_AUTH_TOKEN: "sk-local",
+    });
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:4401",
+      ANTHROPIC_AUTH_TOKEN: "sk-local",
+      CLAUDE_CONFIG_DIR: "/home/sam/.claude-gw",
+    });
+    // Another account of the same provider gets none of them.
+    expect(instanceEnvironment("claude", null, base).ANTHROPIC_AUTH_TOKEN).toBeUndefined();
+  });
+});
+
+describe("an account's own model list (decision 292)", () => {
+  it("becomes its catalog: alphabetical, the first id the default, no efforts", () => {
+    expect(accountCatalog(["kimi-k3.1", "glm-5.3"], 5)).toEqual({
+      models: [
+        { id: "glm-5.3", label: "glm-5.3", isDefault: false, efforts: [], defaultEffort: null },
+        { id: "kimi-k3.1", label: "kimi-k3.1", isDefault: true, efforts: [], defaultEffort: null },
+      ],
+      agentModes: [],
+      defaultAgentMode: null,
+      source: "account",
+      updatedAt: 5,
+    });
+  });
+
+  it("replaces the bundled list while set, goes back to it when cleared, and is written once", () => {
+    const bundled = bundledCatalog("claude");
+    const own = claudeCatalogChange({ catalog: bundled, customModels: ["kimi-k3.1"] }, 7);
+    expect(own).toMatchObject({ source: "account", models: [{ id: "kimi-k3.1" }] });
+    // Unchanged: nothing to write.
+    expect(claudeCatalogChange({ catalog: own, customModels: ["kimi-k3.1"] }, 8)).toBeNull();
+    expect(claudeCatalogChange({ catalog: own, customModels: ["glm-5.3"] }, 8)).toMatchObject({
+      models: [{ id: "glm-5.3" }],
+    });
+    expect(claudeCatalogChange({ catalog: own, customModels: [] }, 9)).toEqual(bundled);
+    expect(claudeCatalogChange({ catalog: bundled, customModels: [] }, 9)).toBeNull();
   });
 
   it("proposes a home named after the CLI's default plus the account name, never reused", () => {
@@ -213,7 +260,8 @@ describe("local MCP servers in the registry (decision 280)", () => {
   it("lists them for accounts that exist only after startup, at each health refresh", async () => {
     const { createProviderRegistry } = await import("./providers.ts");
     const { createIdGenerator, noopLogger } = await import("@codeforge/shared");
-    const instances: { id: string; kind: string; localMcpOn: string[] }[] = [];
+    const instances: { id: string; kind: string; localMcpOn: string[]; customModels: string[] }[] =
+      [];
     const submitted: { type: string; payload: { instanceId?: string } }[] = [];
     const registry = createProviderRegistry({
       read: {
@@ -238,7 +286,7 @@ describe("local MCP servers in the registry (decision 280)", () => {
     });
     registry.attach({ submit: (_id: unknown, c: never) => submitted.push(c) } as never);
     // Seeded after the registry is attached, as on a first boot or when an account is added.
-    instances.push({ id: "ins_new", kind: "claude", localMcpOn: [] });
+    instances.push({ id: "ins_new", kind: "claude", localMcpOn: [], customModels: [] });
     registry.refreshHealth();
     expect(submitted.filter((c) => c.type === "instance.localMcp")).toEqual([
       {

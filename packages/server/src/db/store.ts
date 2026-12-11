@@ -149,6 +149,9 @@ const toInstance = (r: Row): InstanceView => ({
   homeDir: (r.home_dir ?? null) as string | null,
   authState: str(r.auth_state) as InstanceView["authState"],
   identity: (r.identity ?? null) as string | null,
+  gateway: (r.gateway ?? null) as string | null,
+  hiddenModels: r.hidden_models ? json(r.hidden_models) : [],
+  logo: (r.logo ?? null) as InstanceView["logo"],
   cliVersion: (r.cli_version ?? null) as string | null,
   // Catalogs stored before agent modes (M8) have none.
   catalog: r.catalog
@@ -172,6 +175,7 @@ const toInstance = (r: Row): InstanceView => ({
   connectorsOff: r.connectors_off ? json(r.connectors_off) : { ...NO_CONNECTORS_OFF },
   localMcp: r.local_mcp ? json(r.local_mcp) : [],
   localMcpOn: r.local_mcp_on ? json(r.local_mcp_on) : [],
+  customModels: r.custom_models ? json(r.custom_models) : [],
 });
 
 const toCheckpoint = (r: Row): CheckpointRecord => ({
@@ -346,6 +350,9 @@ const instanceColumns: ColumnMap = {
   homeDir: ["home_dir", plain],
   authState: ["auth_state", plain],
   identity: ["identity", plain],
+  gateway: ["gateway", plain],
+  hiddenModels: ["hidden_models", asJson],
+  logo: ["logo", plain],
   cliVersion: ["cli_version", plain],
   catalog: ["catalog", asJson],
   capabilities: ["capabilities", asJson],
@@ -360,6 +367,7 @@ const instanceColumns: ColumnMap = {
   connectorsOff: ["connectors_off", asJson],
   localMcp: ["local_mcp", asJson],
   localMcpOn: ["local_mcp_on", asJson],
+  customModels: ["custom_models", asJson],
 };
 const checkpointColumns: ColumnMap = {
   threadId: ["thread_id", plain],

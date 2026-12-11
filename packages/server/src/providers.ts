@@ -48,8 +48,10 @@ import {
   readCodexLimits,
 } from "@codeforge/providers-codex";
 import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
+import type { AccountEnv } from "./accountEnv.ts";
 import { bundledCatalog } from "./catalog.ts";
 import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
+import { byModelName, gatewayHost, readGatewayModels } from "./gatewayModels.ts";
 import { createLocalMcpState } from "./mcp/localMcpState.ts";
 import type { LocalMcpEntry } from "./mcp/localServers.ts";
 import type { ProcessHost } from "./processes.ts";
@@ -275,20 +277,67 @@ const allowed = (key: string, allowlist: readonly string[]) => {
 /**
  * One account's environment: the cleaned base plus its own home variable, when it has one. With
  * an allowlist, only the system's essentials and the listed variables (a trailing `*` matches a
- * prefix) reach the CLI (05 rule 5).
+ * prefix) reach the CLI (05 rule 5). Values set on the account come last and win over the
+ * server's own, whatever the allowlist (decision 292).
  */
 export function instanceEnvironment(
   kind: string,
   homeDir: string | null,
   base: NodeJS.ProcessEnv,
   allowlist: readonly string[] | null = null,
+  values: Readonly<Record<string, string>> = {},
 ): Record<string, string | undefined> {
   const cleaned = childEnvironment(base);
   const env = allowlist
     ? Object.fromEntries(Object.entries(cleaned).filter(([key]) => allowed(key, allowlist)))
     : cleaned;
+  Object.assign(env, values);
   if (homeDir && (kind === "claude" || kind === "codex")) env[HOME_VARIABLE[kind]] = homeDir;
   return env;
+}
+
+/**
+ * The catalog a Claude account should have, when it differs from the one it has: its own list
+ * when it has one (decision 292), else the bundled manifest when the account has none, had its
+ * own, or has an older bundled copy. A provider's own list is never replaced.
+ */
+export function claudeCatalogChange(
+  instance: Pick<InstanceView, "catalog" | "customModels">,
+  now: number,
+): ModelCatalog | null {
+  const current = instance.catalog;
+  if (instance.customModels.length > 0) {
+    const ids = current?.source === "account" ? current.models.map((m) => m.id) : null;
+    const same = JSON.stringify(ids) === JSON.stringify(instance.customModels);
+    return same ? null : accountCatalog(instance.customModels, now);
+  }
+  const bundled = bundledCatalog("claude");
+  const stale =
+    !current ||
+    current.source === "account" ||
+    (current.source === "bundled" && current.updatedAt < bundled.updatedAt);
+  return stale ? bundled : null;
+}
+
+/**
+ * A Claude account's own model list as its catalog (decision 292): the ids as given, the first
+ * one the default, no effort levels (a gateway's models take none CodeForge can know).
+ */
+export function accountCatalog(models: readonly string[], now: number): ModelCatalog {
+  // Listed alphabetically; the account's first model stays its default (decision 295).
+  return {
+    models: [...models].sort(byModelName).map((id) => ({
+      id,
+      label: id,
+      isDefault: id === models[0],
+      efforts: [],
+      defaultEffort: null,
+    })),
+    agentModes: [],
+    defaultAgentMode: null,
+    source: "account",
+    updatedAt: now,
+  };
 }
 
 /** The folder an account's CLI uses: its own, or the CLI's default. */
@@ -484,6 +533,10 @@ export function builtinInstances(): InstanceView[] {
     connectorsOff: { all: false, names: [] },
     localMcp: [],
     localMcpOn: [],
+    customModels: [],
+    gateway: null,
+    hiddenModels: [],
+    logo: null,
   };
   return [
     { ...base, id: CLAUDE_INSTANCE_ID, kind: "claude", label: "Claude Code", sortOrder: 0 },
@@ -528,6 +581,10 @@ export interface RegistryDeps {
   localMcp?: () => LocalMcpEntry[];
   /** Set once the engine exists (it needs `lookup` first). */
   engine?: Engine;
+  /** Variables set on each account (decision 292); none when left out. */
+  accountEnv?: Pick<AccountEnv, "values" | "digest">;
+  /** Reads a gateway's model list (decision 293); the global `fetch` when left out. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -546,6 +603,9 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   const { read, logger } = deps;
   let closed = false;
   const adapters = new Map<InstanceId, { key: string; adapter: ProviderAdapter }>();
+  /** The variables set on an account, for its CLI only (decision 292). */
+  const valuesOf = (instance: InstanceView) => deps.accountEnv?.values(instance.id) ?? {};
+  const digestOf = (instance: InstanceView) => deps.accountEnv?.digest(instance.id) ?? "";
   const recorder = createRecorder(deps.recordDir, logger);
   let engine = deps.engine ?? null;
 
@@ -604,7 +664,13 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
 
   function codexHost(cli: DetectedCli, instance: InstanceView): CodexHost {
     const { homeDir } = instance;
-    const env = instanceEnvironment("codex", homeDir, deps.env, instance.envAllowlist);
+    const env = instanceEnvironment(
+      "codex",
+      homeDir,
+      deps.env,
+      instance.envAllowlist,
+      valuesOf(instance),
+    );
     return {
       executablePath: cli.path,
       env,
@@ -635,14 +701,20 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   const acpStates = new Map<string, AcpState>();
   const acpChecking = new Set<string>();
   const acpKey = (instance: InstanceView) =>
-    JSON.stringify([acpLaunch(instance), instance.envAllowlist]);
+    JSON.stringify([acpLaunch(instance), instance.envAllowlist, digestOf(instance)]);
 
   function acpHost(instance: InstanceView, path: string): AcpHost {
     const launch = acpLaunch(instance);
     return {
       command: path,
       args: launch?.args ?? [],
-      env: instanceEnvironment(instance.kind, null, deps.env, instance.envAllowlist),
+      env: instanceEnvironment(
+        instance.kind,
+        null,
+        deps.env,
+        instance.envAllowlist,
+        valuesOf(instance),
+      ),
       clientVersion: deps.appVersion,
       logger: logger.child({ provider: "acp", instance: instance.id }),
       killTree: (pid) => deps.processes.killTree(pid),
@@ -739,7 +811,15 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     if (kind === "codex") return createCodexAdapter(codexHost(cli, instance));
     return createClaudeAdapter({
       executablePath: cli.path,
-      env: instanceEnvironment("claude", instance.homeDir, deps.env, instance.envAllowlist),
+      env: instanceEnvironment(
+        "claude",
+        instance.homeDir,
+        deps.env,
+        instance.envAllowlist,
+        valuesOf(instance),
+      ),
+      // A gateway account's own first model stands in for the CLI's default (decision 292).
+      ...(instance.customModels[0] ? { defaultModel: instance.customModels[0] } : {}),
       logger: logger.child({ provider: "claude", instance: instance.id }),
       record: recorder,
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
@@ -792,6 +872,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       instance.homeDir,
       instance.binaryPath,
       instance.envAllowlist,
+      digestOf(instance),
+      instance.customModels,
       instance.binaryPath ? (customClis.get(instance.binaryPath)?.path ?? null) : null,
       instance.launchArgs,
       acpLaunch(instance) ? (acpStates.get(acpKey(instance)) ?? null) : null,
@@ -880,11 +962,16 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
   }
 
   async function claudeAuth(instance: InstanceView, cli: DetectedCli) {
+    const values = valuesOf(instance);
+    // A gateway account signs in with the token in its variables, not to Anthropic: the CLI
+    // reports that token as its method, which says nothing about who it is (decision 294).
+    const gateway = gatewayHost(values);
     const env = instanceEnvironment(
       "claude",
       instance.homeDir,
       deps.env,
       instance.envAllowlist,
+      values,
     ) as NodeJS.ProcessEnv;
     const result = await run(cli.path, ["auth", "status", "--json"], 20_000, env);
     try {
@@ -896,12 +983,14 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       };
       return {
         authState: status.loggedIn ? ("ok" as const) : ("needs-login" as const),
-        identity: status.loggedIn
-          ? (status.email ?? status.subscriptionType ?? status.authMethod ?? null)
-          : null,
+        identity:
+          status.loggedIn && !gateway
+            ? (status.email ?? status.subscriptionType ?? status.authMethod ?? null)
+            : null,
+        gateway,
       };
     } catch {
-      return { authState: "unknown" as const, identity: null };
+      return { authState: "unknown" as const, identity: null, gateway };
     }
   }
 
@@ -1016,18 +1105,10 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
           },
         });
         // A newer bundled manifest replaces an older bundled copy, never a provider's own list.
-        const bundled = bundledCatalog("claude");
-        if (
-          instance.kind === "claude" &&
-          (!instance.catalog ||
-            (instance.catalog.source === "bundled" &&
-              instance.catalog.updatedAt < bundled.updatedAt))
-        ) {
-          submit({
-            type: "instance.catalog",
-            payload: { instanceId: instance.id, catalog: bundled },
-          });
-        }
+        const catalog =
+          instance.kind === "claude" ? claudeCatalogChange(instance, Date.now()) : null;
+        if (catalog)
+          submit({ type: "instance.catalog", payload: { instanceId: instance.id, catalog } });
       }
     },
     async checkAuth(id) {
@@ -1068,10 +1149,20 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       const instance = read.instance(id);
       if (!instance) return;
       if (instance.kind === "claude") {
-        submit({
-          type: "instance.catalog",
-          payload: { instanceId: id, catalog: bundledCatalog("claude") },
-        });
+        // A gateway account lists the gateway's own models (decision 293): they become its list,
+        // which the user can still trim or reorder in the account form.
+        const listed = await readGatewayModels(
+          valuesOf(instance),
+          instance.customModels,
+          deps.fetch,
+        );
+        const models = listed ?? instance.customModels;
+        if (listed && JSON.stringify(listed) !== JSON.stringify(instance.customModels)) {
+          submit({ type: "instance.update", payload: { instanceId: id, customModels: listed } });
+        }
+        const catalog =
+          models.length > 0 ? accountCatalog(models, Date.now()) : bundledCatalog("claude");
+        submit({ type: "instance.catalog", payload: { instanceId: id, catalog } });
         return;
       }
       if (instance.kind === "codex") {
@@ -1083,6 +1174,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       const instance = read.instance(id);
       if (instance && acpLaunch(instance)) return acpSetup(instance);
       if (!instance || (instance.kind !== "claude" && instance.kind !== "codex")) return null;
+      // A gateway account signs in with its token; the CLI's login is Anthropic's (decision 294).
+      if (instance.gateway) return null;
       if (instance.homeDir) mkdirSync(instance.homeDir, { recursive: true });
       return {
         command: loginCommand(instance.kind, instance.binaryPath),

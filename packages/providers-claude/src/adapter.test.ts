@@ -517,3 +517,91 @@ describe("local MCP servers (decision 280)", () => {
     ]);
   });
 });
+
+describe("a gateway account's default model (decision 292)", () => {
+  /** A fake SDK that records the model of every query and every model switch. */
+  function recordingSdk() {
+    const models: (string | undefined)[] = [];
+    const switched: (string | undefined)[] = [];
+    const never = new Promise<never>(() => {});
+    const query = ((args: Parameters<Query>[0]) => {
+      models.push(args.options?.model);
+      const oneShot = typeof args.prompt === "string";
+      const done = { type: "result", subtype: "success", is_error: false, result: "A title" };
+      let sent = false;
+      return {
+        setPermissionMode: async () => undefined,
+        setModel: async (model?: string) => {
+          switched.push(model);
+        },
+        applyFlagSettings: async () => {},
+        interrupt: async () => {},
+        [Symbol.asyncIterator]: () => ({
+          next: () => {
+            if (!oneShot) return never;
+            if (sent) return Promise.resolve({ done: true, value: undefined });
+            sent = true;
+            return Promise.resolve({ done: false, value: done });
+          },
+        }),
+      };
+    }) as unknown as Query;
+    return { query, models, switched };
+  }
+
+  const adapterWith = (sdk: ReturnType<typeof recordingSdk>, defaultModel?: string) =>
+    createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query: sdk.query,
+      ...(defaultModel ? { defaultModel } : {}),
+    });
+
+  const turn = (attempt: number, model?: string | null) => ({
+    runId: "run_1" as never,
+    attempt,
+    text: "go",
+    runtimeMode: "supervised" as const,
+    ...(model === undefined ? {} : { modelSelection: { model, effort: null, agentMode: null } }),
+  });
+
+  it("runs sessions and one-shot calls on the account's model when none is chosen", async () => {
+    const sdk = recordingSdk();
+    const adapter = adapterWith(sdk, "kimi-k3.1");
+    const session = await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+    await session.startTurn(turn(1));
+    await expect(adapter.sideCall?.({ cwd: "/work/app", prompt: "Name it" })).resolves.toBe(
+      "A title",
+    );
+    expect(sdk.models).toEqual(["kimi-k3.1", "kimi-k3.1"]);
+    // Choosing a model and then clearing the choice goes back to the account's, not the CLI's.
+    await session.startTurn(turn(2, "glm-5.3"));
+    await session.startTurn(turn(3, null));
+    expect(sdk.switched).toEqual(["glm-5.3", "kimi-k3.1"]);
+  });
+
+  it("leaves the CLI's own default and haiku in place for other accounts", async () => {
+    const sdk = recordingSdk();
+    const adapter = adapterWith(sdk);
+    const session = await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+    await session.startTurn(turn(1));
+    await adapter.sideCall?.({ cwd: "/work/app", prompt: "Name it" });
+    expect(sdk.models).toEqual([undefined, "haiku"]);
+  });
+});

@@ -2,16 +2,10 @@ import type { ThemeView } from "@codeforge/contracts";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
-import {
-  FieldActions,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldToggle,
-} from "~/components/ui/field.tsx";
+import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { NativeSelect } from "~/components/ui/input.tsx";
-import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
-import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
+import { Item, ItemGroup } from "~/components/ui/item.tsx";
+import { Switch } from "~/components/ui/switch.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { en, type MessageKey } from "../../i18n/en.ts";
@@ -28,6 +22,14 @@ import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/imp
 import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
+import {
+  InfoTip,
+  SETTINGS_ROW,
+  SettingRow,
+  SettingsFrame,
+  SettingsSection,
+  StackedRow,
+} from "./settingRow.tsx";
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;
@@ -118,7 +120,7 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
                   )}
                 </span>
               </span>
-              <span className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
+              <span className="flex max-w-[45%] flex-wrap content-start justify-end gap-1.5">
                 <Button
                   type="button"
                   size="sm"
@@ -156,18 +158,16 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
   );
 }
 
-/** Settings › Appearance: pick a theme for this client, import, uninstall (10, themes). */
 /** This browser's language (M8); changing it reloads so every label is read again. */
-function LanguagePicker() {
+function LanguageRow() {
   const choice = languageChoice();
   const browser = resolveLanguage("system", navigator.languages);
   return (
-    <FieldLabel className="mb-4 flex flex-col items-start gap-1">
-      {t("language.label")}
+    <SettingRow id="language" title={t("language.label")} hint={t("language.hint")}>
       <NativeSelect
         size="sm"
-        className="max-w-80"
         value={choice}
+        aria-label={t("language.label")}
         onChange={(e) => chooseLanguage(e.target.value as LanguageChoice)}
       >
         <option value="system">
@@ -179,13 +179,12 @@ function LanguagePicker() {
           </option>
         ))}
       </NativeSelect>
-      <FieldDescription as="span">{t("language.hint")}</FieldDescription>
-    </FieldLabel>
+    </SettingRow>
   );
 }
 
-/** What the timeline shows on this device (decision 212). */
-function TimelineOptions() {
+/** What the timeline shows on this device (decisions 212, 257). */
+function TimelineSection() {
   const runUsage = useDisplayPrefs((s) => s.runUsage);
   const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
   const debug = useDisplayPrefs((s) => s.debug);
@@ -193,55 +192,54 @@ function TimelineOptions() {
   const toolCallsOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const setToolCallsOpen = useDisplayPrefs((s) => s.setToolCallsOpen);
   return (
-    <ItemGroup aria-label={t("display.timeline")}>
-      <Item>
-        <FieldToggle>
-          <input
-            type="checkbox"
-            checked={toolCallsOpen}
-            onChange={(e) => setToolCallsOpen(e.target.checked)}
-          />
-          <span>
-            <ItemTitle as="span">{t("display.toolCalls")}</ItemTitle>
-            <span className="text-[12px] text-muted-foreground block mt-0.5">
-              {t("display.toolCallsHint")}
-            </span>
-          </span>
-        </FieldToggle>
-      </Item>
-      <Item>
-        <FieldToggle>
-          <input
-            type="checkbox"
-            checked={runUsage}
-            onChange={(e) => setRunUsage(e.target.checked)}
-          />
-          <span>
-            <ItemTitle as="span">{t("display.runUsage")}</ItemTitle>
-            <span className="text-[12px] text-muted-foreground block mt-0.5">
-              {t("display.runUsageHint")}
-            </span>
-          </span>
-        </FieldToggle>
-      </Item>
-      <Item>
+    <SettingsSection title={t("display.timeline")}>
+      <SettingRow
+        id="tool-calls"
+        title={t("display.toolCalls")}
+        hint={t("display.toolCallsLine")}
+        info={t("display.toolCallsHint")}
+      >
+        <Switch
+          checked={toolCallsOpen}
+          aria-label={t("display.toolCalls")}
+          onChange={(e) => setToolCallsOpen(e.target.checked)}
+        />
+      </SettingRow>
+      <SettingRow id="run-usage" title={t("display.runUsage")} hint={t("display.runUsageHint")}>
+        <Switch
+          checked={runUsage}
+          aria-label={t("display.runUsage")}
+          onChange={(e) => setRunUsage(e.target.checked)}
+        />
+      </SettingRow>
+      <SettingRow
+        id="debug"
+        title={t("display.debug")}
+        hint={t("display.debugLine")}
+        info={t("display.debugHint")}
+      >
+        <Switch
+          checked={debug}
+          aria-label={t("display.debug")}
+          onChange={(e) => setDebug(e.target.checked)}
+        />
+      </SettingRow>
+      <StackedRow
+        id="row-icons"
+        title={t("display.rowIcons")}
+        hint={t("display.rowIconsLine")}
+        info={t("display.rowIconsHint")}
+      >
         <RowIconsField />
-      </Item>
-      <Item>
-        <FieldToggle>
-          <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
-          <span>
-            <ItemTitle as="span">{t("display.debug")}</ItemTitle>
-            <span className="text-[12px] text-muted-foreground block mt-0.5">
-              {t("display.debugHint")}
-            </span>
-          </span>
-        </FieldToggle>
-      </Item>
-    </ItemGroup>
+      </StackedRow>
+    </SettingsSection>
   );
 }
 
+/**
+ * Settings › Appearance (10, themes; decision 298): the theme, what the timeline shows, and the
+ * language, all for this browser; installing and uninstalling themes is for admins.
+ */
 export function AppearancePage() {
   const client = useClient();
   const admin = useCan("admin");
@@ -260,71 +258,74 @@ export function AppearancePage() {
   };
   const ids = [...BUILTIN_THEMES, ...themes.map((th) => th.id)];
   return (
-    <div className="flex flex-col w-full min-h-0">
-      <PageHeader>
-        <PageTitle>{t("theme.title")}</PageTitle>
-        <span className="flex-1" />
-        {admin && (
-          <Button type="button" size="sm" onClick={() => input.current?.click()}>
-            {t("theme.import")}
-          </Button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          accept=".json,.jsonc,application/json"
-          multiple
-          hidden
-          onChange={onFiles}
-        />
-      </PageHeader>
-      <div className="overflow-auto py-4 px-5 max-w-225">
-        <LanguagePicker />
-        <TimelineOptions />
-        <p className="text-[12px] text-muted-foreground">{t("theme.scope")}</p>
-        <ItemGroup aria-label={t("theme.title")}>
-          {ids.map((id) => {
-            const theme = themes.find((th) => th.id === id);
-            return (
-              <Item key={id} className={cn(selected === id && "border-primary")}>
-                <label className="inline-flex items-center gap-2.5">
-                  <input
-                    type="radio"
-                    name="theme"
-                    checked={selected === id}
-                    onChange={() => select(id)}
-                  />
-                  <Swatch tokens={themeTokens(id, themes)} />
-                  <span>
-                    <strong>{themeLabel(id, themes)}</strong>
-                    {theme && (
-                      <span className="text-[12px] text-muted-foreground">
-                        {" "}
-                        {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
-                          .filter(Boolean)
-                          .join(" + ")}
-                      </span>
-                    )}
-                  </span>
-                </label>
-                {theme && admin && (
-                  <span className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => void uninstall(theme)}
-                    >
-                      {t("theme.uninstall")}
-                    </Button>
-                  </span>
-                )}
-              </Item>
-            );
-          })}
-        </ItemGroup>
-      </div>
+    <SettingsFrame title={t("theme.title")}>
+      <SettingsSection
+        title={t("theme.section")}
+        actions={
+          <>
+            <InfoTip text={t("theme.scope")} />
+            {admin && (
+              <Button type="button" size="sm" onClick={() => input.current?.click()}>
+                {t("theme.import")}
+              </Button>
+            )}
+            <input
+              ref={input}
+              type="file"
+              accept=".json,.jsonc,application/json"
+              multiple
+              hidden
+              onChange={onFiles}
+            />
+          </>
+        }
+      >
+        {ids.map((id) => {
+          const theme = themes.find((th) => th.id === id);
+          return (
+            <li
+              key={id}
+              id={id === selected ? "theme" : undefined}
+              className={cn(SETTINGS_ROW, selected === id && "shadow-[inset_3px_0_var(--accent)]")}
+            >
+              <label className="inline-flex items-center gap-2.5">
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={selected === id}
+                  onChange={() => select(id)}
+                />
+                <Swatch tokens={themeTokens(id, themes)} />
+                <span className="min-w-0">
+                  <span className="flex items-center font-medium">{themeLabel(id, themes)}</span>
+                  {theme && (
+                    <span className="text-[12px] text-muted-foreground mt-0.5 block">
+                      {[theme.light && t("theme.light"), theme.dark && t("theme.dark")]
+                        .filter(Boolean)
+                        .join(" + ")}
+                    </span>
+                  )}
+                </span>
+              </label>
+              {theme && admin && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => void uninstall(theme)}
+                >
+                  {t("theme.uninstall")}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </SettingsSection>
+      <TimelineSection />
+      <SettingsSection title={t("language.label")}>
+        <LanguageRow />
+      </SettingsSection>
       {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
-    </div>
+    </SettingsFrame>
   );
 }

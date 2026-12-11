@@ -44,10 +44,11 @@ import {
   noopLogger,
 } from "@codeforge/shared";
 import type { z } from "zod";
+import type { AccountEnv } from "../accountEnv.ts";
 import { migrate } from "../db/migrations.ts";
 import { createStore, type Store } from "../db/store.ts";
 import { recover } from "../recovery.ts";
-import { createServices, type Services } from "../services/index.ts";
+import { createServices, type Services, type ServicesDeps } from "../services/index.ts";
 import { createTerminalManager } from "../services/terminals.ts";
 
 export interface HarnessOptions {
@@ -271,6 +272,10 @@ export async function createHarness(options: HarnessOptions = {}) {
             launchArgs: null,
             accentColor: null,
             mark: null,
+            customModels: [],
+            gateway: null,
+            hiddenModels: [],
+            logo: null,
           },
           ...(options.extraInstances ?? []),
         ],
@@ -390,6 +395,8 @@ export async function createHarness(options: HarnessOptions = {}) {
       hostClis?: Partial<Record<GitHostKind, { file: string; prefix: string[] }>>;
       noHooksDir?: string;
       openEditor?: (file: string, line: number | undefined) => Promise<void>;
+      accountEnv?: AccountEnv;
+      providers?: ServicesDeps["providers"];
     } = {},
   ): Services {
     return createServices({
@@ -422,6 +429,8 @@ export async function createHarness(options: HarnessOptions = {}) {
       adapterFor: (id) => (id === REPLAY_INSTANCE_ID ? current.adapter : null),
       ...(overrides.hostClis ? { hostClis: overrides.hostClis } : {}),
       ...(overrides.openEditor ? { openEditor: overrides.openEditor } : {}),
+      ...(overrides.accountEnv ? { accountEnv: overrides.accountEnv } : {}),
+      ...(overrides.providers ? { providers: overrides.providers } : {}),
     });
   }
 

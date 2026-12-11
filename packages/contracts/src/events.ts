@@ -2,6 +2,7 @@ import { z } from "zod/mini";
 import { Board } from "./board.ts";
 import { EpochMs, ItemStatus, RunStartup, RuntimeMode, ThreadStatus } from "./domain.ts";
 import {
+  AccountLogo,
   AccountMark,
   AskAnswer,
   AskView,
@@ -108,6 +109,9 @@ export const DomainEvent = z.discriminatedUnion("type", [
       binaryPath: z.optional(z.nullable(z.string())),
       envAllowlist: z.optional(z.nullable(z.array(z.string()))),
       launchArgs: z.optional(z.nullable(z.array(z.string()))),
+      customModels: z.optional(z.array(z.string())),
+      hiddenModels: z.optional(z.array(z.string())),
+      logo: z.optional(z.nullable(AccountLogo)),
       accentColor: z.optional(z.nullable(z.string())),
       mark: z.optional(z.nullable(AccountMark)),
     }),
@@ -170,7 +174,13 @@ export const DomainEvent = z.discriminatedUnion("type", [
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",
-    z.object({ instanceId: InstanceId, authState: AuthState, identity: z.nullable(z.string()) }),
+    z.object({
+      instanceId: InstanceId,
+      authState: AuthState,
+      identity: z.nullable(z.string()),
+      /** Left out by events written before decision 294. */
+      gateway: z.optional(z.nullable(z.string())),
+    }),
   ),
   event(
     "instance.limitsUpdated",

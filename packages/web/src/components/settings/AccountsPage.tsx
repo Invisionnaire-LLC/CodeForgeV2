@@ -1,17 +1,20 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import {
+  ACCOUNT_LOGOS,
   ACP_AGENTS,
   ACP_CUSTOM,
+  type AccountEnvironment,
+  type AccountLogo,
   acpAgent,
   acpAgentId,
   acpKind,
   type InstanceSetup,
   type InstanceView,
 } from "@codeforge/contracts";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
-import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
-import { CodeFrame } from "~/components/ui/code.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import {
   FieldActions,
@@ -21,20 +24,22 @@ import {
   FieldLabel,
 } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
-import { Item, ItemFacts, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
-import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
-import { useClient, useShell } from "../../client.tsx";
+import { Switch } from "~/components/ui/switch.tsx";
+import { useCan, useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
-import { LimitMeters } from "../UsageLimits.tsx";
+import { AccountVariables } from "./AccountVariables.tsx";
 import { accountStatus } from "./accountStatus.ts";
+import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
+import { InfoTip, SETTINGS_ROW, SettingsFrame, SettingsSection } from "./settingRow.tsx";
 
 // Every Settings page and Schedules load on demand from this chunk, so they are one file of the
 // desktop package, whose file budget counts the web client's files (decisions 258, 270).
 export { SchedulesPage } from "../SchedulesPage.tsx";
+export { AccountPage } from "./AccountPage.tsx";
 export { AppearancePage } from "./AppearancePage.tsx";
 export { DevicesPage } from "./DevicesPage.tsx";
 export { GeneralPage } from "./GeneralPage.tsx";
@@ -63,7 +68,7 @@ export function launchLine(
 }
 
 /** Where to get a known agent, shown when adding it and while it is not found. */
-function InstallHint(props: { kind: string }) {
+export function InstallHint(props: { kind: string }) {
   const agent = acpAgent(props.kind);
   if (!agent) return null;
   return (
@@ -81,6 +86,26 @@ function InstallHint(props: { kind: string }) {
 }
 
 /** The identity stays masked until clicked (05, set up). */
+/** Who an account signs in as, or for a gateway account the gateway it talks to (decision 294). */
+export function IdentityFact(props: { instance: InstanceView }) {
+  const { instance } = props;
+  return instance.gateway ? (
+    <>
+      <dt>{t("accounts.gateway")}</dt>
+      <dd>
+        <code>{instance.gateway}</code>
+      </dd>
+    </>
+  ) : (
+    <>
+      <dt>{t("accounts.identity")}</dt>
+      <dd>
+        <Identity value={instance.identity} />
+      </dd>
+    </>
+  );
+}
+
 export function Identity(props: { value: string | null }) {
   const [shown, setShown] = useState(false);
   if (!props.value) return <span className="text-muted-foreground">—</span>;
@@ -134,16 +159,16 @@ export function SignInTerminal(props: { instanceId: string }) {
       {setup && !setup.terminal && (
         <>
           <p className="text-[12px]">{t("accounts.setupManual")}</p>
-          <CodeFrame>
+          <pre className="mx-0 mt-1.5 mb-0 max-h-80 overflow-auto rounded-[6px] border border-border bg-background px-2.5 py-2 font-mono text-[12px] leading-[1.45] whitespace-pre">
             {Object.entries(setup.env)
               .map(([k, v]) => `$env:${k} = "${v}"`)
               .concat(setup.command)
               .join("\n")}
-          </CodeFrame>
+          </pre>
         </>
       )}
       {setup?.terminal && (
-        <div className="h-80 relative border border-border rounded-sm my-2 mx-0">
+        <div className="relative my-2 h-80 rounded-sm border border-border">
           <Suspense fallback={null}>
             <TerminalPane terminalId={setup.terminal.id} visible />
           </Suspense>
@@ -153,7 +178,7 @@ export function SignInTerminal(props: { instanceId: string }) {
   );
 }
 
-function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
+export function SetupDialog(props: { instance: InstanceView; onClose(): void }) {
   const { instance, onClose } = props;
   return (
     <Dialog onClose={onClose} size="wide">
@@ -220,17 +245,16 @@ function AddAccount(props: { onDone(): void }) {
   };
   return (
     <form
-      className="border border-border rounded-sm py-3 px-3.5 my-3 mx-0"
+      className="my-3 rounded-sm border border-border px-3.5 py-3"
       onSubmit={(e) => void submit(e)}
     >
-      <h3 className="text-[14px] mt-0 mr-0 mb-2.5 ml-0">{t("accounts.add")}</h3>
-      <div className="grid [grid-template-columns:1fr_1fr] gap-2.5">
+      <h3 className="mt-0 mb-2.5 text-[14px]">{t("accounts.add")}</h3>
+      <div className="grid grid-cols-2 gap-2.5">
         <FieldLabel>
           {t("accounts.kind")}
-          <span className="mt-1.5 flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <ProviderIcon kind={kind} size={18} />
             <NativeSelect
-              className="flex-1"
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value);
@@ -303,10 +327,10 @@ function AddAccount(props: { onDone(): void }) {
   );
 }
 
-/** The account's state in words: off, why it is unavailable, ready, or how its sign-in stands. */
 /** A status badge's look, by its tone. */
 export const TONE_VARIANT = { ok: "success", warn: "warning", muted: "default" } as const;
 
+/** The account's state in words: off, why it is unavailable, ready, or how its sign-in stands. */
 export function statusText(instance: InstanceView): string {
   const { state } = accountStatus(instance);
   if (state === "off") return t("accounts.disabled");
@@ -320,7 +344,12 @@ export function statusText(instance: InstanceView): string {
  * to the CLI's default home, the CLI on the PATH, the server's whole environment, or no color.
  * `onDone` is called once they are saved, and on Cancel.
  */
-export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
+export function AccountForm(props: {
+  instance: InstanceView;
+  onDone(): void;
+  /** Shown as Cancel; left out where the form stays on the page (decision 295). */
+  onCancel?: () => void;
+}) {
   const client = useClient();
   const { instance } = props;
   const cli = instance.kind !== "replay";
@@ -332,7 +361,26 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   const [allowlist, setAllowlist] = useState((instance.envAllowlist ?? []).join("\n"));
   const [accent, setAccent] = useState(instance.accentColor);
   const [mark, setMark] = useState<MarkDraft>(instance.mark);
+  const [logo, setLogo] = useState<AccountLogo | null>(instance.logo);
+  // Variables are read from the server, which never sends a secret's value (decision 292).
+  const [variables, setVariables] = useState<VariableRow[] | null>(null);
+  const [variablesEdited, setVariablesEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!cli) return;
+    let live = true;
+    client.call("instance.environment", { instanceId: instance.id }).then(
+      (r) => {
+        if (live) setVariables(variableRows((r as AccountEnvironment).entries));
+      },
+      () => {
+        if (live) setVariables([]);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, cli, instance.id]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (mark === "invalid") {
@@ -343,6 +391,17 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
       .split(/[\s,]+/)
       .map((n) => n.trim())
       .filter(Boolean);
+    if (variables && variablesEdited) {
+      try {
+        await client.call("instance.setEnvironment", {
+          instanceId: instance.id,
+          entries: variableEntries(variables),
+        });
+      } catch (e) {
+        setError(e instanceof ServiceCallError ? e.message : String(e));
+        return;
+      }
+    }
     const result = await client.command("instance.update", {
       instanceId: instance.id,
       label: label.trim(),
@@ -355,6 +414,7 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
         : {}),
       accentColor: accent,
       mark,
+      logo,
     });
     if (result.status === "rejected")
       setError(result.error.message || errorText(result.error.code));
@@ -388,35 +448,44 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           </FieldLabel>
           {acp && (
             <FieldLabel>
-              {t("accounts.agentArgs")}
+              <span className="flex items-center font-medium">
+                {t("accounts.agentArgs")}
+                <InfoTip text={t("accounts.agentArgsHint")} />
+              </span>
               <Textarea
                 rows={2}
                 value={args}
                 placeholder={acpAgent(instance.kind)?.args.join("\n")}
                 onChange={(e) => setArgs(e.target.value)}
               />
-              <FieldDescription as="span" className="block font-normal">
-                {t("accounts.agentArgsHint")}
-              </FieldDescription>
             </FieldLabel>
           )}
           <FieldLabel>
-            {t("accounts.envAllowlist")}
+            <span className="flex items-center font-medium">
+              {t("accounts.envAllowlist")}
+              <InfoTip text={t("accounts.envAllowlistHint")} />
+            </span>
             <Textarea
               rows={3}
               value={allowlist}
               placeholder={t("accounts.envAllowlistPlaceholder")}
               onChange={(e) => setAllowlist(e.target.value)}
             />
-            <FieldDescription as="span" className="block font-normal">
-              {t("accounts.envAllowlistHint")}
-            </FieldDescription>
           </FieldLabel>
+          {variables && (
+            <AccountVariables
+              rows={variables}
+              onChange={(rows) => {
+                setVariables(rows);
+                setVariablesEdited(true);
+              }}
+            />
+          )}
         </>
       )}
       <FieldLabel as="div">
         {t("accounts.accent")}
-        <span className="mt-1.5 flex items-center gap-2.5">
+        <span className="mt-1 inline-flex items-center gap-2.5">
           <input
             type="color"
             aria-label={t("accounts.accent")}
@@ -431,16 +500,35 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
           </span>
         </span>
       </FieldLabel>
+      <FieldLabel>
+        <span className="flex items-center font-medium">
+          {t("accounts.logo")}
+          <InfoTip text={t("accounts.logoHint")} />
+        </span>
+        <NativeSelect
+          value={logo ?? ""}
+          onChange={(e) => setLogo((e.target.value || null) as AccountLogo | null)}
+        >
+          <option value="">{t("accounts.logo.agent")}</option>
+          {ACCOUNT_LOGOS.map((name) => (
+            <option key={name} value={name}>
+              {t(`accounts.logo.${name}`)}
+            </option>
+          ))}
+        </NativeSelect>
+      </FieldLabel>
       <MarkField
-        account={{ ...instance, label, accentColor: accent }}
+        account={{ ...instance, label, accentColor: accent, logo }}
         value={mark}
         onChange={setMark}
       />
       {error && <FieldError>{error}</FieldError>}
       <FieldActions>
-        <Button type="button" variant="quiet" onClick={props.onDone}>
-          {t("rollback.cancel")}
-        </Button>
+        {props.onCancel && (
+          <Button type="button" variant="quiet" onClick={props.onCancel}>
+            {t("rollback.cancel")}
+          </Button>
+        )}
         <Button type="submit" variant="primary">
           {t("accounts.save")}
         </Button>
@@ -449,226 +537,76 @@ export function AccountForm(props: { instance: InstanceView; onDone(): void }) {
   );
 }
 
-function AccountRow(props: { instance: InstanceView; onSetup(): void }) {
+/** An account in the list: its logo, name and one line of status, and its on/off switch. */
+function AccountItem(props: { instance: InstanceView }) {
   const client = useClient();
+  const admin = useCan("admin");
   const { instance } = props;
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const act = async (name: string, fn: () => Promise<unknown>) => {
-    setBusy(name);
-    setMessage(null);
-    try {
-      const result = (await fn()) as {
-        status?: string;
-        error?: { code: string; message: string };
-      } | null;
-      if (result?.status === "rejected" && result.error)
-        setMessage(result.error.message || errorText(result.error.code));
-    } catch (e) {
-      setMessage(errorText(e instanceof ServiceCallError ? e.code : "internal"));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const acp = acpAgentId(instance.kind) !== null;
+  const [error, setError] = useState<string | null>(null);
   const status = statusText(instance);
-  const { tone } = accountStatus(instance);
-  const signIn = instance.kind !== "replay";
+  const line = instance.gateway ?? instance.cliVersion;
   return (
-    <Item>
-      <div className="account-main">
-        <ItemTitle>
-          {instance.accentColor && (
-            <span
-              className="inline-block w-2.5 h-2.5 rounded-[50%] mr-1.5"
-              style={{ background: instance.accentColor }}
-              aria-hidden="true"
-            />
+    <li className={SETTINGS_ROW}>
+      <Link
+        to="/settings/accounts/$instanceId"
+        params={{ instanceId: instance.id }}
+        className="mr-auto flex min-w-0 items-center gap-2.5 text-inherit no-underline"
+      >
+        <AccountIcon account={instance} size={22} />
+        <span className="min-w-0">
+          <span className="flex items-center font-medium">{instance.label}</span>
+          <span className="text-[12px] text-muted-foreground mt-0.5 block">
+            {line ? `${status} · ${line}` : status}
+          </span>
+          {error && (
+            <FieldError as="span" className="mt-0.5 block">
+              {error}
+            </FieldError>
           )}
-          <AccountIcon account={instance} size={18} always />
-          <strong>{instance.label}</strong>
-          <Badge variant={TONE_VARIANT[tone]}>{status}</Badge>
-        </ItemTitle>
-        <ItemFacts className="text-[12px]">
-          {acp && (
-            <>
-              <dt>{t("accounts.agentStarts")}</dt>
-              <dd>
-                <code>{launchLine(instance)}</code>
-              </dd>
-            </>
-          )}
-          {signIn && !acp && (
-            <>
-              <dt>{t("accounts.identity")}</dt>
-              <dd>
-                <Identity value={instance.identity} />
-              </dd>
-              <dt>{t("accounts.home")}</dt>
-              <dd>
-                <code>{instance.homeDir ?? t("accounts.defaultHome")}</code>
-              </dd>
-            </>
-          )}
-          <dt>{acp ? t("accounts.agentVersion") : t("accounts.cli")}</dt>
-          <dd>
-            {instance.cliVersion ?? instance.detail ?? "—"}
-            {!acp && instance.binaryPath && (
-              <>
-                {" · "}
-                <code>{instance.binaryPath}</code>
-              </>
-            )}
-          </dd>
-          {instance.envAllowlist && (
-            <>
-              <dt>{t("accounts.envAllowlist")}</dt>
-              <dd>
-                <code>{instance.envAllowlist.join(", ")}</code>
-              </dd>
-            </>
-          )}
-          <dt>{t("accounts.models")}</dt>
-          <dd>
-            {instance.catalog?.models.length
-              ? t("accounts.modelCount", {
-                  count: instance.catalog.models.length,
-                  source: t(`accounts.source.${instance.catalog.source}`),
-                })
-              : "—"}
-          </dd>
-          {instance.limits.length > 0 && (
-            <>
-              <dt>{t("limits.label")}</dt>
-              <dd>
-                <LimitMeters instance={instance} />
-              </dd>
-            </>
-          )}
-        </ItemFacts>
-        {acp && !instance.available && <InstallHint kind={instance.kind} />}
-        {message && <FieldError>{message}</FieldError>}
-      </div>
-      <div className="flex flex-wrap [align-content:flex-start] justify-end gap-1.5 max-w-[45%]">
-        {signIn && instance.available && (
-          <>
-            <Button type="button" size="sm" onClick={props.onSetup}>
-              {t("accounts.setup")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy !== null}
-              onClick={() =>
-                void act("auth", () =>
-                  client.call("instance.checkAuth", { instanceId: instance.id }),
-                )
-              }
-            >
-              {busy === "auth" ? t("git.working") : t("accounts.checkAuth")}
-            </Button>
-            {!acp && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy !== null}
-                onClick={() =>
-                  void act("catalog", () =>
-                    client.call("instance.refreshCatalog", { instanceId: instance.id }),
-                  )
-                }
-              >
-                {busy === "catalog" ? t("git.working") : t("accounts.refreshModels")}
-              </Button>
-            )}
-          </>
-        )}
-        {acp && !instance.available && instance.enabled && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy !== null}
-            onClick={() =>
-              void act("auth", () => client.call("instance.checkAuth", { instanceId: instance.id }))
-            }
-          >
-            {busy === "auth" ? t("git.working") : t("accounts.recheck")}
-          </Button>
-        )}
-        <Button type="button" size="sm" onClick={() => setEditing(true)}>
-          {t("accounts.edit")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() =>
-            void act("enable", () =>
-              client.command("instance.setEnabled", {
-                instanceId: instance.id,
-                enabled: !instance.enabled,
-              }),
-            )
-          }
-        >
-          {instance.enabled ? t("accounts.disable") : t("accounts.enable")}
-        </Button>
-        {instance.kind !== "replay" && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              if (!window.confirm(t("accounts.removeConfirm", { account: instance.label }))) return;
-              void act("remove", () =>
-                client.command("instance.remove", { instanceId: instance.id }),
-              );
-            }}
-          >
-            {t("accounts.remove")}
-          </Button>
-        )}
-      </div>
-      {editing && (
-        <Dialog onClose={() => setEditing(false)}>
-          <DialogTitle>{t("accounts.editTitle", { account: instance.label })}</DialogTitle>
-          <AccountForm instance={instance} onDone={() => setEditing(false)} />
-        </Dialog>
-      )}
-    </Item>
+        </span>
+      </Link>
+      <Switch
+        checked={instance.enabled}
+        disabled={!admin}
+        aria-label={t("accounts.enabledSwitch", { account: instance.label })}
+        onChange={async () => {
+          setError(null);
+          const result = await client.command("instance.setEnabled", {
+            instanceId: instance.id,
+            enabled: !instance.enabled,
+          });
+          if (result.status === "rejected") setError(errorText(result.error.code));
+        }}
+      />
+      <ChevronRight size={16} className="text-muted-foreground" aria-hidden="true" />
+    </li>
   );
 }
 
-/** Accounts (provider instances): status, sign-in, models, and their own CLI homes (05). */
+/**
+ * Accounts (provider instances, 05): one row each, with its switch; an account's settings are
+ * on its own page (decision 297).
+ */
 export function AccountsPage() {
   const instances = useShell((s) => s.instances);
   const [adding, setAdding] = useState(false);
-  const [setupFor, setSetupFor] = useState<InstanceView | null>(null);
   return (
-    <div className="flex flex-col w-full min-h-0">
-      <PageHeader>
-        <PageTitle>{t("accounts.title")}</PageTitle>
-        <span className="flex-1" />
-        {!adding && (
+    <SettingsFrame
+      title={t("accounts.title")}
+      actions={
+        !adding && (
           <Button type="button" size="sm" onClick={() => setAdding(true)}>
             {t("accounts.add")}
           </Button>
-        )}
-      </PageHeader>
-      <div className="overflow-auto py-4 px-5 max-w-225">
-        <p className="text-muted-foreground text-[12px]">{t("accounts.intro")}</p>
-        {adding && <AddAccount onDone={() => setAdding(false)} />}
-        <ItemGroup>
-          {instances.map((instance) => (
-            <AccountRow
-              key={instance.id}
-              instance={instance}
-              onSetup={() => setSetupFor(instance)}
-            />
-          ))}
-        </ItemGroup>
-      </div>
-      {setupFor && <SetupDialog instance={setupFor} onClose={() => setSetupFor(null)} />}
-    </div>
+        )
+      }
+    >
+      {adding && <AddAccount onDone={() => setAdding(false)} />}
+      <SettingsSection title={t("accounts.title")} actions={<InfoTip text={t("accounts.intro")} />}>
+        {instances.map((instance) => (
+          <AccountItem key={instance.id} instance={instance} />
+        ))}
+      </SettingsSection>
+    </SettingsFrame>
   );
 }

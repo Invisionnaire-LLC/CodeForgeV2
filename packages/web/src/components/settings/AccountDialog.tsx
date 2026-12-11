@@ -13,7 +13,13 @@ import { ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { currentLimits, LimitMeters } from "../UsageLimits.tsx";
 import { AccountConnectors } from "./AccountConnectors.tsx";
 import { AccountLocalMcp } from "./AccountLocalMcp.tsx";
-import { AccountForm, Identity, launchLine, statusText, TONE_VARIANT } from "./AccountsPage.tsx";
+import {
+  AccountForm,
+  IdentityFact,
+  launchLine,
+  statusText,
+  TONE_VARIANT,
+} from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
 
@@ -44,7 +50,11 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
     return (
       <Dialog onClose={props.onClose}>
         <DialogTitle>{t("accounts.editTitle", { account: instance.label })}</DialogTitle>
-        <AccountForm instance={instance} onDone={() => setEditing(false)} />
+        <AccountForm
+          instance={instance}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
       </Dialog>
     );
   }
@@ -65,10 +75,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
         </dd>
         {cli && !acp && (
           <>
-            <dt>{t("accounts.identity")}</dt>
-            <dd>
-              <Identity value={instance.identity} />
-            </dd>
+            <IdentityFact instance={instance} />
             <dt>{t("accounts.home")}</dt>
             <dd>
               <code>{instance.homeDir ?? t("accounts.defaultHome")}</code>
@@ -119,7 +126,10 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
             className="inline-flex items-center gap-1.5 mr-auto"
             onClick={() => {
               props.onClose();
-              void navigate({ to: "/settings/accounts" });
+              void navigate({
+                to: "/settings/accounts/$instanceId",
+                params: { instanceId: instance.id },
+              });
             }}
           >
             <Settings size={14} aria-hidden="true" />

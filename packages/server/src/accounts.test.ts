@@ -1,11 +1,14 @@
 import {
   AccountMark,
   type InstanceId,
+  InstanceUpdate,
   type InstanceView,
   type ThreadId,
 } from "@codeforge/contracts";
 import { REPLAY_INSTANCE_ID } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
+import { createAccountEnv } from "./accountEnv.ts";
+import { GatewayModelsError } from "./gatewayModels.ts";
 import { createHarness } from "./testing/harness.ts";
 
 const OTHER = "ins_01a24900-0000-7000-8000-000000000009" as InstanceId;
@@ -60,6 +63,10 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
   connectorsOff: { all: false, names: [] },
   localMcp: [],
   localMcpOn: [],
+  customModels: [],
+  gateway: null,
+  hiddenModels: [],
+  logo: null,
   ...overrides,
 });
 
@@ -559,5 +566,188 @@ describe("local MCP servers (decision 280)", () => {
       payload: { instanceId: OTHER, servers: [godot, unity] },
     });
     expect(h.count("events")).toBe(before);
+  });
+});
+
+describe("an account's logo and models switched off (decision 295)", () => {
+  it("keeps both, once each, through a restart, and clears them", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    expect(h.store.read.instance(OTHER)).toMatchObject({ hiddenModels: [], logo: null });
+    expect(
+      h.client({
+        type: "instance.update",
+        payload: { instanceId: OTHER, logo: "aws", hiddenModels: ["nova-pro", " nova-pro", "v3"] },
+      }).status,
+    ).toBe("accepted");
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)).toMatchObject({
+      hiddenModels: ["nova-pro", "v3"],
+      logo: "aws",
+    });
+    h.client({
+      type: "instance.update",
+      payload: { instanceId: OTHER, logo: null, hiddenModels: [] },
+    });
+    expect(h.store.read.instance(OTHER)).toMatchObject({ hiddenModels: [], logo: null });
+  });
+
+  it("refuses a logo it does not know, an id with a space, and more than 500 ids", () => {
+    const many = Array.from({ length: 501 }, (_, i) => `m${i}`);
+    for (const payload of [
+      { logo: "gcp" },
+      { hiddenModels: ["two words"] },
+      { hiddenModels: many },
+    ]) {
+      const parsed = InstanceUpdate.safeParse({
+        type: "instance.update",
+        payload: { instanceId: OTHER, ...payload },
+      });
+      expect(parsed.success, JSON.stringify(payload).slice(0, 40)).toBe(false);
+    }
+    const fine = InstanceUpdate.safeParse({
+      type: "instance.update",
+      payload: { instanceId: OTHER, logo: "bedrock", hiddenModels: many.slice(0, 500) },
+    });
+    expect(fine.success).toBe(true);
+  });
+});
+
+describe("gateway accounts (decision 292)", () => {
+  it("keeps a Claude account's own model list, once each, and refuses one for other kinds", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const update = (instanceId: InstanceId, customModels: string[]) =>
+      h.client({ type: "instance.update", payload: { instanceId, customModels } });
+    expect(update(OTHER, ["kimi-k3.1", " glm-5.3", "kimi-k3.1"])).toMatchObject({
+      status: "accepted",
+    });
+    expect(h.store.read.instance(OTHER)?.customModels).toEqual(["kimi-k3.1", "glm-5.3"]);
+    expect(update(REPLAY_INSTANCE_ID, ["kimi-k3.1"])).toMatchObject({
+      status: "rejected",
+      error: { code: "validation_failed" },
+    });
+    // A model id with a space in it is not an id.
+    const parsed = InstanceUpdate.safeParse({
+      type: "instance.update",
+      payload: { instanceId: OTHER, customModels: ["kimi k3"] },
+    });
+    expect(parsed.success).toBe(false);
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)?.customModels).toEqual(["kimi-k3.1", "glm-5.3"]);
+    update(OTHER, []);
+    expect(h.store.read.instance(OTHER)?.customModels).toEqual([]);
+  });
+
+  it("keeps a secret on the server: listed by name only, kept when sent back empty, never in an event", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const env = createAccountEnv(h.sqlite);
+    const checked: string[] = [];
+    const services = h.services({
+      accountEnv: env,
+      providers: {
+        checkAuth: async (id) => {
+          checked.push(id);
+        },
+        refreshCatalog: async () => {},
+        setup: () => null,
+      },
+    });
+    const base = { name: "ANTHROPIC_BASE_URL", value: "http://127.0.0.1:4401", secret: false };
+    const token = { name: "ANTHROPIC_AUTH_TOKEN", value: "sk-very-secret", secret: true };
+    expect(
+      await services.call("instance.setEnvironment", { instanceId: OTHER, entries: [base, token] }),
+    ).toEqual({
+      entries: [{ name: "ANTHROPIC_AUTH_TOKEN", value: null, secret: true }, { ...base }],
+    });
+    // The token's value is never returned, and sending it back empty keeps it.
+    await services.call("instance.setEnvironment", {
+      instanceId: OTHER,
+      entries: [
+        { ...token, value: null },
+        { name: "ANTHROPIC_MODEL", value: "kimi-k3.1", secret: false },
+      ],
+    });
+    expect(env.values(OTHER)).toEqual({
+      ANTHROPIC_AUTH_TOKEN: "sk-very-secret",
+      ANTHROPIC_MODEL: "kimi-k3.1",
+    });
+    expect(await services.call("instance.environment", { instanceId: OTHER })).toEqual({
+      entries: [
+        { name: "ANTHROPIC_AUTH_TOKEN", value: null, secret: true },
+        { name: "ANTHROPIC_MODEL", value: "kimi-k3.1", secret: false },
+      ],
+    });
+    expect(checked).toEqual([OTHER, OTHER]);
+    const leaked = h.sqlite
+      .prepare("SELECT COUNT(*) AS c FROM events WHERE payload LIKE '%sk-very-secret%'")
+      .get();
+    expect(Number(leaked?.c)).toBe(0);
+  });
+
+  it("refuses the account's config folder, a name twice, and a new secret with no value", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const services = h.services({ accountEnv: createAccountEnv(h.sqlite) });
+    const set = (entries: object[]) =>
+      services.call("instance.setEnvironment", { instanceId: OTHER, entries });
+    for (const entries of [
+      [{ name: "CLAUDE_CONFIG_DIR", value: "/elsewhere", secret: false }],
+      [{ name: "CODEFORGE_PORT", value: "1", secret: false }],
+      [
+        { name: "AWS_PROFILE", value: "a", secret: false },
+        { name: "aws_profile", value: "b", secret: false },
+      ],
+      [{ name: "OPENAI_API_KEY", value: null, secret: true }],
+    ]) {
+      await expect(set(entries)).rejects.toMatchObject({ code: "validation_failed" });
+    }
+    await expect(
+      services.call("instance.setEnvironment", { instanceId: REPLAY_INSTANCE_ID, entries: [] }),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("tells the client why a gateway did not list its models (decision 293)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const services = h.services({
+      providers: {
+        checkAuth: async () => {},
+        refreshCatalog: async () => {
+          throw new GatewayModelsError("auth_required", "The gateway refused the account's token.");
+        },
+        setup: () => null,
+      },
+    });
+    await expect(
+      services.call("instance.refreshCatalog", { instanceId: OTHER }),
+    ).rejects.toMatchObject({ code: "auth_required" });
+  });
+
+  it("keeps the gateway a sign-in check reports, and offers no CLI sign-in for it (decision 294)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const report = (gateway: string | null) =>
+      h.submit({
+        type: "instance.auth",
+        payload: { instanceId: OTHER, authState: "ok", identity: null, gateway },
+      });
+    report("127.0.0.1:4401");
+    expect(h.store.read.instance(OTHER)?.gateway).toBe("127.0.0.1:4401");
+    const before = h.count("events");
+    report("127.0.0.1:4401");
+    expect(h.count("events")).toBe(before);
+    await h.crashAndRestart();
+    expect(h.store.read.instance(OTHER)?.gateway).toBe("127.0.0.1:4401");
+    // Variables cleared: the next check reports no gateway.
+    report(null);
+    expect(h.store.read.instance(OTHER)?.gateway).toBeNull();
+  });
+
+  it("drops the variables of accounts that are gone", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const env = createAccountEnv(h.sqlite);
+    env.set(OTHER, [{ name: "AWS_PROFILE", value: "bedrock", secret: false }]);
+    env.set(SAME_HOME, [{ name: "AWS_PROFILE", value: "old", secret: false }]);
+    env.prune(new Set([OTHER]));
+    expect(env.values(OTHER)).toEqual({ AWS_PROFILE: "bedrock" });
+    expect(env.values(SAME_HOME)).toEqual({});
+    expect(env.digest(SAME_HOME)).toBe("");
+    expect(env.digest(OTHER)).not.toBe("");
   });
 });

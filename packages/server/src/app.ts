@@ -34,6 +34,7 @@ import {
 } from "@codeforge/core";
 import { type Clock, createIdGenerator, type Logger, type Scheduler } from "@codeforge/shared";
 import pkg from "../package.json" with { type: "json" };
+import { createAccountEnv } from "./accountEnv.ts";
 import { createAccountIcons } from "./accountIcons.ts";
 import { createActionRunner } from "./actions.ts";
 import { createAgentTools } from "./agentTools.ts";
@@ -155,6 +156,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const store = createStore(db.writer, db.reader);
     const settings = createSettings(db.writer);
+    const accountEnv = createAccountEnv(db.writer);
+    accountEnv.prune(new Set(store.read.instances().map((i) => i.id)));
     const ids = createIdGenerator(clock);
     const processes = createProcessHost({
       store,
@@ -212,6 +215,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
               }),
           }
         : {}),
+      accountEnv,
     });
     undo.push(() => providers.close());
     logger.info("providers", {
@@ -399,6 +403,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       noHooksDir: path.join(options.dataDir, "no-hooks"),
       now: () => clock.now(),
       providers,
+      accountEnv,
       settings,
       actions,
       openEditor: createEditorOpener(process.env),
@@ -475,6 +480,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
           for (const instance of store.read.instances()) {
             if (instance.id !== moved.instanceId) void sessions.terminate(instance.id, e.threadId);
           }
+        }
+        // A removed account's variables go with it, secrets included (decision 292).
+        if (e.type === "instance.removed") {
+          accountEnv.prune(new Set(store.read.instances().map((i) => i.id)));
         }
         // A new or changed account: what can it run, and is it signed in?
         if (e.type === "instance.added" || e.type === "instance.updated") {

@@ -1,22 +1,26 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
 import type { EnvironmentSettings } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
-import { FieldError, FieldToggle } from "~/components/ui/field.tsx";
-import { Item, ItemGroup, ItemTitle } from "~/components/ui/item.tsx";
-import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Switch } from "~/components/ui/switch.tsx";
 import { useCan, useClient, useConnection } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
+import { SettingRow, SettingsFrame, SettingsSection } from "./settingRow.tsx";
 
 /** Server-wide switches the user may change from here (14, settings keys). */
 const TOGGLES = [
   {
+    id: "title-generation",
     key: "titleGeneration",
     label: "settings.titleGeneration",
+    line: "settings.titleGenerationLine",
     hint: "settings.titleGenerationHint",
   },
   {
+    id: "commit-messages",
     key: "commitMessageGeneration",
     label: "settings.commitMessageGeneration",
+    line: "settings.commitMessageGenerationLine",
     hint: "settings.commitMessageGenerationHint",
   },
 ] as const;
@@ -45,35 +49,28 @@ export function GeneralPage() {
     }
   };
   return (
-    <div className="flex flex-col w-full min-h-0">
-      <PageHeader>
-        <PageTitle>{t("settings.general")}</PageTitle>
-      </PageHeader>
-      <div className="overflow-auto py-4 px-5 max-w-225">
-        {error && <FieldError>{error}</FieldError>}
-        {settings && (
-          <ItemGroup>
-            {TOGGLES.map((toggle) => (
-              <Item key={toggle.key}>
-                <FieldToggle>
-                  <input
-                    type="checkbox"
-                    checked={settings[toggle.key]}
-                    disabled={!admin}
-                    onChange={(e) => void change(toggle.key, e.target.checked)}
-                  />
-                  <span>
-                    <ItemTitle as="span">{t(toggle.label)}</ItemTitle>
-                    <span className="text-[12px] text-muted-foreground block mt-0.5">
-                      {t(toggle.hint)}
-                    </span>
-                  </span>
-                </FieldToggle>
-              </Item>
-            ))}
-          </ItemGroup>
-        )}
-      </div>
-    </div>
+    <SettingsFrame title={t("settings.general")}>
+      {error && <FieldError>{error}</FieldError>}
+      {settings && (
+        <SettingsSection title={t("settings.section.agent")}>
+          {TOGGLES.map((toggle) => (
+            <SettingRow
+              key={toggle.key}
+              id={toggle.id}
+              title={t(toggle.label)}
+              hint={t(toggle.line)}
+              info={t(toggle.hint)}
+            >
+              <Switch
+                checked={settings[toggle.key]}
+                disabled={!admin}
+                aria-label={t(toggle.label)}
+                onChange={(e) => void change(toggle.key, e.target.checked)}
+              />
+            </SettingRow>
+          ))}
+        </SettingsSection>
+      )}
+    </SettingsFrame>
   );
 }
