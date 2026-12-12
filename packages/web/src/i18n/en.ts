@@ -1209,6 +1209,7 @@ export const en = {
   "error.rate_limited": "Too many attempts. Wait a minute.",
   "attach.add": "Attach files or images",
   "attach.remove": "Remove {name}",
+  "attach.gone": "No longer on the server. Attach it again.",
   "attach.uploading": "Uploading…",
   "attach.tooMany": "At most 10 files per message.",
   "attach.noImages": "This account cannot take images.",

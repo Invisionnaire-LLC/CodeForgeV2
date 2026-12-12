@@ -792,7 +792,7 @@ function Composer(props: {
   const client = useClient();
   const { activeRun, draft: text, setDraft: setText } = props;
   const steerable = props.canSteer && activeRun !== null && activeRun.stopRequestedAt === null;
-  const files = useAttachmentDraft(props.accepts);
+  const files = useAttachmentDraft(props.threadId, props.accepts);
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const canSend = (text.trim().length > 0 || files.readyIds.length > 0) && !files.uploading;
@@ -1049,8 +1049,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const client = useClient();
   const slot = useTopbarSlot((s) => s.el);
   // The draft outlives a visit to another thread or a reload (decision 317).
-  const [draft, setDraft] = useState(() => readDraft(props.threadId));
-  useEffect(() => writeDraft(props.threadId, draft), [props.threadId, draft]);
+  const [draft, setDraft] = useState(() => readDraft(props.threadId).text);
+  useEffect(() => writeDraft(props.threadId, { text: draft }), [props.threadId, draft]);
   // One board for every thread replaces fixed panels (decisions 182, 190).
   const { board, change: changeBoard, failed: boardFailed } = useBoard();
   const boardRef = useRef(board);

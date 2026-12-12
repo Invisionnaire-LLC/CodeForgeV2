@@ -12,6 +12,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken, useClient, useConnection } from "../client.tsx";
 import { errorText, formatBytes, t } from "../i18n/t.ts";
+import { readDraft, writeDraft } from "./drafts.ts";
 
 export interface DraftAttachment {
   key: string;
@@ -35,22 +36,85 @@ function nameOf(file: File): string {
   return `pasted-${counter}.${ext}`;
 }
 
+/** Previews made on this page are object URLs; a restored image's is the server's signed URL. */
+function release(preview: string | null) {
+  if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
+}
+
+/** Uploads a draft kept from an earlier visit, as the server still had them then. */
+function restore(refs: readonly AttachmentRef[]): DraftAttachment[] {
+  return refs.map((ref) => {
+    counter += 1;
+    return {
+      key: `att-${counter}`,
+      name: ref.name,
+      size: ref.size,
+      kind: ref.kind,
+      preview: null,
+      status: "ready",
+      ref,
+      error: null,
+    };
+  });
+}
+
+const readyRefs = (items: readonly DraftAttachment[]) =>
+  items.flatMap((i) => (i.status === "ready" && i.ref ? [i.ref] : []));
+
 /**
  * The composer's attachments (S18): limits checked before upload, previews, remove buttons, and
- * an upload per file to the data directory as soon as it is added.
+ * an upload per file to the data directory as soon as it is added. The uploads are kept with the
+ * thread's draft and come back with it (decision 318).
  */
-export function useAttachmentDraft(accepts: { images: boolean; files: boolean }) {
-  const [items, setItems] = useState<DraftAttachment[]>([]);
+export function useAttachmentDraft(threadId: string, accepts: { images: boolean; files: boolean }) {
+  const client = useClient();
+  const live = useConnection((s) => s.status === "live");
+  const [items, setItems] = useState<DraftAttachment[]>(() =>
+    restore(readDraft(threadId).attachments),
+  );
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const mounted = useRef(true);
 
   // Previews are object URLs: release them when they leave.
-  useEffect(
-    () => () => {
-      for (const item of itemsRef.current) if (item.preview) URL.revokeObjectURL(item.preview);
-    },
-    [],
-  );
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const item of itemsRef.current) release(item.preview);
+    };
+  }, []);
+
+  useEffect(() => writeDraft(threadId, { attachments: readyRefs(items) }), [threadId, items]);
+
+  // Restored uploads are checked once the server is reachable: the server drops one no message
+  // used after a day, and a restored image's preview is a signed URL.
+  const unchecked = useRef(items.map((i) => i.key));
+  useEffect(() => {
+    const keys = unchecked.current;
+    const ids = itemsRef.current.flatMap((i) => (keys.includes(i.key) && i.ref ? [i.ref.id] : []));
+    if (!live || ids.length === 0) return;
+    let current = true;
+    client.call("attachment.urls", { ids }).then(
+      (r) => {
+        if (!current) return;
+        unchecked.current = [];
+        const { urls } = r as AttachmentUrls;
+        setItems((list) =>
+          list.map((i) => {
+            if (!keys.includes(i.key) || !i.ref) return i;
+            const url = urls[i.ref.id];
+            if (!url) return { ...i, status: "error", error: t("attach.gone") };
+            return i.kind === "image" ? { ...i, preview: url } : i;
+          }),
+        );
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [client, live]);
 
   const patch = useCallback(
     (key: string, next: Partial<DraftAttachment>) =>
@@ -97,22 +161,26 @@ export function useAttachmentDraft(accepts: { images: boolean; files: boolean })
         const result = await uploadAttachment(window.location.origin, token, file, name).catch(
           () => ({ ok: false as const, code: "offline", message: "" }),
         );
-        if (result.ok) patch(key, { status: "ready", ref: result.ref });
+        if (result.ok && !mounted.current) {
+          // Finished after the thread was left: it still joins the draft.
+          const kept = readDraft(threadId).attachments;
+          writeDraft(threadId, { attachments: [...kept, result.ref] });
+        } else if (result.ok) patch(key, { status: "ready", ref: result.ref });
         else patch(key, { status: "error", error: errorText(result.code) });
       }
     },
-    [accepts.files, accepts.images, patch],
+    [accepts.files, accepts.images, patch, threadId],
   );
 
   const remove = (key: string) =>
     setItems((list) => {
       const gone = list.find((i) => i.key === key);
-      if (gone?.preview) URL.revokeObjectURL(gone.preview);
+      release(gone?.preview ?? null);
       return list.filter((i) => i.key !== key);
     });
 
   const clear = () => {
-    for (const item of itemsRef.current) if (item.preview) URL.revokeObjectURL(item.preview);
+    for (const item of itemsRef.current) release(item.preview);
     setItems([]);
   };
 
@@ -122,7 +190,7 @@ export function useAttachmentDraft(accepts: { images: boolean; files: boolean })
     remove,
     clear,
     uploading: items.some((i) => i.status === "uploading"),
-    readyIds: items.flatMap((i) => (i.status === "ready" && i.ref ? [i.ref.id] : [])),
+    readyIds: readyRefs(items).map((ref) => ref.id),
   };
 }
 

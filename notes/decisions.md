@@ -3095,3 +3095,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        Only the text is kept; attachments are uploads of the page that made them and are still
        lost on leaving. At most 50 drafts are kept, newest first, so deleted threads' drafts
        give way.
+
+318. **A thread's draft keeps its attachments too.** Asked by the user on 2026-12-12, replacing
+     decision 317's "only the text is kept".
+     - An attachment is uploaded as soon as it is added, so the draft keeps the server's
+       reference to each finished upload (`AttachmentRef`) beside the text. One that finishes
+       after the thread was left still joins the draft.
+     - On the thread's return the restored uploads are checked with `attachment.urls` once the
+       server is reachable: the server drops an upload no message used after a day
+       (`attachments.sweep`), so one it no longer has shows as an error to remove and attach
+       again, and an image's preview is its signed URL.
+     - Uploads still in progress, or refused, are not kept.

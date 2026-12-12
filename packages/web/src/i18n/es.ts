@@ -1232,6 +1232,7 @@ export const es: Record<MessageKey, string> = {
   "error.rate_limited": "Demasiados intentos. Espera un minuto.",
   "attach.add": "Adjuntar archivos o imágenes",
   "attach.remove": "Quitar {name}",
+  "attach.gone": "Ya no está en el servidor. Vuelve a adjuntarlo.",
   "attach.uploading": "Subiendo…",
   "attach.tooMany": "Como máximo 10 archivos por mensaje.",
   "attach.noImages": "Esta cuenta no acepta imágenes.",
