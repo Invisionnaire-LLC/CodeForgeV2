@@ -2940,6 +2940,22 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      user on 2026-12-11: the module showed the claude.ai connectors but not Unity or SciAlign,
      which are set up on this computer. Decision 280 listed only the local servers turned on for
      the account, so with none on the module showed none and gave no sign they existed. It now
-     lists them all as "this computer"; one not turned on is off, sorted last with the off
-     connectors, and reads "Off · turn it on in the account's settings". The switch stays in the
-     account dialog, and an off server still starts no program.
+     lists them all; one not turned on is off and sorted last, and an off server still starts
+     no program.
+
+310. **The MCP module is in sections, and a row has its account switch.** Asked by the user on
+     2026-12-11: every MCP server and connector in the one place, and a better look than a flat
+     list where each row said "Ready · not used in this thread". My design, not looked at in a
+     browser (the desktop app holds the data folder and an empty one has no account to show):
+     - Sections by where a server comes from (`mcpGroups`): CodeForge's own with no heading,
+       "claude.ai connectors", "On this computer" and "Seen in this thread", the middle two with
+       "3 of 5 on". The source chip on each row is gone; CodeForge keeps "built in".
+     - A row is one line unless it has something to say: the call running, its last call, what
+       is wrong (sign-in, failed, connecting), or for a local server its file and whether it
+       runs here. The call chart shows only for a server with calls; the "—" and "off" at the
+       right are gone, and an off row is dimmed with no state dot.
+     - A connector or a local server has a switch on its row, the same commands as the account
+       dialog's (`instance.setConnectors`, `instance.setLocalMcp`): admin only, shown disabled
+       otherwise, and connectors' are locked while all are off together, which the heading says.
+       A refusal shows above the list. They are switches, not buttons, so the palette has no
+       new action, as with the dialog's own.

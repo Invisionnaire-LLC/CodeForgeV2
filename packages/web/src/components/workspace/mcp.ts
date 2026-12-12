@@ -1,4 +1,10 @@
-import type { InstanceView, ItemStatus, ItemView, McpUsage } from "@codeforge/contracts";
+import type {
+  InstanceView,
+  ItemStatus,
+  ItemView,
+  LocalMcpServer,
+  McpUsage,
+} from "@codeforge/contracts";
 import { connectorRows } from "../settings/connectors.ts";
 import { localMcpRows } from "../settings/localMcp.ts";
 
@@ -15,6 +21,8 @@ export interface McpCall {
 export interface McpServer {
   /** The server's name as it appears in tool names, which calls are matched by. */
   key: string;
+  /** Its name as the account's switch knows it: a connector's or a local server's own name. */
+  name: string;
   label: string;
   /**
    * CodeForge's own tools, an account's claude.ai connector, a server set up on this machine
@@ -22,6 +30,10 @@ export interface McpServer {
    */
   source: "codeforge" | "claudeai" | "local" | "agent";
   state: McpState;
+  /** Its own switch; a connector's stays on while all connectors are off together. */
+  on: boolean;
+  /** A local server's file and whether it runs here or is remote. */
+  origin?: Pick<LocalMcpServer, "source" | "transport">;
   /** The thread's calls to it, oldest first. */
   calls: McpCall[];
   /** The newest call still running: the server is in use. */
@@ -64,20 +76,37 @@ export function mcpServers(
   items: readonly ItemView[],
 ): McpServer[] {
   const servers = new Map<string, McpServer>();
-  const add = (key: string, label: string, source: McpServer["source"], state: McpState) => {
-    servers.set(key, { key, label, source, state, calls: [], running: null, failed: 0 });
+  const add = (
+    key: string,
+    server: Pick<McpServer, "name" | "label" | "source" | "state" | "on" | "origin">,
+  ) => {
+    servers.set(key, { key, ...server, calls: [], running: null, failed: 0 });
   };
-  add(CODEFORGE, CODEFORGE, "codeforge", "connected");
+  add(CODEFORGE, {
+    name: CODEFORGE,
+    label: CODEFORGE,
+    source: "codeforge",
+    state: "connected",
+    on: true,
+  });
   for (const row of instance ? connectorRows(instance) : []) {
     const key = serverKey(row.name);
-    if (!servers.has(key)) add(key, row.label, "claudeai", row.state);
+    if (!servers.has(key)) add(key, { ...row, source: "claudeai" });
   }
   const local = instance
     ? localMcpRows({ localMcp: instance.localMcp ?? [], localMcpOn: instance.localMcpOn ?? [] })
     : [];
   for (const row of local) {
     const key = serverKey(row.name);
-    if (!servers.has(key)) add(key, row.name, "local", row.state);
+    if (servers.has(key)) continue;
+    add(key, {
+      name: row.name,
+      label: row.name,
+      source: "local",
+      state: row.state,
+      on: row.on,
+      origin: { source: row.source, transport: row.transport },
+    });
   }
   const calls = items
     .filter((item) => item.kind === "tool-call")
@@ -89,7 +118,15 @@ export function mcpServers(
     );
     if (!name) continue;
     const key = serverKey(name.server);
-    if (!servers.has(key)) add(key, name.server, "agent", "connected");
+    if (!servers.has(key)) {
+      add(key, {
+        name: name.server,
+        label: name.server,
+        source: "agent",
+        state: "connected",
+        on: true,
+      });
+    }
     const server = servers.get(key);
     if (!server) continue;
     const call: McpCall = {
@@ -109,6 +146,19 @@ export function mcpServers(
       Number(a.state === "off") - Number(b.state === "off") || a.label.localeCompare(b.label),
   );
   return codeforge ? [codeforge, ...rest] : rest;
+}
+
+/** The module's sections, in this order; one with no server is left out. */
+const GROUPS = ["codeforge", "claudeai", "local", "agent"] as const;
+
+/** The servers by where they come from, each section in the list's own order (decision 310). */
+export function mcpGroups(
+  servers: readonly McpServer[],
+): { source: McpServer["source"]; servers: McpServer[] }[] {
+  return GROUPS.map((source) => ({
+    source,
+    servers: servers.filter((server) => server.source === source),
+  })).filter((group) => group.servers.length > 0);
 }
 
 /** How long a row stays lit after its call ends, so a call too quick to see still shows (decision 277). */

@@ -4,6 +4,7 @@ import {
   AFTERGLOW_MS,
   justUsed,
   mcpCallName,
+  mcpGroups,
   mcpProjectUse,
   mcpServers,
   mcpSummary,
@@ -164,6 +165,31 @@ describe("mcpServers with local servers (decision 280)", () => {
     expect(servers.at(-1)?.key).toBe("godot");
     const called = mcpServers(account, [call("mcp__godot__run_project")]);
     expect(called.find((s) => s.key === "godot")).toMatchObject({ source: "local", state: "off" });
+  });
+});
+
+describe("mcpGroups (decision 310)", () => {
+  it("puts the servers in sections by source, leaving out an empty one", () => {
+    const account = {
+      ...claude,
+      localMcp: [
+        { name: "unityMCP", source: "claude-desktop" as const, transport: "local" as const },
+      ],
+      localMcpOn: [],
+    };
+    const groups = mcpGroups(mcpServers(account, []));
+    expect(groups.map((g) => [g.source, g.servers.map((s) => s.label)])).toEqual([
+      ["codeforge", ["codeforge"]],
+      ["claudeai", ["Gmail", "Google Drive", "Notion", "ClickUp"]],
+      ["local", ["unityMCP"]],
+    ]);
+    const local = groups[2]?.servers[0];
+    expect(local).toMatchObject({
+      name: "unityMCP",
+      on: false,
+      origin: { source: "claude-desktop", transport: "local" },
+    });
+    expect(groups[1]?.servers[0]).toMatchObject({ name: "claude.ai Gmail", on: true });
   });
 });
 

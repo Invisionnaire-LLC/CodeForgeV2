@@ -3,8 +3,11 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { Badge } from "~/components/ui/badge.tsx";
+import { FieldError } from "~/components/ui/field.tsx";
+import { Switch } from "~/components/ui/switch.tsx";
 import { cn } from "~/lib/utils.ts";
-import { t } from "../../i18n/t.ts";
+import { useCan, useClient } from "../../client.tsx";
+import { errorText, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import {
   AFTERGLOW_MS,
@@ -12,6 +15,7 @@ import {
   type McpCall,
   type McpServer,
   type McpUse,
+  mcpGroups,
   mcpProjectUse,
   mcpServers,
   mcpSummary,
@@ -124,7 +128,10 @@ const TINT = {
   danger: "bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] text-destructive",
 };
 
-/** What a server is up to, under its name: the call running, its last call, or its state. */
+/**
+ * What a server is up to, under its name: the call running, its last call, what is wrong with
+ * it, or where a local one comes from. A connected server with nothing to say has no line.
+ */
 function Status(props: { server: McpServer; now: number }) {
   const { server, now } = props;
   if (server.running) {
@@ -145,11 +152,17 @@ function Status(props: { server: McpServer; now: number }) {
       </>
     );
   }
-  if (server.state === "connected") return <span>{t("mcp.unused")}</span>;
-  if (server.state === "off" && server.source === "local") {
-    return <span>{t("mcp.hint.localOff")}</span>;
+  if (server.state !== "connected" && server.state !== "off") {
+    return <span>{t(`mcp.hint.${server.state}`)}</span>;
   }
-  return <span>{t(`mcp.hint.${server.state}`)}</span>;
+  if (server.origin) {
+    return (
+      <span className="truncate">
+        {`${t(`localMcp.source.${server.origin.source}`)} · ${t(`localMcp.transport.${server.origin.transport}`)}`}
+      </span>
+    );
+  }
+  return null;
 }
 
 /**
@@ -213,72 +226,98 @@ function Row(props: {
   now: number;
   open: boolean;
   onToggle(): void;
+  /** The server's switch, for a connector or a local server; `locked` while it cannot be set. */
+  toggle: { locked: boolean; set(on: boolean): void } | null;
 }) {
-  const { server, now } = props;
+  const { server, now, toggle } = props;
   const label = server.source === "codeforge" ? t("mcp.codeforge") : server.label;
   // The project's count once it has arrived, else what this thread shows.
   const use = props.use ?? (server.calls.length > 0 ? mcpThreadUse(server.calls) : undefined);
   const canOpen = server.calls.length > 0;
+  const off = server.state === "off";
+  const status = <Status server={server} now={now} />;
+  const hasStatus =
+    server.running !== null ||
+    canOpen ||
+    server.origin !== undefined ||
+    (server.state !== "connected" && !off);
   return (
     <li>
-      <button
-        type="button"
+      <div
         className={cn(
-          "relative grid w-full grid-cols-[28px_1fr_auto] items-center gap-2.5 border-0 border-b border-[color-mix(in_srgb,var(--card-border)_60%,transparent)] bg-transparent px-3 py-[9px] text-left text-foreground hover:bg-accent",
-          canOpen && "cursor-pointer",
+          "relative flex items-center hover:bg-accent",
           // Lit while a call runs, then fading for a few seconds after it ends (the stylesheet).
           server.running ? "mcp-live" : justUsed(server, now) && "mcp-after",
-          server.state === "off" && "opacity-55",
         )}
-        aria-expanded={canOpen ? props.open : undefined}
-        onClick={canOpen ? props.onToggle : undefined}
       >
-        <span
-          className="relative grid size-7 place-items-center rounded-[7px] bg-secondary text-[12px] font-bold"
-          style={logoStyle(server)}
-          aria-hidden="true"
+        <button
+          type="button"
+          className={cn(
+            "grid min-w-0 flex-1 grid-cols-[26px_1fr_auto] items-center gap-2.5 border-0 bg-transparent py-[7px] pr-2 pl-3 text-left text-foreground",
+            canOpen ? "cursor-pointer" : "cursor-default",
+            off && "opacity-55",
+          )}
+          aria-expanded={canOpen ? props.open : undefined}
+          onClick={canOpen ? props.onToggle : undefined}
         >
-          {initials(server, label)}
-          <Dot
-            state={server.running ? "busy" : server.state}
-            className="absolute -right-0.5 -bottom-0.5 outline-2 outline-card"
-          />
-        </span>
-        <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
-            {label}
-            {server.state === "needs-auth" ? (
-              <Badge className={cn(NAME_CHIP, TINT.warning)}>{t("mcp.chip.needs-auth")}</Badge>
-            ) : server.state === "failed" ? (
-              <Badge className={cn(NAME_CHIP, TINT.danger)}>{t("mcp.chip.failed")}</Badge>
-            ) : server.state === "off" ? null : (
-              <Badge className={NAME_CHIP}>{t(`mcp.source.${server.source}`)}</Badge>
-            )}
-          </span>
           <span
-            className={cn(
-              "mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground",
-              server.running && "text-primary",
-            )}
+            className="relative grid size-[26px] place-items-center rounded-[7px] bg-secondary text-[11.5px] font-bold"
+            style={logoStyle(server)}
+            aria-hidden="true"
           >
-            <Status server={server} now={now} />
+            {initials(server, label)}
+            {!off && (
+              <Dot
+                state={server.running ? "busy" : server.state}
+                className="absolute -right-0.5 -bottom-0.5 outline-2 outline-card"
+              />
+            )}
           </span>
-        </span>
-        <span className="flex flex-col items-end gap-[3px] text-[11px] whitespace-nowrap text-muted-foreground">
-          {server.state === "off" ? (
-            t("mcp.off")
-          ) : use && use.count > 0 ? (
-            <>
+          <span className="min-w-0">
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+              <span className="truncate">{label}</span>
+              {server.state === "needs-auth" ? (
+                <Badge className={cn(NAME_CHIP, TINT.warning)}>{t("mcp.chip.needs-auth")}</Badge>
+              ) : server.state === "failed" ? (
+                <Badge className={cn(NAME_CHIP, TINT.danger)}>{t("mcp.chip.failed")}</Badge>
+              ) : server.source === "codeforge" ? (
+                <Badge className={NAME_CHIP}>{t("mcp.source.codeforge")}</Badge>
+              ) : null}
+            </span>
+            {hasStatus && (
+              <span
+                className={cn(
+                  "mt-px flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground",
+                  server.running && "text-primary",
+                )}
+              >
+                {status}
+              </span>
+            )}
+          </span>
+          {use && use.count > 0 && !off && (
+            <span className="flex flex-col items-end gap-[3px] text-[11px] whitespace-nowrap text-muted-foreground">
               <ToolChart use={use} running={server.running?.tool ?? null} />
               {use.failed > 0
                 ? t("mcp.callsFailed", { count: use.count, failed: use.failed })
                 : t("mcp.calls", { count: use.count })}
-            </>
-          ) : (
-            "—"
+            </span>
           )}
-        </span>
-      </button>
+        </button>
+        {toggle && (
+          <Switch
+            className="mr-3 ml-1 h-4 w-7 before:size-3 checked:before:translate-x-3"
+            checked={!off}
+            disabled={toggle.locked}
+            aria-label={
+              server.source === "local"
+                ? t("localMcp.switch", { server: label })
+                : t("connectors.switch", { connector: label })
+            }
+            onChange={(e) => toggle.set(e.target.checked)}
+          />
+        )}
+      </div>
       {props.open && canOpen && <Calls calls={server.calls} now={now} />}
     </li>
   );
@@ -307,7 +346,9 @@ export function McpInUse(props: { ui: WorkspaceUi; instance: InstanceView | unde
 /**
  * The MCP module (decision 275): the servers the thread's agent can reach, each with its state,
  * the project's calls to it by tool (decision 276) and the call running now, which lights its
- * row. A row with calls in this thread opens on the latest few.
+ * row. A row with calls in this thread opens on the latest few. The servers are in sections by
+ * where they come from, and a connector or a local server has its account switch on its row
+ * (decision 310).
  */
 export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | undefined }) {
   const items = useToolCalls(props.ui);
@@ -318,6 +359,33 @@ export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | unde
   // A call newer than the last tick still reads as just now, never as later.
   const now = Math.max(clock, lastEnded, ...items.map((item) => item.startedAt));
   const [open, setOpen] = useState<string | null>(null);
+  const client = useClient();
+  const admin = useCan("admin");
+  const [error, setError] = useState<string | null>(null);
+  const instance = props.instance;
+  const allOff = instance?.connectorsOff.all ?? false;
+  const toggleOf = (server: McpServer) => {
+    if (!instance || (server.source !== "claudeai" && server.source !== "local")) return null;
+    const set = async (on: boolean) => {
+      setError(null);
+      const result =
+        server.source === "local"
+          ? await client.command("instance.setLocalMcp", {
+              instanceId: instance.id,
+              name: server.name,
+              on,
+            })
+          : await client.command("instance.setConnectors", {
+              instanceId: instance.id,
+              connector: { name: server.name, off: !on },
+            });
+      if (result.status === "rejected") setError(errorText(result.error.code));
+    };
+    return {
+      locked: !admin || (server.source === "claudeai" && allOff),
+      set: (on: boolean) => void set(on),
+    };
+  };
   // The project's calls are read again whenever a call here starts or ends.
   const settled = items.filter((item) => item.status !== "running").length;
   const usage = useCall<McpUsage>(
@@ -340,19 +408,40 @@ export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | unde
           </span>
         ))}
       </p>
-      <ul className="m-0 list-none p-0">
-        {servers.map((server) => (
-          <Row
-            key={server.key}
-            server={server}
-            // Before the project's counts arrive the row shows this thread's.
-            use={project ? project.get(server.key) : undefined}
-            now={now}
-            open={open === server.key}
-            onToggle={() => setOpen(open === server.key ? null : server.key)}
-          />
-        ))}
-      </ul>
+      {error && <FieldError className="px-3">{error}</FieldError>}
+      {mcpGroups(servers).map((group) => (
+        <section key={group.source} className="pb-1">
+          {group.source !== "codeforge" && (
+            <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+              {t(`mcp.group.${group.source}`)}
+              <span className="font-normal tracking-normal normal-case">
+                {group.source === "claudeai" && allOff
+                  ? t("mcp.group.allOff")
+                  : group.source === "agent"
+                    ? group.servers.length
+                    : t("mcp.group.count", {
+                        on: group.servers.filter((server) => server.state !== "off").length,
+                        total: group.servers.length,
+                      })}
+              </span>
+            </h3>
+          )}
+          <ul className="m-0 list-none p-0">
+            {group.servers.map((server) => (
+              <Row
+                key={server.key}
+                server={server}
+                // Before the project's counts arrive the row shows this thread's.
+                use={project ? project.get(server.key) : undefined}
+                now={now}
+                open={open === server.key}
+                onToggle={() => setOpen(open === server.key ? null : server.key)}
+                toggle={toggleOf(server)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
