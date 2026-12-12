@@ -893,7 +893,7 @@ export const es: Record<MessageKey, string> = {
   "action.newSchedule": "Nueva tarea programada",
   "action.runSchedule": "Ejecutar la tarea programada: {label}",
   "terminal.renamePrompt": "Nombre de esta terminal",
-  "terminal.renameHint": "Doble clic para cambiar el nombre",
+  "terminal.renameHint": "{title} (doble clic para cambiar el nombre)",
   "project.fixPath": "Corregir la ruta…",
   "project.fixPathPrompt": "No se encontró la carpeta del proyecto en {path}. ¿Dónde está ahora?",
   "git.suggesting": "Sugiriendo…",

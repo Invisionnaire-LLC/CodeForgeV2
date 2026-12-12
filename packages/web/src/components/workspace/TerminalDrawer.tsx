@@ -197,12 +197,16 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       className="flex h-70 min-h-30 resize-y flex-col overflow-hidden border-t border-border in-[.board-tile]:h-auto in-[.board-tile]:resize-none in-[.board-tile]:border-t-0"
       aria-label={t("panel.terminal")}
     >
-      <div className="flex items-center gap-0.5 py-1 px-2 border-b border-border" role="tablist">
+      <div
+        className="flex min-w-0 items-center gap-0.5 py-1 px-2 border-b border-border"
+        role="tablist"
+      >
         {terminals.map((term) => (
           <span
             key={term.id}
             className={cn(
-              "inline-flex items-center rounded-sm",
+              // A long name (the command it ran) is cut on one line; the tooltip has it whole.
+              "inline-flex min-w-0 max-w-48 items-center rounded-sm",
               term.id === active && "bg-secondary",
             )}
           >
@@ -210,10 +214,10 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
               type="button"
               role="tab"
               aria-selected={term.id === active}
-              className="bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
+              className="min-w-0 truncate bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
               onClick={() => setActive(term.id)}
               onDoubleClick={() => void rename(term)}
-              title={t("terminal.renameHint")}
+              title={t("terminal.renameHint", { title: term.title })}
             >
               {term.title}
             </button>
@@ -221,6 +225,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="flex-none"
               aria-label={t("terminal.kill", { title: term.title })}
               title={t("terminal.kill", { title: term.title })}
               onClick={() => void kill(term.id)}
@@ -233,6 +238,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
           type="button"
           variant="ghost"
           size="icon-sm"
+          className="flex-none"
           aria-label={t("terminal.new")}
           title={t("terminal.new")}
           onClick={() => void open()}

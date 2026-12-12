@@ -876,7 +876,7 @@ export const en = {
   "action.newSchedule": "New scheduled task",
   "action.runSchedule": "Run scheduled task: {label}",
   "terminal.renamePrompt": "Name this terminal",
-  "terminal.renameHint": "Double-click to rename",
+  "terminal.renameHint": "{title} (double-click to rename)",
   "project.fixPath": "Fix path…",
   "project.fixPathPrompt": "The project folder was not found at {path}. Where is it now?",
   "git.suggesting": "Suggesting…",
