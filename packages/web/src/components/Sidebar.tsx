@@ -46,7 +46,7 @@ import { newThreadLabel, projectLabel } from "./projectLabel.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
-import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
+import { deleteThread, promoteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 
 // Opened from the account menu's eye; it brings the account form with it, so it loads on demand.
@@ -265,6 +265,17 @@ function ThreadRow(props: {
             label: t("thread.copyPath"),
             icon: <Copy size={14} />,
             run: () => void copyText(folder),
+          },
+        ]
+      : []),
+    // A thread without a project can become one, once its folder is there.
+    ...(admin && project?.scratch && thread.worktree?.state === "ready"
+      ? [
+          {
+            id: "promote",
+            label: t("thread.promote"),
+            icon: <FolderPlus size={14} />,
+            run: () => void promoteThread(client, thread),
           },
         ]
       : []),

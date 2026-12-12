@@ -19,6 +19,7 @@ export type {
   ProjectCreateChecked,
   ProjectRelocateChecked,
   ThreadDefaults,
+  ThreadPromoteChecked,
 } from "./commands.ts";
 export { NO_THREAD_DEFAULTS } from "./commands.ts";
 export { rollbackTarget, threadDirectory } from "./decide/checkpoint.ts";

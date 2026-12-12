@@ -84,7 +84,7 @@ import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
-import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
+import { deleteThread, promoteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
 import {
@@ -1399,6 +1399,14 @@ function useDeleteThread(thread: Thread | null | undefined) {
   }
   useAction("thread.delete", () => void remove(), {
     enabled: thread !== null && thread !== undefined,
+  });
+  // A thread without a project can become one, once its folder is there (decision 314).
+  const admin = useCan("admin");
+  const scratch = useShell((s) =>
+    thread ? s.projects[thread.projectId]?.scratch === true : false,
+  );
+  useAction("thread.promote", () => thread && void promoteThread(client, thread), {
+    enabled: admin && scratch && thread?.worktree?.state === "ready",
   });
 }
 

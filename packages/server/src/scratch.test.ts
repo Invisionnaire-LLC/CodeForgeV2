@@ -2,8 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ProjectId } from "@codeforge/contracts";
+import type { ProjectId, ScheduleId } from "@codeforge/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { checkThreadPromote } from "./preflight.ts";
 import { ensureScratchProject, scratchRoot } from "./scratch.ts";
 import { createHarness } from "./testing/harness.ts";
 import { createWorkspacePort } from "./workspace/port.ts";
@@ -104,6 +105,89 @@ describe("threads without a project (decision 313)", () => {
     expect(existsSync(keptFolder)).toBe(true);
     expect(existsSync(goneFolder)).toBe(false);
     expect(existsSync(scratchRoot(dataDir))).toBe(true);
+  });
+});
+
+describe("a thread without a project becomes a project (decision 314)", () => {
+  it("makes a project at the thread's folder and moves the thread and its schedules there", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const scratchId = await scratchProject(h);
+    const threadId = await h.thread(scratchId);
+    const other = await h.thread(scratchId);
+    await h.settle();
+    const folder = h.store.read.thread(threadId)?.worktree?.path ?? "";
+    const recurrence = { kind: "interval" as const, everyMinutes: 60 };
+    const schedule = (target: typeof threadId) => {
+      const result = h.client({
+        type: "schedule.create",
+        payload: {
+          projectId: scratchId,
+          label: "Nightly",
+          prompt: "check",
+          timeZone: "UTC",
+          threadId: target,
+          instanceId: null,
+          recurrence,
+        },
+      });
+      if (result.status !== "accepted") throw new Error(result.error.code);
+      return result.createdIds[0] as ScheduleId;
+    };
+    const moved = schedule(threadId);
+    const stays = schedule(other);
+
+    const result = h.client({ type: "thread.promote", payload: { threadId, name: "Sketch" } });
+    if (result.status !== "accepted") throw new Error(result.error.code);
+    const projectId = result.createdIds[0] as ProjectId;
+    expect(h.store.read.project(projectId)).toMatchObject({
+      name: "Sketch",
+      rootPath: folder,
+      scratch: false,
+    });
+    expect(h.store.read.thread(threadId)).toMatchObject({ projectId, worktree: null });
+    expect(h.engine.read.schedule(moved)?.projectId).toBe(projectId);
+    expect(h.engine.read.schedule(stays)?.projectId).toBe(scratchId);
+    expect(h.store.read.thread(other)?.projectId).toBe(scratchId);
+
+    // It is an ordinary thread of an ordinary project now: no second time, and deleting it
+    // leaves the project's folder alone.
+    expect(h.client({ type: "thread.promote", payload: { threadId } }).status).toBe("rejected");
+    for (const scheduleId of [moved, stays]) {
+      h.client({ type: "schedule.delete", payload: { scheduleId } });
+    }
+    h.client({ type: "thread.delete", payload: { threadId, removeWorktree: true } });
+    await h.settle();
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it("refuses a thread of an ordinary project, and one that is working", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const ordinary = await h.thread(await h.project());
+    const refused = h.client({ type: "thread.promote", payload: { threadId: ordinary } });
+    expect(refused).toMatchObject({ status: "rejected", error: { code: "validation_failed" } });
+
+    const threadId = await h.thread(await scratchProject(h));
+    await h.settle();
+    h.send(threadId, "hello");
+    const busy = h.client({ type: "thread.promote", payload: { threadId } });
+    expect(busy).toMatchObject({ status: "rejected", error: { code: "thread_busy" } });
+  });
+
+  it("the server checks the folder on disk, and a missing one is refused", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const threadId = await h.thread(await scratchProject(h));
+    await h.settle();
+    const folder = h.store.read.thread(threadId)?.worktree?.path ?? "";
+    const checked = await checkThreadPromote({ threadId }, h.store.read, process.platform);
+    expect(checked.payload).toMatchObject({
+      rootPath: folder,
+      pathCheck: "ok",
+      name: h.store.read.thread(threadId)?.title,
+    });
+    await rm(folder, { recursive: true });
+    const gone = await checkThreadPromote({ threadId }, h.store.read, process.platform);
+    expect(gone.payload.pathCheck).toBe("missing");
+    expect(h.submit(gone)).toMatchObject({ status: "rejected", error: { code: "path_not_found" } });
   });
 });
 

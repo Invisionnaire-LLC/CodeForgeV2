@@ -218,6 +218,12 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "thread.worktreeUpdated",
     z.object({ threadId: ThreadId, worktree: z.nullable(ThreadWorktree) }),
   ),
+  // A thread of "No project" became a project of its own: it moved there, with its schedules, and
+  // works in that project's root (its old folder), so it has no worktree of its own any more.
+  event(
+    "thread.projectChanged",
+    z.object({ threadId: ThreadId, projectId: ProjectId, worktree: z.nullable(ThreadWorktree) }),
+  ),
   event(
     "thread.statusChanged",
     z.object({

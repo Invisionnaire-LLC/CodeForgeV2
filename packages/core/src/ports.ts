@@ -131,6 +131,8 @@ export interface ProjectionWriter {
   insertSchedule(schedule: ScheduleView): void;
   updateSchedule(id: ScheduleId, patch: Partial<Omit<ScheduleView, "id">>): void;
   deleteSchedule(id: ScheduleId): void;
+  /** The schedules that send into this thread follow it to its new project. */
+  moveThreadSchedules(threadId: ThreadId, projectId: ProjectId): void;
   insertProject(project: ProjectRecord): void;
   updateProject(id: ProjectId, patch: Partial<Omit<ProjectRecord, "id">>): void;
   insertThread(thread: ThreadView): void;

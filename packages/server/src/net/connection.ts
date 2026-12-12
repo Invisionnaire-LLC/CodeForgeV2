@@ -26,7 +26,7 @@ import { type DecidableCommand, type Engine, effectiveMode } from "@codeforge/co
 import type { Clock, Logger, Scheduler } from "@codeforge/shared";
 import { type Auth, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
-import { checkProjectCreate, checkProjectRelocate } from "../preflight.ts";
+import { checkProjectCreate, checkProjectRelocate, checkThreadPromote } from "../preflight.ts";
 import { normalizeHome } from "../providers.ts";
 import { ServiceError } from "../services/errors.ts";
 import type { Services } from "../services/index.ts";
@@ -254,7 +254,9 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
         ? await checkProjectCreate(cmd.payload, deps.platform)
         : cmd.type === "project.relocate"
           ? await checkProjectRelocate(cmd.payload, deps.platform)
-          : cmd;
+          : cmd.type === "thread.promote"
+            ? await checkThreadPromote(cmd.payload, store.read, deps.platform)
+            : cmd;
     send({ type: "commandResult", result: engine.submit(commandId, decidable, { receipt: true }) });
   }
 

@@ -359,6 +359,8 @@ export const en = {
   "thread.unpin": "Unpin thread",
   "thread.rename": "Rename thread…",
   "thread.renamePrompt": "New name for this thread:",
+  "thread.promote": "Make this thread a project",
+  "thread.promotePrompt": "Name for the new project. The thread's folder becomes the project's:",
   "thread.copyTitle": "Copy title",
   "thread.copyPath": "Copy folder path",
   "sidebar.search": "Search threads",

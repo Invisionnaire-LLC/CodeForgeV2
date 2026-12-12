@@ -53,7 +53,8 @@ The package layout and commands are in `README.md`.
 - A thread can start without a project (decision 313): the server makes one `scratch` project,
   "No project", rooted at `<data folder>/scratch` (`server/src/scratch.ts`), and each of its
   threads works in a plain folder of its own there, held in `thread.worktree` with an empty
-  `branch`.
+  `branch`. `thread.promote` turns such a thread into a project rooted at its folder (decision
+  314).
 - The To-do module lists the `TODO.md` at the top of the thread's folder and is the only place a
   client writes a file: `server/src/services/todo.ts` adds an item or ticks a box, nothing else
   (decision 240).

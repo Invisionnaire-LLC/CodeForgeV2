@@ -1,7 +1,12 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { CommandPayload } from "@codeforge/contracts";
-import type { ProjectCreateChecked, ProjectRelocateChecked } from "@codeforge/core";
+import type {
+  ProjectCreateChecked,
+  ProjectRelocateChecked,
+  ReadModel,
+  ThreadPromoteChecked,
+} from "@codeforge/core";
 
 /**
  * Deciders do no I/O, so the server resolves and checks a new project's folder first. The path is
@@ -50,4 +55,18 @@ export async function checkProjectCreate(
       pathCheck: isDirectory ? "ok" : "not-directory",
     },
   };
+}
+
+/** thread.promote: the thread's folder, checked and made canonical like a new project's. */
+export async function checkThreadPromote(
+  payload: CommandPayload<"thread.promote">,
+  read: Pick<ReadModel, "thread">,
+  platform: NodeJS.Platform,
+): Promise<ThreadPromoteChecked> {
+  const thread = read.thread(payload.threadId);
+  const checked = await checkProjectCreate(
+    { rootPath: thread?.worktree?.path ?? "", name: payload.name ?? thread?.title ?? "" },
+    platform,
+  );
+  return { type: "thread.promote", payload: { threadId: payload.threadId, ...checked.payload } };
 }

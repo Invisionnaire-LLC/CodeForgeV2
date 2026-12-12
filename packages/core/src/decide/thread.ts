@@ -1,5 +1,11 @@
 import type { CommandPayload, ThreadBinding } from "@codeforge/contracts";
-import { accept, type DecideContext, type Decision, reject } from "../commands.ts";
+import {
+  accept,
+  type DecideContext,
+  type Decision,
+  reject,
+  type ThreadPromoteChecked,
+} from "../commands.ts";
 import type { NewJob, ReadModel } from "../ports.ts";
 import { resolveNewThread } from "./newThread.ts";
 
@@ -148,6 +154,71 @@ export function decideThreadDelete(
         },
       },
     ],
+  );
+}
+
+/**
+ * A thread of "No project" becomes a project: a new project rooted at the thread's folder, and
+ * the thread moves into it and works in its root. The server checked the folder first.
+ */
+export function decideThreadPromote(
+  payload: ThreadPromoteChecked["payload"],
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const from = read.project(thread.projectId);
+  if (!from?.scratch || thread.worktree?.state !== "ready") {
+    return reject("validation_failed", "Only a thread without a project can become one.");
+  }
+  if (read.activeRun(thread.id) || read.nextQueuedRun(thread.id)) {
+    return reject("thread_busy", "Wait for the thread to finish first.");
+  }
+  if (payload.pathCheck === "missing") {
+    return reject("path_not_found", "The thread's folder does not exist.");
+  }
+  if (payload.pathCheck === "not-directory") {
+    return reject("path_not_directory", "That path is a file, not a folder.");
+  }
+  if (read.activeProjectByRootKey(payload.rootKey)) {
+    return reject("project_exists", "That folder is already a project.");
+  }
+  const projectId = ctx.newId("project");
+  return accept(
+    [
+      {
+        event: {
+          type: "project.created",
+          payload: {
+            project: {
+              id: projectId,
+              name: payload.name,
+              rootPath: payload.rootPath,
+              sortOrder: read.maxProjectSortOrder() + 1,
+              defaultInstanceId: null,
+              board: null,
+              threadDefaults: null,
+              scratch: false,
+              createdAt: ctx.now,
+              updatedAt: ctx.now,
+            },
+          },
+        },
+        projectId,
+        meta: { rootKey: payload.rootKey },
+      },
+      {
+        event: {
+          type: "thread.projectChanged",
+          payload: { threadId: thread.id, projectId, worktree: null },
+        },
+        projectId,
+        threadId: thread.id,
+      },
+    ],
+    [],
+    [projectId],
   );
 }
 

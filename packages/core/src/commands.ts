@@ -178,10 +178,23 @@ export type InternalCommand =
       payload: { threadId: ThreadId; page: string; title: string; bytes: number };
     };
 
+/** thread.promote after the server checked the thread's folder, as for project.create. */
+export interface ThreadPromoteChecked {
+  type: "thread.promote";
+  payload: {
+    threadId: ThreadId;
+    name: string;
+    rootPath: string;
+    rootKey: string;
+    pathCheck: "ok" | "missing" | "not-directory";
+  };
+}
+
 export type DecidableCommand =
-  | Exclude<ClientCommand, { type: "project.create" | "project.relocate" }>
+  | Exclude<ClientCommand, { type: "project.create" | "project.relocate" | "thread.promote" }>
   | ProjectCreateChecked
   | ProjectRelocateChecked
+  | ThreadPromoteChecked
   | InternalCommand;
 
 export interface NewEvent {

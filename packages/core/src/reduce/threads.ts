@@ -14,6 +14,7 @@ export const threadReducers: {
   "session.updated": Reducer<"session.updated">;
   "thread.deleted": Reducer<"thread.deleted">;
   "thread.worktreeUpdated": Reducer<"thread.worktreeUpdated">;
+  "thread.projectChanged": Reducer<"thread.projectChanged">;
   "thread.modelChanged": Reducer<"thread.modelChanged">;
   "thread.runtimeModeChanged": Reducer<"thread.runtimeModeChanged">;
   "thread.instanceChanged": Reducer<"thread.instanceChanged">;
@@ -50,6 +51,10 @@ export const threadReducers: {
   },
   "thread.worktreeUpdated": ({ threadId, worktree }, { at, write }) => {
     write.updateThread(threadId, { worktree, updatedAt: at });
+  },
+  "thread.projectChanged": ({ threadId, projectId, worktree }, { at, write }) => {
+    write.updateThread(threadId, { projectId, worktree, updatedAt: at });
+    write.moveThreadSchedules(threadId, projectId);
   },
   "thread.queuePaused": ({ threadId }, { at, write }) => {
     write.updateThread(threadId, { queuePaused: true, updatedAt: at });

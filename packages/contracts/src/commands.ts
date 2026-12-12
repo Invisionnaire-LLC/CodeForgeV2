@@ -95,6 +95,14 @@ export const ThreadCreate = command(
     modeCeiling: z.optional(RuntimeMode),
   }),
 );
+/**
+ * Turns a thread of the "No project" project into a project of its own, rooted at the thread's
+ * folder and named after the thread unless a name is given.
+ */
+export const ThreadPromote = command(
+  "thread.promote",
+  z.object({ threadId: ThreadId, name: z.optional(Title) }),
+);
 export const ThreadSetModel = command(
   "thread.setModel",
   z.object({ threadId: ThreadId, modelSelection: ModelSelection }),
@@ -382,6 +390,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThreadSetSettled,
   ThreadSetPreview,
   ThreadDelete,
+  ThreadPromote,
   ThreadSetModel,
   ThreadSetRuntimeMode,
   ThreadSetInstance,
@@ -440,6 +449,8 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.setSettled": "run",
   "thread.setPreview": "run",
   "thread.delete": "admin",
+  // It makes a project, as project.create does.
+  "thread.promote": "admin",
   "thread.setModel": "run",
   "thread.setRuntimeMode": "run",
   "thread.setInstance": "run",

@@ -54,6 +54,7 @@ export const ACTIONS = {
   "thread.settle": { label: "action.settle", shortcut: "Mod+Shift+S" },
   "thread.rename": { label: "action.rename", shortcut: null },
   "thread.delete": { label: "thread.delete", shortcut: null },
+  "thread.promote": { label: "thread.promote", shortcut: null },
   "git.commit": { label: "action.commit", shortcut: null },
   "git.push": { label: "action.push", shortcut: null },
   "git.branches": { label: "action.branches", shortcut: null },

@@ -40,6 +40,17 @@ export async function renameThread(client: CodeForgeClient, thread: ThreadView):
 }
 
 /**
+ * Turns a thread without a project into a project of its own (decision 314), named after the
+ * thread unless another name is typed. Its folder becomes the project's.
+ */
+export async function promoteThread(client: CodeForgeClient, thread: ThreadView): Promise<void> {
+  const name = window.prompt(t("thread.promotePrompt"), thread.title)?.trim();
+  if (!name) return;
+  const result = await client.command("thread.promote", { threadId: thread.id, name });
+  if (result.status === "rejected") window.alert(errorText(result.error.code));
+}
+
+/**
  * Deletes a thread after asking (decision 203): worktree cleanup refuses uncommitted changes
  * unless forced. True when the thread is gone.
  */

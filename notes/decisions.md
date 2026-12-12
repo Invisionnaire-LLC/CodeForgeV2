@@ -3037,3 +3037,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        because the thread exists before its first message.
      - Not done: turning such a thread into a project of its own (T3's "promote"), and moving it
        into an existing project (Claude desktop's change of folder).
+
+314. **A thread without a project can become a project.** Asked by the user on 2026-12-12; it
+     is the "promote" that decision 313 left out.
+     - `thread.promote` (admin, like `project.create`) makes a project rooted at the thread's
+       folder, named after the thread unless a name is given, and emits
+       `thread.projectChanged`: the thread moves to the new project with a null `worktree`, so it
+       works in the project's root, which is the same folder. The agent's session keeps its
+       working directory. Schedules that send into the thread follow it (`moveThreadSchedules`).
+     - The server checks the folder on disk first (`checkThreadPromote`), as for a new project.
+       Refused: a thread of an ordinary project, one whose folder is not ready or is gone, one
+       with a run going or queued, and a folder that is already a project.
+     - The folder stays where it is, under `<data folder>/scratch`; "fix path" (`project.relocate`)
+       moves the project later if the user moves the folder. Deleting the thread afterwards
+       no longer offers to delete the folder: it is the project's.
+     - Web: "Make this thread a project" in the thread's menu and the palette (`thread.promote`),
+       which asks for the name.
+     - Not done: moving a thread into an existing project.

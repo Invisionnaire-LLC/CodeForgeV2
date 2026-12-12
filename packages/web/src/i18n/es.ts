@@ -367,6 +367,9 @@ export const es: Record<MessageKey, string> = {
   "thread.unpin": "Desfijar hilo",
   "thread.rename": "Cambiar nombre del hilo…",
   "thread.renamePrompt": "Nuevo nombre para este hilo:",
+  "thread.promote": "Convertir este hilo en un proyecto",
+  "thread.promotePrompt":
+    "Nombre del nuevo proyecto. La carpeta del hilo pasa a ser la del proyecto:",
   "thread.copyTitle": "Copiar título",
   "thread.copyPath": "Copiar ruta de la carpeta",
   "sidebar.search": "Buscar hilos",

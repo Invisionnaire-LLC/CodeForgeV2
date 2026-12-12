@@ -871,6 +871,18 @@ export function createStore(
       const next = { ...json<ScheduleView>(r.data), ...patch };
       run("UPDATE schedules SET data = ? WHERE id = ?", JSON.stringify(next), id);
     },
+    moveThreadSchedules: (threadId, projectId) => {
+      for (const r of all(writer, "SELECT id, data FROM schedules")) {
+        const schedule = json<ScheduleView>(r.data);
+        if (schedule.threadId !== threadId) continue;
+        run(
+          "UPDATE schedules SET project_id = ?, data = ? WHERE id = ?",
+          projectId,
+          JSON.stringify({ ...schedule, projectId }),
+          schedule.id,
+        );
+      }
+    },
     deleteSchedule: (id) => {
       run("DELETE FROM schedules WHERE id = ?", id);
     },

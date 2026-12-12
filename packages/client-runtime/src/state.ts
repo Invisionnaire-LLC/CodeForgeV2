@@ -249,6 +249,25 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         next = { ...next, threads };
         break;
       }
+      case "thread.projectChanged": {
+        const { threadId, projectId, worktree } = event.payload;
+        const thread = next.threads[threadId];
+        // Its schedules went with it.
+        const schedules = Object.fromEntries(
+          Object.entries(next.schedules).map(([id, s]) => [
+            id,
+            s.threadId === threadId ? { ...s, projectId } : s,
+          ]),
+        );
+        next = {
+          ...next,
+          schedules,
+          threads: thread
+            ? { ...next.threads, [threadId]: { ...thread, projectId, worktree } }
+            : next.threads,
+        };
+        break;
+      }
       case "thread.worktreeUpdated":
       case "thread.modelChanged":
       case "thread.runtimeModeChanged":
@@ -576,6 +595,17 @@ export function applyThreadEvents(
     switch (event.type) {
       case "thread.deleted":
         next = { ...next, status: "missing" };
+        break;
+      case "thread.projectChanged":
+        if (!next.thread) break;
+        next = {
+          ...next,
+          thread: {
+            ...next.thread,
+            projectId: event.payload.projectId,
+            worktree: event.payload.worktree,
+          },
+        };
         break;
       case "thread.worktreeUpdated":
       case "thread.modelChanged":

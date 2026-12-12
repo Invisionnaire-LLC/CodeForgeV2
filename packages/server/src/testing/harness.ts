@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import {
   ClientCommand,
+  type CommandPayload,
   type CommandResult,
   type EventEnvelope,
   type GitHostKind,
@@ -288,6 +289,22 @@ export async function createHarness(options: HarnessOptions = {}) {
   const submit = (command: DecidableCommand, commandId = ids.next("command")): CommandResult =>
     current.engine.submit(commandId, command, { receipt: true });
 
+  /** thread.promote as the connection hands it on, without touching the disk. */
+  const promoteChecked = (payload: CommandPayload<"thread.promote">): DecidableCommand => {
+    const thread = store.read.thread(payload.threadId);
+    const rootPath = thread?.worktree?.path ?? "";
+    return {
+      type: "thread.promote",
+      payload: {
+        threadId: payload.threadId,
+        name: payload.name ?? thread?.title ?? "",
+        rootPath,
+        rootKey: rootPath.toLowerCase(),
+        pathCheck: rootPath ? "ok" : "missing",
+      },
+    };
+  };
+
   /** As a client sends it: parsed (defaults applied) like the connection does. */
   const client = (input: z.input<typeof ClientCommand>, commandId = ids.next("command")) => {
     const command = ClientCommand.parse(input);
@@ -312,7 +329,9 @@ export async function createHarness(options: HarnessOptions = {}) {
                 pathCheck: "ok",
               },
             }
-          : command,
+          : command.type === "thread.promote"
+            ? promoteChecked(command.payload)
+            : command,
       commandId,
     );
   };
