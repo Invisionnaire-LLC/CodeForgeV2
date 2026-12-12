@@ -2959,3 +2959,37 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        otherwise, and connectors' are locked while all are off together, which the heading says.
        A refusal shows above the list. They are switches, not buttons, so the palette has no
        new action, as with the dialog's own.
+
+311. **Plugin and project MCP servers are local servers too.** Asked by the user on 2026-12-12,
+     after decision 309 showed these were the ones still missing (decision 280 set them aside).
+     Read only, off until an admin turns one on, like the rest:
+     - Plugins: the Claude Code plugins that are on (`enabledPlugins` in `~/.claude/settings.json`,
+       their folders from `~/.claude/plugins/installed_plugins.json`). A plugin's servers are its
+       `.mcp.json` (with or without `mcpServers` around them) and `mcpServers` in
+       `.claude-plugin/plugin.json`, which may name a file inside the plugin's folder; a path that
+       leaves the folder is not followed. Named `plugin:<plugin>:<server>`, as Claude Code names
+       them, so their tools read `mcp__plugin_<plugin>_<server>__…`; shown by the server's name
+       with "<plugin> plugin" under it.
+     - Projects: for each CodeForge project, its entry in `~/.claude.json`
+       (`projects.<folder>.mcpServers`) and then its `.mcp.json`, by the project's own folder (a
+       worktree thread uses its project's). Other folders in `~/.claude.json` are not read.
+     - A project's server belongs to that project (`LocalMcpServer.projectId`): only its
+       threads' sessions get it, the MCP module lists it only in them, and the account dialog
+       names the project. In a thread it wins a name it shares with a server every thread can use.
+     - Its switch is kept as `<projectId>:<name>` (`localMcpKey`), so turning on `db` in one
+       project turns on no other project's `db`, nor the shared one; `instance.setLocalMcp` takes
+       an optional `projectId`. No migration: the list and the switches were already JSON.
+     - `${NAME}` and `${NAME:-default}` in a plugin's or a project's file are filled from the
+       server's environment, and `${CLAUDE_PLUGIN_ROOT}` with the plugin's folder; a name with no
+       value and no default stays as written.
+     - Sessions: the adapter asks for a thread's servers (`localMcp(threadId)`) and reports
+       their states with the thread, and `applyLocalMcp` takes a function of the thread, since
+       two open sessions of one account may be in different projects. A thread's report replaces
+       only the states of the servers that thread can use.
+     - My calls: a project's `.mcp.json` is repository content, so its switch is the approval
+       Claude Code asks for, and a later change to the file runs without asking again, as in
+       Claude Code (`docs/security-checklist.md`). The 100-server cap keeps the shared servers
+       first. Checked against this machine's files: the reader finds `deploy-on-aws`'s three
+       servers and `notion`'s; no project here has servers of its own, so those rest on tests.
+     - Not done: plugins installed for one project only, Claude Code's `--mcp-config` files,
+       Codex and ACP accounts.

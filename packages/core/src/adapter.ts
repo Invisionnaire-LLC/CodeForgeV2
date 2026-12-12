@@ -209,9 +209,10 @@ export interface ProviderAdapter {
   applyConnectors?(off: ConnectorsOff): Promise<void>;
   /**
    * Claude: brings every session open on this adapter to the account's turned-on local MCP
-   * servers, given with their full configuration (decision 280).
+   * servers, given with their full configuration (decision 280) for the session's thread, whose
+   * project may have servers of its own (decision 311).
    */
-  applyLocalMcp?(on: Record<string, LocalMcpConfig>): Promise<void>;
+  applyLocalMcp?(on: (threadId: ThreadId) => Record<string, LocalMcpConfig>): Promise<void>;
 }
 
 /**

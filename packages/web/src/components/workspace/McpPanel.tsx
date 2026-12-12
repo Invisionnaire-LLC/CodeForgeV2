@@ -1,4 +1,4 @@
-import type { InstanceView, ItemView, McpUsage } from "@codeforge/contracts";
+import type { InstanceView, ItemView, McpUsage, ProjectId } from "@codeforge/contracts";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
@@ -156,10 +156,16 @@ function Status(props: { server: McpServer; now: number }) {
     return <span>{t(`mcp.hint.${server.state}`)}</span>;
   }
   if (server.origin) {
+    const { origin } = server;
+    const from = origin.plugin
+      ? t("localMcp.plugin", { plugin: origin.plugin })
+      : origin.source === "plugin"
+        ? null
+        : t(`localMcp.source.${origin.source}`);
     return (
       // Wraps in a narrow tile: cut short, it lost whether the server runs here.
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        {`${t(`localMcp.source.${server.origin.source}`)} · ${t(`localMcp.transport.${server.origin.transport}`)}`}
+        {[from, t(`localMcp.transport.${origin.transport}`)].filter(Boolean).join(" · ")}
       </span>
     );
   }
@@ -351,9 +357,17 @@ export function McpInUse(props: { ui: WorkspaceUi; instance: InstanceView | unde
  * where they come from, and a connector or a local server has its account switch on its row
  * (decision 310).
  */
-export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | undefined }) {
+export function McpPanel(props: {
+  ui: WorkspaceUi;
+  instance: InstanceView | undefined;
+  /** The thread's project, whose own servers are listed with the account's (decision 311). */
+  projectId: ProjectId | null;
+}) {
   const items = useToolCalls(props.ui);
-  const servers = useMemo(() => mcpServers(props.instance, items), [props.instance, items]);
+  const servers = useMemo(
+    () => mcpServers(props.instance, items, props.projectId),
+    [props.instance, items, props.projectId],
+  );
   const summary = mcpSummary(servers);
   const lastEnded = Math.max(0, ...items.map((item) => item.endedAt ?? 0));
   const clock = useNow(summary.busy > 0 ? Number.POSITIVE_INFINITY : lastEnded + AFTERGLOW_MS);
@@ -374,6 +388,7 @@ export function McpPanel(props: { ui: WorkspaceUi; instance: InstanceView | unde
           ? await client.command("instance.setLocalMcp", {
               instanceId: instance.id,
               name: server.name,
+              ...(server.origin?.projectId ? { projectId: server.origin.projectId } : {}),
               on,
             })
           : await client.command("instance.setConnectors", {

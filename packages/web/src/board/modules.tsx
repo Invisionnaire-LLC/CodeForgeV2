@@ -171,7 +171,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     needsWorktree: false,
     render: (ctx) => (
       <Suspense fallback={null}>
-        <McpPanel ui={ctx.ui} instance={ctx.instance} />
+        <McpPanel ui={ctx.ui} instance={ctx.instance} projectId={ctx.thread.projectId} />
       </Suspense>
     ),
     // "1 in use" while a call to a server runs, as in the design the user picked.

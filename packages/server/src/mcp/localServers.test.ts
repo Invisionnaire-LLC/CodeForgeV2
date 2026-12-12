@@ -1,6 +1,7 @@
+import type { ProjectId } from "@codeforge/contracts";
 import { type Logger, noopLogger } from "@codeforge/shared";
 import { describe, expect, it, vi } from "vitest";
-import { localMcpFiles, readLocalMcp } from "./localServers.ts";
+import { localMcpFiles, pluginFiles, readLocalMcp } from "./localServers.ts";
 
 const CODE = "/h/.claude.json";
 const DESKTOP = "/h/Library/Application Support/Claude/claude_desktop_config.json";
@@ -126,5 +127,121 @@ describe("local MCP servers (decision 280)", () => {
       }),
     });
     expect(entries.map((e) => e.name)).toEqual(["alpha", "zeta"]);
+  });
+});
+
+/** `${NAME}` as a file writes it, for the reader to fill in. */
+const v = (name: string) => `$\{${name}}`;
+
+describe("plugin and project MCP servers (decision 311)", () => {
+  const plugins = pluginFiles("/h", "darwin");
+  const AWS = "/h/.claude/plugins/cache/aws";
+  const NOTION = "/h/.claude/plugins/cache/notion";
+  const OFF = "/h/.claude/plugins/cache/off";
+
+  it("finds Claude Code's plugin files", () => {
+    expect(plugins).toEqual({
+      installed: "/h/.claude/plugins/installed_plugins.json",
+      settings: "/h/.claude/settings.json",
+    });
+  });
+
+  it("reads the servers of the plugins that are on, named as Claude Code names them", () => {
+    const entries = readLocalMcp({
+      files,
+      plugins,
+      env: { REGION: "us-east-1" },
+      logger: noopLogger,
+      readFile: read({
+        [plugins.installed]: {
+          version: 2,
+          plugins: {
+            "deploy-on-aws@official": [{ scope: "user", installPath: AWS }],
+            "notion@official": [{ scope: "user", installPath: NOTION }],
+            "telegram@official": [{ scope: "user", installPath: OFF }],
+          },
+        },
+        [plugins.settings]: {
+          enabledPlugins: {
+            "deploy-on-aws@official": true,
+            "notion@official": true,
+            "telegram@official": false,
+          },
+        },
+        // The servers themselves, with no `mcpServers` around them.
+        [`${AWS}/.mcp.json`]: {
+          awsiac: {
+            command: `${v("CLAUDE_PLUGIN_ROOT")}/bin/iac`,
+            args: ["--region", v("REGION"), v("PROFILE:-default"), v("UNSET")],
+          },
+        },
+        [`${NOTION}/.claude-plugin/plugin.json`]: { mcpServers: "./mcp.json" },
+        [`${NOTION}/mcp.json`]: { mcpServers: { notion: { type: "http", url: "https://n.test" } } },
+        [`${OFF}/.mcp.json`]: { telegram: { command: "tg" } },
+      }),
+    });
+    expect(entries).toEqual([
+      {
+        name: "plugin:deploy-on-aws:awsiac",
+        source: "plugin",
+        transport: "local",
+        config: {
+          type: "stdio",
+          command: `${AWS}/bin/iac`,
+          args: ["--region", "us-east-1", "default", v("UNSET")],
+        },
+      },
+      {
+        name: "plugin:notion:notion",
+        source: "plugin",
+        transport: "remote",
+        config: { type: "http", url: "https://n.test" },
+      },
+    ]);
+  });
+
+  it("does not follow a plugin's file path out of the plugin's folder", () => {
+    const entries = readLocalMcp({
+      files,
+      plugins,
+      logger: noopLogger,
+      readFile: read({
+        [plugins.installed]: { plugins: { "p@m": [{ installPath: AWS }] } },
+        [plugins.settings]: { enabledPlugins: { "p@m": true } },
+        [`${AWS}/.claude-plugin/plugin.json`]: { mcpServers: "../../../../.claude.json" },
+        [CODE]: { mcpServers: { godot: { command: "npx" } } },
+      }),
+    });
+    expect(entries.map((e) => e.name)).toEqual(["godot"]);
+  });
+
+  it("reads each project's own servers, Claude Code's entry before the project's file", () => {
+    const game = { id: "prj_game" as ProjectId, rootPath: "/w/game" };
+    const site = { id: "prj_site" as ProjectId, rootPath: "/w/site" };
+    const entries = readLocalMcp({
+      files,
+      projects: [game, site],
+      env: { DB: "postgres://x" },
+      logger: noopLogger,
+      readFile: read({
+        [CODE]: {
+          mcpServers: { db: { command: "shared-db" } },
+          projects: {
+            "/w/game": { mcpServers: { unity: { command: "unity-local" } } },
+            // Not one of CodeForge's projects.
+            "/w/elsewhere": { mcpServers: { stray: { command: "stray" } } },
+          },
+        },
+        "/w/game/.mcp.json": {
+          mcpServers: { unity: { command: "unity-file" }, db: { command: "db", args: [v("DB")] } },
+        },
+        "/w/site/.mcp.json": "{ not json",
+      }),
+    });
+    expect(entries.map((e) => [e.name, e.source, e.projectId, e.config])).toEqual([
+      ["db", "claude-code", undefined, { type: "stdio", command: "shared-db" }],
+      ["db", "project", game.id, { type: "stdio", command: "db", args: ["postgres://x"] }],
+      ["unity", "claude-code", game.id, { type: "stdio", command: "unity-local" }],
+    ]);
   });
 });

@@ -7,6 +7,7 @@ import {
   HOME_KINDS,
   homeKey,
   type InstanceView,
+  localMcpKey,
   type ModelSelection,
   type RuntimeMode,
   type ThreadView,
@@ -457,8 +458,9 @@ export function decideInstanceSetLocalMcp(
     return reject("local_mcp_unsupported", "Only Claude accounts use this machine's MCP servers.");
   }
   const names = new Set(instance.localMcpOn);
-  if (payload.on) names.add(payload.name);
-  else names.delete(payload.name);
+  const key = localMcpKey(payload);
+  if (payload.on) names.add(key);
+  else names.delete(key);
   if (names.size > 100) return reject("validation_failed", "At most 100 servers can be on.");
   const on = [...names].sort();
   if (JSON.stringify(on) === JSON.stringify(instance.localMcpOn)) return accept([]);

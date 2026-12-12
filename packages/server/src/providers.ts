@@ -16,6 +16,7 @@ import {
   type InstanceId,
   type InstanceView,
   type ModelCatalog,
+  type ThreadId,
   type UsageLimit,
 } from "@codeforge/contracts";
 import {
@@ -619,6 +620,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         instances: () => read.instances(),
         instance: (id) => read.instance(id) ?? undefined,
         load: loadLocalMcp,
+        projectOf: (threadId) => read.thread(threadId)?.projectId ?? null,
         submit: (payload) => submit({ type: "instance.localMcp", payload }),
       })
     : null;
@@ -832,9 +834,9 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       // Read afresh when each session opens, so an edited file shows from the next thread (280).
       ...(localMcp
         ? {
-            localMcp: () => localMcp.onFor(instance.id),
-            reportLocalMcp: (list: Parameters<typeof localMcp.report>[1]) =>
-              localMcp.report(instance.id, list),
+            localMcp: (threadId: ThreadId) => localMcp.onFor(instance.id, threadId),
+            reportLocalMcp: (list: Parameters<typeof localMcp.report>[2], threadId: ThreadId) =>
+              localMcp.report(instance.id, threadId, list),
           }
         : {}),
       carryConversation: async (id) => {
@@ -1061,7 +1063,9 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     },
     async localMcpChanged(id) {
       const adapter = adapters.get(id)?.adapter;
-      if (localMcp && adapter?.applyLocalMcp) await adapter.applyLocalMcp(localMcp.onFor(id));
+      if (localMcp && adapter?.applyLocalMcp) {
+        await adapter.applyLocalMcp((threadId) => localMcp.onFor(id, threadId));
+      }
     },
     lookup: {
       get(id) {

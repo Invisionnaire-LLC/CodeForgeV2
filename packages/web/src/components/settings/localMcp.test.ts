@@ -1,3 +1,4 @@
+import type { ProjectId } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import { localMcpRows } from "./localMcp.ts";
 
@@ -7,8 +8,22 @@ const cal = { name: "cal", source: "claude-code", transport: "remote" } as const
 describe("localMcpRows (decision 280)", () => {
   it("lists the servers by name, off until turned on", () => {
     expect(localMcpRows({ localMcp: [unity, cal], localMcpOn: [] })).toEqual([
-      { name: "cal", source: "claude-code", transport: "remote", on: false, state: "off" },
-      { name: "unityMCP", source: "claude-desktop", transport: "local", on: false, state: "off" },
+      {
+        name: "cal",
+        label: "cal",
+        source: "claude-code",
+        transport: "remote",
+        on: false,
+        state: "off",
+      },
+      {
+        name: "unityMCP",
+        label: "unityMCP",
+        source: "claude-desktop",
+        transport: "local",
+        on: false,
+        state: "off",
+      },
     ]);
   });
 
@@ -33,6 +48,23 @@ describe("localMcpRows (decision 280)", () => {
     ).toEqual([
       ["cal", "off"],
       ["unityMCP", "failed"],
+    ]);
+  });
+
+  it("names a plugin's server without its prefix and keeps a project's switch apart (decision 311)", () => {
+    const projectId = "prj_1" as ProjectId;
+    const rows = localMcpRows({
+      localMcp: [
+        { name: "plugin:deploy-on-aws:awsiac", source: "plugin", transport: "local" },
+        { name: "db", source: "project", transport: "local", projectId },
+        { name: "db", source: "claude-code", transport: "remote" },
+      ],
+      localMcpOn: ["prj_1:db"],
+    });
+    expect(rows.map((r) => [r.label, r.plugin, r.projectId, r.on])).toEqual([
+      ["awsiac", "deploy-on-aws", undefined, false],
+      ["db", undefined, undefined, false],
+      ["db", undefined, projectId, true],
     ]);
   });
 });

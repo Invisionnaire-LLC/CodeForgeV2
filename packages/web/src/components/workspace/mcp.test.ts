@@ -1,4 +1,4 @@
-import type { ItemStatus, ItemView } from "@codeforge/contracts";
+import type { ItemStatus, ItemView, ProjectId } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import {
   AFTERGLOW_MS,
@@ -165,6 +165,46 @@ describe("mcpServers with local servers (decision 280)", () => {
     expect(servers.at(-1)?.key).toBe("godot");
     const called = mcpServers(account, [call("mcp__godot__run_project")]);
     expect(called.find((s) => s.key === "godot")).toMatchObject({ source: "local", state: "off" });
+  });
+});
+
+describe("mcpServers with plugin and project servers (decision 311)", () => {
+  it("lists a project's own servers in its threads only, over a shared name", () => {
+    const account = {
+      ...claude,
+      localMcp: [
+        { name: "db", source: "claude-code" as const, transport: "remote" as const },
+        {
+          name: "db",
+          source: "project" as const,
+          transport: "local" as const,
+          projectId: "prj_1" as ProjectId,
+        },
+        {
+          name: "plugin:deploy-on-aws:awsiac",
+          source: "plugin" as const,
+          transport: "local" as const,
+        },
+      ],
+      localMcpOn: ["prj_1:db"],
+    };
+    const local = (projectId: string | null) =>
+      mcpServers(account, [], projectId)
+        .filter((s) => s.source === "local")
+        .map((s) => [s.key, s.label, s.state, s.origin]);
+    expect(local("prj_1")).toEqual([
+      ["db", "db", "pending", { source: "project", transport: "local", projectId: "prj_1" }],
+      [
+        "plugin_deploy-on-aws_awsiac",
+        "awsiac",
+        "off",
+        { source: "plugin", transport: "local", plugin: "deploy-on-aws" },
+      ],
+    ]);
+    expect(local("prj_2").map((row) => [row[0], row[2]])).toEqual([
+      ["plugin_deploy-on-aws_awsiac", "off"],
+      ["db", "off"],
+    ]);
   });
 });
 

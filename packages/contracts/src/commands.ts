@@ -272,6 +272,8 @@ export const InstanceSetLocalMcp = command(
   z.object({
     instanceId: InstanceId,
     name: z.string().check(z.minLength(1), z.maxLength(200)),
+    /** For a server that belongs to one project (decision 311). */
+    projectId: z.optional(ProjectId),
     on: z.boolean(),
   }),
 );

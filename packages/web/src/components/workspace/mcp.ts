@@ -32,8 +32,11 @@ export interface McpServer {
   state: McpState;
   /** Its own switch; a connector's stays on while all connectors are off together. */
   on: boolean;
-  /** A local server's file and whether it runs here or is remote. */
-  origin?: Pick<LocalMcpServer, "source" | "transport">;
+  /**
+   * Where a local server comes from and whether it runs here or is remote; its plugin, and its
+   * project when it belongs to one (decision 311).
+   */
+  origin?: Pick<LocalMcpServer, "source" | "transport" | "projectId"> & { plugin?: string };
   /** The thread's calls to it, oldest first. */
   calls: McpCall[];
   /** The newest call still running: the server is in use. */
@@ -74,6 +77,8 @@ export function mcpServers(
         Partial<Pick<InstanceView, "localMcp" | "localMcpOn">>)
     | undefined,
   items: readonly ItemView[],
+  /** The thread's project: another project's own servers are left out (decision 311). */
+  projectId?: string | null,
 ): McpServer[] {
   const servers = new Map<string, McpServer>();
   const add = (
@@ -96,16 +101,23 @@ export function mcpServers(
   const local = instance
     ? localMcpRows({ localMcp: instance.localMcp ?? [], localMcpOn: instance.localMcpOn ?? [] })
     : [];
-  for (const row of local) {
+  // The project's own first: one wins a name it shares with a server every thread can use.
+  const mine = local.filter((row) => row.projectId && row.projectId === projectId);
+  for (const row of [...mine, ...local.filter((row) => !row.projectId)]) {
     const key = serverKey(row.name);
     if (servers.has(key)) continue;
     add(key, {
       name: row.name,
-      label: row.name,
+      label: row.label,
       source: "local",
       state: row.state,
       on: row.on,
-      origin: { source: row.source, transport: row.transport },
+      origin: {
+        source: row.source,
+        transport: row.transport,
+        ...(row.plugin ? { plugin: row.plugin } : {}),
+        ...(row.projectId ? { projectId: row.projectId } : {}),
+      },
     });
   }
   const calls = items

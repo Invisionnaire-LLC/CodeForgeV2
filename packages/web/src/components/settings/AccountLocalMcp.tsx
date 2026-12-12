@@ -1,11 +1,11 @@
-import type { InstanceView } from "@codeforge/contracts";
+import { type InstanceView, localMcpKey } from "@codeforge/contracts";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge.tsx";
 import { FieldError, FieldToggle } from "~/components/ui/field.tsx";
 import { ItemGroup } from "~/components/ui/item.tsx";
-import { useCan, useClient } from "../../client.tsx";
+import { useCan, useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
-import { localMcpRows } from "./localMcp.ts";
+import { type LocalMcpRow, localMcpRows } from "./localMcp.ts";
 
 const TONE = {
   connected: "success",
@@ -25,11 +25,13 @@ export function AccountLocalMcp(props: { instance: InstanceView }) {
   const admin = useCan("admin");
   const [error, setError] = useState<string | null>(null);
   const rows = localMcpRows(instance);
-  const set = async (name: string, on: boolean) => {
+  const projects = useShell((s) => s.projects);
+  const set = async (row: LocalMcpRow, on: boolean) => {
     setError(null);
     const result = await client.command("instance.setLocalMcp", {
       instanceId: instance.id,
-      name,
+      name: row.name,
+      ...(row.projectId ? { projectId: row.projectId } : {}),
       on,
     });
     if (result.status === "rejected") setError(errorText(result.error.code));
@@ -45,19 +47,30 @@ export function AccountLocalMcp(props: { instance: InstanceView }) {
           <p className="text-[12px] text-muted-foreground">{t("localMcp.hint")}</p>
           <ItemGroup>
             {rows.map((row) => (
-              <li key={row.name} className="flex items-center gap-2.5">
+              <li key={localMcpKey(row)} className="flex items-center gap-2.5">
                 <FieldToggle className="mr-auto">
                   <input
                     type="checkbox"
                     checked={row.on}
                     disabled={!admin}
-                    aria-label={t("localMcp.switch", { server: row.name })}
-                    onChange={(e) => void set(row.name, e.target.checked)}
+                    aria-label={t("localMcp.switch", { server: row.label })}
+                    onChange={(e) => void set(row, e.target.checked)}
                   />
-                  <span>{row.name}</span>
+                  <span>{row.label}</span>
                 </FieldToggle>
                 <span className="text-[12px] text-muted-foreground">
-                  {t(`localMcp.source.${row.source}`)} · {t(`localMcp.transport.${row.transport}`)}
+                  {[
+                    row.plugin
+                      ? t("localMcp.plugin", { plugin: row.plugin })
+                      : row.source === "plugin"
+                        ? null
+                        : t(`localMcp.source.${row.source}`),
+                    t(`localMcp.transport.${row.transport}`),
+                    // Only this project's threads use it (decision 311).
+                    row.projectId ? (projects[row.projectId]?.name ?? null) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 <Badge variant={TONE[row.state]}>{t(`connectors.state.${row.state}`)}</Badge>
               </li>

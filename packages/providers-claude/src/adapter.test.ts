@@ -487,12 +487,12 @@ describe("local MCP servers (decision 280)", () => {
   it("turns servers off and on in an open session", async () => {
     const { adapter, calls, openOne } = fakeLocal({ unityMCP: unity });
     await openOne();
-    await adapter.applyLocalMcp?.({});
-    await adapter.applyLocalMcp?.({ unityMCP: unity });
+    await adapter.applyLocalMcp?.(() => ({}));
+    await adapter.applyLocalMcp?.(() => ({ unityMCP: unity }));
     // One the session did not start with is added; turning it off later is a toggle.
-    await adapter.applyLocalMcp?.({ unityMCP: unity, godot });
-    await adapter.applyLocalMcp?.({ unityMCP: unity });
-    await adapter.applyLocalMcp?.({ unityMCP: unity, godot });
+    await adapter.applyLocalMcp?.(() => ({ unityMCP: unity, godot }));
+    await adapter.applyLocalMcp?.(() => ({ unityMCP: unity }));
+    await adapter.applyLocalMcp?.(() => ({ unityMCP: unity, godot }));
     expect(calls).toEqual([
       ["toggle", "unityMCP", false],
       ["toggle", "unityMCP", true],
@@ -507,7 +507,7 @@ describe("local MCP servers (decision 280)", () => {
     await openOne();
     await Promise.all([
       adapter.applyConnectors?.({ all: false, names: ["claude.ai Gmail"] }),
-      adapter.applyLocalMcp?.({}),
+      adapter.applyLocalMcp?.(() => ({})),
       adapter.applyConnectors?.({ all: false, names: [] }),
     ]);
     expect(calls).toEqual([

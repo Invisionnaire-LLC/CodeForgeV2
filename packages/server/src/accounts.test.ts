@@ -3,6 +3,7 @@ import {
   type InstanceId,
   InstanceUpdate,
   type InstanceView,
+  type ProjectId,
   type ThreadId,
 } from "@codeforge/contracts";
 import { REPLAY_INSTANCE_ID } from "@codeforge/core";
@@ -535,6 +536,25 @@ describe("local MCP servers (decision 280)", () => {
     expect(h.count("events")).toBe(before);
     set("unityMCP", false);
     expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([]);
+  });
+
+  it("keeps a project's server under its project, apart from the same name elsewhere (decision 311)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const projectId = "prj_01900000-0000-7000-8000-000000000000" as ProjectId;
+    h.client({
+      type: "instance.setLocalMcp",
+      payload: { instanceId: OTHER, name: "unityMCP", projectId, on: true },
+    });
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([
+      "prj_01900000-0000-7000-8000-000000000000:unityMCP",
+    ]);
+    h.client({
+      type: "instance.setLocalMcp",
+      payload: { instanceId: OTHER, name: "unityMCP", on: false },
+    });
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([
+      "prj_01900000-0000-7000-8000-000000000000:unityMCP",
+    ]);
   });
 
   it("refuses accounts that are not Claude, and survives a restart", async () => {

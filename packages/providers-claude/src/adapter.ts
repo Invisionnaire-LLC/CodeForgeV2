@@ -12,6 +12,7 @@ import type {
   ConnectorStatus,
   ConnectorsOff,
   RuntimeMode,
+  ThreadId,
 } from "@codeforge/contracts";
 import {
   type AdapterEvent,
@@ -81,9 +82,9 @@ export interface ClaudeHost {
    * The account's turned-on local MCP servers with their full configuration, read when each
    * session opens (decision 280). They hold secrets: they go to the CLI and nowhere else.
    */
-  localMcp?(): Record<string, LocalMcpConfig>;
-  /** Receives the state of the local servers a session runs, by name. */
-  reportLocalMcp?(list: { name: string; status: ConnectorStatus }[]): void;
+  localMcp?(threadId: ThreadId): Record<string, LocalMcpConfig>;
+  /** Receives the state of the local servers a thread's session runs, by name. */
+  reportLocalMcp?(list: { name: string; status: ConnectorStatus }[], threadId: ThreadId): void;
   /** Receives fixture entries when recording is on. */
   record?: ((session: { sessionId: string; cwd: string }, entry: FixtureEntry) => void) | undefined;
   /**
@@ -177,7 +178,9 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
   /** Each open session's switch for its connectors (decision 272). */
   const liveConnectors = new Set<(off: ConnectorsOff) => Promise<void>>();
   /** Each open session's switch for its local MCP servers (decision 280). */
-  const liveLocal = new Set<(on: Record<string, LocalMcpConfig>) => Promise<void>>();
+  const liveLocal = new Set<
+    (on: (threadId: ThreadId) => Record<string, LocalMcpConfig>) => Promise<void>
+  >();
   /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
   const carry = async (id: string) => {
     await host.carryConversation?.(id).catch((error: unknown) => {
@@ -250,6 +253,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
     },
     async openSession({
       sessionId,
+      threadId,
       cwd,
       runtimeMode,
       resumeRef,
@@ -298,7 +302,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       let appliedOff: ConnectorsOff = host.connectorsOff?.() ?? { all: false, names: [] };
       const startSettings = connectorSettings(appliedOff);
       // The local MCP servers this session starts with; the account may change them while it runs.
-      const startLocal = host.localMcp?.() ?? {};
+      const startLocal = host.localMcp?.(threadId) ?? {};
       let appliedLocal: Record<string, LocalMcpConfig> = startLocal;
       /** Servers added while the session runs, which the SDK replaces as a set. */
       const addedLocal: Record<string, LocalMcpConfig> = {};
@@ -415,7 +419,12 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         report: (list) => reportConnectors?.(list),
         allOff: () => appliedOff.all || !reportConnectors,
         localNames: () => new Set(Object.keys(appliedLocal)),
-        ...(reportLocalMcp ? { reportLocal: reportLocalMcp } : {}),
+        ...(reportLocalMcp
+          ? {
+              reportLocal: (list: { name: string; status: ConnectorStatus }[]) =>
+                reportLocalMcp(list, threadId),
+            }
+          : {}),
         logger: host.logger,
       });
 
@@ -483,8 +492,8 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         switching = switching.then(() => switchConnectors(off));
         return switching;
       };
-      const applyLocal = (on: Record<string, LocalMcpConfig>) => {
-        switching = switching.then(() => switchLocal(on));
+      const applyLocal = (on: (threadId: ThreadId) => Record<string, LocalMcpConfig>) => {
+        switching = switching.then(() => switchLocal(on(threadId)));
         return switching;
       };
       liveConnectors.add(applyConnectors);

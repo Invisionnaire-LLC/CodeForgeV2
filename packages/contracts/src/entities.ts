@@ -616,8 +616,11 @@ export const ConnectorsOff = z.object({
 export type ConnectorsOff = z.infer<typeof ConnectorsOff>;
 export const NO_CONNECTORS_OFF: ConnectorsOff = { all: false, names: [] };
 
-/** Which app's settings a local MCP server comes from (decision 280). */
-export const LocalMcpSource = z.enum(["claude-code", "claude-desktop"]);
+/**
+ * Where a local MCP server comes from: Claude Code's or the Claude desktop app's settings
+ * (decision 280), a Claude Code plugin that is on, or a project's `.mcp.json` (decision 311).
+ */
+export const LocalMcpSource = z.enum(["claude-code", "claude-desktop", "plugin", "project"]);
 export type LocalMcpSource = z.infer<typeof LocalMcpSource>;
 /**
  * An MCP server set up on the server's machine for Claude Code or the Claude desktop app. Only its
@@ -629,8 +632,15 @@ export const LocalMcpServer = z.object({
   source: LocalMcpSource,
   transport: z.enum(["local", "remote"]),
   status: z.optional(ConnectorStatus),
+  /** The one project whose threads can use it; without it, every thread of the account can. */
+  projectId: z.optional(ProjectId),
 });
 export type LocalMcpServer = z.infer<typeof LocalMcpServer>;
+/** What an account's switch for a local server is kept under: its name, within its project. */
+export function localMcpKey(server: { name: string; projectId?: string | undefined }): string {
+  return server.projectId ? `${server.projectId}:${server.name}` : server.name;
+}
+const LocalMcpKey = z.string().check(z.minLength(1), z.maxLength(300));
 
 export const InstanceView = z.object({
   id: InstanceId,
@@ -669,7 +679,7 @@ export const InstanceView = z.object({
   /** The MCP servers set up on this machine for Claude (decision 280); Claude accounts only. */
   localMcp: z._default(z.array(LocalMcpServer).check(z.maxLength(100)), []),
   /** The local servers turned on for this account; every other one is off. */
-  localMcpOn: z._default(z.array(ConnectorName).check(z.maxLength(100)), []),
+  localMcpOn: z._default(z.array(LocalMcpKey).check(z.maxLength(100)), []),
   /**
    * Model ids the account offers in place of its provider's list, in order, the first being its
    * default; empty keeps the provider's (a Claude account behind a gateway, decision 292).

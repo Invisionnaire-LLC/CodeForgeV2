@@ -1,10 +1,13 @@
-import type { InstanceId, InstanceView } from "@codeforge/contracts";
+import type { InstanceId, InstanceView, ProjectId, ThreadId } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import { createLocalMcpState } from "./localMcpState.ts";
 import type { LocalMcpEntry } from "./localServers.ts";
 
 const CLAUDE = "ins_claude" as InstanceId;
 const CODEX = "ins_codex" as InstanceId;
+const THREAD = "thr_a" as ThreadId;
+const OTHER_THREAD = "thr_b" as ThreadId;
+const PROJECT = "prj_a" as ProjectId;
 const unity: LocalMcpEntry = {
   name: "unityMCP",
   source: "claude-desktop",
@@ -33,6 +36,7 @@ function setup(entries: LocalMcpEntry[], on: string[] = []) {
     instances: () => instances,
     instance: (id) => instances.find((i) => i.id === id),
     load: () => list,
+    projectOf: (threadId) => (threadId === THREAD ? PROJECT : null),
     submit: (payload) => submitted.push(payload),
   });
   return { state, submitted, setList: (l: LocalMcpEntry[]) => (list = l) };
@@ -59,17 +63,17 @@ describe("local MCP servers on the server (decision 280)", () => {
 
   it("hands a session only the on servers, with their full configuration, read afresh", () => {
     const { state, setList } = setup([cal, unity], ["unityMCP", "gone"]);
-    expect(state.onFor(CLAUDE)).toEqual({ unityMCP: unity.config });
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({ unityMCP: unity.config });
     setList([cal]);
     // A server removed from its file is not started, though it stays turned on.
-    expect(state.onFor(CLAUDE)).toEqual({});
-    expect(state.onFor(CODEX)).toEqual({});
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({});
+    expect(state.onFor(CODEX, THREAD)).toEqual({});
   });
 
   it("shows a reported state on the row until the server is listed no more", () => {
     const { state, submitted, setList } = setup([unity], ["unityMCP"]);
     state.refresh();
-    state.report(CLAUDE, [{ name: "unityMCP", status: "failed" }]);
+    state.report(CLAUDE, THREAD, [{ name: "unityMCP", status: "failed" }]);
     expect(submitted.at(-1)).toEqual({
       instanceId: CLAUDE,
       servers: [
@@ -79,5 +83,40 @@ describe("local MCP servers on the server (decision 280)", () => {
     setList([]);
     state.refresh();
     expect(submitted.at(-1)).toEqual({ instanceId: CLAUDE, servers: [] });
+  });
+
+  it("gives a project's own servers to its threads alone, over a shared name (decision 311)", () => {
+    const own: LocalMcpEntry = {
+      name: "cal",
+      source: "project",
+      transport: "local",
+      projectId: PROJECT,
+      config: { type: "stdio", command: "project-cal" },
+    };
+    const { state, submitted } = setup([cal, own], ["cal", "prj_a:cal"]);
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({ cal: own.config });
+    expect(state.onFor(CLAUDE, OTHER_THREAD)).toEqual({ cal: cal.config });
+    // Each thread's report lands on the server it ran, and leaves the other's alone.
+    state.report(CLAUDE, THREAD, [{ name: "cal", status: "failed" }]);
+    state.report(CLAUDE, OTHER_THREAD, [{ name: "cal", status: "connected" }]);
+    expect(submitted.at(-1)).toEqual({
+      instanceId: CLAUDE,
+      servers: [
+        { name: "cal", source: "claude-code", transport: "remote", status: "connected" },
+        {
+          name: "cal",
+          source: "project",
+          transport: "local",
+          status: "failed",
+          projectId: PROJECT,
+        },
+      ],
+    });
+  });
+
+  it("keeps a project's switch apart from the shared server of the same name", () => {
+    const own: LocalMcpEntry = { ...unity, source: "project", projectId: PROJECT };
+    const { state } = setup([own], ["unityMCP"]);
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({});
   });
 });

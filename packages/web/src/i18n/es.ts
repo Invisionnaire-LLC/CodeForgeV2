@@ -1015,12 +1015,14 @@ export const es: Record<MessageKey, string> = {
   "connectors.signIn": "Inicia sesión en claude.ai",
   "localMcp.title": "Servidores MCP de este equipo",
   "localMcp.hint":
-    "Configurados para Claude Code o la app de escritorio de Claude. Desactivados hasta que los actives; sus herramientas piden permiso antes de ejecutarse. Los cambios en la configuración de esas apps se ven desde el siguiente hilo.",
+    "Configurados para Claude Code (incluidos sus plugins y los servidores propios de tus proyectos) o la app de escritorio de Claude. Desactivados hasta que los actives; sus herramientas piden permiso antes de ejecutarse. Los cambios en la configuración de esas apps se ven desde el siguiente hilo.",
   "localMcp.empty":
     "Ni Claude Code ni la app de escritorio de Claude tienen servidores MCP configurados aquí.",
   "localMcp.switch": "Usar {server}",
   "localMcp.source.claude-code": "Claude Code",
   "localMcp.source.claude-desktop": "Claude escritorio",
+  "localMcp.source.project": "Archivo del proyecto",
+  "localMcp.plugin": "Plugin {plugin}",
   "localMcp.transport.local": "se ejecuta aquí",
   "localMcp.transport.remote": "remoto",
   "accounts.general": "General",

@@ -45,7 +45,7 @@ import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
 import { createStore, type Store } from "./db/store.ts";
 import { createEditorOpener } from "./editor.ts";
-import { localMcpFiles, readLocalMcp } from "./mcp/localServers.ts";
+import { localMcpFiles, pluginFiles, readLocalMcp } from "./mcp/localServers.ts";
 import { type Connection, createConnection } from "./net/connection.ts";
 import { createHttpServer } from "./net/http.ts";
 import { createPages } from "./pages.ts";
@@ -203,6 +203,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
             localMcp: () =>
               readLocalMcp({
                 files: localMcpFiles(homedir(), process.platform, process.env.APPDATA),
+                plugins: pluginFiles(homedir(), process.platform),
+                projects: store.shellSnapshot().projects,
+                env: process.env,
                 readFile: (file) => {
                   try {
                     return readFileSync(file, "utf8");
