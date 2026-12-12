@@ -289,6 +289,10 @@ Some day: whole new areas, and preferences few people change.
       Settings, or both), and whether a setting belongs to the board's tile or to the module
       everywhere. Settings that already live elsewhere stay there: an MCP server is turned off,
       and its connector signed in to, from the account in Settings › Accounts (decision 272).
+- [ ] **A market of modules.** Once custom modules can be made with an agent's help, a place to
+      share them and install other people's: browse, install, update and remove a module, with
+      a look at what it can reach before it is installed. Who hosts it, how modules are checked
+      and whether they can be paid for are still to be decided.
 
 ### Across pages
 
