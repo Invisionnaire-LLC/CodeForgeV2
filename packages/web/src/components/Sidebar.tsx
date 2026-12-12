@@ -25,8 +25,8 @@ import {
   UsersRound,
 } from "lucide-react";
 import { lazy, type MouseEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { flushSync } from "react-dom";
-import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { createPortal, flushSync } from "react-dom";
+import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
 import { TILE_HEAD, TILE_TITLE } from "../board/tile.ts";
 import { useSides } from "../board/useSides.ts";
@@ -54,6 +54,7 @@ import {
   useSettleThread,
 } from "./threadActions.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
+import { useTopbarSlot } from "./useTopbarSlot.ts";
 
 // Opened from the account menu's eye; it brings the account form with it, so it loads on demand.
 const AccountDialog = lazy(() =>
@@ -756,7 +757,7 @@ export function Sidebar(props: { docked?: boolean }) {
   const openInstance = params.threadId
     ? threads[params.threadId as ThreadView["id"]]?.instanceId
     : undefined;
-  // A named account in the footer is picked on purpose; "same" leaves it to the defaults, with
+  // A named account in the top bar is picked on purpose; "same" leaves it to the defaults, with
   // the open thread's account as the hint (decision 246).
   const picked = instances.some((i) => i.id === newThreadAccount)
     ? (newThreadAccount as InstanceId)
@@ -786,6 +787,7 @@ export function Sidebar(props: { docked?: boolean }) {
   // The palette's own action, so the button and Mod+N make the same thread (S71).
   const newThread = useRegistry((s) => s.handlers["thread.new"]?.at(-1));
   const openUsage = useRegistry((s) => s.handlers["usage.open"]?.at(-1));
+  const tools = useTopbarSlot((s) => s.tools);
   const [collapsed, toggleCollapsed] = useProjectSet(COLLAPSED_KEY);
   // A settled thread leaves the Pinned list too; it is back there once it is brought back.
   const pinned = useMemo(
@@ -1020,82 +1022,72 @@ export function Sidebar(props: { docked?: boolean }) {
         now={now}
         {...(params.threadId ? { activeThreadId: params.threadId } : {})}
       />
-      <div
-        className={cn(
-          "flex items-center gap-0.5 px-2 py-1.5",
-          rail && "flex-col px-0 narrow:flex-row narrow:px-1.5 narrow:py-0",
+      {/* Usage and the new-thread account sit in the top bar, beside Arrange and Settings. */}
+      {tools &&
+        createPortal(
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-foreground"
+              aria-label={t("limits.label")}
+              title={t("limits.label")}
+              disabled={!openUsage}
+              onClick={() => openUsage?.run()}
+            >
+              <ChartNoAxesColumn size={16} aria-hidden="true" />
+            </Button>
+            <Picker
+              iconOnly
+              label={t("sidebar.newThreadsUse")}
+              value={picked ?? fallsTo ?? ""}
+              // As in the earlier CodeForge (decision 261): one icon while the defaults decide, so
+              // it does not change from thread to thread; a picked account shows its logo and mark.
+              buttonIcon={
+                pickedAccount ? (
+                  <AccountIcon account={pickedAccount} size={16} always />
+                ) : (
+                  <UsersRound size={16} aria-hidden="true" />
+                )
+              }
+              options={instances
+                .filter((i) => i.enabled)
+                .map((i) => ({
+                  value: i.id,
+                  label: i.label,
+                  icon: <AccountIcon account={i} size={16} />,
+                  ...(i.id === fallsTo
+                    ? {
+                        hint:
+                          i.id === defaultAccountId &&
+                          defaultModel &&
+                          !(currentProject && projects[currentProject]?.defaultInstanceId)
+                            ? t("sidebar.defaultModel", { model: defaultModel.label })
+                            : t("sidebar.default"),
+                      }
+                    : {}),
+                  action: {
+                    label: t("accounts.view", { account: i.label }),
+                    icon: <Eye size={14} aria-hidden="true" />,
+                    run: () => setViewing(i.id),
+                  },
+                }))}
+              // Picking the default follows the defaults again; any other account is picked on purpose.
+              onChange={(id) => setNewThreadAccount(id === fallsTo ? "same" : id)}
+              extra={
+                canAddClaude
+                  ? {
+                      label: t("accounts.addClaude"),
+                      icon: <Plus size={16} aria-hidden="true" />,
+                      run: () => setAddingAccount(true),
+                    }
+                  : undefined
+              }
+            />
+          </>,
+          tools,
         )}
-      >
-        {/* In a board tile the app's own Settings stays in the top bar. */}
-        {!props.docked && (
-          <Link
-            to="/settings/general"
-            className={buttonVariants({ variant: "ghost", size: "icon" })}
-            aria-label={t("settings.title")}
-            title={t("settings.title")}
-          >
-            <Settings size={16} aria-hidden="true" />
-          </Link>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t("limits.label")}
-          title={t("limits.label")}
-          disabled={!openUsage}
-          onClick={() => openUsage?.run()}
-        >
-          <ChartNoAxesColumn size={16} aria-hidden="true" />
-        </Button>
-        <Picker
-          iconOnly
-          label={t("sidebar.newThreadsUse")}
-          value={picked ?? fallsTo ?? ""}
-          // As in the earlier CodeForge (decision 261): one icon while the defaults decide, so
-          // it does not change from thread to thread; a picked account shows its logo and mark.
-          buttonIcon={
-            pickedAccount ? (
-              <AccountIcon account={pickedAccount} size={16} always />
-            ) : (
-              <UsersRound size={16} aria-hidden="true" />
-            )
-          }
-          options={instances
-            .filter((i) => i.enabled)
-            .map((i) => ({
-              value: i.id,
-              label: i.label,
-              icon: <AccountIcon account={i} size={16} />,
-              ...(i.id === fallsTo
-                ? {
-                    hint:
-                      i.id === defaultAccountId &&
-                      defaultModel &&
-                      !(currentProject && projects[currentProject]?.defaultInstanceId)
-                        ? t("sidebar.defaultModel", { model: defaultModel.label })
-                        : t("sidebar.default"),
-                  }
-                : {}),
-              action: {
-                label: t("accounts.view", { account: i.label }),
-                icon: <Eye size={14} aria-hidden="true" />,
-                run: () => setViewing(i.id),
-              },
-            }))}
-          // Picking the default follows the defaults again; any other account is picked on purpose.
-          onChange={(id) => setNewThreadAccount(id === fallsTo ? "same" : id)}
-          extra={
-            canAddClaude
-              ? {
-                  label: t("accounts.addClaude"),
-                  icon: <Plus size={16} aria-hidden="true" />,
-                  run: () => setAddingAccount(true),
-                }
-              : undefined
-          }
-        />
-      </div>
     </nav>
   );
 }

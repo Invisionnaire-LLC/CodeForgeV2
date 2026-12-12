@@ -3074,3 +3074,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - My call: only threads without a project move. Moving between two ordinary projects would
        have to decide what happens to worktrees and checkpoints, which nobody asked for.
      - Not done: copying the old folder's files into the project.
+
+316. **Usage and the new-thread account sit in the top bar, beside Arrange and Settings.** Asked
+     by the user on 2026-12-12: the two icons at the sidebar's foot move to the top right.
+     - The sidebar still owns both (the account menu needs its lists and dialogs) and portals
+       them into a second top-bar slot (`useTopbarSlot`, `tools`), so they are there with the
+       fixed sidebar, the rail, the hidden sidebar and the board's Projects module alike.
+     - My call: Settings is now in the top bar on every page but Settings' own, and the
+       sidebar's foot row is gone, since Settings alone would have been left in it.
+     - Not there in Settings' pages, where the sidebar is not mounted (as before).

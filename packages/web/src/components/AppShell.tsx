@@ -203,7 +203,7 @@ export function AppShell() {
 function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI> }) {
   const { admin, me } = props;
   useShellActions(admin);
-  // Usage opens over any page: from the sidebar's foot, the palette or its shortcut (decision 227).
+  // Usage opens over any page: from the top bar, the palette or its shortcut (decision 227).
   const [usageOpen, setUsageOpen] = useState(false);
   useAction("usage.open", () => setUsageOpen(true));
   // The left side this device hides is this sidebar, and on a thread page the board's too.
@@ -220,7 +220,8 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   const lastPage = useRef("/");
   if (!inSettings) lastPage.current = pathname;
   const setSlot = useTopbarSlot((s) => s.set);
-  // The fixed sidebar carries Settings at its foot; without it on screen the top bar does.
+  const setTools = useTopbarSlot((s) => s.setTools);
+  // With the fixed sidebar on screen the brand sits over it.
   const fixedSidebar = !inSettings && !docked && !sidebarHidden;
   // The sidebar's width is this device's, set by dragging its edge (decision 219).
   const sidebarWidth = useDisplayPrefs((s) => s.sidebarWidth);
@@ -250,7 +251,9 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             <ConnectionBadge />
             <NotifyButton />
             <EditLayoutButton />
-            {!fixedSidebar && !inSettings && (
+            {/* The sidebar's Usage button and new-thread account, wherever the sidebar is. */}
+            <span className="contents" ref={setTools} />
+            {!inSettings && (
               <Link
                 to="/settings/general"
                 className={cn(
