@@ -68,6 +68,7 @@ import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { ShellRunner } from "./CodeBlock.tsx";
 import { CommandRunCard } from "./CommandRunCard.tsx";
+import { ContextMenu } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
@@ -84,7 +85,13 @@ import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
-import { deleteThread, promoteThread, renameThread, useSettleThread } from "./threadActions.ts";
+import {
+  deleteThread,
+  moveThreadItems,
+  promoteThread,
+  renameThread,
+  useSettleThread,
+} from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
 import {
@@ -1167,7 +1174,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const sides = sidesOf(board);
   const hasProjects = board.tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
   useSideActions({ ...sides, left: sides.left || !hasProjects }, arranging && canArrange);
-  useDeleteThread(thread);
+  const moveMenu = useThreadAdminActions(thread);
   const settle = useSettleThread();
   useAction("thread.settle", () => thread && settle(thread), {
     enabled: thread !== null && thread !== undefined,
@@ -1382,6 +1389,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           <RollbackDialog ui={ui} run={rollbackRun} onClose={() => setRollbackRun(null)} />
         )}
         {hooksOpen && <HooksDialog ui={ui} onClose={() => setHooksOpen(false)} />}
+        {moveMenu}
       </DraftContext.Provider>
     </WorkspaceContext.Provider>
   );
@@ -1389,9 +1397,10 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
 
 /**
  * Deleting the open thread, from the palette (decision 203): worktree cleanup refuses uncommitted
- * changes unless forced.
+ * changes unless forced. Also making a thread without a project a project, or moving it to one;
+ * the returned menu lists the projects to move to, when the palette asked for it.
  */
-function useDeleteThread(thread: Thread | null | undefined) {
+function useThreadAdminActions(thread: Thread | null | undefined) {
   const client = useClient();
   const navigate = useNavigate();
   async function remove() {
@@ -1405,9 +1414,25 @@ function useDeleteThread(thread: Thread | null | undefined) {
   const scratch = useShell((s) =>
     thread ? s.projects[thread.projectId]?.scratch === true : false,
   );
+  const movable = admin && scratch && thread?.worktree?.state === "ready";
   useAction("thread.promote", () => thread && void promoteThread(client, thread), {
-    enabled: admin && scratch && thread?.worktree?.state === "ready",
+    enabled: movable,
   });
+  // The palette has no pointer: the list of projects opens under the page's top edge.
+  const projects = useShell((s) => s.projects);
+  const [moveAt, setMoveAt] = useState<{ x: number; y: number } | null>(null);
+  const items = thread && movable ? moveThreadItems(client, thread, projects) : [];
+  useAction("thread.move", () => setMoveAt({ x: window.innerWidth / 2, y: 96 }), {
+    enabled: items.length > 0,
+  });
+  return moveAt && items.length > 0 ? (
+    <ContextMenu
+      at={moveAt}
+      label={t("thread.moveTo")}
+      items={items}
+      onClose={() => setMoveAt(null)}
+    />
+  ) : null;
 }
 
 export function ThreadPage() {

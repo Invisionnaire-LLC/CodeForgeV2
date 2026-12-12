@@ -302,7 +302,11 @@ export function createWorktreeCreateHandler(deps: WorkspaceJobDeps): JobHandler<
   };
 }
 
-/** thread-cleanup: after a delete, end its session, drop its checkpoint refs and maybe its worktree. */
+/**
+ * thread-cleanup: after a delete, end its session, drop its checkpoint refs and maybe its worktree.
+ * Also after a thread left its "No project" folder for a project (`thread.move`): the session in
+ * that folder ends, and the folder goes when asked.
+ */
 export function createThreadCleanupHandler(deps: WorkspaceJobDeps): JobHandler<"thread-cleanup"> {
   return async ({
     threadId,

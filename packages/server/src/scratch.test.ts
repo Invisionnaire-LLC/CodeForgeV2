@@ -191,6 +191,85 @@ describe("a thread without a project becomes a project (decision 314)", () => {
   });
 });
 
+describe("a thread without a project moves to a project (decision 315)", () => {
+  it("moves the thread, keeps its old folder, and starts a new conversation there", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const scratchId = await scratchProject(h);
+    const projectId = await h.project();
+    const threadId = await h.thread(scratchId);
+    await h.settle();
+    const folder = h.store.read.thread(threadId)?.worktree?.path ?? "";
+    h.send(threadId, "first");
+    await h.settle();
+
+    const moved = h.client({ type: "thread.move", payload: { threadId, projectId } });
+    expect(moved.status).toBe("accepted");
+    expect(h.store.read.thread(threadId)).toMatchObject({
+      projectId,
+      worktree: null,
+      handoffPending: true,
+    });
+    await h.settle();
+    // The session left in the old folder is gone; the folder and its files are not.
+    const thread = h.store.read.thread(threadId);
+    expect(h.sessions.get(thread?.instanceId as never, threadId)).toBeNull();
+    expect(existsSync(folder)).toBe(true);
+
+    // The next message goes out as a handoff, and the flag clears.
+    h.send(threadId, "second");
+    await h.settle();
+    expect(h.store.read.thread(threadId)?.handoffPending).toBe(false);
+    // It is an ordinary thread now: it cannot move again.
+    const again = h.client({ type: "thread.move", payload: { threadId, projectId } });
+    expect(again.status).toBe("rejected");
+  });
+
+  it("deletes the old folder when asked", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const scratchId = await scratchProject(h);
+    const projectId = await h.project();
+    const threadId = await h.thread(scratchId);
+    await h.settle();
+    const folder = h.store.read.thread(threadId)?.worktree?.path ?? "";
+    await writeFile(path.join(folder, "notes.txt"), "x");
+    h.client({ type: "thread.move", payload: { threadId, projectId, removeFolder: true } });
+    await h.settle();
+    expect(existsSync(folder)).toBe(false);
+    expect(existsSync(scratchRoot(dataDir))).toBe(true);
+    expect(h.store.read.thread(threadId)?.projectId).toBe(projectId);
+  });
+
+  it("refuses an ordinary thread, No project as the target, and a working thread", async () => {
+    const h = await createHarness({ workspace: createWorkspacePort() });
+    const scratchId = await scratchProject(h);
+    const projectId = await h.project();
+    const ordinary = await h.thread(projectId);
+    const threadId = await h.thread(scratchId);
+    await h.settle();
+    const move = (payload: { threadId: typeof threadId; projectId: ProjectId }) =>
+      h.client({ type: "thread.move", payload });
+    expect(move({ threadId: ordinary, projectId })).toMatchObject({
+      status: "rejected",
+      error: { code: "validation_failed" },
+    });
+    expect(move({ threadId, projectId: scratchId })).toMatchObject({
+      status: "rejected",
+      error: { code: "validation_failed" },
+    });
+    expect(
+      move({ threadId, projectId: "prj_00000000-0000-7000-8000-000000000000" as ProjectId }),
+    ).toMatchObject({
+      status: "rejected",
+      error: { code: "not_found" },
+    });
+    h.send(threadId, "hello");
+    expect(move({ threadId, projectId })).toMatchObject({
+      status: "rejected",
+      error: { code: "thread_busy" },
+    });
+  });
+});
+
 describe("plain folders in the workspace port", () => {
   it("a taken name gets a suffix, and only a folder inside the parent is removed", async () => {
     const port = createWorkspacePort();

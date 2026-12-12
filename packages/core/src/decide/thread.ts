@@ -211,7 +211,7 @@ export function decideThreadPromote(
       {
         event: {
           type: "thread.projectChanged",
-          payload: { threadId: thread.id, projectId, worktree: null },
+          payload: { threadId: thread.id, projectId, worktree: null, handoff: false },
         },
         projectId,
         threadId: thread.id,
@@ -219,6 +219,60 @@ export function decideThreadPromote(
     ],
     [],
     [projectId],
+  );
+}
+
+/**
+ * A thread of "No project" moves into an existing project. Its folder changes to the project's,
+ * so the session in the old folder is ended and the next turn starts a new conversation with a
+ * summary. The old folder stays on disk unless the command says to delete it.
+ */
+export function decideThreadMove(
+  payload: CommandPayload<"thread.move">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  const from = read.project(thread.projectId);
+  if (!from?.scratch || thread.worktree?.state !== "ready") {
+    return reject("validation_failed", "Only a thread without a project can move to one.");
+  }
+  const to = read.project(payload.projectId);
+  if (!to || to.removedAt !== null) return reject("not_found", "No such project.");
+  if (to.scratch) return reject("validation_failed", "The thread has no project already.");
+  if (read.activeRun(thread.id) || read.nextQueuedRun(thread.id)) {
+    return reject("thread_busy", "Wait for the thread to finish first.");
+  }
+  return accept(
+    [
+      {
+        event: {
+          type: "thread.projectChanged",
+          payload: { threadId: thread.id, projectId: to.id, worktree: null, handoff: true },
+        },
+        projectId: to.id,
+        threadId: thread.id,
+      },
+    ],
+    [
+      // The thread lives on: this only ends the session left in the old folder, and deletes
+      // that folder when asked. It runs in the thread's lane, before its next turn.
+      {
+        id: ctx.newId("job"),
+        type: "thread-cleanup",
+        threadId: thread.id,
+        payload: {
+          threadId: thread.id,
+          instanceId: thread.instanceId,
+          projectRoot: from.rootPath,
+          worktreePath: thread.worktree.path,
+          removeWorktree: payload.removeFolder,
+          force: false,
+          folder: true,
+        },
+      },
+    ],
   );
 }
 

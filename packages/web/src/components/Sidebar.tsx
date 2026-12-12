@@ -46,7 +46,13 @@ import { newThreadLabel, projectLabel } from "./projectLabel.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
-import { deleteThread, promoteThread, renameThread, useSettleThread } from "./threadActions.ts";
+import {
+  deleteThread,
+  moveThreadItems,
+  promoteThread,
+  renameThread,
+  useSettleThread,
+} from "./threadActions.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 
 // Opened from the account menu's eye; it brings the account form with it, so it loads on demand.
@@ -213,7 +219,8 @@ function ThreadRow(props: {
   const admin = useCan("admin");
   const navigate = useNavigate();
   const settle = useSettleThread();
-  const project = useShell((s) => s.projects[thread.projectId]);
+  const projects = useShell((s) => s.projects);
+  const project = projects[thread.projectId];
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenuAt(null), []);
   const unread = isUnread(thread) && !props.active;
@@ -277,6 +284,7 @@ function ThreadRow(props: {
             icon: <FolderPlus size={14} />,
             run: () => void promoteThread(client, thread),
           },
+          ...moveThreadItems(client, thread, projects),
         ]
       : []),
     ...(admin

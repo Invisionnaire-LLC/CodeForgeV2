@@ -360,6 +360,11 @@ export const en = {
   "thread.rename": "Rename thread…",
   "thread.renamePrompt": "New name for this thread:",
   "thread.promote": "Make this thread a project",
+  "thread.moveTo": "Move to project",
+  "thread.moveToProject": "Move this thread to {project}",
+  "thread.moveFolder":
+    "The thread will work in the project's folder. Files in its old folder at {path} are not copied.\n\nAlso delete that folder, with the files in it?",
+  "action.moveThread": "Move this thread to a project",
   "thread.promotePrompt": "Name for the new project. The thread's folder becomes the project's:",
   "thread.copyTitle": "Copy title",
   "thread.copyPath": "Copy folder path",

@@ -72,6 +72,7 @@ import {
   decideThreadCreate,
   decideThreadDelete,
   decideThreadMarkRead,
+  decideThreadMove,
   decideThreadPromote,
   decideThreadRename,
   decideThreadSetPinned,
@@ -158,6 +159,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideInstanceReport(command, read);
     case "thread.handoffDone":
       return decideHandoffDone(command.payload, read);
+    case "thread.move":
+      return decideThreadMove(command.payload, read, ctx);
     case "thread.promote":
       return decideThreadPromote(command.payload, read, ctx);
     case "thread.delete":

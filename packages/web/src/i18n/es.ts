@@ -368,6 +368,11 @@ export const es: Record<MessageKey, string> = {
   "thread.rename": "Cambiar nombre del hilo…",
   "thread.renamePrompt": "Nuevo nombre para este hilo:",
   "thread.promote": "Convertir este hilo en un proyecto",
+  "thread.moveTo": "Mover a un proyecto",
+  "thread.moveToProject": "Mover este hilo a {project}",
+  "thread.moveFolder":
+    "El hilo trabajará en la carpeta del proyecto. Los archivos de su carpeta anterior en {path} no se copian.\n\n¿Borrar también esa carpeta, con los archivos que contiene?",
+  "action.moveThread": "Mover este hilo a un proyecto",
   "thread.promotePrompt":
     "Nombre del nuevo proyecto. La carpeta del hilo pasa a ser la del proyecto:",
   "thread.copyTitle": "Copiar título",

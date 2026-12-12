@@ -250,7 +250,7 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         break;
       }
       case "thread.projectChanged": {
-        const { threadId, projectId, worktree } = event.payload;
+        const { threadId, projectId, worktree, handoff } = event.payload;
         const thread = next.threads[threadId];
         // Its schedules went with it.
         const schedules = Object.fromEntries(
@@ -263,7 +263,15 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
           ...next,
           schedules,
           threads: thread
-            ? { ...next.threads, [threadId]: { ...thread, projectId, worktree } }
+            ? {
+                ...next.threads,
+                [threadId]: {
+                  ...thread,
+                  projectId,
+                  worktree,
+                  ...(handoff ? { handoffPending: true, context: null } : {}),
+                },
+              }
             : next.threads,
         };
         break;
@@ -604,6 +612,7 @@ export function applyThreadEvents(
             ...next.thread,
             projectId: event.payload.projectId,
             worktree: event.payload.worktree,
+            ...(event.payload.handoff ? { handoffPending: true, context: null } : {}),
           },
         };
         break;

@@ -218,11 +218,18 @@ export const DomainEvent = z.discriminatedUnion("type", [
     "thread.worktreeUpdated",
     z.object({ threadId: ThreadId, worktree: z.nullable(ThreadWorktree) }),
   ),
-  // A thread of "No project" became a project of its own: it moved there, with its schedules, and
-  // works in that project's root (its old folder), so it has no worktree of its own any more.
+  // A thread of "No project" moved to a project, with its schedules, and works in that project's
+  // root, so it has no worktree of its own any more. The project is a new one at the thread's
+  // folder, or an existing one: then the folder changed, and `handoff` makes the next turn start
+  // a new conversation with a summary (05 rule 16).
   event(
     "thread.projectChanged",
-    z.object({ threadId: ThreadId, projectId: ProjectId, worktree: z.nullable(ThreadWorktree) }),
+    z.object({
+      threadId: ThreadId,
+      projectId: ProjectId,
+      worktree: z.nullable(ThreadWorktree),
+      handoff: z._default(z.boolean(), false),
+    }),
   ),
   event(
     "thread.statusChanged",

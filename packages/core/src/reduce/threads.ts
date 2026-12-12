@@ -52,8 +52,14 @@ export const threadReducers: {
   "thread.worktreeUpdated": ({ threadId, worktree }, { at, write }) => {
     write.updateThread(threadId, { worktree, updatedAt: at });
   },
-  "thread.projectChanged": ({ threadId, projectId, worktree }, { at, write }) => {
-    write.updateThread(threadId, { projectId, worktree, updatedAt: at });
+  "thread.projectChanged": ({ threadId, projectId, worktree, handoff }, { at, write }) => {
+    write.updateThread(threadId, {
+      projectId,
+      worktree,
+      // A new conversation starts empty, as when the account changes.
+      ...(handoff ? { handoffPending: true, context: null } : {}),
+      updatedAt: at,
+    });
     write.moveThreadSchedules(threadId, projectId);
   },
   "thread.queuePaused": ({ threadId }, { at, write }) => {

@@ -1,8 +1,9 @@
 import type { CodeForgeClient } from "@codeforge/client-runtime";
-import type { ThreadView } from "@codeforge/contracts";
+import type { ProjectId, ProjectView, ThreadView } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
+import type { ContextMenuItem } from "./ContextMenu.tsx";
 import { afterSettle, splitSettled } from "./sidebarThreads.ts";
 
 /**
@@ -48,6 +49,43 @@ export async function promoteThread(client: CodeForgeClient, thread: ThreadView)
   if (!name) return;
   const result = await client.command("thread.promote", { threadId: thread.id, name });
   if (result.status === "rejected") window.alert(errorText(result.error.code));
+}
+
+/**
+ * Moves a thread without a project into a project (decision 315). Its old folder's files are not
+ * copied, so the question says so before offering to delete that folder.
+ */
+async function moveThread(
+  client: CodeForgeClient,
+  thread: ThreadView,
+  projectId: ProjectId,
+): Promise<void> {
+  const path = thread.worktree?.path;
+  const removeFolder = path ? window.confirm(t("thread.moveFolder", { path })) : false;
+  const result = await client.command("thread.move", {
+    threadId: thread.id,
+    projectId,
+    removeFolder,
+  });
+  if (result.status === "rejected") window.alert(errorText(result.error.code));
+}
+
+/** The projects a thread without a project can move to, as menu items under one heading. */
+export function moveThreadItems(
+  client: CodeForgeClient,
+  thread: ThreadView,
+  projects: Readonly<Record<string, ProjectView>>,
+): ContextMenuItem[] {
+  return Object.values(projects)
+    .filter((project) => !project.scratch)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((project, index) => ({
+      id: `move-${project.id}`,
+      label: project.name,
+      ariaLabel: t("thread.moveToProject", { project: project.name }),
+      ...(index === 0 ? { heading: t("thread.moveTo"), separated: true } : {}),
+      run: () => void moveThread(client, thread, project.id),
+    }));
 }
 
 /**

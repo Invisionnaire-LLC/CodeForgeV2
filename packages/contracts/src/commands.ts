@@ -103,6 +103,19 @@ export const ThreadPromote = command(
   "thread.promote",
   z.object({ threadId: ThreadId, name: z.optional(Title) }),
 );
+/**
+ * Moves a thread of the "No project" project into an existing project: it works in that
+ * project's folder from its next message, in a new conversation that starts with a summary.
+ * Files in its old folder are not copied; `removeFolder` deletes that folder.
+ */
+export const ThreadMove = command(
+  "thread.move",
+  z.object({
+    threadId: ThreadId,
+    projectId: ProjectId,
+    removeFolder: z._default(z.boolean(), false),
+  }),
+);
 export const ThreadSetModel = command(
   "thread.setModel",
   z.object({ threadId: ThreadId, modelSelection: ModelSelection }),
@@ -391,6 +404,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThreadSetPreview,
   ThreadDelete,
   ThreadPromote,
+  ThreadMove,
   ThreadSetModel,
   ThreadSetRuntimeMode,
   ThreadSetInstance,
@@ -451,6 +465,8 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.delete": "admin",
   // It makes a project, as project.create does.
   "thread.promote": "admin",
+  // It can delete the thread's old folder, as thread.delete can.
+  "thread.move": "admin",
   "thread.setModel": "run",
   "thread.setRuntimeMode": "run",
   "thread.setInstance": "run",

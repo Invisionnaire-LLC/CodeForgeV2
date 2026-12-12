@@ -3054,3 +3054,23 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Web: "Make this thread a project" in the thread's menu and the palette (`thread.promote`),
        which asks for the name.
      - Not done: moving a thread into an existing project.
+
+315. **A thread without a project can move into an existing project.** Asked by the user on
+     2026-12-12; it is the move that decisions 313 and 314 left out, as Claude desktop changes a
+     session's folder.
+     - `thread.move` (admin) takes the thread and the project. It emits `thread.projectChanged`
+       with `handoff: true`: the thread belongs to the project, works in its root, and its next
+       turn starts a new conversation that opens with a summary of the old one, as after an
+       account change (05 rule 16). The agent's stored conversation is tied to the old folder,
+       so it cannot be resumed in the new one. Schedules that send into the thread follow it.
+     - A `thread-cleanup` job in the thread's lane ends the session left in the old folder
+       before the next turn. The old folder's files are not copied; it stays on disk unless the
+       command says `removeFolder`, and then only that folder inside the scratch root goes.
+     - Refused: a thread of an ordinary project, "No project" as the target, a removed or
+       unknown project, and a thread with a run going or queued.
+     - Web: the thread's menu lists the projects under "Move to project", and the palette's
+       "Move this thread to a project" opens the same list. The question about the old folder
+       says its files are not copied.
+     - My call: only threads without a project move. Moving between two ordinary projects would
+       have to decide what happens to worktrees and checkpoints, which nobody asked for.
+     - Not done: copying the old folder's files into the project.
