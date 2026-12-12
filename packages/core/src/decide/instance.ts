@@ -459,6 +459,11 @@ export function decideInstanceSetLocalMcp(
   }
   const names = new Set(instance.localMcpOn);
   const key = localMcpKey(payload);
+  if (payload.approval) {
+    // An earlier version of the same entry is no longer turned on by anything: forget it.
+    const earlier = `${localMcpKey({ ...payload, approval: undefined })}#`;
+    for (const name of names) if (name.startsWith(earlier)) names.delete(name);
+  }
   if (payload.on) names.add(key);
   else names.delete(key);
   if (names.size > 100) return reject("validation_failed", "At most 100 servers can be on.");

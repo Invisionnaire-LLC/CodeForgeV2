@@ -36,7 +36,9 @@ export interface McpServer {
    * Where a local server comes from and whether it runs here or is remote; its plugin, and its
    * project when it belongs to one (decision 311).
    */
-  origin?: Pick<LocalMcpServer, "source" | "transport" | "projectId"> & { plugin?: string };
+  origin?: Pick<LocalMcpServer, "source" | "transport" | "projectId" | "approval"> & {
+    plugin?: string;
+  };
   /** The thread's calls to it, oldest first. */
   calls: McpCall[];
   /** The newest call still running: the server is in use. */
@@ -117,6 +119,7 @@ export function mcpServers(
         transport: row.transport,
         ...(row.plugin ? { plugin: row.plugin } : {}),
         ...(row.projectId ? { projectId: row.projectId } : {}),
+        ...(row.approval ? { approval: row.approval } : {}),
       },
     });
   }

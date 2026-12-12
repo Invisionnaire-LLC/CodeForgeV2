@@ -56,10 +56,11 @@ describe("localMcpRows (decision 280)", () => {
     const rows = localMcpRows({
       localMcp: [
         { name: "plugin:deploy-on-aws:awsiac", source: "plugin", transport: "local" },
-        { name: "db", source: "project", transport: "local", projectId },
+        { name: "db", source: "project", transport: "local", projectId, approval: "aaaa" },
         { name: "db", source: "claude-code", transport: "remote" },
       ],
-      localMcpOn: ["prj_1:db"],
+      // An earlier version of the file's entry was turned on too: it turns nothing on now.
+      localMcpOn: ["prj_1:db#aaaa", "prj_1:db#0000"],
     });
     expect(rows.map((r) => [r.label, r.plugin, r.projectId, r.on])).toEqual([
       ["awsiac", "deploy-on-aws", undefined, false],

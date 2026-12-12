@@ -557,6 +557,21 @@ describe("local MCP servers (decision 280)", () => {
     ]);
   });
 
+  it("keeps a project file's switch with its entry's fingerprint, one at a time (decision 312)", async () => {
+    const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
+    const projectId = "prj_01900000-0000-7000-8000-000000000000" as ProjectId;
+    const set = (approval: string, on: boolean) =>
+      h.client({
+        type: "instance.setLocalMcp",
+        payload: { instanceId: OTHER, name: "db", projectId, approval, on },
+      });
+    set("aaaa", true);
+    set("bbbb", true);
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([`${projectId}:db#bbbb`]);
+    set("bbbb", false);
+    expect(h.store.read.instance(OTHER)?.localMcpOn).toEqual([]);
+  });
+
   it("refuses accounts that are not Claude, and survives a restart", async () => {
     const h = await createHarness({ extraInstances: [account(OTHER, { kind: "claude" })] });
     expect(

@@ -32,6 +32,7 @@ export function AccountLocalMcp(props: { instance: InstanceView }) {
       instanceId: instance.id,
       name: row.name,
       ...(row.projectId ? { projectId: row.projectId } : {}),
+      ...(row.approval ? { approval: row.approval } : {}),
       on,
     });
     if (result.status === "rejected") setError(errorText(result.error.code));

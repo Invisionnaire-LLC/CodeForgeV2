@@ -389,6 +389,7 @@ export function McpPanel(props: {
               instanceId: instance.id,
               name: server.name,
               ...(server.origin?.projectId ? { projectId: server.origin.projectId } : {}),
+              ...(server.origin?.approval ? { approval: server.origin.approval } : {}),
               on,
             })
           : await client.command("instance.setConnectors", {

@@ -44,14 +44,15 @@ export function createLocalMcpState(deps: {
     const status = states.get(id);
     deps.submit({
       instanceId: id,
-      servers: entries.map(({ name, source, transport, projectId }) => {
-        const state = status?.get(localMcpKey({ name, projectId }));
+      servers: entries.map(({ name, source, transport, projectId, approval }) => {
+        const state = status?.get(localMcpKey({ name, projectId, approval }));
         return {
           name,
           source,
           transport,
           ...(state ? { status: state } : {}),
           ...(projectId ? { projectId } : {}),
+          ...(approval ? { approval } : {}),
         };
       }),
     });

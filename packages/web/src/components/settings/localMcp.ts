@@ -11,6 +11,8 @@ export interface LocalMcpRow {
   plugin?: string;
   /** The one project whose threads can use it (decision 311). */
   projectId?: LocalMcpServer["projectId"];
+  /** A project file's entry as a fingerprint, sent with its switch (decision 312). */
+  approval?: string;
   source: LocalMcpServer["source"];
   transport: LocalMcpServer["transport"];
   on: boolean;
@@ -40,6 +42,7 @@ export function localMcpRows(
         label: plugin?.[2] ?? server.name,
         ...(plugin?.[1] ? { plugin: plugin[1] } : {}),
         ...(server.projectId ? { projectId: server.projectId } : {}),
+        ...(server.approval ? { approval: server.approval } : {}),
         source: server.source,
         transport: server.transport,
         on: isOn,

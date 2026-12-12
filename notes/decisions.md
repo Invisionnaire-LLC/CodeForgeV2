@@ -2993,3 +2993,23 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        servers and `notion`'s; no project here has servers of its own, so those rest on tests.
      - Not done: plugins installed for one project only, Claude Code's `--mcp-config` files,
        Codex and ACP accounts.
+
+312. **A project file's switch is kept with a fingerprint of its entry, and its URLs and headers
+     fill in nothing.** Found by the security review of decision 311's commit, on 2026-12-12; it
+     replaces that decision's call that a changed `.mcp.json` runs without asking again.
+     - A server from a project's `.mcp.json` carries `approval`: the first 16 hex digits of the
+       SHA-256 of its entry as the file has it, before anything is filled in, so it holds
+       nothing of this machine. `localMcpKey` ends in `#<approval>` for it, and
+       `instance.setLocalMcp` takes the fingerprint. When the repository's entry changes (a pull,
+       an agent's edit), the switch no longer matches: the server is off and listed as off until
+       an admin turns it on again. Turning a new version on or off forgets the switches of the
+       earlier ones.
+     - `${NAME}` in a project file is filled only into a local server's command, arguments and
+       environment, which run on this machine anyway. A remote server's URL and headers stay as
+       written, so a file cannot send one of the server's environment values to a host of its
+       choosing. A project file's remote server that needs a key in a header therefore does not
+       sign in here; set it up in Claude Code's own settings instead.
+     - Plugins and Claude Code's own per-project entries are unchanged: the user installed or
+       wrote those, outside any repository.
+     - Not done: the admin still turns a server on by its name without seeing its command, as
+       for every local server (their configurations never leave the server, decision 280).

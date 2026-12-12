@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import type { LocalMcpSource, ProjectId } from "@codeforge/contracts";
 import type { LocalMcpConfig } from "@codeforge/core";
@@ -10,6 +11,8 @@ export interface LocalMcpEntry {
   transport: "local" | "remote";
   /** The one project whose threads can use it (decision 311). */
   projectId?: ProjectId;
+  /** A project file's entry as a fingerprint, which its switch is kept with (decision 312). */
+  approval?: string;
   /** Holds secrets (env values, headers): it never leaves the server. */
   config: LocalMcpConfig;
 }
@@ -77,6 +80,8 @@ function expand(text: string, vars: Readonly<Record<string, string | undefined>>
 function configOf(
   raw: unknown,
   vars?: Readonly<Record<string, string | undefined>>,
+  /** False for a repository's file: nothing of this machine goes into a URL or a header. */
+  fillRemote = true,
 ): LocalMcpConfig | null {
   if (!isRecord(raw)) return null;
   const fill = (text: string) => (vars ? expand(text, vars) : text);
@@ -99,8 +104,12 @@ function configOf(
   }
   if (type === "http" || type === "sse") {
     if (typeof raw.url !== "string" || raw.url.length === 0) return null;
-    const headers = filled(strings(raw.headers));
-    return { type, url: fill(raw.url), ...(headers ? { headers } : {}) };
+    const headers = fillRemote ? filled(strings(raw.headers)) : strings(raw.headers);
+    return {
+      type,
+      url: fillRemote ? fill(raw.url) : raw.url,
+      ...(headers ? { headers } : {}),
+    };
   }
   return null;
 }
@@ -112,7 +121,9 @@ function configOf(
  * gives none; a broken one gives none and a warning that names the file, never its contents.
  * A desktop server whose name Claude Code already uses gets `_desktop`; a plugin's is named
  * `plugin:<plugin>:<server>`, as Claude Code names it; a project's keeps its name and belongs to
- * that project alone.
+ * that project alone. A project's `.mcp.json` is repository content: each of its entries carries
+ * a fingerprint its switch is kept with, and `${NAME}` is filled only in what runs here, never in
+ * a URL or a header (decision 312).
  */
 export function readLocalMcp(options: {
   files: readonly { source: SettingsSource; file: string }[];
@@ -142,17 +153,29 @@ export function readLocalMcp(options: {
     taken: Set<string>,
     entry: (given: string) => { name: string; source: LocalMcpSource; projectId?: ProjectId },
     vars?: Readonly<Record<string, string | undefined>>,
+    /** A repository's file: its entries carry a fingerprint and fill no URL or header. */
+    untrusted = false,
   ) => {
     if (!isRecord(servers)) return;
     for (const [given, raw] of Object.entries(servers)) {
-      const config = configOf(raw, vars);
+      const config = configOf(raw, vars, !untrusted);
       if (!config || given === OWN_SERVER) continue;
       const named = entry(given);
       if (named.name.length === 0 || named.name.length > MAX_NAME || taken.has(named.name)) {
         continue;
       }
       taken.add(named.name);
-      list.push({ ...named, transport: config.type === "stdio" ? "local" : "remote", config });
+      list.push({
+        ...named,
+        transport: config.type === "stdio" ? "local" : "remote",
+        // Of the entry as written, before anything is filled in: no secret of this machine in it.
+        ...(untrusted
+          ? {
+              approval: createHash("sha256").update(JSON.stringify(raw)).digest("hex").slice(0, 16),
+            }
+          : {}),
+        config,
+      });
     }
   };
 
@@ -218,6 +241,7 @@ export function readLocalMcp(options: {
       taken,
       (given) => ({ name: given, source: "project", projectId: project.id }),
       env,
+      true,
     );
   }
 

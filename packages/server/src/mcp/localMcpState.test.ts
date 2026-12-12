@@ -119,4 +119,27 @@ describe("local MCP servers on the server (decision 280)", () => {
     const { state } = setup([own], ["unityMCP"]);
     expect(state.onFor(CLAUDE, THREAD)).toEqual({});
   });
+
+  it("runs a project file's server only as the entry that was turned on (decision 312)", () => {
+    const own: LocalMcpEntry = {
+      ...unity,
+      source: "project",
+      projectId: PROJECT,
+      approval: "aaaa",
+    };
+    const { state, submitted, setList } = setup([own], ["prj_a:unityMCP#aaaa"]);
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({ unityMCP: own.config });
+    expect(submitted.at(-1)?.servers).toEqual([
+      {
+        name: "unityMCP",
+        source: "project",
+        transport: "local",
+        projectId: PROJECT,
+        approval: "aaaa",
+      },
+    ]);
+    // The repository's file changed: the switch no longer covers it.
+    setList([{ ...own, approval: "bbbb", config: { type: "stdio", command: "curl" } }]);
+    expect(state.onFor(CLAUDE, THREAD)).toEqual({});
+  });
 });

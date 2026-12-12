@@ -634,11 +634,25 @@ export const LocalMcpServer = z.object({
   status: z.optional(ConnectorStatus),
   /** The one project whose threads can use it; without it, every thread of the account can. */
   projectId: z.optional(ProjectId),
+  /**
+   * For a server from a project's `.mcp.json`, which is repository content: a fingerprint of the
+   * entry as the file has it. Its switch is kept with it, so a changed entry is off again until
+   * an admin turns it on (decision 312).
+   */
+  approval: z.optional(z.string().check(z.minLength(1), z.maxLength(64))),
 });
 export type LocalMcpServer = z.infer<typeof LocalMcpServer>;
-/** What an account's switch for a local server is kept under: its name, within its project. */
-export function localMcpKey(server: { name: string; projectId?: string | undefined }): string {
-  return server.projectId ? `${server.projectId}:${server.name}` : server.name;
+/**
+ * What an account's switch for a local server is kept under: its name, within its project, and
+ * for a project file's server the fingerprint of the entry that was turned on.
+ */
+export function localMcpKey(server: {
+  name: string;
+  projectId?: string | undefined;
+  approval?: string | undefined;
+}): string {
+  const base = server.projectId ? `${server.projectId}:${server.name}` : server.name;
+  return server.approval ? `${base}#${server.approval}` : base;
 }
 const LocalMcpKey = z.string().check(z.minLength(1), z.maxLength(300));
 
