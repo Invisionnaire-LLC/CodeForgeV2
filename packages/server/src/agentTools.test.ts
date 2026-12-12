@@ -249,8 +249,8 @@ describe("CodeForge tools for agents (M8)", () => {
     const injected = Buffer.byteLength(
       JSON.stringify({ instructions: INSTRUCTIONS, tools: TOOLS }),
     );
-    // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1,390 B since
-    // the instructions ask for bash-tagged commands (decision 307).
+    // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1,417 B since
+    // the instructions ask for bash-tagged commands (decisions 307, 308).
     expect(injected).toBeLessThanOrEqual(1536);
   });
 });

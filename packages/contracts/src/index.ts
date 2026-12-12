@@ -1,6 +1,7 @@
 export * from "./accounts.ts";
 export * from "./acp.ts";
 export * from "./board.ts";
+export * from "./commandRun.ts";
 export * from "./commands.ts";
 export * from "./domain.ts";
 export * from "./entities.ts";

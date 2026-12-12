@@ -50,6 +50,8 @@ interface Terminal {
   spawnedAt: number;
   running: boolean;
   exitCode: number | null;
+  /** Closed by the user (`kill`), not ended by itself. */
+  killed: boolean;
   /** Bounded ring of output chunks; the oldest drop first. */
   chunks: string[];
   size: number;
@@ -72,7 +74,10 @@ export interface TerminalManager {
     account?: Pick<InstanceView, "kind" | "homeDir"> | null;
     /** Typed at the prompt but not run: the user reviews it and presses Enter (05). */
     typed?: string;
-    onExit?: (exitCode: number | null) => void;
+    /** Run as the shell's command, so the terminal ends when it does (decision 308). */
+    run?: string;
+    /** `output` is the scrollback; `killed` when the user closed the terminal first. */
+    onExit?: (exitCode: number | null, end: { output: string; killed: boolean }) => void;
   }): TerminalView;
   input(id: TerminalId, data: string): void;
   resize(id: TerminalId, cols: number, rows: number): void;
@@ -94,6 +99,19 @@ function defaultShell(platform: NodeJS.Platform = process.platform): {
 } {
   if (platform === "win32") return { file: "powershell.exe", args: ["-NoLogo"] };
   return { file: process.env.SHELL || "/bin/bash", args: ["-l"] };
+}
+
+/**
+ * The shell running one command and ending with it: PowerShell's `-Command`, or `-i -c` elsewhere,
+ * interactive so it reads `.zshrc` or `.bashrc`, where most people's PATH is set.
+ */
+function commandShell(
+  shell: { file: string; args: string[] },
+  command: string,
+): { file: string; args: string[] } {
+  const powershell = /(^|[\\/])(powershell|pwsh)(\.exe)?$/i.test(shell.file);
+  const run = powershell ? ["-Command", command] : ["-i", "-c", command];
+  return { file: shell.file, args: [...shell.args, ...run] };
 }
 
 /**
@@ -129,8 +147,9 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
   };
 
   return {
-    open({ threadId, cwd, cols, rows, title, env, account, typed, onExit }) {
-      const shell = deps.shell ?? defaultShell();
+    open({ threadId, cwd, cols, rows, title, env, account, typed, run, onExit }) {
+      const base = deps.shell ?? defaultShell();
+      const shell = run === undefined ? base : commandShell(base, run);
       const process_ = pty().spawn(shell.file, shell.args, {
         name: "xterm-256color",
         cols,
@@ -154,6 +173,7 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
         spawnedAt,
         running: true,
         exitCode: null,
+        killed: false,
         chunks: [],
         size: 0,
         listeners: new Set(),
@@ -176,7 +196,7 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
         t.exitCode = exitCode;
         deps.forget(process_.pid, spawnedAt);
         for (const l of t.listeners) l.exit(exitCode);
-        onExit?.(exitCode);
+        onExit?.(exitCode, { output: t.chunks.join(""), killed: t.killed });
       });
       if (typed) {
         // After the shell's first prompt, so the text is not lost to its startup.
@@ -212,6 +232,7 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
     kill(id) {
       const t = get(id);
       terminals.delete(id);
+      t.killed = true;
       if (t.running) t.pty.kill();
       for (const l of t.listeners) l.exit(t.exitCode);
       t.listeners.clear();
@@ -241,6 +262,7 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
     async closeAll() {
       for (const t of [...terminals.values()]) {
         terminals.delete(t.id);
+        t.killed = true;
         if (t.running) t.pty.kill();
       }
     },

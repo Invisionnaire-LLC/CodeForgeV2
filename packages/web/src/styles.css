@@ -241,10 +241,6 @@ h2 {
   display: inline-flex;
   align-items: center;
 }
-/* A Run that failed says why in its tooltip and stays red until it clears (decision 305). */
-.code-block-actions [data-failed] {
-  color: var(--danger);
-}
 .assistant-text .code-block pre {
   margin: 0;
   border: 0;

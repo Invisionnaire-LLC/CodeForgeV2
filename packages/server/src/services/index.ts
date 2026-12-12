@@ -5,6 +5,7 @@ import {
   CheckpointPreviewParams,
   type CommandPayload,
   CreatePairingParams,
+  commandRunText,
   DeviceIdParams,
   FilesImageParams,
   type FilesImageResult,
@@ -47,13 +48,20 @@ import {
   TerminalOpenParams,
   TerminalRenameParams,
   TerminalResizeParams,
+  TerminalRunParams,
   ThreadParams,
   TodoAddParams,
   TodoSetDoneParams,
   UsageSummaryParams,
   type WhoAmI,
 } from "@codeforge/contracts";
-import type { Engine, InstanceLookup, ProviderAdapter, WorkspacePort } from "@codeforge/core";
+import {
+  type Engine,
+  effectiveMode,
+  type InstanceLookup,
+  type ProviderAdapter,
+  type WorkspacePort,
+} from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
 import { z } from "zod/mini";
 import { type AccountEnv, AccountEnvError } from "../accountEnv.ts";
@@ -74,6 +82,7 @@ import { listDirectory, readTextFile, searchContent, searchNames } from "./files
 import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
+import { cleanTerminalOutput } from "./terminalOutput.ts";
 import type { TerminalManager } from "./terminals.ts";
 import { addTodo, readTodo, setTodoDone } from "./todo.ts";
 import { readUsage, type UsageSources } from "./usage.ts";
@@ -381,6 +390,49 @@ export function createServices(deps: ServicesDeps): Services {
         rows,
         title,
         account: store.read.instance(thread.instanceId),
+      });
+    },
+    "terminal.run": (p, d) => {
+      const { threadId, command, cols, rows } = parse(TerminalRunParams, p);
+      const { thread, cwd } = placeOf(store, threadId);
+      const account = store.read.instance(thread.instanceId);
+      // Its output goes to the agent as this device's message: the same checks as sending one.
+      if (d && !d.scopes.includes("run")) {
+        throw new ServiceError("permission_denied", "This device can't send messages.");
+      }
+      if (d && !withinCeiling(effectiveMode(thread, account), d.modeCeiling)) {
+        throw new ServiceError(
+          "ceiling_exceeded",
+          "This device can't act on threads in this mode.",
+        );
+      }
+      return deps.terminals.open({
+        threadId,
+        cwd,
+        cols,
+        rows,
+        title: command.length <= 40 ? command : `${command.slice(0, 39)}…`,
+        account,
+        run: command,
+        onExit: (exitCode, end) => {
+          // A terminal the user closed first, or the server stopping, sends nothing.
+          if (end.killed || !store.read.thread(threadId)) return;
+          const output = cleanTerminalOutput(end.output);
+          const result = deps.engine.submit(deps.ids.next("command"), {
+            type: "run.send",
+            payload: {
+              threadId,
+              text: commandRunText({ command, exitCode, output }),
+              attachmentIds: [],
+            },
+          });
+          if (result.status !== "accepted") {
+            deps.logger?.warn("a run command's output was not sent", {
+              threadId,
+              error: result.error,
+            });
+          }
+        },
       });
     },
     "terminal.input": (p) => {

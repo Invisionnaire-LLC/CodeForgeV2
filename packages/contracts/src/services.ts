@@ -350,6 +350,17 @@ export const TerminalOpenParams = z.object({
   rows: z._default(z.int().check(z.gte(2), z.lte(500)), 24),
   title: z.optional(z.string().check(z.maxLength(100))),
 });
+/**
+ * Runs one line of shell, as a reply's Run button does, in a new terminal of the thread that ends
+ * when the command does; its output then goes to the thread's agent as the user's message
+ * (decision 308).
+ */
+export const TerminalRunParams = z.object({
+  threadId: ThreadId,
+  command: z.string().check(z.trim(), z.minLength(1), z.maxLength(300), z.regex(/^[^\r\n]*$/)),
+  cols: z._default(z.int().check(z.gte(2), z.lte(1000)), 80),
+  rows: z._default(z.int().check(z.gte(2), z.lte(500)), 24),
+});
 export const TerminalView = z.object({
   id: TerminalId,
   /** Null for an account's setup terminal, which belongs to no thread. */
@@ -651,6 +662,7 @@ export const serviceScopes = {
   "git.hooks": "read",
   "git.approveHooks": "admin",
   "terminal.open": "terminal",
+  "terminal.run": "terminal",
   "terminal.input": "terminal",
   "terminal.resize": "terminal",
   "terminal.rename": "terminal",

@@ -141,7 +141,7 @@ describe("mcpProjectUse (decision 276)", () => {
 });
 
 describe("mcpServers with local servers (decision 280)", () => {
-  it("lists the account's on local servers, and an off one only when its calls name it", () => {
+  it("lists the account's local servers, the ones not turned on as off and last", () => {
     const account = {
       ...claude,
       localMcp: [
@@ -156,9 +156,14 @@ describe("mcpServers with local servers (decision 280)", () => {
       source: "local",
       state: "pending",
     });
-    expect(servers.find((s) => s.key === "godot")).toBeUndefined();
+    expect(servers.find((s) => s.key === "godot")).toMatchObject({
+      label: "godot",
+      source: "local",
+      state: "off",
+    });
+    expect(servers.at(-1)?.key).toBe("godot");
     const called = mcpServers(account, [call("mcp__godot__run_project")]);
-    expect(called.find((s) => s.key === "godot")?.source).toBe("agent");
+    expect(called.find((s) => s.key === "godot")).toMatchObject({ source: "local", state: "off" });
   });
 });
 

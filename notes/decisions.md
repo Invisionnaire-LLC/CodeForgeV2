@@ -2912,3 +2912,32 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      guesses nothing: an untagged block has no Run button, since it may be output, a path or a
      configuration. An agent that does not show MCP servers' instructions to its model is not
      reached by this.
+
+308. **A Run button's output goes back to the agent.** Asked by the user on 2026-12-11, as Claude's
+     desktop app does: a run command's result comes back to the conversation and the agent carries
+     on. The button now calls `terminal.run`, which opens a new terminal of the thread whose shell
+     runs the command itself (`-c`, or PowerShell's `-Command`) and ends with it, so prompts such
+     as a password or `ssh -t` still work in the terminal module. When the command ends by itself,
+     the server sends its output to the thread with `run.send`, as the user's message, queued
+     behind a turn that is still running: `<command-run exit="…">` with the command and the
+     output (`contracts/src/commandRun.ts`). The output is the terminal's scrollback with colours,
+     cursor moves and titles taken out and progress lines as they ended, cut to its last 20,000
+     characters (`server/src/services/terminalOutput.ts`). The thread draws that message as a card
+     (`CommandRunCard.tsx`): the command, its exit status as a badge, and the output, open when it
+     is eight lines or fewer. A terminal the user closes first, or the server stopping, sends
+     nothing. Because the output is sent as this device's message, the click is refused unless the
+     device has the run scope and the thread's mode is within its ceiling, the checks `run.send`
+     has. The terminal's title is now set by the server. An interactive login shell runs the
+     command (`-l -i -c`), so it reads `.zshrc` or `.bashrc`, where most PATHs are set. The code block's Run icon is green and its Copy
+     icon the accent colour, and the agents' instructions say the output comes back (1,417 B).
+     The colours are Tailwind classes on the buttons: a stylesheet rule lands in the `components`
+     layer, which the button's own grey utility beats, so the red of a failed Run (decision 305)
+     never showed either; it now does.
+
+309. **The MCP module lists every local server, the ones not turned on as off.** Reported by the
+     user on 2026-12-11: the module showed the claude.ai connectors but not Unity or SciAlign,
+     which are set up on this computer. Decision 280 listed only the local servers turned on for
+     the account, so with none on the module showed none and gave no sign they existed. It now
+     lists them all as "this computer"; one not turned on is off, sorted last with the off
+     connectors, and reads "Off · turn it on in the account's settings". The switch stays in the
+     account dialog, and an off server still starts no program.

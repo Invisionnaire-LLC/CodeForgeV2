@@ -7,6 +7,7 @@ import {
   type FilesImageResult,
   type ItemView,
   type MessageView,
+  parseCommandRun,
   type RunView,
   type TerminalView,
   type ThreadView as Thread,
@@ -66,6 +67,7 @@ import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { ShellRunner } from "./CodeBlock.tsx";
+import { CommandRunCard } from "./CommandRunCard.tsx";
 import { copyText } from "./copyText.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
@@ -80,7 +82,6 @@ import { retryAccount } from "./retryAccount.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
-import { terminalTitle } from "./shellRun.ts";
 import { ThreadSettingsBar } from "./ThreadSettings.tsx";
 import { deleteThread, renameThread, useSettleThread } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
@@ -461,6 +462,17 @@ function foldCommands(entries: Entry[]): Shown[] {
   return shown;
 }
 
+/** The user's message: a bubble, or the card of a command a Run button ran (decision 308). */
+function UserText(props: { text: string }) {
+  const commandRun = useMemo(() => parseCommandRun(props.text), [props.text]);
+  if (commandRun) return <CommandRunCard run={commandRun} />;
+  return (
+    <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
+      {props.text}
+    </div>
+  );
+}
+
 const RunBlock = memo(function RunBlock(props: {
   store: Store;
   run: RunView;
@@ -474,11 +486,7 @@ const RunBlock = memo(function RunBlock(props: {
       {props.userText !== null && props.run.author === "scheduled" && (
         <Badge className="table mt-0 mr-0 mb-1 ml-auto">{t("run.scheduled")}</Badge>
       )}
-      {props.userText !== null && (
-        <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
-          {props.userText}
-        </div>
-      )}
+      {props.userText !== null && <UserText text={props.userText} />}
       <MessageAttachments attachments={props.userAttachments} />
       {foldCommands(props.entries).map((entry) =>
         entry.type === "commands" ? (
@@ -555,18 +563,18 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
       client.call("files.openInEditor", { threadId: props.threadId, ...target }),
     [client, props.threadId],
   );
-  // A one-line shell block runs in a new terminal of this thread, brought forward (decision 305).
+  // A one-line shell block runs in a new terminal of this thread, brought forward; the server
+  // sends its output to the agent when it ends (decisions 305, 308).
   const ui = useWorkspaceUi();
   const canTerminal = useCan("terminal");
   const runShell = useCallback(
     async (command: string) => {
-      const view = (await client.call("terminal.open", {
+      const view = (await client.call("terminal.run", {
         threadId: props.threadId,
+        command,
         cols: 100,
         rows: 20,
-        title: terminalTitle(command),
       })) as TerminalView;
-      await client.call("terminal.input", { terminalId: view.id, data: `${command}\r` });
       ui?.showTerminal(view.id);
     },
     [client, props.threadId, ui],

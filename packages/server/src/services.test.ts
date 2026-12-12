@@ -2,24 +2,26 @@ import { execFileSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type {
-  CheckpointPreview,
-  FilePatch,
-  FilesListResult,
-  FilesReadResult,
-  FilesSearchResult,
-  GitBranches,
-  GitCommitResult,
-  GitDiffResult,
-  GitHooks,
-  GitStatus,
-  PullRequest,
-  RunId,
-  TerminalView,
-  ThreadId,
-  TodoList,
+import {
+  type CheckpointPreview,
+  type FilePatch,
+  type FilesListResult,
+  type FilesReadResult,
+  type FilesSearchResult,
+  type GitBranches,
+  type GitCommitResult,
+  type GitDiffResult,
+  type GitHooks,
+  type GitStatus,
+  type PullRequest,
+  parseCommandRun,
+  type RunId,
+  type TerminalView,
+  type ThreadId,
+  type TodoList,
 } from "@codeforge/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ALL_SCOPES, type DeviceContext, LOCAL_DEVICE_ID } from "./auth/auth.ts";
 import { ServiceError } from "./services/errors.ts";
 import { createHarness } from "./testing/harness.ts";
 import { createWorkspacePort, replayFiles } from "./workspace/port.ts";
@@ -566,6 +568,57 @@ describe("S36 — terminals", () => {
     expect(list.terminals.map((t) => [t.id, t.running])).toEqual([[a.id, true]]);
     await call.terminals.closeAll();
   }, 40_000);
+
+  it("runs a reply's command and sends its output to the agent when it ends (decision 308)", async () => {
+    const { h, threadId, call } = await setup();
+    const waitForRuns = async (count: number) => {
+      const deadline = Date.now() + 20_000;
+      while (h.store.read.runsOf(threadId).length < count && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    };
+    const sentTexts = () =>
+      h.store.read
+        .runsOf(threadId)
+        .map((r) => (r.userMessageId ? h.store.read.message(r.userMessageId)?.text : null));
+
+    const ran = (await call.call("terminal.run", {
+      threadId,
+      command: "echo cf-run-42",
+    })) as TerminalView;
+    expect(ran).toMatchObject({ threadId, title: "echo cf-run-42", running: true });
+    await waitForRuns(1);
+    const first = parseCommandRun(sentTexts()[0] ?? "");
+    expect(first).toMatchObject({ command: "echo cf-run-42", exitCode: 0 });
+    expect(first?.output).toContain("cf-run-42");
+
+    await call.call("terminal.run", { threadId, command: "exit 3" });
+    await waitForRuns(2);
+    expect(parseCommandRun(sentTexts()[1] ?? "")).toMatchObject({ command: "exit 3", exitCode: 3 });
+
+    // A terminal the user closes before its command ends sends nothing.
+    const slow = (await call.call("terminal.run", {
+      threadId,
+      command: "sleep 5",
+    })) as TerminalView;
+    await call.call("terminal.kill", { terminalId: slow.id });
+    await new Promise((r) => setTimeout(r, 500));
+    await h.settle();
+    expect(h.store.read.runsOf(threadId)).toHaveLength(2);
+
+    // Its output is this device's message: a device that can't send can't run one.
+    const viewer: DeviceContext = {
+      deviceId: LOCAL_DEVICE_ID,
+      label: "Viewer",
+      kind: "local",
+      scopes: ALL_SCOPES.filter((s) => s !== "run"),
+      modeCeiling: "full-access",
+    };
+    await expect(
+      call.call("terminal.run", { threadId, command: "echo no" }, viewer),
+    ).rejects.toMatchObject({ code: "permission_denied" });
+    await call.terminals.closeAll();
+  }, 60_000);
 });
 
 void ({} as ThreadId);

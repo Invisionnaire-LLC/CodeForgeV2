@@ -146,6 +146,9 @@ function Status(props: { server: McpServer; now: number }) {
     );
   }
   if (server.state === "connected") return <span>{t("mcp.unused")}</span>;
+  if (server.state === "off" && server.source === "local") {
+    return <span>{t("mcp.hint.localOff")}</span>;
+  }
   return <span>{t(`mcp.hint.${server.state}`)}</span>;
 }
 

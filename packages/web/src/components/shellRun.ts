@@ -46,8 +46,3 @@ export function runnableCommand(language: string, text: string): string | null {
   if (command === "" || command.length > MAX_LENGTH) return null;
   return command;
 }
-
-/** A terminal's title for a command: the command, cut short with an ellipsis. */
-export function terminalTitle(command: string): string {
-  return command.length <= 40 ? command : `${command.slice(0, 39)}…`;
-}

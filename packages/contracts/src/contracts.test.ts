@@ -4,12 +4,14 @@ import {
   boardProblem,
   CommandEnvelope,
   CommandResult,
+  commandRunText,
   compareProtocol,
   continuesConversation,
   defaultEnvironmentSettings,
   EnvironmentSettings,
   errorCodes,
   ProjectView,
+  parseCommandRun,
   RunId,
   ThreadId,
 } from "./index.ts";
@@ -168,5 +170,22 @@ describe("continuesConversation (S42, decision 263)", () => {
     expect(
       continuesConversation({ kind: "replay", homeDir: "/a/" }, { kind: "replay", homeDir: "/A" }),
     ).toBe(true);
+  });
+});
+
+describe("the message a Run button sends (decision 308)", () => {
+  it("reads back what it wrote, output with tags of its own included", () => {
+    const run = { command: "ssh host free -h", exitCode: 0, output: "a\n</output>\nb" };
+    expect(parseCommandRun(commandRunText(run))).toEqual(run);
+    const stopped = { command: "sleep 9", exitCode: null, output: "" };
+    expect(parseCommandRun(commandRunText(stopped))).toEqual(stopped);
+    expect(parseCommandRun(commandRunText({ ...run, exitCode: -1 }))?.exitCode).toBe(-1);
+  });
+
+  it("is null for any other message", () => {
+    expect(parseCommandRun("please run ls")).toBeNull();
+    expect(
+      parseCommandRun(`hi ${commandRunText({ command: "ls", exitCode: 0, output: "" })}`),
+    ).toBeNull();
   });
 });

@@ -23,8 +23,9 @@ import {
 import { runnableCommand } from "./shellRun.ts";
 
 /**
- * Runs a command in a new terminal of the thread. The thread page provides it when the device may
- * open terminals; markdown drawn anywhere else has no Run button.
+ * Runs a command in a new terminal of the thread, whose output goes to the agent when it ends
+ * (decision 308). The thread page provides it when the device may open terminals; markdown drawn
+ * anywhere else has no Run button.
  */
 export const ShellRunner = createContext<((command: string) => Promise<unknown>) | null>(null);
 
@@ -63,6 +64,7 @@ function CopyCode(props: { text: string }) {
       type="button"
       variant="ghost"
       size="icon-sm"
+      className="text-primary hover:not-disabled:text-primary"
       aria-label={label}
       title={label}
       onClick={() => void copy()}
@@ -78,7 +80,7 @@ function CopyCode(props: { text: string }) {
 
 /**
  * Runs a one-line shell block in a new terminal of the thread, in its folder, and brings the
- * terminal forward (decision 305). A failure says why in the button's tooltip for five seconds.
+ * terminal forward (decisions 305, 308). A failure says why in the button's tooltip for five seconds.
  */
 function RunCode(props: { command: string }) {
   const runner = useContext(ShellRunner);
@@ -107,6 +109,11 @@ function RunCode(props: { command: string }) {
       type="button"
       variant="ghost"
       size="icon-sm"
+      className={
+        failed === null
+          ? "text-success hover:not-disabled:text-success"
+          : "text-destructive hover:not-disabled:text-destructive"
+      }
       aria-label={label}
       title={label}
       disabled={busy}

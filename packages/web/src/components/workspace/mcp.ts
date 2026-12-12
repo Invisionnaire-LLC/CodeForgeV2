@@ -17,8 +17,8 @@ export interface McpServer {
   key: string;
   label: string;
   /**
-   * CodeForge's own tools, an account's claude.ai connector, a server set up on this machine and
-   * turned on for the account (decision 280), or a server only its calls show.
+   * CodeForge's own tools, an account's claude.ai connector, a server set up on this machine
+   * (decision 280; off until turned on for the account), or a server only its calls show.
    */
   source: "codeforge" | "claudeai" | "local" | "agent";
   state: McpState;
@@ -53,8 +53,8 @@ function serverKey(name: string): string {
 
 /**
  * The MCP servers a thread can reach and what its agent asked of them (decision 275): CodeForge's
- * own first, then the account's claude.ai connectors and any server only seen in the thread's
- * calls by name, with those turned off last. The order holds while calls come and go.
+ * own first, then the account's claude.ai connectors, the servers set up on this machine and any
+ * server only seen in the thread's calls by name, with those turned off last. The order holds while calls come and go.
  */
 export function mcpServers(
   instance:
@@ -77,7 +77,7 @@ export function mcpServers(
     : [];
   for (const row of local) {
     const key = serverKey(row.name);
-    if (row.on && !servers.has(key)) add(key, row.name, "local", row.state);
+    if (!servers.has(key)) add(key, row.name, "local", row.state);
   }
   const calls = items
     .filter((item) => item.kind === "tool-call")

@@ -27,10 +27,10 @@ const BUILTIN_THEMES = ["system", "light", "dark"];
 /**
  * Sent once at `initialize`; kept short because agents pay for it on every turn (12). The second
  * sentence gets shell commands a Run button: only a one-line block tagged with a shell has one
- * (decision 305, `web/src/components/shellRun.ts`).
+ * (decisions 305, 308, `web/src/components/shellRun.ts`).
  */
 export const INSTRUCTIONS =
-  "Tools for the CodeForge thread this session works in. Put a command for the user to run alone on one line in a ```bash block, so the app shows a Run button for it.";
+  "Tools for the CodeForge thread this session works in. Put a command for the user to run alone on one line in a ```bash block: the app gives it a Run button, and its output comes back to you.";
 
 const object = (properties: Record<string, unknown>, required: string[]) => ({
   type: "object",

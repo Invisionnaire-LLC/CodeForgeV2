@@ -81,7 +81,9 @@ describe("code blocks are highlighted (decision 235)", () => {
           createElement(Markdown, { text }),
         ),
       );
-    expect(onPage(fence("bash", "pnpm verify"))).toContain('aria-label="Run in a terminal"');
+    expect(onPage(fence("bash", "pnpm verify"))).toContain(
+      'aria-label="Run in a terminal; its output goes to the agent"',
+    );
     expect(onPage(fence("bash", "cd app\nnpm test"))).not.toContain("Run in a terminal");
     expect(onPage(fence("ts", "const a = 1;"))).not.toContain("Run in a terminal");
     expect(render(fence("bash", "pnpm verify"))).not.toContain("Run in a terminal");
