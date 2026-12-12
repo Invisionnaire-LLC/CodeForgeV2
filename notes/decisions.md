@@ -2932,7 +2932,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      icon the accent colour, and the agents' instructions say the output comes back (1,417 B).
      The colours are Tailwind classes on the buttons: a stylesheet rule lands in the `components`
      layer, which the button's own grey utility beats, so the red of a failed Run (decision 305)
-     never showed either; it now does.
+     never showed either; it now does. The cleaning reads only the last 80,000 characters, and its
+     patterns cannot backtrack, so output full of unfinished escape sequences cannot stall the
+     server (found by a security review of the first version).
 
 309. **The MCP module lists every local server, the ones not turned on as off.** Reported by the
      user on 2026-12-11: the module showed the claude.ai connectors but not Unity or SciAlign,

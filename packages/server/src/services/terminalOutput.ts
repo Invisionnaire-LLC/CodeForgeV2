@@ -1,8 +1,9 @@
 /** What an agent gets of a run command's output at most: the end, where results and errors are. */
 const OUTPUT_LIMIT = 20_000;
 
+// The body stops at the next ESC or BEL and the end is optional, so a match never backtracks.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape sequences are the point
-const OSC = /\x1b\][\s\S]*?(?:\x07|\x1b\\)/g;
+const OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape sequences are the point
 const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape sequences are the point
@@ -32,7 +33,9 @@ function settledLine(line: string): string {
  * taken out, progress lines as they ended, and only the last 20,000 characters kept.
  */
 export function cleanTerminalOutput(raw: string, limit = OUTPUT_LIMIT): string {
-  const text = applyBackspaces(raw.replace(OSC, "").replace(CSI, "").replace(OTHER_ESCAPE, ""))
+  // Only the end is kept, so only the end is cleaned: room for escapes, then the limit applies.
+  const recent = raw.length > limit * 4 ? raw.slice(raw.length - limit * 4) : raw;
+  const text = applyBackspaces(recent.replace(OSC, "").replace(CSI, "").replace(OTHER_ESCAPE, ""))
     .replace(/\r+\n/g, "\n")
     .split("\n")
     .map(settledLine)
@@ -43,5 +46,5 @@ export function cleanTerminalOutput(raw: string, limit = OUTPUT_LIMIT): string {
   const tail = text.slice(text.length - limit);
   const start = tail.indexOf("\n");
   const kept = start >= 0 && start < tail.length - 1 ? tail.slice(start + 1) : tail;
-  return `[${text.length - kept.length} earlier characters left out]\n${kept}`;
+  return `[earlier output left out]\n${kept}`;
 }
