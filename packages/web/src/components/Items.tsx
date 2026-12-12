@@ -328,7 +328,11 @@ function FileChange(props: { item: ItemView }) {
           {line}
         </div>
       )}
-      {str(p.error) && <FieldError className="mt-0 mb-1 ml-[13px] mr-0">{str(p.error)}</FieldError>}
+      {str(p.error) && (
+        <FieldError className="mt-0 mb-1 ml-[13px] mr-0 [overflow-wrap:anywhere]">
+          {str(p.error)}
+        </FieldError>
+      )}
       {open && (
         <div className="mx-0 mt-0.5 mb-2 ml-[13px]">
           {previews.map((c) => (
@@ -366,24 +370,29 @@ function TodoList(props: { item: ItemView }) {
   );
 }
 
-/** A tool the agent used, as one quiet line: its icon, its name and what it was used on. */
+/**
+ * A tool the agent used: its icon, its name and what it was used on. A long name, summary or
+ * error wraps, breaking inside a word if it must, so the timeline never scrolls sideways.
+ */
 function ToolCall(props: { item: ItemView; label: string; summary: string; slot: RowIconSlot }) {
   const p = props.item.payload as Payload;
   return (
     <div className="my-0.5">
-      <div className={`${WORK_LINE} cursor-default`}>
-        <RowIcon slot={props.slot} />
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap flex-none text-foreground">
-          {props.label}
+      <div className={`${WORK_LINE} cursor-default items-start`}>
+        <RowIcon slot={props.slot} className="mt-[3px]" />
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <span className="text-foreground">{props.label}</span>
+          {props.summary && (
+            <span className="ml-[7px] [font:12px_var(--font-code)]">{props.summary}</span>
+          )}
         </span>
-        {props.summary && (
-          <span className="min-w-0 [font:12px_var(--font-code)] overflow-hidden text-ellipsis whitespace-nowrap">
-            {props.summary}
-          </span>
-        )}
         <StatusBadge item={props.item} />
       </div>
-      {str(p.error) && <FieldError className="mt-0 mb-1 ml-[13px] mr-0">{str(p.error)}</FieldError>}
+      {str(p.error) && (
+        <FieldError className="mt-0 mb-1 ml-[13px] mr-0 [overflow-wrap:anywhere]">
+          {str(p.error)}
+        </FieldError>
+      )}
     </div>
   );
 }
@@ -431,7 +440,7 @@ function Subagent(props: { store: Store; item: ItemView }) {
           </Button>
         )}
       </div>
-      {str(p.error) && <FieldError>{str(p.error)}</FieldError>}
+      {str(p.error) && <FieldError className="[overflow-wrap:anywhere]">{str(p.error)}</FieldError>}
       {open && children.length > 0 && (
         <div className="mt-2 mr-0 mb-0 ml-1.5 pl-2.5 [border-left:2px_solid_var(--card-border)]">
           {children.map((child) => (
@@ -477,7 +486,7 @@ function Notice(props: { item: ItemView }) {
   const level = str(p.level) || "info";
   return (
     <Alert variant={alertVariant(level)} role={level === "error" ? "alert" : "status"}>
-      <span>{text}</span>
+      <span className="[overflow-wrap:anywhere]">{text}</span>
       {p.action === "force-stop" && (
         <Button
           type="button"
