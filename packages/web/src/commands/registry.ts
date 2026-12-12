@@ -11,6 +11,7 @@ import { normalizeShortcut } from "./keys.ts";
 export const ACTIONS = {
   "palette.open": { label: "action.palette", shortcut: "Mod+K" },
   "thread.new": { label: "action.newThread", shortcut: "Mod+N" },
+  "thread.newNoProject": { label: "sidebar.newThreadNoProject", shortcut: null },
   "run.stop": { label: "action.stop", shortcut: "Mod+." },
   "run.retry": { label: "action.retry", shortcut: null },
   "run.retryOnAccount": { label: "action.retryOnAccount", shortcut: null },

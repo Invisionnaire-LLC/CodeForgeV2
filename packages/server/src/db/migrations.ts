@@ -501,6 +501,14 @@ ALTER TABLE provider_instances ADD COLUMN hidden_models TEXT;
 ALTER TABLE provider_instances ADD COLUMN logo TEXT;
 `,
   },
+  {
+    version: 29,
+    name: "no project",
+    sql: `
+-- 1 for the server's own "No project" project, whose threads each get a folder of their own.
+ALTER TABLE projects ADD COLUMN scratch INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

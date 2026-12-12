@@ -39,6 +39,7 @@ export function decideProjectCreate(
               defaultInstanceId: null,
               board: null,
               threadDefaults: null,
+              scratch: payload.scratch === true,
               createdAt: ctx.now,
               updatedAt: ctx.now,
             },
@@ -120,6 +121,7 @@ export function decideProjectRelocate(
 ): Decision {
   const project = read.project(payload.projectId);
   if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  if (project.scratch) return reject("validation_failed", "The No project folder cannot move.");
   if (payload.pathCheck === "missing")
     return reject("path_not_found", "That folder does not exist.");
   if (payload.pathCheck === "not-directory") {
@@ -156,6 +158,7 @@ export function decideProjectRemove(
 ): Decision {
   const project = read.project(payload.projectId);
   if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  if (project.scratch) return reject("validation_failed", "No project cannot be removed.");
   const events: NewEvent[] = read.unarchivedThreadIds(project.id).map((threadId) => ({
     event: { type: "thread.archived", payload: { threadId, archivedAt: ctx.now } },
     projectId: project.id,

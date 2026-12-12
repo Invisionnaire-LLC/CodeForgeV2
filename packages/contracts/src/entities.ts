@@ -66,6 +66,11 @@ export const ProjectView = z.object({
   board: z._default(z.nullable(Board), null),
   /** Its own defaults for new threads; null uses the server's throughout. */
   threadDefaults: z._default(z.nullable(ProjectThreadDefaults), null),
+  /**
+   * The server's own "No project" project: each of its threads works in a folder of its own
+   * under `rootPath`, made by the server. Clients cannot create or remove one.
+   */
+  scratch: z._default(z.boolean(), false),
   createdAt: EpochMs,
   updatedAt: EpochMs,
 });
@@ -199,10 +204,14 @@ export const ContextUsage = z.object({
 });
 export type ContextUsage = z.infer<typeof ContextUsage>;
 
-/** A thread bound to its own git worktree and branch, created next to the project (07). */
+/**
+ * A thread bound to its own git worktree and branch, created next to the project (07). A thread
+ * of the "No project" project has a plain folder here instead: no git, and an empty `branch`.
+ */
 export const ThreadWorktree = z.object({
   /** Absolute path; empty until the worktree exists. */
   path: z.string(),
+  /** Empty for a plain folder. */
   branch: z.string(),
   state: z.enum(["creating", "ready", "failed"]),
   error: z.optional(z.string()),

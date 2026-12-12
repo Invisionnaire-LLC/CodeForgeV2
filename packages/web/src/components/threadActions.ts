@@ -46,7 +46,9 @@ export async function renameThread(client: CodeForgeClient, thread: ThreadView):
 export async function deleteThread(client: CodeForgeClient, thread: ThreadView): Promise<boolean> {
   if (!window.confirm(t("thread.deleteConfirm", { title: thread.title }))) return false;
   const path = thread.worktree?.path;
-  const removeWorktree = path ? window.confirm(t("thread.deleteWorktree", { path })) : false;
+  // A thread without a project has a plain folder there, deleted with what is in it.
+  const ask = thread.worktree?.branch ? "thread.deleteWorktree" : "thread.deleteFolder";
+  const removeWorktree = path ? window.confirm(t(ask, { path })) : false;
   let result = await client.command("thread.delete", { threadId: thread.id, removeWorktree });
   if (result.status === "rejected" && result.error.code === "dirty_worktree") {
     const files = (result.error.details?.files as string[] | undefined) ?? [];

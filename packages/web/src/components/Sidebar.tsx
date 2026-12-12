@@ -42,6 +42,7 @@ import { copyText } from "./copyText.ts";
 import { defaultAccount } from "./newThreadAccount.ts";
 import { Picker } from "./Picker.tsx";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog.tsx";
+import { newThreadLabel, projectLabel } from "./projectLabel.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
@@ -226,7 +227,7 @@ function ThreadRow(props: {
       ? [
           {
             id: "new",
-            label: t("sidebar.newThread", { project: project.name }),
+            label: newThreadLabel(project),
             icon: <Plus size={14} />,
             run: props.onNewThread,
           },
@@ -312,7 +313,7 @@ function ThreadRow(props: {
           aria-current={props.active ? "page" : undefined}
           title={
             project
-              ? t("sidebar.railThread", { title: thread.title, project: project.name })
+              ? t("sidebar.railThread", { title: thread.title, project: projectLabel(project) })
               : thread.title
           }
         >
@@ -340,7 +341,7 @@ function ThreadRow(props: {
         aria-current={props.active ? "page" : undefined}
         title={
           props.showProject && project
-            ? t("sidebar.railThread", { title: thread.title, project: project.name })
+            ? t("sidebar.railThread", { title: thread.title, project: projectLabel(project) })
             : undefined
         }
       >
@@ -356,7 +357,7 @@ function ThreadRow(props: {
         </span>
         {unread && <UnreadDot />}
         <AccountBadge instanceId={thread.instanceId} />
-        {thread.worktree && (
+        {thread.worktree?.branch && (
           <span
             className="text-[12px] text-muted-foreground flex-none font-mono max-w-[35%] overflow-hidden text-ellipsis whitespace-nowrap"
             title={thread.worktree.path}
@@ -539,6 +540,7 @@ function ProjectGroup(props: {
   }
 
   useAction("thread.new", () => void newThread(null), { enabled: props.current });
+  useAction("thread.newNoProject", () => void newThread(null), { enabled: project.scratch });
   useAction("project.settings", () => setSettingsOpen(true), {
     enabled: props.current && admin,
   });
@@ -564,7 +566,7 @@ function ProjectGroup(props: {
       run: () => void newThread(instance.id),
     }));
     const own: ContextMenuItem[] = [];
-    if (startIn === "worktree")
+    if (startIn === "worktree" && !project.scratch)
       own.push({
         id: "project-folder",
         label: t("sidebar.newThreadProjectFolder"),
@@ -572,21 +574,21 @@ function ProjectGroup(props: {
         run: () => void newThread(null, "project"),
       });
     if (admin)
-      own.push(
-        {
-          id: "settings",
-          label: t("project.settings"),
-          icon: <Settings size={14} />,
-          run: () => setSettingsOpen(true),
-        },
-        {
-          id: "remove",
-          label: t("sidebar.removeProject", { project: project.name }),
-          icon: <Trash2 size={14} />,
-          danger: true,
-          run: () => void remove(),
-        },
-      );
+      own.push({
+        id: "settings",
+        label: t("project.settings"),
+        icon: <Settings size={14} />,
+        run: () => setSettingsOpen(true),
+      });
+    // "No project" is the server's own: it stays.
+    if (admin && !project.scratch)
+      own.push({
+        id: "remove",
+        label: t("sidebar.removeProject", { project: projectLabel(project) }),
+        icon: <Trash2 size={14} />,
+        danger: true,
+        run: () => void remove(),
+      });
     const [first, ...rest] = own;
     if (first)
       items.push({ ...first, separated: true, heading: t("sidebar.menuProject") }, ...rest);
@@ -594,7 +596,7 @@ function ProjectGroup(props: {
   }
 
   async function remove() {
-    if (!window.confirm(t("sidebar.removeConfirm", { project: project.name }))) return;
+    if (!window.confirm(t("sidebar.removeConfirm", { project: projectLabel(project) }))) return;
     await client.command("project.remove", { projectId: project.id });
   }
 
@@ -609,7 +611,7 @@ function ProjectGroup(props: {
     const rows = shown.filter((thread) => !thread.pinned);
     if (rows.length === 0) return null;
     return (
-      <section className={projectGroupClass(true)} aria-label={project.name}>
+      <section className={projectGroupClass(true)} aria-label={projectLabel(project)}>
         <ul className={threadListClass(true)}>
           {rows.map((thread) => (
             <ThreadRow
@@ -627,7 +629,7 @@ function ProjectGroup(props: {
   }
 
   return (
-    <section className={projectGroupClass(false)} aria-label={project.name}>
+    <section className={projectGroupClass(false)} aria-label={projectLabel(project)}>
       <div className="flex items-center justify-between gap-0.5 min-h-7">
         <button
           type="button"
@@ -641,7 +643,7 @@ function ProjectGroup(props: {
           ) : (
             <ChevronDown size={14} className="flex-none" aria-hidden="true" />
           )}
-          <span className="overflow-hidden text-ellipsis">{project.name}</span>
+          <span className="overflow-hidden text-ellipsis">{projectLabel(project)}</span>
           {props.threads.length > 0 && (
             <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
           )}
@@ -659,8 +661,8 @@ function ProjectGroup(props: {
             variant="ghost"
             size="icon"
             onClick={() => void newThread(null)}
-            aria-label={t("sidebar.newThread", { project: project.name })}
-            title={t("sidebar.newThread", { project: project.name })}
+            aria-label={newThreadLabel(project)}
+            title={newThreadLabel(project)}
           >
             <Plus size={15} aria-hidden="true" />
           </Button>
@@ -675,8 +677,8 @@ function ProjectGroup(props: {
             }}
             aria-haspopup="menu"
             aria-expanded={menuAt !== null}
-            aria-label={t("sidebar.projectMenu", { project: project.name })}
-            title={t("sidebar.projectMenu", { project: project.name })}
+            aria-label={t("sidebar.projectMenu", { project: projectLabel(project) })}
+            title={t("sidebar.projectMenu", { project: projectLabel(project) })}
           >
             <Ellipsis size={15} aria-hidden="true" />
           </Button>
@@ -686,7 +688,7 @@ function ProjectGroup(props: {
         <ContextMenu
           at={menuAt}
           align="end"
-          label={t("sidebar.projectMenu", { project: project.name })}
+          label={t("sidebar.projectMenu", { project: projectLabel(project) })}
           onClose={closeMenu}
           items={projectMenuItems()}
         />
@@ -786,7 +788,8 @@ export function Sidebar(props: { docked?: boolean }) {
     const lists = sidebarLists(Object.values(threads).filter(matches));
     return {
       groups: Object.values(projects)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
+        // "No project" comes after the projects, wherever it was made.
+        .sort((a, b) => Number(a.scratch) - Number(b.scratch) || a.sortOrder - b.sortOrder)
         .map((project) => ({ project, threads: lists.inPlay.get(project.id) ?? [] }))
         .filter((g) => !needle || g.threads.length > 0),
       settled: lists.settled,
@@ -971,7 +974,7 @@ export function Sidebar(props: { docked?: boolean }) {
         {query && groups.length === 0 && settled.length === 0 && (
           <p className="text-muted-foreground text-[12px] px-2">{t("sidebar.noMatches")}</p>
         )}
-        {loaded && groups.length === 0 && !query && !adding && !rail && (
+        {loaded && groups.every((g) => g.project.scratch) && !query && !adding && !rail && (
           <p className="text-muted-foreground text-[12px] px-2">{t("sidebar.empty")}</p>
         )}
         {groups.map(({ project, threads: list }) => (

@@ -22,6 +22,7 @@ import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
+import { projectLabel } from "./projectLabel.ts";
 import { formatReset } from "./UsageLimits.tsx";
 
 /** Sunday first, as the schedule stores them; names come from the browser's locale. */
@@ -350,7 +351,7 @@ function ScheduleRow(props: {
       <div className="flex flex-col gap-[3px] flex-1 min-w-0">
         <ItemTitle as="span">{schedule.label}</ItemTitle>
         <span className="text-[12px] text-muted-foreground">
-          {describe(schedule)} · {project?.name ?? "?"} ·{" "}
+          {describe(schedule)} · {project ? projectLabel(project) : "?"} ·{" "}
           {schedule.threadId
             ? t("schedules.intoThread", { title: target?.title ?? "?" })
             : t("schedules.newThreadEachTime")}

@@ -3013,3 +3013,27 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        wrote those, outside any repository.
      - Not done: the admin still turns a server on by its name without seeing its command, as
        for every local server (their configurations never leave the server, decision 280).
+
+313. **A thread can start without a project: the server's own "No project" project gives each
+     thread a folder.** Asked by the user on 2026-12-12, after looking at how T3 Code and Claude
+     desktop do it (both run the thread in a folder the app makes; neither has a thread with no
+     folder).
+     - At start the server makes one project with `scratch: true`, rooted at `<data folder>/scratch`
+       (`server/src/scratch.ts`, migration 29). Only the server can set the flag: it is on the
+       checked form of `project.create`, not on the client's command. A folder the user already
+       added as a project stays theirs, and then there is no "No project".
+     - `thread.create` in it ignores the binding asked for: the thread's `worktree` holds a plain
+       folder, `<date>-<last 8 of the thread id>`, with an empty `branch`. The `worktree-create`
+       job makes it (`WorkspacePort.createFolder`), so everything that reads the thread's
+       directory works unchanged. Checkpoints are unavailable there, as in any folder without git.
+     - Deleting the thread asks whether to delete the folder with its files; the cleanup job
+       removes only a folder directly inside the project's root (`removeFolder`).
+     - `project.remove` and `project.relocate` reject it. Its default account, model and mode can
+       be set like any project's; "Start in" is hidden.
+     - Web: it is the last group in the sidebar, named from the catalog (`sidebar.noProject`), and
+       the palette has "New thread without a project" (`thread.newNoProject`).
+     - My calls: the project is made at start, not on first use, so the sidebar always has the
+       entry. The folder is named from the date and id, not from the first message as T3 does,
+       because the thread exists before its first message.
+     - Not done: turning such a thread into a project of its own (T3's "promote"), and moving it
+       into an existing project (Claude desktop's change of folder).

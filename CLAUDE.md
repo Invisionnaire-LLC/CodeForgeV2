@@ -50,6 +50,10 @@ The package layout and commands are in `README.md`.
   rules live in `contracts/src/board.ts` (`boardProblem`), edits in `web/src/board/grid.ts`, and
   the modules in `web/src/board/modules.tsx`: a new module is a new entry there plus its sizes in
   `MODULE_SPECS`.
+- A thread can start without a project (decision 313): the server makes one `scratch` project,
+  "No project", rooted at `<data folder>/scratch` (`server/src/scratch.ts`), and each of its
+  threads works in a plain folder of its own there, held in `thread.worktree` with an empty
+  `branch`.
 - The To-do module lists the `TODO.md` at the top of the thread's folder and is the only place a
   client writes a file: `server/src/services/todo.ts` adds an item or ticks a box, nothing else
   (decision 240).

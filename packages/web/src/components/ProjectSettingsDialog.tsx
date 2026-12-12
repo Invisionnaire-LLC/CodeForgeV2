@@ -14,6 +14,7 @@ import { useCan, useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { ModelDefaultPicker } from "./ModelDefaultPicker.tsx";
 import { Picker } from "./Picker.tsx";
+import { projectLabel } from "./projectLabel.ts";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { MODE_OPTIONS, SettingRow, SettingsCard, START_OPTIONS } from "./settings/settingRow.tsx";
 
@@ -53,7 +54,7 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
 
   return (
     <Dialog onClose={props.onClose} size="wide">
-      <DialogTitle>{t("project.settingsTitle", { project: project.name })}</DialogTitle>
+      <DialogTitle>{t("project.settingsTitle", { project: projectLabel(project) })}</DialogTitle>
       {error && <FieldError>{error}</FieldError>}
       <SettingsCard>
         <SettingRow title={t("threads.defaultModel")} hint={t("project.defaultModelHint")}>
@@ -95,31 +96,34 @@ export function ProjectSettingsDialog(props: { project: ProjectView; onClose(): 
             }
           />
         </SettingRow>
-        <SettingRow title={t("threads.startIn")} hint={t("project.startInHint")}>
-          <Picker
-            label={t("threads.startIn")}
-            value={own.startIn ?? ""}
-            disabled={!admin}
-            options={[
-              {
-                value: "",
-                label: serverChoice(serverStart && t(serverStart.label)),
-                icon: serverIcon,
-              },
-              ...START_OPTIONS.map(({ value, label, Icon }) => ({
-                value,
-                label: t(label),
-                icon: <Icon size={14} aria-hidden="true" />,
-              })),
-            ]}
-            onChange={(where) =>
-              void save(project.defaultInstanceId, {
-                ...own,
-                startIn: (where || null) as StartIn | null,
-              })
-            }
-          />
-        </SettingRow>
+        {/* A thread without a project always gets a folder of its own. */}
+        {!project.scratch && (
+          <SettingRow title={t("threads.startIn")} hint={t("project.startInHint")}>
+            <Picker
+              label={t("threads.startIn")}
+              value={own.startIn ?? ""}
+              disabled={!admin}
+              options={[
+                {
+                  value: "",
+                  label: serverChoice(serverStart && t(serverStart.label)),
+                  icon: serverIcon,
+                },
+                ...START_OPTIONS.map(({ value, label, Icon }) => ({
+                  value,
+                  label: t(label),
+                  icon: <Icon size={14} aria-hidden="true" />,
+                })),
+              ]}
+              onChange={(where) =>
+                void save(project.defaultInstanceId, {
+                  ...own,
+                  startIn: (where || null) as StartIn | null,
+                })
+              }
+            />
+          </SettingRow>
+        )}
       </SettingsCard>
       <FieldActions>
         <Button type="button" variant="primary" onClick={props.onClose}>

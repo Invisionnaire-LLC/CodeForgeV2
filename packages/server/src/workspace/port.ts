@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ThreadId } from "@codeforge/contracts";
 import { type ReplayFiles, WorkspaceError, type WorkspacePort } from "@codeforge/core";
@@ -126,6 +126,27 @@ export function createWorkspacePort(limits: SnapshotLimits = DEFAULT_LIMITS): Wo
         const args = ["worktree", "remove", worktree];
         if (force) args.push("--force");
         await git(args, { cwd: repo.top, timeoutMs: 120_000 });
+      }),
+    createFolder: ({ parent, name }) =>
+      guard(async () => {
+        await mkdir(parent, { recursive: true });
+        for (let attempt = 1; ; attempt++) {
+          const target = path.join(parent, attempt === 1 ? name : `${name}-${attempt}`);
+          try {
+            await mkdir(target);
+            return target;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST" || attempt >= 50) throw error;
+          }
+        }
+      }),
+    removeFolder: ({ parent, path: folder }) =>
+      guard(async () => {
+        // Only a folder directly inside the parent: never the parent itself or anything outside.
+        if (path.dirname(path.resolve(folder)) !== path.resolve(parent)) {
+          throw new WorkspaceError("worktree_failed", `Not a folder of this project: ${folder}`);
+        }
+        await rm(folder, { recursive: true, force: true });
       }),
     deleteCheckpointRefs: (cwd, threadId: ThreadId) =>
       guard(async () => {

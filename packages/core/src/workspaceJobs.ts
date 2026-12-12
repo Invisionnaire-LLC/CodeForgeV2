@@ -46,6 +46,10 @@ export interface WorkspacePort {
     baseDir?: string | null;
   }): Promise<string>;
   removeWorktree(input: { projectRoot: string; path: string; force: boolean }): Promise<void>;
+  /** A new, empty folder under `parent` (made if missing); the name gets a suffix when taken. */
+  createFolder(input: { parent: string; name: string }): Promise<string>;
+  /** Deletes a folder made by `createFolder`, with what is in it; refuses one not in `parent`. */
+  removeFolder(input: { parent: string; path: string }): Promise<void>;
   deleteCheckpointRefs(cwd: string, threadId: ThreadId): Promise<void>;
 }
 
@@ -265,17 +269,20 @@ export function createRollbackHandler(deps: WorkspaceJobDeps): JobHandler<"rollb
 
 /** worktree-create: a new branch and worktree next to the project, before the thread's first turn. */
 export function createWorktreeCreateHandler(deps: WorkspaceJobDeps): JobHandler<"worktree-create"> {
-  return async ({ threadId, branch, baseRef, orProjectFolder }) => {
+  return async ({ threadId, branch, baseRef, orProjectFolder, folder }) => {
     const thread = deps.engine.read.thread(threadId);
     const project = thread ? deps.engine.read.project(thread.projectId) : null;
     if (thread?.worktree?.state !== "creating" || !project) return;
     try {
-      const path = await deps.workspace.createWorktree({
-        projectRoot: project.rootPath,
-        branch,
-        baseRef,
-        baseDir: deps.worktreeBaseDir?.() ?? null,
-      });
+      const path =
+        folder !== undefined
+          ? await deps.workspace.createFolder({ parent: project.rootPath, name: folder })
+          : await deps.workspace.createWorktree({
+              projectRoot: project.rootPath,
+              branch,
+              baseRef,
+              baseDir: deps.worktreeBaseDir?.() ?? null,
+            });
       deps.engine.submit(deps.ids.next("command"), {
         type: "worktree.result",
         payload: { threadId, path },
@@ -297,7 +304,15 @@ export function createWorktreeCreateHandler(deps: WorkspaceJobDeps): JobHandler<
 
 /** thread-cleanup: after a delete, end its session, drop its checkpoint refs and maybe its worktree. */
 export function createThreadCleanupHandler(deps: WorkspaceJobDeps): JobHandler<"thread-cleanup"> {
-  return async ({ threadId, instanceId, projectRoot, worktreePath, removeWorktree, force }) => {
+  return async ({
+    threadId,
+    instanceId,
+    projectRoot,
+    worktreePath,
+    removeWorktree,
+    force,
+    folder,
+  }) => {
     await deps.sessions.terminate(instanceId, threadId);
     const cwd = worktreePath ?? projectRoot;
     await deps.workspace.deleteCheckpointRefs(cwd, threadId).catch((error: unknown) => {
@@ -305,7 +320,8 @@ export function createThreadCleanupHandler(deps: WorkspaceJobDeps): JobHandler<"
     });
     if (removeWorktree && worktreePath) {
       try {
-        await deps.workspace.removeWorktree({ projectRoot, path: worktreePath, force });
+        if (folder) await deps.workspace.removeFolder({ parent: projectRoot, path: worktreePath });
+        else await deps.workspace.removeWorktree({ projectRoot, path: worktreePath, force });
       } catch (error) {
         throw asJobError(error, "worktree_failed");
       }

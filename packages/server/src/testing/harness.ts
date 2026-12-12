@@ -85,6 +85,8 @@ const noWorkspace: WorkspacePort = {
     throw new Error("no git in this harness");
   },
   removeWorktree: async () => {},
+  createFolder: async ({ parent, name }) => `${parent}/${name}`,
+  removeFolder: async () => {},
   deleteCheckpointRefs: async () => {},
 };
 

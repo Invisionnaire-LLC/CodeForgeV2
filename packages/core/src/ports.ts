@@ -203,6 +203,8 @@ export interface JobPayloads {
     baseRef: string | null;
     /** A defaulted worktree: on a project that is not a git repository, use the project folder. */
     orProjectFolder?: boolean;
+    /** Not a worktree: a plain folder of this name under the project's root ("No project"). */
+    folder?: string;
   };
   "thread-cleanup": {
     threadId: ThreadId;
@@ -211,6 +213,8 @@ export interface JobPayloads {
     worktreePath: string | null;
     removeWorktree: boolean;
     force: boolean;
+    /** `worktreePath` is a plain folder under `projectRoot`, not a git worktree. */
+    folder?: boolean;
   };
 }
 

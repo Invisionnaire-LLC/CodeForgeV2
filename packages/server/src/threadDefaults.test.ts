@@ -38,6 +38,8 @@ const notGit = (): WorkspacePort => ({
     throw new WorkspaceError("not_a_git_repo", "The project is not a git repository.");
   },
   removeWorktree: async () => {},
+  createFolder: async ({ parent, name }) => `${parent}/${name}`,
+  removeFolder: async () => {},
   deleteCheckpointRefs: async () => {},
 });
 

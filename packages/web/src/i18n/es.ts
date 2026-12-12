@@ -19,6 +19,8 @@ export const es: Record<MessageKey, string> = {
   "sidebar.removeProject": "Quitar {project}",
   "sidebar.removeConfirm":
     "¿Quitar «{project}» de CodeForge? Sus hilos se archivan. No se toca ningún archivo del disco.",
+  "sidebar.noProject": "Sin proyecto",
+  "sidebar.newThreadNoProject": "Nuevo hilo sin proyecto",
   "sidebar.noThreads": "Todavía no hay hilos",
   "sidebar.empty": "Añade una carpeta para empezar.",
 
@@ -343,6 +345,8 @@ export const es: Record<MessageKey, string> = {
   "thread.deleteWorktree": "¿Quitar también su worktree en {path}?",
   "thread.deleteDirty":
     "El worktree tiene cambios sin confirmar que se perderán:\n{files}\n\n¿Quitarlo de todos modos?",
+  "thread.deleteFolder": "¿Borrar también su carpeta en {path}, con los archivos que contiene?",
+  "thread.folderFailed": "No se pudo crear la carpeta del hilo: {error}",
   "thread.worktreeCreating": "Creando el worktree…",
   "thread.worktreeFailed": "No se pudo crear el worktree: {error}",
   "sidebar.projectMenu": "Más para {project}",

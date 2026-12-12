@@ -30,22 +30,36 @@ export function decideThreadCreate(
     (resolved.startIn === "worktree"
       ? { kind: "new-worktree", branchName: `codeforge/${id.slice(-8)}` }
       : { kind: "project-root" });
+  // A thread without a project gets a folder of its own, whatever binding was asked for: the
+  // project's root only holds those folders.
+  const folder = project.scratch
+    ? `${new Date(ctx.now).toISOString().slice(0, 10)}-${id.slice(-8)}`
+    : null;
   const jobs: NewJob[] =
-    binding.kind === "new-worktree"
+    folder !== null
       ? [
           {
             id: ctx.newId("job"),
             type: "worktree-create",
             threadId: id,
-            payload: {
-              threadId: id,
-              branch: binding.branchName,
-              baseRef: binding.baseRef ?? null,
-              ...(payload.binding ? {} : { orProjectFolder: true }),
-            },
+            payload: { threadId: id, branch: "", baseRef: null, folder },
           },
         ]
-      : [];
+      : binding.kind === "new-worktree"
+        ? [
+            {
+              id: ctx.newId("job"),
+              type: "worktree-create",
+              threadId: id,
+              payload: {
+                threadId: id,
+                branch: binding.branchName,
+                baseRef: binding.baseRef ?? null,
+                ...(payload.binding ? {} : { orProjectFolder: true }),
+              },
+            },
+          ]
+        : [];
   return accept(
     [
       {
@@ -65,9 +79,11 @@ export function decideThreadCreate(
               settledAt: null,
               queuePaused: false,
               worktree:
-                binding.kind === "new-worktree"
-                  ? { path: "", branch: binding.branchName, state: "creating" }
-                  : null,
+                folder !== null
+                  ? { path: "", branch: "", state: "creating" }
+                  : binding.kind === "new-worktree"
+                    ? { path: "", branch: binding.branchName, state: "creating" }
+                    : null,
               modelSelection: resolved.modelSelection,
               context: null,
               handoffPending: false,
@@ -128,6 +144,7 @@ export function decideThreadDelete(
           worktreePath,
           removeWorktree: payload.removeWorktree && worktreePath !== null && !shared,
           force: payload.force,
+          ...(project?.scratch ? { folder: true } : {}),
         },
       },
     ],

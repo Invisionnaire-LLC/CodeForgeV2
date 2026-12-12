@@ -35,6 +35,8 @@ export interface ProjectCreateChecked {
     rootKey: string;
     name: string;
     pathCheck: "ok" | "missing" | "not-directory";
+    /** Only the server sets this, for its "No project" project; a client's command cannot. */
+    scratch?: boolean;
   };
 }
 

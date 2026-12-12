@@ -60,6 +60,7 @@ import {
 import { recover } from "./recovery.ts";
 import { createRemoteAccess, type RemoteAccessDeps } from "./remoteAccess.ts";
 import { createReplyImages } from "./replyImages.ts";
+import { ensureScratchProject } from "./scratch.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
@@ -342,6 +343,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
 
     const recovered = recover(store, engine, ids);
+    await ensureScratchProject({
+      dataDir: options.dataDir,
+      read: store.read,
+      engine,
+      ids,
+      platform: process.platform,
+    });
     if (reaped + recovered.pending + recovered.retired + recovered.runs > 0) {
       logger.info("recovered", { reaped, ...recovered });
     }

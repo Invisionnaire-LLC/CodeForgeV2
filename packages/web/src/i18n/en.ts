@@ -14,6 +14,8 @@ export const en = {
   "sidebar.removeProject": "Remove {project}",
   "sidebar.removeConfirm":
     "Remove “{project}” from CodeForge? Its threads are archived. No files on disk are touched.",
+  "sidebar.noProject": "No project",
+  "sidebar.newThreadNoProject": "New thread without a project",
   "sidebar.noThreads": "No threads yet",
   "sidebar.empty": "Add a folder to get started.",
 
@@ -335,6 +337,8 @@ export const en = {
   "thread.deleteWorktree": "Also remove its worktree at {path}?",
   "thread.deleteDirty":
     "The worktree has uncommitted changes that will be lost:\n{files}\n\nRemove it anyway?",
+  "thread.deleteFolder": "Also delete its folder at {path}, with the files in it?",
+  "thread.folderFailed": "The thread's folder could not be made: {error}",
   "thread.worktreeCreating": "Creating worktree…",
   "thread.worktreeFailed": "The worktree could not be created: {error}",
   "sidebar.projectMenu": "More for {project}",

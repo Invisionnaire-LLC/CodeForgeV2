@@ -40,6 +40,7 @@ const project = (over: Partial<ProjectRecord> = {}): ProjectRecord => ({
   defaultInstanceId: null,
   board: null,
   threadDefaults: null,
+  scratch: false,
   createdAt: 0,
   updatedAt: 0,
   removedAt: null,

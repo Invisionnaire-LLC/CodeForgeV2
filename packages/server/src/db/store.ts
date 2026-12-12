@@ -62,6 +62,7 @@ const toProject = (r: Row): ProjectRecord => ({
     r.thread_defaults === null || r.thread_defaults === undefined
       ? null
       : json<ProjectRecord["threadDefaults"]>(r.thread_defaults),
+  scratch: num(r.scratch) === 1,
   createdAt: num(r.created_at),
   updatedAt: num(r.updated_at),
   removedAt: numOrNull(r.removed_at),
@@ -283,6 +284,7 @@ const projectColumns: ColumnMap = {
   defaultInstanceId: ["default_instance_id", plain],
   board: ["board", asJson],
   threadDefaults: ["thread_defaults", asJson],
+  scratch: ["scratch", asBool],
   createdAt: ["created_at", plain],
   updatedAt: ["updated_at", plain],
   removedAt: ["removed_at", plain],

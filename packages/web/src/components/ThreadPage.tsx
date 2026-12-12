@@ -75,6 +75,7 @@ import { CommandGroup, ItemBlock } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
+import { projectLabel } from "./projectLabel.ts";
 import { ImageLinks } from "./ReplyImage.tsx";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
@@ -1023,7 +1024,10 @@ function Composer(props: {
 function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const status = useStore(props.store, (s) => s.status);
   const thread = useStore(props.store, (s) => s.thread);
-  const projectName = useShell((s) => (thread ? s.projects[thread.projectId]?.name : undefined));
+  const projectName = useShell((s) => {
+    const project = thread ? s.projects[thread.projectId] : undefined;
+    return project ? projectLabel(project) : undefined;
+  });
   const instance = useShell((s) => s.instances.find((i) => i.id === thread?.instanceId));
   const activeRun = useStore(
     props.store,
@@ -1236,7 +1240,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           </>
         )}
         <PageTitle className="text-[13px]">{thread.title}</PageTitle>
-        {thread.worktree?.state === "ready" && (
+        {thread.worktree?.state === "ready" && thread.worktree.branch && (
           <Badge title={thread.worktree.path}>
             {t("git.worktree", { branch: thread.worktree.branch })}
           </Badge>
@@ -1290,7 +1294,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               </>,
               slot,
             )}
-          {thread.worktree?.state === "creating" && (
+          {thread.worktree?.state === "creating" && thread.worktree.branch && (
             <div
               className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
               role="status"
@@ -1303,7 +1307,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] text-destructive"
               role="alert"
             >
-              {t("thread.worktreeFailed", { error: thread.worktree.error ?? "" })}
+              {t(thread.worktree.branch ? "thread.worktreeFailed" : "thread.folderFailed", {
+                error: thread.worktree.error ?? "",
+              })}
             </div>
           )}
           {arranging && canArrange && (
