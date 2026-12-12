@@ -70,6 +70,7 @@ import { ShellRunner } from "./CodeBlock.tsx";
 import { CommandRunCard } from "./CommandRunCard.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
+import { readDraft, writeDraft } from "./drafts.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
 import { CommandGroup, ItemBlock } from "./Items.tsx";
@@ -1047,7 +1048,9 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const returned = useStore(props.store, (s) => s.returnedText);
   const client = useClient();
   const slot = useTopbarSlot((s) => s.el);
-  const [draft, setDraft] = useState("");
+  // The draft outlives a visit to another thread or a reload (decision 317).
+  const [draft, setDraft] = useState(() => readDraft(props.threadId));
+  useEffect(() => writeDraft(props.threadId, draft), [props.threadId, draft]);
   // One board for every thread replaces fixed panels (decisions 182, 190).
   const { board, change: changeBoard, failed: boardFailed } = useBoard();
   const boardRef = useRef(board);

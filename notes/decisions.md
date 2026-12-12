@@ -3083,3 +3083,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - My call: Settings is now in the top bar on every page but Settings' own, and the
        sidebar's foot row is gone, since Settings alone would have been left in it.
      - Not there in Settings' pages, where the sidebar is not mounted (as before).
+
+317. **A thread's unsent message is kept as a draft.** Asked by the user on 2026-12-12: text
+     typed in a thread's composer was lost on opening another thread, because the thread page
+     is made anew for each thread and held the text in its own state.
+     - The composer's text is saved per thread in this device's storage
+       (`web/src/components/drafts.ts`, key `codeforge.drafts`) as it changes, and read back
+       when the thread opens, so it outlives another thread, Settings and a reload. Sending
+       empties it, which forgets the draft.
+     - My call: drafts stay on the device and are not synced to the server or other clients.
+       Only the text is kept; attachments are uploads of the page that made them and are still
+       lost on leaving. At most 50 drafts are kept, newest first, so deleted threads' drafts
+       give way.
