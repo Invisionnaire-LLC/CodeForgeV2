@@ -157,7 +157,8 @@ function Status(props: { server: McpServer; now: number }) {
   }
   if (server.origin) {
     return (
-      <span className="truncate">
+      // Wraps in a narrow tile: cut short, it lost whether the server runs here.
+      <span className="min-w-0 [overflow-wrap:anywhere]">
         {`${t(`localMcp.source.${server.origin.source}`)} · ${t(`localMcp.transport.${server.origin.transport}`)}`}
       </span>
     );
