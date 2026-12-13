@@ -72,6 +72,8 @@ export function pageDocument(html: string): string {
 export interface Pages {
   /** Stores a page by its content. Throws when it is empty or over `PAGE_LIMIT`. */
   save(html: string): Promise<{ page: string; bytes: number }>;
+  /** The stored HTML, as the agent wrote it; null when it is not stored. */
+  read(page: string): Promise<string | null>;
   /** A short-lived address for a frame to load the page from; null when it is not stored. */
   signedUrl(page: string): string | null;
   serve(page: string, query: URLSearchParams, res: ServerResponse): Promise<boolean>;
@@ -106,6 +108,11 @@ export function createPages(deps: { db: DatabaseSync; dataDir: string; clock: Cl
         await rename(temp, fileOf(page));
       }
       return { page, bytes };
+    },
+
+    async read(page) {
+      if (!known(page)) return null;
+      return readFile(fileOf(page), "utf8").catch(() => null);
     },
 
     signedUrl(page) {

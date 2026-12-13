@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { request } from "node:http";
 import type { ThreadId } from "@codeforge/contracts";
 import { noopLogger } from "@codeforge/shared";
@@ -13,11 +14,20 @@ afterEach(async () => {
 
 /** Pages kept in memory, as the page store keeps them on disk. */
 const saved: string[] = [];
+const kept = new Map<string, string>();
 const pages = {
   async save(html: string) {
     if (html.trim() === "") throw new Error("The page is empty.");
     saved.push(html);
-    return { page: "a".repeat(64), bytes: Buffer.byteLength(html) };
+    // show_page's tests name the page by a fixed hash; modules need each page's own.
+    const page = html.includes("module")
+      ? createHash("sha256").update(html).digest("hex")
+      : "a".repeat(64);
+    kept.set(page, html);
+    return { page, bytes: Buffer.byteLength(html) };
+  },
+  async read(page: string) {
+    return kept.get(page) ?? null;
   },
 };
 
@@ -29,6 +39,8 @@ async function setup() {
     ids: h.ids,
     logger: noopLogger,
     themes: () => h.store.read.themes(),
+    modules: () => h.store.read.customModules(),
+    module: (id) => h.store.read.customModule(id),
     pages,
   });
   await tools.listen();
@@ -81,7 +93,14 @@ describe("CodeForge tools for agents (M8)", () => {
     const server = tools.forThread(threadId);
     if (!server) throw new Error("no tool server");
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-    expect(server.tools).toEqual(["open_preview", "rename_thread", "set_theme", "show_page"]);
+    expect(server.tools).toEqual([
+      "open_preview",
+      "rename_thread",
+      "set_theme",
+      "show_page",
+      "save_module",
+      "get_module",
+    ]);
     // The same thread keeps its token; another thread gets its own.
     expect(tools.forThread(threadId)?.headers).toEqual(server.headers);
     const other = await h.thread(await h.project("/work/other"));
@@ -249,8 +268,84 @@ describe("CodeForge tools for agents (M8)", () => {
     const injected = Buffer.byteLength(
       JSON.stringify({ instructions: INSTRUCTIONS, tools: TOOLS }),
     );
-    // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1,417 B since
-    // the instructions ask for bash-tagged commands (decisions 307, 308).
-    expect(injected).toBeLessThanOrEqual(1536);
+    // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1.5 KB once
+    // the instructions asked for bash-tagged commands (decisions 307, 308); 2 KB for
+    // `save_module` and `get_module` (decision 319), whose guide is sent only when asked for.
+    expect(injected).toBeLessThanOrEqual(2048);
+  });
+
+  it("an agent saves a board module, and saving it again with its id replaces the page (decision 319)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = (args: Record<string, unknown>) =>
+      post(
+        server.url,
+        rpc(1, "tools/call", { name: "save_module", arguments: args }),
+        server.headers,
+      );
+    const first = await call({ name: "Weather", html: "<p>module one</p>" });
+    const [module] = h.store.read.customModules();
+    if (!module) throw new Error("nothing saved");
+    expect(module).toMatchObject({
+      name: "Weather",
+      icon: "box",
+      size: { w: 3, h: 6 },
+      min: { w: 2, h: 2 },
+      reads: [],
+      threadId,
+    });
+    expect(JSON.stringify(first.body)).toContain(module.id);
+    await call({ id: module.id, name: "Weather", html: "<p>module two</p>", icon: "globe" });
+    const again = h.store.read.customModule(module.id);
+    expect(again?.page).not.toBe(module.page);
+    expect(again?.icon).toBe("globe");
+    expect(h.store.read.customModules()).toHaveLength(1);
+    // Omitted fields keep what was saved.
+    await call({ id: module.id, name: "Weather", html: "<p>module three</p>" });
+    expect(h.store.read.customModule(module.id)?.icon).toBe("globe");
+  });
+
+  it("a bad module is an error the agent can read, and nothing is saved", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = (args: Record<string, unknown>) =>
+      post(
+        server.url,
+        rpc(1, "tools/call", { name: "save_module", arguments: args }),
+        server.headers,
+      );
+    const html = "<p>module</p>";
+    for (const args of [
+      { name: "x", html, icon: "nope" },
+      { name: "x", html, reads: ["secrets"] },
+      { name: "x", html, w: 13 },
+      { name: "x", html, id: "mod_unknown" },
+      { name: "x", html: "" },
+      { name: "", html },
+    ]) {
+      expect((await call(args)).body, JSON.stringify(args)).toMatchObject({
+        result: { isError: true },
+      });
+    }
+    expect(h.store.read.customModules()).toEqual([]);
+  });
+
+  it("get_module gives the guide and the list, or one module's page", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = (name: string, args: Record<string, unknown>) =>
+      post(server.url, rpc(1, "tools/call", { name, arguments: args }), server.headers);
+    await call("save_module", { name: "Notes", html: "<p>module notes</p>", reads: ["thread"] });
+    const id = h.store.read.customModules()[0]?.id;
+    const guide = JSON.stringify((await call("get_module", {})).body);
+    expect(guide).toContain("codeforge.read");
+    expect(guide).toContain("Notes");
+    expect(JSON.stringify((await call("get_module", { id })).body)).toContain("module notes");
+    expect((await call("get_module", { id: "mod_nope" })).body).toMatchObject({
+      result: { isError: true },
+    });
   });
 });

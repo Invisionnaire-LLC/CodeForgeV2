@@ -101,6 +101,17 @@ async function prompt({ sessionId, prompt: blocks }) {
       sessionUpdate: "agent_message_chunk",
       content: { type: "text", text: said },
     });
+    // The same page as a board module the user can place (decision 319).
+    const saved = await callTool(sessionId, "save_module", {
+      name: "Sales",
+      html: PAGE,
+      icon: "chart",
+      reads: ["thread"],
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: ` ${saved}` },
+    });
     return { stopReason: "end_turn" };
   }
   if (/permission/i.test(text)) {

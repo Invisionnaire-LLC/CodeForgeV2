@@ -266,7 +266,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ids,
       logger: logger.child({ part: "tools" }),
       themes: () => store.read.themes(),
+      modules: () => store.read.customModules(),
+      module: (id) => store.read.customModule(id),
       pages,
+      now: () => clock.now(),
     });
     await agentTools.listen().catch((error) => {
       logger.warn("agent tools unavailable", { error });

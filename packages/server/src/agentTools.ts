@@ -2,6 +2,14 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  CustomModuleId,
+  CustomModuleView,
+  MODULE_DEFAULT_MIN,
+  MODULE_DEFAULT_SIZE,
+  MODULE_ICONS,
+  MODULE_READS,
+  ModuleIconName,
+  ModuleRead,
   type ThemeView,
   type ThreadId,
   ThreadRename,
@@ -9,6 +17,7 @@ import {
 } from "@codeforge/contracts";
 import type { Engine, ToolServer } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
+import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
 
 /**
@@ -66,6 +75,27 @@ export const TOOLS = [
       "Show an HTML page inline in this thread: a chart, diagram, table or demo. One self-contained document; https scripts and styles load, fetch does not. Theme colours are CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent. Sized to its content: no vh units.",
     inputSchema: object({ html: { type: "string" }, title: { type: "string" } }, ["html"]),
   },
+  {
+    name: "save_module",
+    description: "Save a board module, an HTML page for the user's board. Read get_module first.",
+    inputSchema: object(
+      {
+        name: { type: "string" },
+        html: { type: "string" },
+        id: { type: "string" },
+        icon: { type: "string" },
+        w: { type: "integer" },
+        h: { type: "integer" },
+        reads: { type: "array", items: { type: "string" } },
+      },
+      ["name", "html"],
+    ),
+  },
+  {
+    name: "get_module",
+    description: "How to write a board module, and the list; with id, its HTML.",
+    inputSchema: object({ id: { type: "string" } }, []),
+  },
 ] as const;
 
 type ToolName = (typeof TOOLS)[number]["name"];
@@ -75,8 +105,12 @@ export interface AgentToolsDeps {
   ids: IdGenerator;
   logger: Logger;
   themes(): ThemeView[];
-  /** Where a page an agent shows is kept (decision 238). */
-  pages: Pick<Pages, "save">;
+  /** Board modules agents made (decision 319). */
+  modules(): CustomModuleView[];
+  module(id: CustomModuleId): CustomModuleView | null;
+  /** Where a page an agent shows, or a module's page, is kept (decisions 238, 319). */
+  pages: Pick<Pages, "save" | "read">;
+  now?(): number;
 }
 
 export interface AgentTools {
@@ -109,6 +143,87 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     }
     const result = deps.engine.submit(deps.ids.next("command"), parsed.data);
     return result.status === "rejected" ? { text: result.error.message, error: true } : null;
+  };
+
+  const now = () => deps.now?.() ?? Date.now();
+  const refuse = (text: string): Outcome => ({ text, error: true });
+
+  /** A saved module named by the agent, or null for no id; a string is the agent's mistake. */
+  const savedModule = (id: unknown): CustomModuleView | null | string => {
+    if (id === undefined) return null;
+    const parsed = CustomModuleId.safeParse(id);
+    const module = parsed.success ? deps.module(parsed.data) : null;
+    return module ?? `No module ${String(id)}. Leave out id to make a new one.`;
+  };
+
+  const saveModule = async (
+    threadId: ThreadId,
+    args: Record<string, unknown>,
+  ): Promise<Outcome> => {
+    const saved = savedModule(args.id);
+    if (typeof saved === "string") return refuse(saved);
+    const icon = args.icon ?? saved?.icon ?? "box";
+    if (!ModuleIconName.safeParse(icon).success) {
+      return refuse(`No icon "${String(icon)}". Icons: ${MODULE_ICONS.join(", ")}.`);
+    }
+    const reads = args.reads ?? saved?.reads ?? [];
+    if (!Array.isArray(reads)) return refuse(`reads is a list of: ${MODULE_READS.join(", ")}.`);
+    const unknown = reads.find((r) => !ModuleRead.safeParse(r).success);
+    if (unknown !== undefined) {
+      return refuse(`Cannot read "${String(unknown)}". Reads: ${MODULE_READS.join(", ")}.`);
+    }
+    const base = saved?.size ?? MODULE_DEFAULT_SIZE;
+    const size = { w: args.w ?? base.w, h: args.h ?? base.h };
+    const cells = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 12;
+    if (!cells(size.w) || !cells(size.h)) {
+      return refuse("w and h are whole numbers of cells on a 12 × 12 board, 1 to 12.");
+    }
+    const w = size.w as number;
+    const h = size.h as number;
+    const name = typeof args.name === "string" ? args.name.trim() : "";
+    if (name === "" || name.length > 60) return refuse("A module's name is 1 to 60 characters.");
+    let page: string;
+    try {
+      page = (await deps.pages.save(typeof args.html === "string" ? args.html : "")).page;
+    } catch (error) {
+      return refuse(error instanceof Error ? error.message : "That page could not be kept.");
+    }
+    const at = now();
+    const module = CustomModuleView.safeParse({
+      id: saved?.id ?? deps.ids.next("module"),
+      name,
+      icon,
+      size: { w, h },
+      min: { w: Math.min(MODULE_DEFAULT_MIN.w, w), h: Math.min(MODULE_DEFAULT_MIN.h, h) },
+      page,
+      reads: [...new Set(reads)],
+      threadId,
+      createdAt: saved?.createdAt ?? at,
+      updatedAt: at,
+    });
+    if (!module.success) return refuse(module.error.issues[0]?.message ?? "That was not valid.");
+    const result = deps.engine.submit(deps.ids.next("command"), {
+      type: "module.save",
+      payload: { module: module.data },
+    });
+    if (result.status === "rejected") return refuse(result.error.message);
+    return { text: `Saved module ${module.data.id}. It is in the board's module list.` };
+  };
+
+  const getModule = async (args: Record<string, unknown>): Promise<Outcome> => {
+    const saved = savedModule(args.id);
+    if (typeof saved === "string") return refuse(saved);
+    if (saved) {
+      const html = await deps.pages.read(saved.page);
+      return { text: `${JSON.stringify(saved)}\n\nHTML:\n${html ?? "(no longer kept)"}` };
+    }
+    const list = deps.modules();
+    const lines = list.map(
+      (m) => `- ${m.id} ${m.name} (icon ${m.icon}; reads: ${m.reads.join(", ") || "none"})`,
+    );
+    return {
+      text: `${MODULE_GUIDE}\n\n${lines.length > 0 ? `Saved modules:\n${lines.join("\n")}` : "No modules saved yet."}`,
+    };
   };
 
   const call = async (
@@ -180,6 +295,10 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         }
         return { text: "The page is shown in the thread." };
       }
+      case "save_module":
+        return saveModule(threadId, args);
+      case "get_module":
+        return getModule(args);
     }
   };
 
