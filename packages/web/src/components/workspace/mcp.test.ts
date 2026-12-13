@@ -6,6 +6,7 @@ import {
   mcpCallName,
   mcpGroups,
   mcpProjectUse,
+  mcpRowUse,
   mcpServers,
   mcpSummary,
   mcpThreadUse,
@@ -230,6 +231,41 @@ describe("mcpGroups (decision 310)", () => {
       origin: { source: "claude-desktop", transport: "local" },
     });
     expect(groups[1]?.servers[0]).toMatchObject({ name: "claude.ai Gmail", on: true });
+  });
+});
+
+describe("mcpGroups by use (decision 320)", () => {
+  it("puts each section's most called server first, an off one counting none", () => {
+    const servers = mcpServers(claude, [
+      call("mcp__claude_ai_Notion__search"),
+      call("mcp__claude_ai_Google_Drive__search"),
+      call("mcp__claude_ai_Google_Drive__fetch"),
+    ]);
+    const project = mcpProjectUse([
+      { name: "mcp__claude_ai_ClickUp__search", codex: false, count: 40, failed: 0 },
+    ]);
+    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project));
+    expect(groups[1]?.servers.map((s) => s.label)).toEqual([
+      "Google Drive",
+      "Notion",
+      "Gmail",
+      "ClickUp",
+    ]);
+  });
+
+  it("prefers the project's counts once they arrive", () => {
+    const servers = mcpServers(claude, [call("mcp__claude_ai_Gmail__search")]);
+    const project = mcpProjectUse([
+      { name: "mcp__claude_ai_Gmail__search", codex: false, count: 2, failed: 0 },
+      { name: "mcp__claude_ai_Notion__search", codex: false, count: 9, failed: 1 },
+    ]);
+    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project));
+    expect(groups[1]?.servers.map((s) => s.label)).toEqual([
+      "Notion",
+      "Gmail",
+      "Google Drive",
+      "ClickUp",
+    ]);
   });
 });
 

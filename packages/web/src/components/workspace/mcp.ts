@@ -166,13 +166,21 @@ export function mcpServers(
 /** The module's sections, in this order; one with no server is left out. */
 const GROUPS = ["codeforge", "claudeai", "local", "agent"] as const;
 
-/** The servers by where they come from, each section in the list's own order (decision 310). */
+/**
+ * The servers by where they come from (decision 310), each section's most called first by the
+ * counts its rows show (decision 320); a server turned off counts none, and a tie keeps the list's
+ * own order.
+ */
 export function mcpGroups(
   servers: readonly McpServer[],
+  use: (server: McpServer) => McpUse | undefined = () => undefined,
 ): { source: McpServer["source"]; servers: McpServer[] }[] {
+  const calls = (server: McpServer) => (server.state === "off" ? 0 : (use(server)?.count ?? 0));
   return GROUPS.map((source) => ({
     source,
-    servers: servers.filter((server) => server.source === source),
+    servers: servers
+      .filter((server) => server.source === source)
+      .sort((a, b) => calls(b) - calls(a)),
   })).filter((group) => group.servers.length > 0);
 }
 
@@ -247,4 +255,14 @@ export function mcpThreadUse(calls: readonly McpCall[]): McpUse {
       failed: call.status === "failed" ? 1 : 0,
     })),
   );
+}
+
+/** A row's counts: the project's once they have arrived, else this thread's own. */
+export function mcpRowUse(
+  server: Pick<McpServer, "key" | "calls">,
+  project: Map<string, McpUse> | null,
+): McpUse | undefined {
+  const counted = project?.get(server.key);
+  if (counted) return counted;
+  return server.calls.length > 0 ? mcpThreadUse(server.calls) : undefined;
 }

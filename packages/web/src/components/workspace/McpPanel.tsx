@@ -17,9 +17,9 @@ import {
   type McpUse,
   mcpGroups,
   mcpProjectUse,
+  mcpRowUse,
   mcpServers,
   mcpSummary,
-  mcpThreadUse,
 } from "./mcp.ts";
 import { useCall } from "./useCall.ts";
 
@@ -229,6 +229,7 @@ function Calls(props: { calls: readonly McpCall[]; now: number }) {
 
 function Row(props: {
   server: McpServer;
+  /** The project's calls to it, or this thread's until those arrive. */
   use: McpUse | undefined;
   now: number;
   open: boolean;
@@ -236,10 +237,8 @@ function Row(props: {
   /** The server's switch, for a connector or a local server; `locked` while it cannot be set. */
   toggle: { locked: boolean; set(on: boolean): void } | null;
 }) {
-  const { server, now, toggle } = props;
+  const { server, use, now, toggle } = props;
   const label = server.source === "codeforge" ? t("mcp.codeforge") : server.label;
-  // The project's count once it has arrived, else what this thread shows.
-  const use = props.use ?? (server.calls.length > 0 ? mcpThreadUse(server.calls) : undefined);
   const canOpen = server.calls.length > 0;
   const off = server.state === "off";
   const status = <Status server={server} now={now} />;
@@ -426,7 +425,7 @@ export function McpPanel(props: {
         ))}
       </p>
       {error && <FieldError className="px-3">{error}</FieldError>}
-      {mcpGroups(servers).map((group) => (
+      {mcpGroups(servers, (server) => mcpRowUse(server, project)).map((group) => (
         <section key={group.source} className="pb-1">
           {group.source !== "codeforge" && (
             <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
@@ -448,8 +447,7 @@ export function McpPanel(props: {
               <Row
                 key={server.key}
                 server={server}
-                // Before the project's counts arrive the row shows this thread's.
-                use={project ? project.get(server.key) : undefined}
+                use={mcpRowUse(server, project)}
                 now={now}
                 open={open === server.key}
                 onToggle={() => setOpen(open === server.key ? null : server.key)}
