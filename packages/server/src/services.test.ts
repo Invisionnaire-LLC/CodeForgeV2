@@ -663,6 +663,16 @@ describe("custom module writes and commands (decision 323)", () => {
     await expect(
       call.call("files.write", { threadId, path: "innocent", text: "x" }),
     ).rejects.toBeInstanceOf(ServiceError);
+    // A link into it, or into a nested repository's, is too.
+    await symlink(path.join(root, ".git", "hooks"), path.join(root, "tools"), "dir");
+    await expect(
+      call.call("files.write", { threadId, path: "tools/pre-commit", text: "x" }),
+    ).rejects.toBeInstanceOf(ServiceError);
+    await mkdir(path.join(root, "vendor", "lib", ".git"), { recursive: true });
+    await symlink(path.join(root, "vendor", "lib", ".git"), path.join(root, "libgit"), "dir");
+    await expect(
+      call.call("files.write", { threadId, path: "libgit/config", text: "x" }),
+    ).rejects.toBeInstanceOf(ServiceError);
   });
 
   it("runs a command in the thread's folder and returns its output", async () => {

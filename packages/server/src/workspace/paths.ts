@@ -35,7 +35,10 @@ export function toWire(root: string, absolute: string, platform = process.platfo
 }
 
 /** Realpath of the deepest existing ancestor, plus the part below it that does not exist yet. */
-async function realpathOfExisting(absolute: string, platform: NodeJS.Platform): Promise<string> {
+export async function realpathOfExisting(
+  absolute: string,
+  platform: NodeJS.Platform,
+): Promise<string> {
   const p = pathApi(platform);
   let current = absolute;
   const rest: string[] = [];

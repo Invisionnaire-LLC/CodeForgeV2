@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, open, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
   FileEntry,
@@ -11,7 +11,13 @@ import type {
   SearchMatch,
 } from "@codeforge/contracts";
 import { git, splitNul } from "../workspace/git.ts";
-import { PathError, resolveInside, toWire } from "../workspace/paths.ts";
+import {
+  isInside,
+  PathError,
+  realpathOfExisting,
+  resolveInside,
+  toWire,
+} from "../workspace/paths.ts";
 import { openRepo } from "../workspace/snapshots.ts";
 
 /** Folders listed but not expanded or searched by default (07: "ignoring heavy folders"). */
@@ -114,19 +120,22 @@ const isGitPart = (part: string) => {
 };
 
 /**
- * Whether `absolute`, or a folder above it up to `root`, is the folder's `.git` itself, by what
- * the file system says it is (device and inode), however it was spelled or linked to.
+ * Whether writing `absolute` would land in a git folder, judged on where it really leads, links
+ * followed: a part of that real path named like `.git` (any repository's, nested ones too), the
+ * folder's own `.git` or anything in it, or a folder on the way that is that `.git` by device and
+ * inode (for spellings the real path keeps).
  */
 async function reachesGit(root: string, absolute: string): Promise<boolean> {
-  const gitDir = await stat(path.join(root, ".git")).catch(() => null);
-  if (!gitDir) return false;
-  const same = async (at: string) => {
+  const realRoot = await realpath(root);
+  const real = await realpathOfExisting(absolute, process.platform);
+  if (path.relative(realRoot, real).split(path.sep).some(isGitPart)) return true;
+  const realGit = await realpath(path.join(root, ".git")).catch(() => null);
+  if (realGit === null) return false;
+  if (isInside(realGit, real)) return true;
+  const gitDir = await stat(realGit);
+  for (let at = real; isInside(realRoot, at) && at !== realRoot; at = path.dirname(at)) {
     const found = await stat(at).catch(() => null);
-    return found !== null && found.dev === gitDir.dev && found.ino === gitDir.ino;
-  };
-  for (let at = absolute; at.length > root.length; at = path.dirname(at)) {
-    if (await same(at)) return true;
-    if (path.dirname(at) === at) break;
+    if (found && found.dev === gitDir.dev && found.ino === gitDir.ino) return true;
   }
   return false;
 }
@@ -154,6 +163,10 @@ export async function writeFileInside(
     `.${path.basename(absolute)}.${randomBytes(6).toString("hex")}.tmp`,
   );
   await writeFile(temp, bytes);
+  if (await reachesGit(root, temp)) {
+    await rm(temp, { force: true });
+    throw refuse();
+  }
   await rename(temp, absolute);
   return { path: wire, size: bytes.length };
 }
