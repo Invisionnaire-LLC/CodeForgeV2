@@ -1,5 +1,5 @@
 import type { Board as BoardData, BoardTile } from "@codeforge/contracts";
-import { BOARD_COLUMNS, BOARD_ROWS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
+import { BOARD_COLUMNS, BOARD_ROWS, type BoardKind } from "@codeforge/contracts";
 import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
@@ -16,6 +16,7 @@ import { cn } from "~/lib/utils.ts";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { AddMenu } from "./AddMenu.tsx";
+import { specOf } from "./customModules.ts";
 import { foldable, foldBoard, useFolds } from "./folds.ts";
 import {
   addModuleAt,
@@ -72,7 +73,7 @@ type Drag =
   | { mode: "move"; tileId: string; offset: { x: number; y: number } }
   | { mode: "resize"; tileId: string; handle: ResizeHandle }
   /** A module dragged in from the Add bar (decision 228). */
-  | { mode: "add"; kind: ModuleKind };
+  | { mode: "add"; kind: BoardKind };
 
 interface DragState {
   drag: Drag;
@@ -279,7 +280,7 @@ export function Board(props: {
    * tile's body splits the tile on the side the pointer is nearest, and free cells take it as it
    * is. Null off the board, where letting go adds nothing.
    */
-  const dropAt = (e: PointerEvent, kind: ModuleKind): ModuleDrop | null => {
+  const dropAt = (e: PointerEvent, kind: BoardKind): ModuleDrop | null => {
     const root = element.current;
     if (!root) return null;
     const box = root.getBoundingClientRect();
@@ -339,7 +340,7 @@ export function Board(props: {
           tile.modules.some((m) => m.id === PREVIEW.module),
         );
         const host = "tileId" in drop ? board.tiles.find((x) => x.id === drop.tileId) : undefined;
-        const min = MODULE_SPECS[d.kind].min;
+        const min = specOf(d.kind)?.min ?? { w: 1, h: 1 };
         // Refused: the tile it was aimed at, or its smallest size at the pointer, drawn blocked.
         const refused = host ?? {
           x: Math.min(at.x, BOARD_COLUMNS - min.w),
@@ -527,7 +528,7 @@ export function Board(props: {
     "--board-rows": BOARD_ROWS,
     ...(rowSizes ? { gridTemplateRows: rowSizes } : {}),
   } as CSSProperties;
-  const addHere = (kind: ModuleKind) => {
+  const addHere = (kind: BoardKind) => {
     if (!adding) return;
     const tile = newId("t");
     const next = addModuleAt(board, kind, adding.cell, { tile, module: newId("m") });

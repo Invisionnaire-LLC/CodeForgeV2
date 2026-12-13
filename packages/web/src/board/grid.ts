@@ -2,13 +2,15 @@ import {
   BOARD_COLUMNS,
   BOARD_ROWS,
   type Board,
+  type BoardKind,
   type BoardTile,
-  boardProblem,
-  isModuleKind,
-  MODULE_SPECS,
+  boardProblem as boardProblemWith,
+  type CustomModuleView,
   type ModuleKind,
-  tileMinimum,
+  type ModuleSpec,
+  tileMinimum as tileMinimumWith,
 } from "@codeforge/contracts";
+import { customModules, specOf } from "./customModules.ts";
 import { DEFAULT_BOARD } from "./layouts.ts";
 
 /**
@@ -25,6 +27,13 @@ interface Size {
   h: number;
 }
 type Rect = Cell & Size;
+
+/** The board rules and minimums with the custom modules this client knows (decision 319). */
+const boardProblem = (board: Board) => boardProblemWith(board, specOf);
+const tileMinimum = (tile: Pick<BoardTile, "modules">) => tileMinimumWith(tile, specOf);
+/** A kind's sizes; a kind this client does not know has the smallest. */
+const UNKNOWN: ModuleSpec = { min: { w: 1, h: 1 }, size: { w: 1, h: 1 }, repeatable: false };
+const specFor = (kind: string): ModuleSpec => specOf(kind) ?? UNKNOWN;
 
 const checked = (board: Board): Board | null => (boardProblem(board) ? null : board);
 
@@ -52,11 +61,11 @@ function known(saved: Board): Board {
       return { ...tile, modules };
     }),
   };
-  const has = (tile: BoardTile) => tile.modules.every((m) => isModuleKind(m.kind));
+  const has = (tile: BoardTile) => tile.modules.every((m) => specOf(m.kind) !== null);
   if (saved.tiles.every(has)) return saved;
   const tiles = board.tiles.flatMap((tile) => {
     if (has(tile)) return [tile];
-    const modules = tile.modules.filter((m) => isModuleKind(m.kind));
+    const modules = tile.modules.filter((m) => specOf(m.kind) !== null);
     const shown = tile.modules[tile.active];
     const active = Math.max(0, shown ? modules.indexOf(shown) : 0);
     return modules.length > 0 ? [{ ...tile, modules, active }] : [];
@@ -64,18 +73,21 @@ function known(saved: Board): Board {
   return { ...board, tiles };
 }
 
-/** One answer per saved board, so the board shown is the same object from render to render. */
-const resolved = new WeakMap<Board, Board>();
+/**
+ * One answer per saved board and list of custom modules, so the board shown is the same object
+ * from render to render, and a module saved or deleted elsewhere is taken into account.
+ */
+const resolved = new WeakMap<Board, { modules: readonly CustomModuleView[]; board: Board }>();
 
 /** The board to show: the saved one, or the default when none is saved or it is unusable here. */
 export function boardOf(saved: Board | null | undefined): Board {
   if (!saved) return DEFAULT_BOARD;
-  let board = resolved.get(saved);
-  if (!board) {
-    const kept = known(saved);
-    board = boardProblem(kept) ? DEFAULT_BOARD : kept;
-    resolved.set(saved, board);
-  }
+  const modules = customModules();
+  const cached = resolved.get(saved);
+  if (cached?.modules === modules) return cached.board;
+  const kept = known(saved);
+  const board = boardProblem(kept) ? DEFAULT_BOARD : kept;
+  resolved.set(saved, { modules, board });
   return board;
 }
 
@@ -319,9 +331,10 @@ function yielded(other: BoardTile, tile: BoardTile, rect: Rect): Rect | null {
 }
 
 /** The module may be added: it is not on the board yet, or it is one that repeats. */
-const addable = (board: Board, kind: ModuleKind) =>
-  MODULE_SPECS[kind].repeatable ||
-  !board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind));
+const addable = (board: Board, kind: BoardKind) =>
+  specOf(kind) !== null &&
+  (specFor(kind).repeatable ||
+    !board.tiles.some((tile) => tile.modules.some((m) => m.kind === kind)));
 
 /**
  * At its default size in the first free spot, else at its smallest; with no spot free it takes
@@ -330,11 +343,11 @@ const addable = (board: Board, kind: ModuleKind) =>
  */
 export function addModule(
   board: Board,
-  kind: ModuleKind,
+  kind: BoardKind,
   ids: { tile: string; module: string },
 ): Board | null {
   if (!addable(board, kind)) return null;
-  const spec = MODULE_SPECS[kind];
+  const spec = specFor(kind);
   for (const size of [spec.size, spec.min]) {
     const at = firstFree(board, size);
     if (at) {
@@ -372,13 +385,13 @@ function splitTile(
   board: Board,
   tileId: string,
   side: SplitSide,
-  kind: ModuleKind,
+  kind: BoardKind,
   ids: { tile: string; module: string },
 ): Board | null {
   const host = tileById(board, tileId);
   if (!host || !addable(board, kind)) return null;
   const across = side === "left" || side === "right";
-  const need = MODULE_SPECS[kind].min;
+  const need = specFor(kind).min;
   const keep = tileMinimum(host);
   const length = across ? host.w : host.h;
   const least = across ? need.w : need.h;
@@ -407,7 +420,7 @@ const MAX_TABS = 8;
 function joinModule(
   board: Board,
   tileId: string,
-  kind: ModuleKind,
+  kind: BoardKind,
   ids: { tile: string; module: string },
 ): Board | null {
   const host = tileById(board, tileId);
@@ -433,7 +446,7 @@ export type ModuleDrop =
 /** The board with a new module dropped there, or null when the board rules refuse it. */
 export function dropModule(
   board: Board,
-  kind: ModuleKind,
+  kind: BoardKind,
   drop: ModuleDrop,
   ids: { tile: string; module: string },
 ): Board | null {
@@ -446,7 +459,7 @@ export function dropModule(
     id: ids.tile,
     x: 0,
     y: 0,
-    ...MODULE_SPECS[kind].size,
+    ...specFor(kind).size,
     modules: [{ id: ids.module, kind }],
     active: 0,
   };
@@ -460,11 +473,11 @@ export function dropModule(
  */
 export function addModuleAt(
   board: Board,
-  kind: ModuleKind,
+  kind: BoardKind,
   cell: Cell,
   ids: { tile: string; module: string },
 ): Board | null {
-  const spec = MODULE_SPECS[kind];
+  const spec = specFor(kind);
   if (!addable(board, kind)) return null;
   let best: Rect | null = null;
   for (let w = spec.size.w; w >= spec.min.w; w--) {

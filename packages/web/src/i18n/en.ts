@@ -1266,6 +1266,7 @@ export const en = {
   "action.searchTodo": "Search the to-do list",
   "error.file_too_large": "That file is too large.",
   "module.notAvailable": "Not available on this device.",
+  "module.yours": "Made in CodeForge",
   "module.waitingWorktree": "Waiting for the thread's worktree.",
   "board.saveFailed": "The board was not saved: {error}",
   "board.drawer.add": "Add to board",

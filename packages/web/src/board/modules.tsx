@@ -1,16 +1,22 @@
 import type {
   BoardModule,
   InstanceView,
+  ModuleIconName,
   ModuleKind,
   Scope,
   ThreadView,
 } from "@codeforge/contracts";
 import { isModuleKind } from "@codeforge/contracts";
 import {
+  Box,
+  Calendar,
+  ChartColumn,
   FileDiff,
   FolderTree,
   Gauge,
+  GitPullRequest,
   Globe,
+  List,
   ListTodo,
   type LucideIcon,
   MessageSquare,
@@ -18,6 +24,10 @@ import {
   Play,
   Plug,
   SquareTerminal,
+  Star,
+  StickyNote,
+  Table,
+  Timer,
   Zap,
 } from "lucide-react";
 import { lazy, type ReactNode, Suspense } from "react";
@@ -31,6 +41,7 @@ import { PreviewPanel } from "../components/workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "../components/workspace/ProjectActions.tsx";
 import type { MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
+import { customModuleOf } from "./customModules.ts";
 
 const TerminalDrawer = lazy(() =>
   import("../components/workspace/TerminalDrawer.tsx").then((m) => ({
@@ -183,14 +194,46 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
   },
 };
 
+/** The icons a custom module may pick (decision 319). */
+const MODULE_ICON_COMPONENTS: Readonly<Record<ModuleIconName, LucideIcon>> = {
+  box: Box,
+  chart: ChartColumn,
+  list: List,
+  notes: StickyNote,
+  timer: Timer,
+  calendar: Calendar,
+  "pull-request": GitPullRequest,
+  gauge: Gauge,
+  star: Star,
+  zap: Zap,
+  globe: Globe,
+  table: Table,
+};
+
 export function moduleTitle(kind: string): string {
-  return isModuleKind(kind) ? t(MODULES[kind].titleKey) : kind;
+  if (isModuleKind(kind)) return t(MODULES[kind].titleKey);
+  return customModuleOf(kind)?.name ?? kind;
 }
 
-/** The module's icon beside its title (decision 183); unknown kinds get a plain mark. */
+/**
+ * The module's icon beside its title (decision 183); unknown kinds get a plain mark. A module made
+ * in CodeForge has a small dot, so it reads apart from the ones that ship with the app.
+ */
 export function ModuleIcon(props: { kind: string; size?: number }) {
-  const Icon = isModuleKind(props.kind) ? MODULES[props.kind].icon : Zap;
-  return <Icon size={props.size ?? 14} className="flex-none" aria-hidden="true" />;
+  const size = props.size ?? 14;
+  if (isModuleKind(props.kind)) {
+    const Icon = MODULES[props.kind].icon;
+    return <Icon size={size} className="flex-none" aria-hidden="true" />;
+  }
+  const custom = customModuleOf(props.kind);
+  const Icon = custom ? MODULE_ICON_COMPONENTS[custom.icon] : Zap;
+  if (!custom) return <Icon size={size} className="flex-none" aria-hidden="true" />;
+  return (
+    <span className="relative inline-flex flex-none" role="img" aria-label={t("module.yours")}>
+      <Icon size={size} aria-hidden="true" />
+      <span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-primary" />
+    </span>
+  );
 }
 
 /** What a module adds to its tile's title bar; nothing where it may not show. */

@@ -2,6 +2,7 @@ import type { Board } from "@codeforge/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient, useShell } from "../client.tsx";
 import { errorText } from "../i18n/t.ts";
+import { setCustomModules } from "./customModules.ts";
 import { boardOf } from "./grid.ts";
 
 /**
@@ -17,6 +18,8 @@ export function useBoard(): {
 } {
   const client = useClient();
   const saved = useShell((s) => s.board);
+  // Before the board is worked out: it may hold modules made in CodeForge (decision 319).
+  setCustomModules(useShell((s) => s.modules));
   const [pending, setPending] = useState<Board | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const latest = useRef(0);

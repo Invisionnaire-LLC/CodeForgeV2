@@ -1,4 +1,4 @@
-import { BOARD_COLUMNS, BOARD_ROWS, type ModuleKind } from "@codeforge/contracts";
+import { BOARD_COLUMNS, BOARD_ROWS, type BoardKind } from "@codeforge/contracts";
 import type { Seam, SnapZone, SplitSide } from "./grid.ts";
 
 interface Point {
@@ -7,7 +7,7 @@ interface Point {
 }
 /** Starts dragging a new module from the Add bar onto the board (decision 228). */
 export type StartAdding = (
-  kind: ModuleKind,
+  kind: BoardKind,
   pointer: { pointerId: number; clientX: number; clientY: number },
 ) => void;
 

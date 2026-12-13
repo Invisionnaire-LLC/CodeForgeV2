@@ -1,13 +1,21 @@
-import { type Board, MODULE_KINDS, MODULE_SPECS, type ModuleKind } from "@codeforge/contracts";
+import {
+  type Board,
+  type BoardKind,
+  customKind,
+  MODULE_KINDS,
+  MODULE_SPECS,
+  type ModuleKind,
+} from "@codeforge/contracts";
 import { LayoutGrid, Plus } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { useWhoAmI } from "../client.tsx";
 import { t } from "../i18n/t.ts";
+import { customModules } from "./customModules.ts";
 import { addModule, newId } from "./grid.ts";
 import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
-import { MODULES, ModuleIcon } from "./modules.tsx";
+import { MODULES, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { DRAG_SLOP_PX, type StartAdding } from "./pointer.ts";
 
 export type Layout = keyof typeof PRESETS | "reset";
@@ -22,25 +30,32 @@ export function applyLayout(layout: Layout, change: (next: Board) => void) {
  * The bar under the thread header while arranging (decision 182): add a module, start from a
  * layout, finish. Escape finishes too.
  */
-/** The modules this device may still add to the board: each once, unless it repeats. */
-export function useAddable(board: Board): ModuleKind[] {
+/**
+ * The modules this device may still add to the board: each once, unless it repeats; then the
+ * modules made in CodeForge, by name (decision 319).
+ */
+export function useAddable(board: Board): BoardKind[] {
   const me = useWhoAmI();
   const present = new Set(board.tiles.flatMap((tile) => tile.modules.map((m) => m.kind)));
   const allowed = (kind: ModuleKind) => {
     const scope = MODULES[kind].scope;
     return !scope || me === null || me.scopes.includes(scope);
   };
-  return MODULE_KINDS.filter(
+  const core: BoardKind[] = MODULE_KINDS.filter(
     (kind) =>
       kind !== "chat" && allowed(kind) && (MODULE_SPECS[kind].repeatable || !present.has(kind)),
   );
+  const custom = customModules()
+    .map((m) => customKind(m.id))
+    .filter((kind) => !present.has(kind));
+  return [...core, ...custom];
 }
 
 /**
  * A module in the Add bar (decision 228): dragged, it goes onto the board where it is let go;
  * clicked or pressed from the keyboard, it goes where the board has room.
  */
-function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }) {
+function AddChip(props: { kind: BoardKind; onAdd(): void; onDrag: StartAdding }) {
   const press = useRef<{ x: number; y: number } | null>(null);
   // The click that can follow a drag is not a request to add.
   const dragged = useRef(false);
@@ -87,7 +102,7 @@ function AddChip(props: { kind: ModuleKind; onAdd(): void; onDrag: StartAdding }
       }}
     >
       <ModuleIcon kind={props.kind} size={13} />
-      {t(MODULES[props.kind].titleKey)}
+      {moduleTitle(props.kind)}
     </Button>
   );
 }
@@ -110,7 +125,7 @@ export function ArrangeBar(props: {
   }, [onDone]);
 
   const addable = useAddable(props.board);
-  const add = (kind: ModuleKind) => {
+  const add = (kind: BoardKind) => {
     const next = addModule(props.board, kind, { tile: newId("t"), module: newId("m") });
     setProblem(next ? null : t("board.noRoom"));
     if (next) props.change(next);

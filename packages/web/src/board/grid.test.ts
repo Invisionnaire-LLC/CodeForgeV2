@@ -1,5 +1,12 @@
-import { type Board, boardProblem, type ModuleKind } from "@codeforge/contracts";
-import { describe, expect, it } from "vitest";
+import {
+  type Board,
+  boardProblem,
+  type CustomModuleView,
+  customKind,
+  type ModuleKind,
+} from "@codeforge/contracts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setCustomModules } from "./customModules.ts";
 import {
   addModule,
   addModuleAt,
@@ -623,5 +630,68 @@ describe("board grid", () => {
       // A tile is not put between itself and its neighbour.
       expect(insertTile(PRESETS.columns, "t_work", stack)).toBeNull();
     });
+  });
+});
+
+describe("custom modules on the board (decision 319)", () => {
+  const module = {
+    id: "mod_0190b3a5-7c1e-7abc-8def-0123456789ab",
+    name: "Weather",
+    icon: "globe",
+    size: { w: 4, h: 5 },
+    min: { w: 2, h: 2 },
+    page: "a".repeat(64),
+    reads: [],
+    threadId: null,
+    createdAt: 1,
+    updatedAt: 1,
+  } as unknown as CustomModuleView;
+  const kind = customKind(module.id);
+  const chatOnly: Board = {
+    version: 1,
+    tiles: [
+      {
+        id: "t_chat",
+        x: 0,
+        y: 0,
+        w: 6,
+        h: 12,
+        modules: [{ id: "m_chat", kind: "chat" }],
+        active: 0,
+      },
+    ],
+  };
+  const holding = (custom: string): Board => ({
+    version: 1,
+    tiles: [
+      ...chatOnly.tiles,
+      { id: "t_c", x: 6, y: 0, w: 4, h: 5, modules: [{ id: "m_c", kind: custom }], active: 0 },
+      { id: "t_f", x: 6, y: 5, w: 6, h: 7, modules: [{ id: "m_f", kind: "files" }], active: 0 },
+    ],
+  });
+  beforeEach(() => setCustomModules([module]));
+  afterEach(() => setCustomModules([]));
+
+  it("keeps a tile holding a module the server has", () => {
+    expect(tileOf(boardOf(holding(kind)), kind)).toBeDefined();
+  });
+
+  it("drops only the tile of a module it has not heard of, and keeps the rest of the layout", () => {
+    const other = "custom:mod_0190b3a5-7c1e-7abc-8def-0123456789ac";
+    const board = boardOf(holding(other));
+    expect(board).not.toBe(DEFAULT_BOARD);
+    expect(tileOf(board, other)).toBeUndefined();
+    expect(tileOf(board, "files")).toMatchObject({ x: 6, y: 5 });
+  });
+
+  it("adds a custom module at its own size", () => {
+    expect(tileOf(addModule(chatOnly, kind, ids), kind)).toMatchObject({ w: 4, h: 5 });
+  });
+
+  it("forgets a board it worked out once the module list changes", () => {
+    const saved = holding(kind);
+    expect(tileOf(boardOf(saved), kind)).toBeDefined();
+    setCustomModules([]);
+    expect(tileOf(boardOf(saved), kind)).toBeUndefined();
   });
 });

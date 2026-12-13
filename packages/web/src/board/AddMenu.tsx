@@ -1,4 +1,4 @@
-import type { Board, ModuleKind } from "@codeforge/contracts";
+import type { Board, BoardKind } from "@codeforge/contracts";
 import { useEffect, useRef } from "react";
 import {
   DropdownMenuContent,
@@ -18,7 +18,7 @@ export function AddMenu(props: {
   board: Board;
   at: { x: number; y: number };
   problem: string | null;
-  onPick(kind: ModuleKind): void;
+  onPick(kind: BoardKind): void;
   onClose(): void;
 }) {
   const addable = useAddable(props.board);
