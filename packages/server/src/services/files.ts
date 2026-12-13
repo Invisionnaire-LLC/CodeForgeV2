@@ -102,6 +102,15 @@ export async function readTextFile(
  * Writes a file for a custom module (decision 323): inside the folder by the same check as
  * reading, never in `.git`, its folders made as needed, written whole or not at all.
  */
+/**
+ * Whether a path part names git's folder as the file system would read it: any letter case, and
+ * on Windows also with trailing dots or spaces, or as its short name (`GIT~1`).
+ */
+const isGitPart = (part: string) => {
+  const name = part.replace(/[. ]+$/, "").toLowerCase();
+  return name === ".git" || /^git~\d+$/.test(name);
+};
+
 export async function writeFileInside(
   root: string,
   file: string,
@@ -109,7 +118,7 @@ export async function writeFileInside(
 ): Promise<FilesWriteResult> {
   const absolute = await resolveInside(root, file);
   const wire = toWire(root, absolute);
-  if (wire === "" || wire.split("/").some((part) => part.toLowerCase() === ".git")) {
+  if (wire === "" || wire.split("/").some(isGitPart)) {
     throw new PathError("path_outside_project", "Modules do not write there.");
   }
   await mkdir(path.dirname(absolute), { recursive: true });

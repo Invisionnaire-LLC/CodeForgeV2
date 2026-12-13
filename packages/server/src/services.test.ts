@@ -636,7 +636,16 @@ describe("custom module writes and commands (decision 323)", () => {
       base64: Buffer.from([1, 2, 3]).toString("base64"),
     });
     expect([...(await readFile(path.join(root, "art", "dot.bin")))]).toEqual([1, 2, 3]);
-    for (const bad of [".git/config", ".GIT/config", "src/.Git/x", "../outside.txt", ""]) {
+    for (const bad of [
+      ".git/config",
+      ".GIT/config",
+      "src/.Git/x",
+      ".git./config",
+      ".git /config",
+      "GIT~1/config",
+      "../outside.txt",
+      "",
+    ]) {
       await expect(
         call.call("files.write", { threadId, path: bad, text: "x" }),
       ).rejects.toBeInstanceOf(ServiceError);
