@@ -81,6 +81,7 @@ const isShellEvent = (e: EventEnvelope) =>
   e.type.startsWith("schedule.") ||
   e.type.startsWith("theme.") ||
   e.type.startsWith("board.") ||
+  e.type.startsWith("module.") ||
   e.type.startsWith("thread.") ||
   e.type.startsWith("instance.");
 
@@ -354,6 +355,7 @@ export function createConnection(socket: Socket, deps: ConnectionDeps): Connecti
           themes: snap.themes,
           board: snap.board,
           schedules: snap.schedules,
+          modules: snap.modules,
         },
       });
     } else {

@@ -7,6 +7,7 @@ import type {
   CheckpointView,
   CommandId,
   CommandResult,
+  CustomModuleView,
   EventEnvelope,
   HistoryPage,
   InstanceId,
@@ -460,6 +461,7 @@ export interface Store extends EngineDb, JobStore {
     themes: ThemeView[];
     schedules: ScheduleView[];
     board: Board | null;
+    modules: CustomModuleView[];
   };
   /** Whether any account was ever recorded (first boot seeds the built-in ones). */
   hasInstanceEvents(): boolean;
@@ -520,6 +522,11 @@ export function createStore(
   const all = (db: DatabaseSync, sql: string, ...params: SQLInputValue[]) =>
     prep(db, sql).all(...params) as Row[];
   const run = (sql: string, ...params: SQLInputValue[]) => prep(writer, sql).run(...params);
+  /** By name, as the module list shows them. */
+  const customModules = (db: DatabaseSync) =>
+    all(db, "SELECT data FROM custom_modules")
+      .map((r) => json<CustomModuleView>(r.data))
+      .sort((a, b) => a.name.localeCompare(b.name));
 
   function insert(table: string, map: ColumnMap, record: { id: string }) {
     const [columns, values] = encode(map, record as unknown as Record<string, unknown>);
@@ -745,6 +752,11 @@ export function createStore(
       const r = one(writer, "SELECT data FROM board WHERE id = 1");
       return r ? json<Board>(r.data) : null;
     },
+    customModules: () => customModules(writer),
+    customModule: (id) => {
+      const r = one(writer, "SELECT data FROM custom_modules WHERE id = ?", id);
+      return r ? json<CustomModuleView>(r.data) : null;
+    },
     schedule: (id) => {
       const r = one(writer, "SELECT data FROM schedules WHERE id = ?", id);
       return r ? json<ScheduleView>(r.data) : null;
@@ -888,6 +900,23 @@ export function createStore(
     },
     deleteTheme: (id) => {
       run("DELETE FROM themes WHERE id = ?", id);
+    },
+    putCustomModule: (module) => {
+      run(
+        "INSERT INTO custom_modules (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+        module.id,
+        JSON.stringify(module),
+      );
+    },
+    renameCustomModule: (id, name, at) => {
+      const r = one(writer, "SELECT data FROM custom_modules WHERE id = ?", id);
+      if (!r) return;
+      const next = { ...json<CustomModuleView>(r.data), name, updatedAt: at };
+      run("UPDATE custom_modules SET data = ? WHERE id = ?", JSON.stringify(next), id);
+    },
+    deleteCustomModule: (id) => {
+      run("DELETE FROM custom_modules WHERE id = ?", id);
+      run("DELETE FROM module_data WHERE module_id = ?", id);
     },
     insertProjectAction: (a) => insert("project_actions", actionColumns, a),
     updateProjectAction: (id, patch) => update("project_actions", actionColumns, id, patch),
@@ -1046,6 +1075,7 @@ export function createStore(
         board: ((r) => (r ? json<Board>(r.data) : null))(
           one(reader, "SELECT data FROM board WHERE id = 1"),
         ),
+        modules: customModules(reader),
       })),
     projectThreadsWithCheckpoints: (projectId) =>
       all(

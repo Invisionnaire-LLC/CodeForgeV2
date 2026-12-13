@@ -8,6 +8,8 @@ import type {
   CheckpointView,
   CommandId,
   CommandResult,
+  CustomModuleId,
+  CustomModuleView,
   DomainEvent,
   EventEnvelope,
   InstanceId,
@@ -106,6 +108,9 @@ export interface ReadModel {
   themes(): ThemeView[];
   /** The module board every thread shows; null is the default board (decision 190). */
   board(): Board | null;
+  /** Custom modules made with an agent, by name (decision 319). */
+  customModules(): CustomModuleView[];
+  customModule(id: CustomModuleId): CustomModuleView | null;
   projectAction(id: ProjectActionId): ProjectActionView | null;
   /** One list in its order: the global actions (null) or one project's own. */
   projectActions(projectId: ProjectId | null): ProjectActionView[];
@@ -125,6 +130,10 @@ export interface ProjectionWriter {
   putTheme(theme: ThemeView): void;
   putBoard(board: Board): void;
   deleteTheme(id: string): void;
+  putCustomModule(module: CustomModuleView): void;
+  renameCustomModule(id: CustomModuleId, name: string, at: number): void;
+  /** Also deletes the module's own data. */
+  deleteCustomModule(id: CustomModuleId): void;
   insertProjectAction(action: ProjectActionView): void;
   updateProjectAction(id: ProjectActionId, patch: Partial<Omit<ProjectActionView, "id">>): void;
   deleteProjectAction(id: ProjectActionId): void;

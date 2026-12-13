@@ -24,6 +24,7 @@ import {
   decideThreadSetModel,
   decideThreadSetRuntimeMode,
 } from "./instance.ts";
+import { decideModuleRemove, decideModuleRename, decideModuleSave } from "./module.ts";
 import {
   decideProjectCreate,
   decideProjectRelocate,
@@ -115,6 +116,12 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideProjectSetThreadDefaults(command.payload, read);
     case "board.set":
       return decideBoardSet(command.payload, read);
+    case "module.save":
+      return decideModuleSave(command.payload, read);
+    case "module.rename":
+      return decideModuleRename(command.payload, read, ctx);
+    case "module.remove":
+      return decideModuleRemove(command.payload, read);
     case "project.create":
       return decideProjectCreate(command.payload, read, ctx);
     case "project.remove":

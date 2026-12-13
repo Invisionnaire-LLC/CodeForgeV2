@@ -509,6 +509,20 @@ ALTER TABLE provider_instances ADD COLUMN logo TEXT;
 ALTER TABLE projects ADD COLUMN scratch INTEGER NOT NULL DEFAULT 0;
 `,
   },
+  {
+    version: 30,
+    name: "custom modules",
+    sql: `
+-- Board modules an agent made (decision 319), and the small store each keeps of its own.
+CREATE TABLE custom_modules (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE module_data (
+  module_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (module_id, key)
+);
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

@@ -2,6 +2,7 @@ import type {
   CheckpointId,
   ClientCommand,
   Connector,
+  CustomModuleView,
   DomainEvent,
   ErrorCode,
   IdKind,
@@ -176,7 +177,9 @@ export type InternalCommand =
   | {
       type: "thread.page";
       payload: { threadId: ThreadId; page: string; title: string; bytes: number };
-    };
+    }
+  /** A board module an agent saved (`save_module`, decision 319); the server built the record. */
+  | { type: "module.save"; payload: { module: CustomModuleView } };
 
 /** thread.promote after the server checked the thread's folder, as for project.create. */
 export interface ThreadPromoteChecked {

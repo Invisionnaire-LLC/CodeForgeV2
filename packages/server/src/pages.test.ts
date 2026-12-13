@@ -23,6 +23,7 @@ afterEach(async () => {
 function setup() {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE items (kind TEXT NOT NULL, payload TEXT NOT NULL)");
+  db.exec("CREATE TABLE custom_modules (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
   // The sweep compares file times with the clock, so this one starts at the real time.
   const clock = createFakeClock(Date.now());
   return { db, clock, pages: createPages({ db, dataDir: dir, clock }) };
@@ -130,5 +131,16 @@ describe("pages an agent shows in a thread (decision 238)", () => {
     expect((await readdir(path.join(dir, "pages"))).sort()).toEqual(
       [`${kept.page}.html`, `${fresh.page}.html`].sort(),
     );
+  });
+
+  it("keeps a custom module's page even when no item shows it (decision 319)", async () => {
+    const { pages, db } = setup();
+    const module = await pages.save("<p>module</p>");
+    db.prepare("INSERT INTO custom_modules (id, data) VALUES ('mod_x', ?)").run(
+      JSON.stringify({ page: module.page }),
+    );
+    const old = new Date(Date.now() - 2 * DAY);
+    await utimes(path.join(dir, "pages", `${module.page}.html`), old, old);
+    expect(await pages.sweep()).toBe(0);
   });
 });

@@ -5,6 +5,7 @@ import { askReducers } from "./asks.ts";
 import { checkpointReducers } from "./checkpoints.ts";
 import { instanceReducers } from "./instances.ts";
 import { itemReducers } from "./items.ts";
+import { moduleReducers } from "./modules.ts";
 import { projectActionReducers } from "./projectActions.ts";
 import { projectReducers } from "./projects.ts";
 import { runReducers } from "./runs.ts";
@@ -31,6 +32,7 @@ const reducers: ReducerTable = {
   ...projectActionReducers,
   ...scheduleReducers,
   ...themeReducers,
+  ...moduleReducers,
 };
 
 export function reduce(

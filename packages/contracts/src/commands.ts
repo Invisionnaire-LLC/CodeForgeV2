@@ -19,6 +19,7 @@ import {
   AskId,
   AttachmentId,
   CheckpointId,
+  CustomModuleId,
   InstanceId,
   ProjectActionId,
   ProjectId,
@@ -26,6 +27,7 @@ import {
   ScheduleId,
   ThreadId,
 } from "./ids.ts";
+import { MODULE_NAME_LIMIT } from "./modules.ts";
 
 function command<const T extends string, P extends z.ZodMiniType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
@@ -272,6 +274,16 @@ export const ProjectSetThreadDefaults = command(
 );
 /** The module board every thread shows; checked against the board rules (decisions 182, 190). */
 export const BoardSet = command("board.set", z.object({ board: Board }));
+/** A custom module's name in the module list (decision 319). */
+export const ModuleRename = command(
+  "module.rename",
+  z.object({
+    moduleId: CustomModuleId,
+    name: z.string().check(z.trim(), z.minLength(1), z.maxLength(MODULE_NAME_LIMIT)),
+  }),
+);
+/** Deletes a custom module and its data, and takes it off the board. */
+export const ModuleRemove = command("module.remove", z.object({ moduleId: CustomModuleId }));
 export const InstanceSetEnabled = command(
   "instance.setEnabled",
   z.object({ instanceId: InstanceId, enabled: z.boolean() }),
@@ -413,6 +425,8 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ProjectSetDefaultInstance,
   ProjectSetThreadDefaults,
   BoardSet,
+  ModuleRename,
+  ModuleRemove,
   ProjectActionCreate,
   ProjectActionUpdate,
   ProjectActionReorder,
@@ -475,6 +489,10 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "project.setThreadDefaults": "admin",
   // How the board looks, not what runs: like reordering project actions.
   "board.set": "run",
+  // Its name in the list, like the board itself.
+  "module.rename": "run",
+  // It deletes what the module kept.
+  "module.remove": "admin",
   "projectAction.create": "admin",
   "projectAction.update": "admin",
   "projectAction.reorder": "run",

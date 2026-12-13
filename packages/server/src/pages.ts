@@ -145,6 +145,15 @@ export function createPages(deps: { db: DatabaseSync; dataDir: string; clock: Cl
           // A payload that does not parse shows no page.
         }
       }
+      // A custom module's page stays while the module does (decision 319).
+      for (const row of deps.db.prepare("SELECT data FROM custom_modules").all()) {
+        try {
+          const page = (JSON.parse(String(row.data)) as { page?: unknown }).page;
+          if (typeof page === "string") shown.add(page);
+        } catch {
+          // A record that does not parse names no page.
+        }
+      }
       const cutoff = deps.clock.now() - UNUSED_TTL_MS;
       let removed = 0;
       for (const name of names) {

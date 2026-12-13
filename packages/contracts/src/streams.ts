@@ -24,6 +24,7 @@ import {
 } from "./envelopes.ts";
 import { WireError } from "./errors.ts";
 import { ItemId, TerminalId, ThreadId } from "./ids.ts";
+import { CustomModuleView } from "./modules.ts";
 import { Handshake } from "./protocol.ts";
 
 export const ServerInfo = z.object({
@@ -44,6 +45,8 @@ export const ShellSnapshot = z.object({
   schedules: z._default(z.array(ScheduleView), []),
   /** The module board every thread shows; null is the default board (decision 190). */
   board: z._default(z.nullable(Board), null),
+  /** Custom modules made with an agent, by name (decision 319). */
+  modules: z._default(z.array(CustomModuleView), []),
 });
 export type ShellSnapshot = z.infer<typeof ShellSnapshot>;
 

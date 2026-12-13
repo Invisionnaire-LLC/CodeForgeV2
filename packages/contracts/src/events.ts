@@ -35,6 +35,7 @@ import { ErrorCode } from "./errors.ts";
 import {
   AskId,
   CheckpointId,
+  CustomModuleId,
   InstanceId,
   ItemId,
   MessageId,
@@ -44,6 +45,7 @@ import {
   ScheduleId,
   ThreadId,
 } from "./ids.ts";
+import { CustomModuleView } from "./modules.ts";
 
 function event<const T extends string, P extends z.ZodMiniType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
@@ -171,6 +173,10 @@ export const DomainEvent = z.discriminatedUnion("type", [
   // Per-project boards before decision 190; kept so stored events still read.
   event("project.boardChanged", z.object({ projectId: ProjectId, board: Board })),
   event("board.changed", z.object({ board: Board })),
+  // Custom modules made with an agent (decision 319).
+  event("module.saved", z.object({ module: CustomModuleView })),
+  event("module.renamed", z.object({ moduleId: CustomModuleId, name: z.string(), at: EpochMs })),
+  event("module.removed", z.object({ moduleId: CustomModuleId })),
   event("instance.removed", z.object({ instanceId: InstanceId })),
   event(
     "instance.authChanged",
