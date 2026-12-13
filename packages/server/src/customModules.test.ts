@@ -187,6 +187,17 @@ describe("a custom module's own data (decision 319)", () => {
     expect(await call("module.data.get", { moduleId })).toEqual({ data: { a: "small" } });
   });
 
+  it("counts a key named like an object's own fields as any other key", async () => {
+    const { moduleId, call } = await setup();
+    await expect(
+      call("module.data.set", { moduleId, key: "__proto__", value: "x".repeat(MODULE_DATA_LIMIT) }),
+    ).rejects.toMatchObject({ code: "validation_failed" });
+    await call("module.data.set", { moduleId, key: "__proto__", value: "small" });
+    expect(await call("module.data.get", { moduleId })).toEqual({
+      data: { ["__proto__"]: "small" },
+    });
+  });
+
   it("reading needs read, writing needs run", () => {
     expect(serviceScopes["module.data.get"]).toBe("read");
     expect(serviceScopes["module.data.set"]).toBe("run");

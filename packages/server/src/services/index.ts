@@ -272,12 +272,12 @@ export function createServices(deps: ServicesDeps): Services {
       const { moduleId, key, value } = parse(ModuleDataSetParams, p);
       if (!store.read.customModule(moduleId))
         throw new ServiceError("not_found", "No such module.");
-      const data = store.moduleData(moduleId);
-      if (value === null) delete data[key];
-      else data[key] = value;
+      // A Map, so a key such as "__proto__" counts like any other.
+      const data = new Map(Object.entries(store.moduleData(moduleId)));
+      if (value === null) data.delete(key);
+      else data.set(key, value);
       let bytes = 0;
-      for (const [k, v] of Object.entries(data))
-        bytes += Buffer.byteLength(k) + Buffer.byteLength(v);
+      for (const [k, v] of data) bytes += Buffer.byteLength(k) + Buffer.byteLength(v);
       if (bytes > MODULE_DATA_LIMIT) {
         throw new ServiceError(
           "validation_failed",
