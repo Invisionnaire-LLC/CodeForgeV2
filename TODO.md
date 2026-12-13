@@ -292,7 +292,9 @@ Some day: whole new areas, and preferences few people change.
 - [ ] **A market of modules.** Once custom modules can be made with an agent's help, a place to
       share them and install other people's: browse, install, update and remove a module, with
       a look at what it can reach before it is installed. Who hosts it, how modules are checked
-      and whether they can be paid for are still to be decided.
+      and whether they can be paid for are still to be decided. Before anyone else's module can
+      be installed, stop module pages from sending what they read elsewhere: today a page may
+      load https resources and navigate its own frame (decision 319).
 
 ### Across pages
 

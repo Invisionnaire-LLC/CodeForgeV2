@@ -3106,3 +3106,52 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        (`attachments.sweep`), so one it no longer has shows as an error to remove and attach
        again, and an image's preview is its signed URL.
      - Uploads still in progress, or refused, are not kept.
+
+319. **Custom modules made with an agent.** Asked by the user on 2026-12-12: make board modules
+     from inside CodeForge with an agent's help, without rebuilding or reinstalling the app.
+     The modules that ship with the app stay in code. Design:
+     `docs/superpowers/specs/2026-12-12-custom-modules-design.md`. Plan:
+     `docs/superpowers/plans/2026-12-12-custom-modules.md`.
+     - A module is a server-wide record (`CustomModuleView`, `contracts/src/modules.ts`) with a
+       name, an icon from a fixed list, a size, the reads it asked for, and the hash of its page
+       in the page store (decision 238). It is event-sourced like themes (`module.saved`,
+       `module.renamed`, `module.removed`, table `custom_modules`, migration 30). At most 50.
+     - On the board its kind is `custom:<id>`. The board rules take sizes through a lookup
+       (`SpecOf`, `specsWith`), so contracts stay pure. The server checks `board.set` with the
+       saved modules. Deleting a module takes it off the board in the same command. The web
+       client learns of the list in `board/customModules.ts`, and a board holding a module it
+       has not heard of yet drops only that tile.
+     - Agents save with `save_module` and read with `get_module`, which returns how to write a
+       module (`server/src/moduleGuide.ts`) only when asked. The injected tool text went from
+       1.5 KB to 2 KB for the two tools (`notes/budgets.md`).
+     - The page runs in the same sandboxed frame as `show_page` and fills its tile. Its one way
+       to the app is `window.codeforge` (`pages.ts`, `MODULE_API`), answered by the tile
+       (`board/ModuleFrame.tsx`, `board/moduleBridge.ts`) with this device's own service calls,
+       so the device's scopes apply. Only the reads the module listed are answered.
+     - Each module keeps up to 256 KB of its own key–value data (`module.data.get`, scope read;
+       `module.data.set`, scope run; table `module_data`). It is not event-sourced, and the
+       last write wins.
+     - Rename and delete are in Arrange's Your modules dialog and the palette
+       (`board.yourModules`).
+     - Deviations from the design:
+       - The `thread` read gives title, status, model, account, branch, context and last
+         activity. ThreadView has no cost or token totals, and runs are not in the shell state,
+         so there is no separate `runs` read. Cost comes from `usage`.
+       - `pullRequest` is the thread's branch's pull request (`git.pullRequestStatus`), because
+         no service lists a project's pull requests.
+       - The internal `module.save` command carries only the record, which already names the
+         thread.
+     - Asked by the user on 2026-12-12, after a security review: a module page keeps the same
+       freedom as a `show_page` page. It may load https scripts, styles and images, and may
+       navigate its own frame, so a module that reads files could send them elsewhere. The user
+       makes their own modules through their own agents, which can already read those files
+       and use the network. This must be closed before the market lets other people's modules
+       in (TODO.md).
+
+320. **The MCP module lists each section's most used servers first.** Asked by the user on
+     2026-12-12. Within a section (decision 310) the servers go by the call count their rows show:
+     the project's calls (decision 276), or the thread's own until those arrive
+     (`mcpGroups`, `mcpRowUse` in `web/src/components/workspace/mcp.ts`). A server turned off
+     counts none, since its row hides its count, and a tie keeps the old order (alphabetical, off
+     last). Rows now move when a call changes the counts, which decision 275's fixed order
+     avoided; the counts are read again only when a call starts or ends.

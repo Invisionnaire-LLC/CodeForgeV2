@@ -92,5 +92,10 @@ The package layout and commands are in `README.md`.
 - macOS builds can be signed and notarized: `pnpm --filter @codeforge/desktop dist:mac:signed`
   (Invisionnaire LLC Developer ID; the App Store Connect key from `~/.appstoreconnect/asc-account.env`).
   Plain `dist:mac` and CI stay unsigned. The app icon is in `packages/desktop/resources/`.
+- Custom modules (decision 319): agents save board modules with `save_module`; a module is
+  a record (`contracts/src/modules.ts`, table `custom_modules`) whose page runs in the
+  `show_page` frame and reaches the app only through `window.codeforge`
+  (`web/src/board/moduleBridge.ts`, `ModuleFrame.tsx`). On the board its kind is
+  `custom:<id>`, and the board rules get its sizes through `specOf`.
 - Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
   and wake runs, hand walks of S31, S35, S40 and S50.
