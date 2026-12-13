@@ -231,6 +231,8 @@ function ThreadRow(props: {
   const closeMenu = useCallback(() => setMenuAt(null), []);
   const unread = isUnread(thread) && !props.active;
   const settled = thread.settledAt !== null;
+  // A light runs round the row while the agent works (decision 322).
+  const running = thread.status === "running";
   const pin = () =>
     void client.command("thread.setPinned", { threadId: thread.id, pinned: !thread.pinned });
   const settleLabel = settled ? t("sidebar.unsettle") : t("sidebar.settle");
@@ -333,6 +335,7 @@ function ThreadRow(props: {
           params={{ threadId: thread.id }}
           className={cn(
             "relative grid size-[34px] place-items-center rounded-sm text-muted-foreground",
+            running && "thread-running",
             props.active ? "bg-secondary text-foreground" : "hover:bg-accent hover:text-foreground",
           )}
           aria-current={props.active ? "page" : undefined}
@@ -361,6 +364,7 @@ function ThreadRow(props: {
         params={{ threadId: thread.id }}
         className={cn(
           "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 text-[13px] text-inherit no-underline group-focus-within/thread:pr-14 group-hover/thread:pr-14",
+          running && "thread-running",
           // Under a project the logo lines up with its folder.
           props.showProject ? "pl-[9px]" : "pl-[26px]",
           props.active ? "bg-secondary" : "hover:bg-accent",

@@ -3165,3 +3165,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      reads in the normal text colour at 13 px with a folder, open or shut as its list is, and its
      threads' logos line up under the folder. Rows outside a project (Pinned, Settled) keep the
      shallow indent.
+
+322. **A running thread's row has a light running round it.** Asked by the user on 2026-12-13, so
+     a thread at work stands out in the sidebar. While a thread's status is `running`, its row in
+     the list, and its logo in the rail, gets `thread-running` (`web/src/styles.css`): a faint
+     accent tint and edge, and a bright arc with a fading tail that circles the edge every 2.2 s
+     (a conic gradient turned through a registered `--trace-angle`, masked to a 2 px ring). With
+     less motion asked for, only the tint and edge stay. Waiting for input and errors keep their
+     coloured dot only, so the moving light means just one thing: the agent is working.

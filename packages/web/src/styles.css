@@ -505,6 +505,53 @@ h2 {
     transform: rotate(360deg);
   }
 }
+/* A running thread in the sidebar (decision 322): a faint tint and edge in the accent, and a
+   light that runs round the edge. With less motion asked for, only the tint and edge stay. The
+   layers sit under the row's text: `isolation` keeps them above the row's own background. */
+@property --trace-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.thread-running {
+  position: relative;
+  isolation: isolate;
+}
+.thread-running::before,
+.thread-running::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.thread-running::after {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thread-running::before {
+    padding: 2px;
+    background: conic-gradient(
+      from var(--trace-angle),
+      transparent 0 50%,
+      color-mix(in srgb, var(--accent) 45%, transparent) 80%,
+      var(--accent) 97%,
+      transparent
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: thread-trace 2.2s linear infinite;
+  }
+}
+@keyframes thread-trace {
+  to {
+    --trace-angle: 360deg;
+  }
+}
 /* The MCP module (decision 275): a server's row in use, and for a few seconds after (decision
    277), takes a tint from the left, the accent bar and a light crossing it; a busy server's dot
    pings. The rows are utilities; `mcp-live`, `mcp-after` and `mcp-busy` mark these states. */
