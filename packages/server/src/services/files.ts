@@ -99,31 +99,56 @@ export async function readTextFile(
 }
 
 /**
+ * Whether a path part names git's folder as the file system would read it: any letter case; on
+ * Windows also with trailing dots or spaces, as its short name (`GIT~1`), or with a stream after a
+ * colon; on macOS also with the invisible characters it drops from names (as git's own check).
+ */
+const isGitPart = (part: string) => {
+  const name = part
+    .normalize("NFC")
+    .replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, "")
+    .split(":")[0]
+    ?.replace(/[. ]+$/, "")
+    .toLowerCase();
+  return name === ".git" || /^git~\d+$/.test(name ?? "");
+};
+
+/**
+ * Whether `absolute`, or a folder above it up to `root`, is the folder's `.git` itself, by what
+ * the file system says it is (device and inode), however it was spelled or linked to.
+ */
+async function reachesGit(root: string, absolute: string): Promise<boolean> {
+  const gitDir = await stat(path.join(root, ".git")).catch(() => null);
+  if (!gitDir) return false;
+  const same = async (at: string) => {
+    const found = await stat(at).catch(() => null);
+    return found !== null && found.dev === gitDir.dev && found.ino === gitDir.ino;
+  };
+  for (let at = absolute; at.length > root.length; at = path.dirname(at)) {
+    if (await same(at)) return true;
+    if (path.dirname(at) === at) break;
+  }
+  return false;
+}
+
+/**
  * Writes a file for a custom module (decision 323): inside the folder by the same check as
  * reading, never in `.git`, its folders made as needed, written whole or not at all.
  */
-/**
- * Whether a path part names git's folder as the file system would read it: any letter case, and
- * on Windows also with trailing dots or spaces, or as its short name (`GIT~1`).
- */
-const isGitPart = (part: string) => {
-  const name = part.replace(/[. ]+$/, "").toLowerCase();
-  return name === ".git" || /^git~\d+$/.test(name);
-};
-
 export async function writeFileInside(
   root: string,
   file: string,
   bytes: Buffer,
 ): Promise<FilesWriteResult> {
+  const refuse = () => new PathError("path_outside_project", "Modules do not write there.");
   const absolute = await resolveInside(root, file);
   const wire = toWire(root, absolute);
-  if (wire === "" || wire.split("/").some(isGitPart)) {
-    throw new PathError("path_outside_project", "Modules do not write there.");
-  }
+  if (wire === "" || wire.split("/").some(isGitPart)) throw refuse();
+  if (await reachesGit(root, absolute)) throw refuse();
   await mkdir(path.dirname(absolute), { recursive: true });
-  // The folders just made could not have been links, but check the whole path again anyway.
+  // Check the whole path again now that its folders exist: none may be a link out, or git's.
   await resolveInside(root, file);
+  if (await reachesGit(root, absolute)) throw refuse();
   const temp = path.join(
     path.dirname(absolute),
     `.${path.basename(absolute)}.${randomBytes(6).toString("hex")}.tmp`,

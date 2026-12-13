@@ -643,6 +643,8 @@ describe("custom module writes and commands (decision 323)", () => {
       ".git./config",
       ".git /config",
       "GIT~1/config",
+      ".git::$DATA",
+      ".g\u200cit/config",
       "../outside.txt",
       "",
     ]) {
@@ -653,6 +655,14 @@ describe("custom module writes and commands (decision 323)", () => {
     await expect(
       call.call("files.write", { threadId, path: "a.txt", text: "x", base64: "eA==" }),
     ).rejects.toMatchObject({ code: "validation_failed" });
+    // A link to git's folder under another name is still git's folder.
+    await symlink(path.join(root, ".git"), path.join(root, "innocent"), "dir");
+    await expect(
+      call.call("files.write", { threadId, path: "innocent/config", text: "x" }),
+    ).rejects.toBeInstanceOf(ServiceError);
+    await expect(
+      call.call("files.write", { threadId, path: "innocent", text: "x" }),
+    ).rejects.toBeInstanceOf(ServiceError);
   });
 
   it("runs a command in the thread's folder and returns its output", async () => {

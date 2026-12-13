@@ -3202,8 +3202,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Deviations: `files.write` uses the `files-write` scope and `terminal.exec` the `terminal`
        scope, so a device's scopes still bound what its tiles do. Decision 240's "the To-do
        module is the only place a client writes a file" no longer holds: a module with `write`
-       writes inside the folder (never `.git`, never outside, through a temporary file and a
-       rename). A network page keeps the opaque origin (`sandbox="allow-scripts"` only), so it
+       writes inside the folder (never outside, through a temporary file and a rename, and
+       never in `.git`: refused by name in any spelling the file systems accept, and by device
+       and inode against the folder's real `.git`, so a link to it is refused too). A network page keeps the opaque origin (`sandbox="allow-scripts"` only), so it
        cannot reach CodeForge's own API, and some embeds that want their own origin's storage
        fail. The network flag is part of the page's signed address, so a page cannot ask for it.
        Old module records read as having no powers.
