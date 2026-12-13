@@ -1,4 +1,5 @@
 import { z } from "zod/mini";
+import { type CustomKind, type CustomModuleView, customKind } from "./modules.ts";
 
 /**
  * The module board: tiles on a fixed snap grid, each showing one module or several as tabs
@@ -21,16 +22,25 @@ export const MODULE_KINDS = [
   "mcp",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
+/** A core module's kind or a custom module's (`custom:<id>`, decision 319). */
+export type BoardKind = ModuleKind | CustomKind;
 
 interface Size {
   w: number;
   h: number;
 }
 
+export interface ModuleSpec {
+  min: Size;
+  size: Size;
+  repeatable: boolean;
+}
+
+/** A module kind's sizes, or null for a kind the board does not know. */
+export type SpecOf = (kind: string) => ModuleSpec | null;
+
 /** Each module's smallest and default size in cells, and whether a board may hold it twice. */
-export const MODULE_SPECS: Readonly<
-  Record<ModuleKind, { min: Size; size: Size; repeatable: boolean }>
-> = {
+export const MODULE_SPECS: Readonly<Record<ModuleKind, ModuleSpec>> = {
   chat: { min: { w: 4, h: 4 }, size: { w: 6, h: 12 }, repeatable: false },
   terminal: { min: { w: 3, h: 2 }, size: { w: 6, h: 4 }, repeatable: false },
   changes: { min: { w: 3, h: 3 }, size: { w: 6, h: 8 }, repeatable: false },
@@ -49,6 +59,17 @@ export const MODULE_SPECS: Readonly<
 
 export function isModuleKind(kind: string): kind is ModuleKind {
   return (MODULE_KINDS as readonly string[]).includes(kind);
+}
+
+/** The core modules only. */
+export const coreSpecOf: SpecOf = (kind) => (isModuleKind(kind) ? MODULE_SPECS[kind] : null);
+
+/** The core modules, then these custom ones; a custom module is never on a board twice. */
+export function specsWith(modules: readonly CustomModuleView[]): SpecOf {
+  const custom = new Map<string, ModuleSpec>(
+    modules.map((m) => [customKind(m.id), { min: m.min, size: m.size, repeatable: false }]),
+  );
+  return (kind) => coreSpecOf(kind) ?? custom.get(kind) ?? null;
 }
 
 const BoardItemId = z.string().check(z.minLength(1), z.maxLength(64));
@@ -80,7 +101,7 @@ export const Board = z.object({
 export type Board = z.infer<typeof Board>;
 
 /** The first rule a board breaks, in English for logs and rejections; null when it is fine. */
-export function boardProblem(board: Board): string | null {
+export function boardProblem(board: Board, specOf: SpecOf = coreSpecOf): string | null {
   for (const tile of board.tiles) {
     if (tile.x + tile.w > BOARD_COLUMNS || tile.y + tile.h > BOARD_ROWS) {
       return `Tile ${tile.id} goes past the edge of the board.`;
@@ -88,7 +109,7 @@ export function boardProblem(board: Board): string | null {
   }
   for (const tile of board.tiles) {
     for (const module of tile.modules) {
-      if (!isModuleKind(module.kind)) return `Unknown module "${module.kind}".`;
+      if (!specOf(module.kind)) return `Unknown module "${module.kind}".`;
     }
   }
   const ids = new Set<string>();
@@ -104,13 +125,13 @@ export function boardProblem(board: Board): string | null {
   }
   const seen = new Set<string>();
   for (const module of board.tiles.flatMap((tile) => tile.modules)) {
-    if (seen.has(module.kind) && !MODULE_SPECS[module.kind as ModuleKind].repeatable) {
+    if (seen.has(module.kind) && !specOf(module.kind)?.repeatable) {
       return `The ${module.kind} module is on the board twice.`;
     }
     seen.add(module.kind);
   }
   for (const tile of board.tiles) {
-    const min = tileMinimum(tile);
+    const min = tileMinimum(tile, specOf);
     if (tile.w < min.w || tile.h < min.h) return `Tile ${tile.id} is smaller than its modules.`;
     if (tile.active >= tile.modules.length) return `Tile ${tile.id} shows a tab it does not have.`;
   }
@@ -127,13 +148,31 @@ export function boardProblem(board: Board): string | null {
 }
 
 /** The smallest a tile may be: the largest minimum of the modules it holds. */
-export function tileMinimum(tile: Pick<BoardTile, "modules">): Size {
+export function tileMinimum(tile: Pick<BoardTile, "modules">, specOf: SpecOf = coreSpecOf): Size {
   let w = 1;
   let h = 1;
   for (const module of tile.modules) {
-    if (!isModuleKind(module.kind)) continue;
-    w = Math.max(w, MODULE_SPECS[module.kind].min.w);
-    h = Math.max(h, MODULE_SPECS[module.kind].min.h);
+    const spec = specOf(module.kind);
+    if (!spec) continue;
+    w = Math.max(w, spec.min.w);
+    h = Math.max(h, spec.min.h);
   }
   return { w, h };
+}
+
+/** The board without that module: it leaves every tile, and a tile left empty goes too. */
+export function withoutKind(board: Board, kind: string): Board {
+  const tiles: BoardTile[] = [];
+  for (const tile of board.tiles) {
+    const modules = tile.modules.filter((m) => m.kind !== kind);
+    if (modules.length === tile.modules.length) {
+      tiles.push(tile);
+      continue;
+    }
+    if (modules.length === 0) continue;
+    const showing = tile.modules[tile.active];
+    const active = showing ? modules.indexOf(showing) : -1;
+    tiles.push({ ...tile, modules, active: Math.max(active, 0) });
+  }
+  return { ...board, tiles };
 }

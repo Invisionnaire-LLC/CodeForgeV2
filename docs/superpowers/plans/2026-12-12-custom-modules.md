@@ -34,11 +34,13 @@
 ### Task 1: Board rules know custom modules (contracts)
 
 **Files:**
+
 - Create: `packages/contracts/src/modules.ts`
 - Modify: `packages/contracts/src/board.ts`, `packages/contracts/src/ids.ts`, `packages/contracts/src/index.ts` (exports)
 - Test: `packages/contracts/src/contracts.test.ts`
 
 **Interfaces:**
+
 - Produces (in `ids.ts`): `idPrefixes.module = "mod"`, `CustomModuleId = prefixedId("mod", "CustomModuleId")`.
 - Produces (in `modules.ts`):
   - `MODULE_ICONS = ["box", "chart", "list", "notes", "timer", "calendar", "pull-request", "gauge", "star", "zap", "globe", "table"] as const`; `ModuleIconName = z.enum(MODULE_ICONS)`.
@@ -69,6 +71,7 @@
 ### Task 2: Modules on the server: storage, events, commands, sweep
 
 **Files:**
+
 - Modify: `packages/contracts/src/commands.ts` (client commands + scopes), `packages/contracts/src/events.ts`, `packages/contracts/src/streams.ts` (`ShellSnapshot.modules`)
 - Modify: `packages/core/src/commands.ts` (internal `module.save`), `packages/core/src/ports.ts`, `packages/core/src/decide/index.ts`, `packages/core/src/decide/board.ts`, `packages/core/src/reduce/index.ts`
 - Create: `packages/core/src/decide/module.ts`, `packages/core/src/reduce/modules.ts`
@@ -76,6 +79,7 @@
 - Test: `packages/server/src/customModules.test.ts`, `packages/server/src/pages.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's `CustomModuleView`, `specsWith`, `withoutKind`, `customKind`, `MAX_MODULES`.
 - Produces:
   - Client commands: `module.rename { moduleId, name }` (scope `run`), `module.remove { moduleId }` (scope `admin`, it deletes the module's data).
@@ -102,10 +106,12 @@
 ### Task 3: A module's own data (service)
 
 **Files:**
+
 - Modify: `packages/contracts/src/services.ts` (params, results, `serviceScopes`), `packages/server/src/services/index.ts`, `packages/server/src/db/store.ts`
 - Test: `packages/server/src/customModules.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's `module_data` table and `ReadModel.customModule`.
 - Produces:
   - `module.data.get { moduleId }` → `{ data: Record<string, string> }`, scope `read`.
@@ -121,12 +127,14 @@
 ### Task 4: The agent's tools: `save_module` and `get_module`
 
 **Files:**
+
 - Modify: `packages/server/src/agentTools.ts` (`TOOLS`, handlers, deps), `packages/server/src/app.ts` (wiring), `notes/budgets.md`
 - Create: `packages/server/src/moduleGuide.ts`
 - Modify: `packages/e2e/src/fixtures/fake-acp-agent.mjs`, `packages/e2e/src/acp.test.ts`
 - Test: `packages/server/src/agentTools.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Pages.save`, internal `module.save`, `ReadModel.customModules/customModule`, `MODULE_ICONS`, `MODULE_READS`, defaults from Task 1.
 - Produces:
   - Tool `save_module`, input `{ name: string, html: string, id?: string, icon?: string, w?: integer, h?: integer, reads?: string[] }` (required `name`, `html`). Description, one line: `"Save a board module (an HTML page) the user can place on their board; call get_module first for how to write one."` Result text: `Saved module <id>. It is in the board's module list.`
@@ -148,10 +156,12 @@
 ### Task 5: Clients learn of modules
 
 **Files:**
+
 - Modify: `packages/client-runtime/src/state.ts`
 - Test: `packages/client-runtime/src/state.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's events and `ShellSnapshot.modules`.
 - Produces: `ShellState.modules: readonly CustomModuleView[]` sorted by name; handled events `module.saved` (insert or replace), `module.renamed`, `module.removed`.
 
@@ -164,11 +174,13 @@
 ### Task 6: The web board accepts custom modules
 
 **Files:**
+
 - Create: `packages/web/src/board/customModules.ts`
 - Modify: `packages/web/src/board/grid.ts`, `useBoard.ts`, `modules.tsx`, `Arrange.tsx` (`useAddable`), `AddMenu.tsx`, `pointer.ts`, `Board.tsx` (types `ModuleKind` → `BoardKind`, `MODULE_SPECS[kind]` → `specOf(kind)`)
 - Test: `packages/web/src/board/grid.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's `SpecOf`, `specsWith`, `BoardKind`, `customIdOf`; Task 5's `ShellState.modules`.
 - Produces (in `customModules.ts`, the one place the web board learns of custom modules):
   - `setCustomModules(list: readonly CustomModuleView[]): void` — no-op for the same array; otherwise stores it, rebuilds the `SpecOf`, and clears `grid.ts`'s `resolved` cache (export `forgetResolved()` from grid.ts for this).
@@ -191,16 +203,19 @@
 ### Task 7: The module frame and its door to the app
 
 **Files:**
+
 - Modify: `packages/server/src/pages.ts` (page-side API script in `pageDocument`)
 - Create: `packages/web/src/board/moduleBridge.ts`, `packages/web/src/board/ModuleFrame.tsx`, `packages/web/src/components/usePageTheme.ts`
 - Modify: `packages/web/src/components/PageFrame.tsx` (use `usePageTheme`), `packages/web/src/board/modules.tsx`
 - Test: `packages/web/src/board/moduleBridge.test.ts`, `packages/server/src/pages.test.ts`
 
 **Message shapes** (both sides; all carry `codeforgePage: 1`):
+
 - Page → app: `{ type: "request", id: number, op: "read" | "data.get" | "data.set" | "watch", name?: string, params?: object, key?: string, value?: string | null }`.
 - App → page: `{ type: "reply", id: number, ok: boolean, value?: unknown, error?: string }` and `{ type: "update", name: string, value: unknown }`.
 
 **Interfaces:**
+
 - Page side (string in `pages.ts`, added to every page; harmless for `show_page`, where nothing answers): `window.codeforge = { read(name, params?) → Promise, on(name, fn) (sends op "watch"), data: { get(key?) → Promise, set(key, value) → Promise } }`; a request with no reply in 10 s rejects with `"No answer from CodeForge."`.
 - `moduleBridge.ts` (pure):
   - `moduleRequest(data: unknown): ModuleRequest | null` — null for anything not matching the shape, `params` over 4 KB as JSON, or `value` over 64 KB.
@@ -222,10 +237,12 @@
 ### Task 8: Rename and delete your modules
 
 **Files:**
+
 - Create: `packages/web/src/board/YourModules.tsx`
 - Modify: `packages/web/src/board/Arrange.tsx` (a "Your modules" button in the bar), `packages/web/src/commands/registry.ts` (`"board.yourModules": { label: "action.yourModules", shortcut: null }`), `packages/web/src/i18n/en.ts`, `es.ts`
 
 **Interfaces:**
+
 - Consumes: `module.rename`, `module.remove` (Task 2), `customModules()` (Task 6).
 - Produces: a popover listing each module (icon, name, a rename field, Delete with `window.confirm(t("module.deleteConfirm", { name }))`); empty state `t("module.noneYet")` explaining that an agent makes them. Rename hidden without scope `run`, Delete without `admin` (as `useAddable` checks scopes with `useWhoAmI`).
 - i18n keys (en and es): `module.yours`, `action.yourModules`, `module.rename`, `module.delete`, `module.deleteConfirm`, `module.noneYet`, plus any refusal text the frame shows.
@@ -237,6 +254,7 @@
 ### Task 9: Record it
 
 **Files:**
+
 - Modify: `notes/decisions.md` (decision 319), `docs/rules-checklist.md`, `docs/security-checklist.md`, `CLAUDE.md` ("Where things stand"), `TODO.md`
 
 - [ ] **Step 1:** Decision 319: what a custom module is, the `custom:<id>` kind and `specOf`, the door and its reads, the data store, the tools and the budget bump. Deviations from the design: the read list is `thread` (with the latest run) instead of a separate `runs`, and `pullRequest` (the thread's branch) instead of the project's pull requests, because no service lists a project's pull requests today.

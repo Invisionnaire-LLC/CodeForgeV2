@@ -4,16 +4,22 @@ import {
   boardProblem,
   CommandEnvelope,
   CommandResult,
+  CustomModuleView,
   commandRunText,
   compareProtocol,
   continuesConversation,
+  customIdOf,
+  customKind,
   defaultEnvironmentSettings,
   EnvironmentSettings,
   errorCodes,
   ProjectView,
   parseCommandRun,
   RunId,
+  specsWith,
   ThreadId,
+  tileMinimum,
+  withoutKind,
 } from "./index.ts";
 
 const uuid = "0190b3a5-7c1e-7abc-8def-0123456789ab";
@@ -151,6 +157,73 @@ describe("board", () => {
   it("caps the number of tiles", () => {
     const many = Array.from({ length: 41 }, (_, i) => tile(`t${i}`, ["usage"], 0, 0, 1, 1));
     expect(Board.safeParse(withTiles(...many)).success).toBe(false);
+  });
+});
+
+describe("custom modules on the board", () => {
+  const id = CustomModuleView.shape.id.parse(`mod_${uuid}`);
+  const module = CustomModuleView.parse({
+    id,
+    name: "Weather",
+    icon: "globe",
+    size: { w: 4, h: 6 },
+    min: { w: 4, h: 5 },
+    page: "a".repeat(64),
+    reads: ["thread"],
+    threadId: null,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  const kind = customKind(id);
+  const tile = (tid: string, kinds: string[], x: number, y: number, w: number, h: number) => ({
+    id: tid,
+    x,
+    y,
+    w,
+    h,
+    modules: kinds.map((k, i) => ({ id: `${tid}-m${i}`, kind: k })),
+    active: 0,
+  });
+  const chat = tile("a", ["chat"], 0, 0, 6, 12);
+  const board = { version: 1 as const, tiles: [chat, tile("b", [kind], 6, 0, 6, 8)] };
+
+  it("knows a custom kind only through the lookup it is given", () => {
+    expect(boardProblem(board)).toBe(`Unknown module "${kind}".`);
+    expect(boardProblem(board, specsWith([module]))).toBeNull();
+  });
+
+  it("takes a custom module's minimum size", () => {
+    expect(tileMinimum(tile("b", [kind], 0, 0, 6, 8), specsWith([module]))).toEqual({ w: 4, h: 5 });
+  });
+
+  it("refuses the same custom module twice", () => {
+    const twice = {
+      version: 1 as const,
+      tiles: [chat, tile("b", [kind], 6, 0, 6, 6), tile("c", [kind], 6, 6, 6, 6)],
+    };
+    expect(boardProblem(twice, specsWith([module]))).toContain("is on the board twice");
+  });
+
+  it("takes a module off every tile", () => {
+    const tabs = { ...tile("b", ["changes", kind], 6, 0, 6, 8), active: 1 };
+    const left = withoutKind({ version: 1, tiles: [chat, tabs] }, kind);
+    expect(left.tiles[1]?.modules.map((m) => m.kind)).toEqual(["changes"]);
+    expect(left.tiles[1]?.active).toBe(0);
+    expect(withoutKind(board, kind).tiles).toEqual([chat]);
+  });
+
+  it("checks a module's record", () => {
+    const record = { ...module };
+    expect(CustomModuleView.safeParse({ ...record, icon: "nope" }).success).toBe(false);
+    expect(CustomModuleView.safeParse({ ...record, name: "x".repeat(61) }).success).toBe(false);
+    expect(CustomModuleView.safeParse({ ...record, reads: ["secrets"] }).success).toBe(false);
+    expect(CustomModuleView.safeParse({ ...record, size: { w: 13, h: 6 } }).success).toBe(false);
+  });
+
+  it("reads a module id back out of its kind", () => {
+    expect(customIdOf(kind)).toBe(id);
+    expect(customIdOf("files")).toBeNull();
+    expect(customIdOf("custom:nope")).toBeNull();
   });
 });
 

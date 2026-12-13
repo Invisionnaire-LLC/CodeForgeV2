@@ -9,6 +9,7 @@ export * from "./envelopes.ts";
 export * from "./errors.ts";
 export * from "./events.ts";
 export * from "./ids.ts";
+export * from "./modules.ts";
 export * from "./protocol.ts";
 export * from "./services.ts";
 export * from "./settings.ts";

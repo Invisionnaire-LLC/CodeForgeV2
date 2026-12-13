@@ -134,11 +134,13 @@ The page gets a small script ahead of its own HTML, as `show_page` pages get the
 today, which gives it one object:
 
 ```js
-const thread = await codeforge.read("thread");       // title, status, model, cost of the open thread
-const files  = await codeforge.read("files", { path: "src" });
-const text   = await codeforge.read("file", { path: "README.md" });
-codeforge.on("thread", (thread) => { /* called again when it changes */ });
-const notes  = await codeforge.data.get("notes");    // the module's own data
+const thread = await codeforge.read("thread"); // title, status, model, cost of the open thread
+const files = await codeforge.read("files", { path: "src" });
+const text = await codeforge.read("file", { path: "README.md" });
+codeforge.on("thread", (thread) => {
+  /* called again when it changes */
+});
+const notes = await codeforge.data.get("notes"); // the module's own data
 await codeforge.data.set("notes", "…");
 ```
 
