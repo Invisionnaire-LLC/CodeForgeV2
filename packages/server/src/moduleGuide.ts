@@ -11,7 +11,7 @@ Layout: fill the tile. Use html, body { height: 100%; margin: 0 } and no vh unit
 Colours: follow the app's theme in light and dark with these CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent.
 
 Reading from the app goes through window.codeforge, and only for the reads listed in save_module's reads (others are refused):
-  await codeforge.read("thread")   // { title, status, model, account, costUsd, tokens, lastRun }
+  await codeforge.read("thread")   // { title, status, model, account, branch, context, lastActivityAt }
   codeforge.on("thread", (t) => …)  // called again whenever it changes
   await codeforge.read("changes")  // the thread's git status: branch, changed files
   await codeforge.read("files", { dir: "src" })        // a folder's entries

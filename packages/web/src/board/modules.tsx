@@ -58,6 +58,11 @@ const TodoPanel = lazy(() =>
   import("../components/UsageDialog.tsx").then((m) => ({ default: m.TodoPanel })),
 );
 
+// Loaded the first time a board shows a module made in CodeForge (decision 319).
+const ModuleFrame = lazy(() =>
+  import("./ModuleFrame.tsx").then((m) => ({ default: m.ModuleFrame })),
+);
+
 const McpPanel = lazy(() =>
   import("../components/UsageDialog.tsx").then((m) => ({ default: m.McpPanel })),
 );
@@ -248,6 +253,19 @@ export function ModuleHead(props: { kind: string; ctx: ModuleContext }) {
 /** One module's content, or a short line saying why it cannot show here. */
 export function ModuleBody(props: { module: BoardModule; ctx: ModuleContext }) {
   const kind = props.module.kind;
+  const custom = customModuleOf(kind);
+  if (custom) {
+    return (
+      <Suspense fallback={null}>
+        <ModuleFrame module={custom} ctx={props.ctx} />
+      </Suspense>
+    );
+  }
+  return <CoreModuleBody kind={kind} ctx={props.ctx} />;
+}
+
+function CoreModuleBody(props: { kind: string; ctx: ModuleContext }) {
+  const { kind } = props;
   const def = isModuleKind(kind) ? MODULES[kind] : null;
   const allowed = useCan(def?.scope ?? "read");
   if (!def || !allowed)

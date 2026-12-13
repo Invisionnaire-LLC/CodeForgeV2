@@ -1,7 +1,8 @@
 import type { ItemView, PageUrlResult } from "@codeforge/contracts";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n/t.ts";
-import { PAGE_HEIGHT, pageMessage, pagePayload, themeMessage } from "./pageBridge.ts";
+import { PAGE_HEIGHT, pageMessage, pagePayload } from "./pageBridge.ts";
+import { usePageTheme } from "./usePageTheme.ts";
 import { useCall } from "./workspace/useCall.ts";
 
 /**
@@ -24,33 +25,16 @@ export function PageFrame(props: { item: ItemView }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number>(PAGE_HEIGHT.least);
 
+  usePageTheme(frame, url);
   useEffect(() => {
     if (url === null) return;
-    const sendTheme = () => {
-      const style = getComputedStyle(document.documentElement);
-      const message = themeMessage(
-        (name) => style.getPropertyValue(name),
-        document.documentElement.style.colorScheme,
-        window.matchMedia("(prefers-color-scheme: dark)").matches,
-      );
-      // The frame's origin is opaque, so no origin can be named; the message holds colours only.
-      frame.current?.contentWindow?.postMessage(message, "*");
-    };
     const heard = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       const message = pageMessage(event.data);
-      if (message?.type === "ready") sendTheme();
-      else if (message?.type === "size") setHeight(message.height);
+      if (message?.type === "size") setHeight(message.height);
     };
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
     window.addEventListener("message", heard);
-    window.addEventListener("codeforge:theme", sendTheme);
-    scheme.addEventListener("change", sendTheme);
-    return () => {
-      window.removeEventListener("message", heard);
-      window.removeEventListener("codeforge:theme", sendTheme);
-      scheme.removeEventListener("change", sendTheme);
-    };
+    return () => window.removeEventListener("message", heard);
   }, [url]);
 
   const title = named?.title || t("page.untitled");

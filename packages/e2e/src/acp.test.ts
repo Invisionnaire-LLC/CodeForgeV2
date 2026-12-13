@@ -258,8 +258,8 @@ describe("generic ACP agents (M8)", () => {
     // Every client hears of the module it saved (decision 319).
     const withModule = await waitFor(client.shell, (s) => s.modules.length > 0, "module saved");
     expect(withModule.modules[0]).toMatchObject({
-      name: "Sales",
-      icon: "chart",
+      name: "Thread notes",
+      icon: "notes",
       reads: ["thread"],
     });
     h.release();

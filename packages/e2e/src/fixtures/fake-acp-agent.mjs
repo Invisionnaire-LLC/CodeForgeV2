@@ -28,6 +28,24 @@ const PAGE = `<h2>Sales by month</h2>
   }
 </script>`;
 
+/** A board module that reads its thread and keeps a note of its own (decision 319). */
+const MODULE_PAGE = `<style>html,body{height:100%;box-sizing:border-box}</style>
+<div style="height:100%;display:flex;flex-direction:column;gap:6px">
+<strong id="title">…</strong>
+<span id="status" style="color:var(--text-muted)"></span>
+<textarea id="note" placeholder="A note"
+  style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--card-border);border-radius:8px;padding:6px"></textarea>
+</div>
+<script>
+  codeforge.on("thread", (t) => {
+    document.getElementById("title").textContent = t.title;
+    document.getElementById("status").textContent = t.status;
+  });
+  const note = document.getElementById("note");
+  codeforge.data.get("note").then((value) => { note.value = value ?? ""; });
+  note.addEventListener("input", () => codeforge.data.set("note", note.value));
+</script>`;
+
 /** One MCP call to the session's first tool server, as a real agent's client makes it. */
 async function callTool(sessionId, name, args) {
   const server = toolServers.get(sessionId)?.[0];
@@ -101,11 +119,11 @@ async function prompt({ sessionId, prompt: blocks }) {
       sessionUpdate: "agent_message_chunk",
       content: { type: "text", text: said },
     });
-    // The same page as a board module the user can place (decision 319).
+    // And a board module the user can place (decision 319).
     const saved = await callTool(sessionId, "save_module", {
-      name: "Sales",
-      html: PAGE,
-      icon: "chart",
+      name: "Thread notes",
+      html: MODULE_PAGE,
+      icon: "notes",
       reads: ["thread"],
     });
     update(sessionId, {

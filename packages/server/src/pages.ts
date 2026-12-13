@@ -64,9 +64,38 @@ addEventListener("DOMContentLoaded",()=>{say({type:"ready"});size();new ResizeOb
 addEventListener("load",size);
 })()</script>`;
 
-/** The document a page is served as: the app's defaults and bridge, then the agent's HTML. */
+/**
+ * The page's side of a custom module's one door to the app (decision 319): `window.codeforge`
+ * sends requests to the frame's parent and waits for its reply. A page shown in a thread has it
+ * too, and nothing answers there: each request gives up after 10 seconds.
+ */
+const MODULE_API = `<script>(()=>{
+let next=0;const waiting=new Map(),watchers=new Map();
+const say=(m)=>parent.postMessage({codeforgePage:1,...m},"*");
+const ask=(m)=>new Promise((ok,no)=>{const id=++next;
+const timer=setTimeout(()=>{waiting.delete(id);no(new Error("No answer from CodeForge."))},10000);
+waiting.set(id,{ok,no,timer});say({type:"request",id,...m})});
+addEventListener("message",(e)=>{
+const d=e.data;
+if(e.source!==parent||!d||d.codeforgePage!==1)return;
+if(d.type==="reply"){const w=waiting.get(d.id);if(!w)return;waiting.delete(d.id);clearTimeout(w.timer);
+if(d.ok)w.ok(d.value);else w.no(new Error(String(d.error||"Refused.")));return}
+if(d.type==="update")for(const fn of watchers.get(d.name)||[]){try{fn(d.value)}catch(x){console.error(x)}}
+});
+window.codeforge={
+read:(name,params)=>ask(params===undefined?{op:"read",name}:{op:"read",name,params}),
+on(name,fn){if(!watchers.has(name)){watchers.set(name,new Set());say({type:"request",id:0,op:"watch",name})}
+watchers.get(name).add(fn);return()=>watchers.get(name).delete(fn)},
+data:{
+async get(key){const all=((await ask({op:"data.get"}))||{}).data||{};
+return key===undefined?all:Object.prototype.hasOwnProperty.call(all,key)?all[key]:null},
+set:(key,value)=>ask({op:"data.set",key,value:value===undefined?null:value})}
+};
+})()</script>`;
+
+/** The document a page is served as: the app's defaults and bridges, then the agent's HTML. */
 export function pageDocument(html: string): string {
-  return `<!doctype html>${BASE_STYLE}${BRIDGE}${html}`;
+  return `<!doctype html>${BASE_STYLE}${BRIDGE}${MODULE_API}${html}`;
 }
 
 export interface Pages {

@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { runInNewContext } from "node:vm";
 import { createFakeClock } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPages, PAGE_LIMIT, pageDocument } from "./pages.ts";
@@ -113,6 +114,57 @@ describe("pages an agent shows in a thread (decision 238)", () => {
     expect(document.startsWith("<!doctype html>")).toBe(true);
     expect(document.endsWith(HTML)).toBe(true);
     expect(document.indexOf("codeforgePage")).toBeLessThan(document.indexOf(HTML));
+  });
+
+  it("gives every page window.codeforge, which asks the app through messages (decision 319)", async () => {
+    const document = pageDocument(HTML);
+    expect(document.indexOf("window.codeforge")).toBeLessThan(document.indexOf(HTML));
+    // The page's side of the door, run with a stand-in for the frame's parent.
+    const scripts = [...document.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const api = scripts.find((code) => code?.includes("window.codeforge")) ?? "";
+    const sent: Record<string, unknown>[] = [];
+    const listeners: ((e: { source: unknown; data: unknown }) => void)[] = [];
+    const parent = { postMessage: (m: Record<string, unknown>) => sent.push(m) };
+    const window: Record<string, unknown> = {};
+    runInNewContext(api, {
+      window,
+      parent,
+      addEventListener: (type: string, fn: (e: { source: unknown; data: unknown }) => void) => {
+        if (type === "message") listeners.push(fn);
+      },
+      setTimeout,
+      clearTimeout,
+      console,
+    });
+    const codeforge = window.codeforge as {
+      read(name: string, params?: unknown): Promise<unknown>;
+      data: {
+        get(key?: string): Promise<unknown>;
+        set(key: string, value: unknown): Promise<unknown>;
+      };
+    };
+    const answer = (data: Record<string, unknown>, source: unknown = parent) => {
+      for (const fn of listeners) fn({ source, data: { codeforgePage: 1, ...data } });
+    };
+    const reading = codeforge.read("files", { dir: "src" });
+    expect(sent.at(-1)).toMatchObject({
+      codeforgePage: 1,
+      type: "request",
+      op: "read",
+      name: "files",
+      params: { dir: "src" },
+    });
+    const id = sent.at(-1)?.id;
+    // A reply from anywhere but the app is not an answer.
+    answer({ type: "reply", id, ok: true, value: "forged" }, {});
+    answer({ type: "reply", id, ok: true, value: ["a.ts"] });
+    expect(await reading).toEqual(["a.ts"]);
+    const refused = codeforge.read("changes");
+    answer({ type: "reply", id: sent.at(-1)?.id, ok: false, error: "No." });
+    await expect(refused).rejects.toThrow("No.");
+    const note = codeforge.data.get("note");
+    answer({ type: "reply", id: sent.at(-1)?.id, ok: true, value: { data: { note: "hi" } } });
+    expect(await note).toBe("hi");
   });
 
   it("sweeps pages no item shows after a day, and keeps the ones a thread still has", async () => {
