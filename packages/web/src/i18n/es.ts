@@ -1291,6 +1291,14 @@ export const es: Record<MessageKey, string> = {
   "error.file_too_large": "Ese archivo es demasiado grande.",
   "module.notAvailable": "No disponible en este dispositivo.",
   "module.yours": "Hecho en CodeForge",
+  "module.yoursTitle": "Tus módulos",
+  "module.noneYet":
+    "Ninguno todavía. Pide a un agente en cualquier hilo que haga un módulo para el tablero, y aparecerá aquí y en Organizar.",
+  "module.rename": "Nombre del módulo",
+  "module.delete": "Eliminar",
+  "module.deleteConfirm":
+    "¿Eliminar el módulo {name}? Sale del tablero en todos los dispositivos, con lo que guardaba.",
+  "module.close": "Cerrar",
   "module.waitingWorktree": "Esperando el worktree del hilo.",
   "board.saveFailed": "El tablero no se guardó: {error}",
   "board.drawer.add": "Añadir al tablero",
@@ -1321,4 +1329,5 @@ export const es: Record<MessageKey, string> = {
   "action.boardPanes": "Diseño del tablero: paneles",
   "action.boardColumns": "Diseño del tablero: columnas",
   "action.resetBoard": "Restablecer el tablero",
+  "action.yourModules": "Tus módulos",
 };

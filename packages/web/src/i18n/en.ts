@@ -1267,6 +1267,14 @@ export const en = {
   "error.file_too_large": "That file is too large.",
   "module.notAvailable": "Not available on this device.",
   "module.yours": "Made in CodeForge",
+  "module.yoursTitle": "Your modules",
+  "module.noneYet":
+    "None yet. Ask an agent in any thread to make a board module, and it shows up here and in Arrange.",
+  "module.rename": "Module name",
+  "module.delete": "Delete",
+  "module.deleteConfirm":
+    "Delete the module {name}? It leaves the board on every device, with what it kept.",
+  "module.close": "Close",
   "module.waitingWorktree": "Waiting for the thread's worktree.",
   "board.saveFailed": "The board was not saved: {error}",
   "board.drawer.add": "Add to board",
@@ -1297,6 +1305,7 @@ export const en = {
   "action.boardPanes": "Board layout: panes",
   "action.boardColumns": "Board layout: columns",
   "action.resetBoard": "Reset the board",
+  "action.yourModules": "Your modules",
 } as const;
 
 export type MessageKey = keyof typeof en;

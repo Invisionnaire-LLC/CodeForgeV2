@@ -6,7 +6,7 @@ import {
   MODULE_SPECS,
   type ModuleKind,
 } from "@codeforge/contracts";
-import { LayoutGrid, Plus } from "lucide-react";
+import { LayoutGrid, Plus, Shapes } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
@@ -17,6 +17,7 @@ import { addModule, newId } from "./grid.ts";
 import { DEFAULT_BOARD, PRESETS } from "./layouts.ts";
 import { MODULES, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { DRAG_SLOP_PX, type StartAdding } from "./pointer.ts";
+import { useYourModules } from "./YourModules.tsx";
 
 export type Layout = keyof typeof PRESETS | "reset";
 
@@ -168,6 +169,15 @@ export function ArrangeBar(props: {
         </FieldError>
       )}
       <span className="flex-1" />
+      <Button
+        type="button"
+        size="sm"
+        className="inline-flex items-center gap-1.5"
+        onClick={() => useYourModules.getState().set(true)}
+      >
+        <Shapes size={13} aria-hidden="true" />
+        {t("action.yourModules")}
+      </Button>
       <Button type="button" variant="primary" size="sm" onClick={onDone}>
         {t("board.done")}
       </Button>
