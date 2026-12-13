@@ -7,6 +7,7 @@ import type {
   CheckpointView,
   CommandId,
   CommandResult,
+  CustomModuleId,
   CustomModuleView,
   EventEnvelope,
   HistoryPage,
@@ -479,6 +480,9 @@ export interface Store extends EngineDb, JobStore {
   usageRuns(since: number): UsageRun[];
   /** The project's MCP tool calls, counted by name, most first (decision 276). */
   mcpCalls(projectId: ProjectId): McpUsage["calls"];
+  /** A custom module's own data (decision 319): not event-sourced, the last write wins. */
+  moduleData(id: CustomModuleId): Record<string, string>;
+  setModuleData(id: CustomModuleId, key: string, value: string | null): void;
   /** Running jobs back to pending, except those tied to a lost provider process: retired. */
   recoverJobs(retireTypes: readonly string[]): { pending: number; retired: number };
   recordProcess(pid: number, spawnedAt: number, kind: string): void;
@@ -1275,6 +1279,25 @@ export function createStore(
         endedAt: row.ended_at === null ? null : Number(row.ended_at),
         instanceId: String(row.instance_id),
       })),
+    moduleData: (id) =>
+      Object.fromEntries(
+        all(
+          reader,
+          "SELECT key, value FROM module_data WHERE module_id = ? ORDER BY rowid",
+          id,
+        ).map((r) => [String(r.key), String(r.value)]),
+      ),
+    setModuleData: (id, key, value) => {
+      if (value === null) run("DELETE FROM module_data WHERE module_id = ? AND key = ?", id, key);
+      else {
+        run(
+          "INSERT INTO module_data (module_id, key, value) VALUES (?, ?, ?) ON CONFLICT(module_id, key) DO UPDATE SET value = excluded.value",
+          id,
+          key,
+          value,
+        );
+      }
+    },
     usageRows: (since) =>
       all(
         reader,

@@ -2,6 +2,7 @@ import { z } from "zod/mini";
 import { RuntimeMode, Scope } from "./domain.ts";
 import {
   CheckpointId,
+  CustomModuleId,
   DeviceId,
   InstanceId,
   ProjectActionId,
@@ -63,6 +64,17 @@ export const FilesImageParams = z.object({
 /** A short-lived address the image can be shown from. */
 export const FilesImageResult = z.object({ url: z.string() });
 export type FilesImageResult = z.infer<typeof FilesImageResult>;
+
+/** A custom module's own key–value data (decision 319). */
+export const ModuleDataGetParams = z.object({ moduleId: CustomModuleId });
+export const ModuleData = z.object({ data: z.record(z.string(), z.string()) });
+export type ModuleData = z.infer<typeof ModuleData>;
+/** A null value deletes the key. */
+export const ModuleDataSetParams = z.object({
+  moduleId: CustomModuleId,
+  key: z.string().check(z.minLength(1), z.maxLength(100)),
+  value: z.nullable(z.string()),
+});
 
 /** A page an agent showed in a thread, named by the `page` of its item. */
 export const PageUrlParams = z.object({ page: z.string().check(z.regex(/^[0-9a-f]{64}$/)) });
@@ -642,6 +654,9 @@ export const serviceScopes = {
   "files.read": "read",
   "files.image": "read",
   "page.url": "read",
+  "module.data.get": "read",
+  // Like the board: what a module keeps, not what runs.
+  "module.data.set": "run",
   "files.search": "read",
   "todo.read": "read",
   "mcp.usage": "read",

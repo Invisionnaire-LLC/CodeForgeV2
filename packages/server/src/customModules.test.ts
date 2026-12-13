@@ -4,6 +4,8 @@ import {
   commandScopes,
   customKind,
   MAX_MODULES,
+  MODULE_DATA_LIMIT,
+  serviceScopes,
 } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "./testing/harness.ts";
@@ -135,5 +137,58 @@ describe("custom modules (decision 319)", () => {
     const module = record(h);
     save(h, module);
     expect(h.store.shellSnapshot().modules).toEqual([module]);
+  });
+});
+
+describe("a custom module's own data (decision 319)", () => {
+  async function setup() {
+    const h = await createHarness();
+    const module = record(h);
+    save(h, module);
+    return { h, moduleId: module.id, call: h.services().call };
+  }
+
+  it("keeps a value until it is set to null", async () => {
+    const { moduleId, call } = await setup();
+    expect(await call("module.data.set", { moduleId, key: "note", value: "hi" })).toEqual({
+      ok: true,
+    });
+    await call("module.data.set", { moduleId, key: "count", value: "2" });
+    expect(await call("module.data.get", { moduleId })).toEqual({
+      data: { note: "hi", count: "2" },
+    });
+    await call("module.data.set", { moduleId, key: "note", value: null });
+    expect(await call("module.data.get", { moduleId })).toEqual({ data: { count: "2" } });
+  });
+
+  it("an unknown module has no data", async () => {
+    const { h, call } = await setup();
+    const moduleId = h.ids.next("module");
+    await expect(call("module.data.get", { moduleId })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(call("module.data.set", { moduleId, key: "a", value: "b" })).rejects.toMatchObject(
+      { code: "not_found" },
+    );
+  });
+
+  it("refuses a value that would take the module past its limit, and keeps what it had", async () => {
+    const { moduleId, call } = await setup();
+    await call("module.data.set", {
+      moduleId,
+      key: "a",
+      value: "x".repeat(MODULE_DATA_LIMIT - 10),
+    });
+    await expect(
+      call("module.data.set", { moduleId, key: "b", value: "x".repeat(20) }),
+    ).rejects.toMatchObject({ code: "validation_failed" });
+    // Replacing a key counts only its new value.
+    await call("module.data.set", { moduleId, key: "a", value: "small" });
+    expect(await call("module.data.get", { moduleId })).toEqual({ data: { a: "small" } });
+  });
+
+  it("reading needs read, writing needs run", () => {
+    expect(serviceScopes["module.data.get"]).toBe("read");
+    expect(serviceScopes["module.data.set"]).toBe("run");
   });
 });

@@ -27,6 +27,9 @@ import {
   InstanceSetEnvironmentParams,
   type InstanceSetup,
   InstanceSetupParams,
+  MODULE_DATA_LIMIT,
+  ModuleDataGetParams,
+  ModuleDataSetParams,
   type NetworkInfo,
   OpenInEditorParams,
   PageUrlParams,
@@ -258,6 +261,31 @@ export function createServices(deps: ServicesDeps): Services {
       const { threadId, path } = parse(FilesImageParams, p);
       if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
       return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
+    },
+    "module.data.get": (p) => {
+      const { moduleId } = parse(ModuleDataGetParams, p);
+      if (!store.read.customModule(moduleId))
+        throw new ServiceError("not_found", "No such module.");
+      return { data: store.moduleData(moduleId) };
+    },
+    "module.data.set": (p) => {
+      const { moduleId, key, value } = parse(ModuleDataSetParams, p);
+      if (!store.read.customModule(moduleId))
+        throw new ServiceError("not_found", "No such module.");
+      const data = store.moduleData(moduleId);
+      if (value === null) delete data[key];
+      else data[key] = value;
+      let bytes = 0;
+      for (const [k, v] of Object.entries(data))
+        bytes += Buffer.byteLength(k) + Buffer.byteLength(v);
+      if (bytes > MODULE_DATA_LIMIT) {
+        throw new ServiceError(
+          "validation_failed",
+          `A module keeps at most ${MODULE_DATA_LIMIT} bytes of data; this would make ${bytes}.`,
+        );
+      }
+      store.setModuleData(moduleId, key, value);
+      return { ok: true };
     },
     "page.url": (p): PageUrlResult => {
       const url = deps.pages?.signedUrl(parse(PageUrlParams, p).page);
