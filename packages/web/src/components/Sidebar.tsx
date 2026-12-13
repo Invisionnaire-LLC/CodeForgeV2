@@ -8,6 +8,7 @@ import {
   Copy,
   Ellipsis,
   Eye,
+  Folder,
   FolderOpen,
   FolderPlus,
   PanelLeft,
@@ -113,24 +114,28 @@ function useNewThreadAccount(): [string, (value: string) => void] {
 }
 
 /**
- * The logo of the thread's account, so threads on different accounts are told apart at a glance
- * (05, decision 183), with the account's mark on its corner (decision 251).
+ * The logo of the thread's account at the head of its row, so threads on different accounts are
+ * told apart at a glance (05, decisions 183 and 321), with the account's mark on its lower corner
+ * (decision 251) and, while the thread is doing or wants something, its status on the upper one.
+ * An account that is gone gets the plain logo.
  */
-function AccountBadge(props: { instanceId: string }) {
-  const instances = useShell((s) => s.instances);
-  const instance = instances.find((i) => i.id === props.instanceId);
-  if (!instance || instances.filter((i) => i.enabled).length < 2) return null;
+function ThreadIcon(props: { thread: ThreadView; settled: boolean }) {
+  const instance = useShell((s) => s.instances.find((i) => i.id === props.thread.instanceId));
+  const { status } = props.thread;
   return (
-    <span
-      className="inline-flex items-center gap-[3px] text-[10px] font-bold py-0.5 px-1 rounded-[6px] bg-secondary text-muted-foreground"
-      title={instance.label}
-      style={
-        instance.accentColor
-          ? { background: `color-mix(in srgb, ${instance.accentColor} 35%, transparent)` }
-          : undefined
-      }
-    >
-      <AccountIcon account={instance} size={14} />
+    <span className="relative inline-flex flex-none">
+      <span className={cn("inline-flex", props.settled && "opacity-55")}>
+        {instance ? (
+          <AccountIcon account={instance} size={16} />
+        ) : (
+          <ProviderIcon kind="" size={16} />
+        )}
+      </span>
+      {status === "idle" ? (
+        <span className="sr-only">{t("status.idle")}</span>
+      ) : (
+        <StatusDot status={status} className="absolute -top-[3px] -right-[3px]" />
+      )}
     </span>
   );
 }
@@ -355,7 +360,9 @@ function ThreadRow(props: {
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
         className={cn(
-          "flex h-8 min-w-0 flex-1 items-center gap-[9px] rounded-sm pr-2 pl-[9px] text-[13px] text-inherit no-underline group-focus-within/thread:pr-14 group-hover/thread:pr-14",
+          "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 text-[13px] text-inherit no-underline group-focus-within/thread:pr-14 group-hover/thread:pr-14",
+          // Under a project the logo lines up with its folder.
+          props.showProject ? "pl-[9px]" : "pl-[26px]",
           props.active ? "bg-secondary" : "hover:bg-accent",
         )}
         aria-current={props.active ? "page" : undefined}
@@ -365,7 +372,7 @@ function ThreadRow(props: {
             : undefined
         }
       >
-        <StatusDot status={thread.status} />
+        <ThreadIcon thread={thread} settled={settled} />
         <span
           className={cn(
             "min-w-0 flex-1 truncate",
@@ -376,7 +383,6 @@ function ThreadRow(props: {
           {thread.title}
         </span>
         {unread && <UnreadDot />}
-        <AccountBadge instanceId={thread.instanceId} />
         {thread.worktree?.branch && (
           <span
             className="text-[12px] text-muted-foreground flex-none font-mono max-w-[35%] overflow-hidden text-ellipsis whitespace-nowrap"
@@ -653,19 +659,30 @@ function ProjectGroup(props: {
       <div className="flex items-center justify-between gap-0.5 min-h-7">
         <button
           type="button"
-          className="py-0 px-1.5 font-medium text-[12px] text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap flex items-center gap-1.5 min-w-0 flex-1 h-7 border-0 rounded-sm bg-transparent [font-family:inherit] text-left cursor-pointer hover:text-foreground"
+          className="py-0 px-1.5 font-medium text-[13px] text-foreground overflow-hidden text-ellipsis whitespace-nowrap flex items-center gap-1.5 min-w-0 flex-1 h-7 border-0 rounded-sm bg-transparent [font-family:inherit] text-left cursor-pointer hover:text-foreground"
           title={project.rootPath}
           aria-expanded={!props.collapsed}
           onClick={props.onToggle}
         >
           {props.collapsed ? (
-            <ChevronRight size={14} className="flex-none" aria-hidden="true" />
+            <ChevronRight
+              size={14}
+              className="flex-none text-muted-foreground"
+              aria-hidden="true"
+            />
           ) : (
-            <ChevronDown size={14} className="flex-none" aria-hidden="true" />
+            <ChevronDown size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
+          )}
+          {props.collapsed ? (
+            <Folder size={16} className="flex-none" aria-hidden="true" />
+          ) : (
+            <FolderOpen size={16} className="flex-none" aria-hidden="true" />
           )}
           <span className="overflow-hidden text-ellipsis">{projectLabel(project)}</span>
           {props.threads.length > 0 && (
-            <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
+            <span className="font-normal tabular-nums text-muted-foreground">
+              {props.threads.length}
+            </span>
           )}
         </button>
         <span
@@ -984,6 +1001,7 @@ export function Sidebar(props: { docked?: boolean }) {
                 <ThreadRow
                   key={thread.id}
                   rail={rail}
+                  showProject
                   thread={thread}
                   active={thread.id === params.threadId}
                   now={now}

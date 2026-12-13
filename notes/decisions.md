@@ -3155,3 +3155,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      counts none, since its row hides its count, and a tie keeps the old order (alphabetical, off
      last). Rows now move when a call changes the counts, which decision 275's fixed order
      avoided; the counts are read again only when a call starts or ends.
+
+321. **Threads in the sidebar lead with their agent's logo; projects show a folder.** Asked by the
+     user on 2026-12-13, after a sidebar they liked better. Each thread row starts with its
+     account's logo (`ThreadIcon`), always, not only when two accounts are on as decision 183's
+     badge did; that badge at the row's end is gone. The status dot moves onto the logo's upper
+     corner and shows only while the thread is running, waiting or failed, as in the rail
+     (decision 220); the account's mark keeps the lower corner (decision 251). A project's header
+     reads in the normal text colour at 13 px with a folder, open or shut as its list is, and its
+     threads' logos line up under the folder. Rows outside a project (Pinned, Settled) keep the
+     shallow indent.
