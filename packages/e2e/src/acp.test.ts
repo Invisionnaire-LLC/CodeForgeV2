@@ -255,6 +255,13 @@ describe("generic ACP agents (M8)", () => {
     expect(served.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
     expect(await served.text()).toContain("<h2>Sales by month</h2>");
     expect((await fetch(`${server.url}${url.split("?")[0]}`)).status).toBe(404);
+    // Every client hears of the module it saved (decision 319).
+    const withModule = await waitFor(client.shell, (s) => s.modules.length > 0, "module saved");
+    expect(withModule.modules[0]).toMatchObject({
+      name: "Sales",
+      icon: "chart",
+      reads: ["thread"],
+    });
     h.release();
   });
 

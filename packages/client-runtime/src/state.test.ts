@@ -15,6 +15,7 @@ import {
   emptyShell,
   emptyThread,
   itemText,
+  shellFromSnapshot,
   type ThreadState,
 } from "./state.ts";
 
@@ -352,6 +353,55 @@ describe("scheduled tasks in the shell (M8)", () => {
     expect(removed.schedules).toEqual({});
     const deleted = applyShellEvents(shell, [env(5, "schedule.deleted", { scheduleId })]);
     expect(deleted.schedules).toEqual({});
+  });
+});
+
+describe("custom modules in the shell (decision 319)", () => {
+  const module = (n: number, name: string) => ({
+    id: `mod_${u(20 + n)}`,
+    name,
+    icon: "box",
+    size: { w: 3, h: 6 },
+    min: { w: 2, h: 2 },
+    page: "a".repeat(64),
+    reads: [],
+    threadId: null,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+
+  it("keeps the list by name as modules are saved, renamed and deleted", () => {
+    const weather = module(1, "Weather");
+    let shell = shellFromSnapshot(
+      {
+        server: { appVersion: "1", protocolVersion: 1, platform: "darwin", buildKind: "dev" },
+        projects: [],
+        threads: [],
+        instances: [],
+        actions: [],
+        themes: [],
+        schedules: [],
+        board: null,
+        modules: [weather],
+      } as never,
+      1,
+    );
+    expect(shell.modules.map((m) => m.name)).toEqual(["Weather"]);
+    shell = applyShellEvents(shell, [env(2, "module.saved", { module: module(2, "Alarms") })]);
+    expect(shell.modules.map((m) => m.name)).toEqual(["Alarms", "Weather"]);
+    shell = applyShellEvents(shell, [
+      env(3, "module.saved", { module: { ...weather, page: "b".repeat(64) } }),
+    ]);
+    expect(shell.modules.map((m) => m.page[0])).toEqual(["a", "b"]);
+    shell = applyShellEvents(shell, [
+      env(4, "module.renamed", { moduleId: weather.id, name: "Apples", at: 9 }),
+    ]);
+    expect(shell.modules.map((m) => [m.name, m.updatedAt])).toEqual([
+      ["Alarms", 1],
+      ["Apples", 9],
+    ]);
+    shell = applyShellEvents(shell, [env(5, "module.removed", { moduleId: weather.id })]);
+    expect(shell.modules.map((m) => m.name)).toEqual(["Alarms"]);
   });
 });
 
