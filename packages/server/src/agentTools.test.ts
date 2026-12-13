@@ -306,6 +306,48 @@ describe("CodeForge tools for agents (M8)", () => {
     expect(h.store.read.customModule(module.id)?.icon).toBe("globe");
   });
 
+  it("save_module takes reads and powers in one list, and keeps what the user switched off (decision 323)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = (name: string, args: Record<string, unknown>) =>
+      post(server.url, rpc(1, "tools/call", { name, arguments: args }), server.headers);
+    await call("save_module", {
+      name: "Mission Control",
+      html: "<p>module mc</p>",
+      uses: ["thread", "feed", "act", "network", "feed"],
+    });
+    const [module] = h.store.read.customModules();
+    if (!module) throw new Error("nothing saved");
+    expect(module).toMatchObject({
+      reads: ["thread"],
+      powers: ["feed", "act", "network"],
+      // Acting waits for the user's grant; seeing the agent work and the network do not.
+      off: ["act"],
+    });
+    h.client({
+      type: "module.setPower",
+      payload: { moduleId: module.id, power: "act", on: true },
+    });
+    h.client({
+      type: "module.setPower",
+      payload: { moduleId: module.id, power: "network", on: false },
+    });
+    await call("save_module", {
+      id: module.id,
+      name: "Mission Control",
+      html: "<p>module mc 2</p>",
+    });
+    expect(h.store.read.customModule(module.id)).toMatchObject({
+      reads: ["thread"],
+      powers: ["feed", "act", "network"],
+      off: ["network"],
+    });
+    const list = JSON.stringify((await call("get_module", {})).body);
+    expect(list).toContain("off: network");
+    expect(list).toContain("codeforge.run");
+  });
+
   it("a bad module is an error the agent can read, and nothing is saved", async () => {
     const { h, tools, threadId } = await setup();
     const server = tools.forThread(threadId);
@@ -320,6 +362,8 @@ describe("CodeForge tools for agents (M8)", () => {
     for (const args of [
       { name: "x", html, icon: "nope" },
       { name: "x", html, reads: ["secrets"] },
+      { name: "x", html, uses: ["root"] },
+      { name: "x", html, uses: "feed" },
       { name: "x", html, w: 13 },
       { name: "x", html, id: "mod_unknown" },
       { name: "x", html: "" },

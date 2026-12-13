@@ -1,11 +1,12 @@
-import type { CustomModuleView } from "@codeforge/contracts";
-import { customKind } from "@codeforge/contracts";
-import { useState } from "react";
+import type { CustomModuleView, ModulePower } from "@codeforge/contracts";
+import { customKind, hasPower } from "@codeforge/contracts";
+import { useId, useState } from "react";
 import { create } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { Switch } from "~/components/ui/switch.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { ModuleIcon } from "./modules.tsx";
@@ -96,7 +97,53 @@ function ModuleRow(props: { module: CustomModuleView }) {
           </Button>
         )}
       </div>
+      {module.powers.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+          {module.powers.map((power) => (
+            <PowerSwitch
+              key={power}
+              module={module}
+              power={power}
+              disabled={!canDelete}
+              onProblem={setProblem}
+            />
+          ))}
+        </div>
+      )}
       {problem && <FieldError role="alert">{problem}</FieldError>}
     </li>
+  );
+}
+
+const POWER_LABELS = {
+  feed: "module.power.feed",
+  act: "module.power.act",
+  write: "module.power.write",
+  run: "module.power.run",
+  network: "module.power.network",
+} as const satisfies Record<ModulePower, string>;
+
+/** One of the powers the agent gave the module; switching it off is the user's (decision 323). */
+function PowerSwitch(props: {
+  module: CustomModuleView;
+  power: ModulePower;
+  disabled: boolean;
+  onProblem(problem: string | null): void;
+}) {
+  const { module, power } = props;
+  const client = useClient();
+  const on = hasPower(module, power);
+  const id = useId();
+  const toggle = () =>
+    void client
+      .command("module.setPower", { moduleId: module.id, power, on: !on })
+      .then((result) => {
+        props.onProblem(result.status === "rejected" ? errorText(result.error.code) : null);
+      });
+  return (
+    <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+      <Switch id={id} checked={on} disabled={props.disabled} onChange={toggle} />
+      <label htmlFor={id}>{t(POWER_LABELS[power])}</label>
+    </span>
   );
 }

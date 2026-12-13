@@ -27,7 +27,7 @@ import {
   ScheduleId,
   ThreadId,
 } from "./ids.ts";
-import { MODULE_NAME_LIMIT } from "./modules.ts";
+import { MODULE_NAME_LIMIT, ModulePower } from "./modules.ts";
 
 function command<const T extends string, P extends z.ZodMiniType>(type: T, payload: P) {
   return z.object({ type: z.literal(type), payload });
@@ -284,6 +284,11 @@ export const ModuleRename = command(
 );
 /** Deletes a custom module and its data, and takes it off the board. */
 export const ModuleRemove = command("module.remove", z.object({ moduleId: CustomModuleId }));
+/** Switches one of a module's powers off or back on (decision 323). */
+export const ModuleSetPower = command(
+  "module.setPower",
+  z.object({ moduleId: CustomModuleId, power: ModulePower, on: z.boolean() }),
+);
 export const InstanceSetEnabled = command(
   "instance.setEnabled",
   z.object({ instanceId: InstanceId, enabled: z.boolean() }),
@@ -427,6 +432,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   BoardSet,
   ModuleRename,
   ModuleRemove,
+  ModuleSetPower,
   ProjectActionCreate,
   ProjectActionUpdate,
   ProjectActionReorder,
@@ -493,6 +499,8 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "module.rename": "run",
   // It deletes what the module kept.
   "module.remove": "admin",
+  // What a module may do on this server: as much as removing it.
+  "module.setPower": "admin",
   "projectAction.create": "admin",
   "projectAction.update": "admin",
   "projectAction.reorder": "run",

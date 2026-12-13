@@ -7,8 +7,10 @@ import {
   MODULE_DEFAULT_MIN,
   MODULE_DEFAULT_SIZE,
   MODULE_ICONS,
+  MODULE_POWERS,
   MODULE_READS,
   ModuleIconName,
+  ModulePower,
   ModuleRead,
   type ThemeView,
   type ThreadId,
@@ -86,7 +88,7 @@ export const TOOLS = [
         icon: { type: "string" },
         w: { type: "integer" },
         h: { type: "integer" },
-        reads: { type: "array", items: { type: "string" } },
+        uses: { type: "array", items: { type: "string" } },
       },
       ["name", "html"],
     ),
@@ -166,12 +168,16 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     if (!ModuleIconName.safeParse(icon).success) {
       return refuse(`No icon "${String(icon)}". Icons: ${MODULE_ICONS.join(", ")}.`);
     }
-    const reads = args.reads ?? saved?.reads ?? [];
-    if (!Array.isArray(reads)) return refuse(`reads is a list of: ${MODULE_READS.join(", ")}.`);
-    const unknown = reads.find((r) => !ModuleRead.safeParse(r).success);
-    if (unknown !== undefined) {
-      return refuse(`Cannot read "${String(unknown)}". Reads: ${MODULE_READS.join(", ")}.`);
-    }
+    // One list of reads and powers (decision 323); `reads`, from decision 319, still works.
+    const uses = args.uses ?? args.reads ?? (saved ? [...saved.reads, ...saved.powers] : []);
+    const known = [...MODULE_READS, ...MODULE_POWERS].join(", ");
+    if (!Array.isArray(uses)) return refuse(`uses is a list of: ${known}.`);
+    const unknown = uses.find(
+      (u) => !ModuleRead.safeParse(u).success && !ModulePower.safeParse(u).success,
+    );
+    if (unknown !== undefined) return refuse(`No "${String(unknown)}". Uses: ${known}.`);
+    const reads = uses.filter((u): u is ModuleRead => ModuleRead.safeParse(u).success);
+    const powers = uses.filter((u): u is ModulePower => ModulePower.safeParse(u).success);
     const base = saved?.size ?? MODULE_DEFAULT_SIZE;
     const size = { w: args.w ?? base.w, h: args.h ?? base.h };
     const cells = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 12;
@@ -197,6 +203,9 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
       min: { w: Math.min(MODULE_DEFAULT_MIN.w, w), h: Math.min(MODULE_DEFAULT_MIN.h, h) },
       page,
       reads: [...new Set(reads)],
+      powers: [...new Set(powers)],
+      // The server keeps what the user switched off (decision 323).
+      off: saved?.off ?? [],
       threadId,
       createdAt: saved?.createdAt ?? at,
       updatedAt: at,
@@ -207,7 +216,12 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
       payload: { module: module.data },
     });
     if (result.status === "rejected") return refuse(result.error.message);
-    return { text: `Saved module ${module.data.id}. It is in the board's module list.` };
+    const off = deps.module(module.data.id)?.off ?? [];
+    const waiting =
+      off.length > 0
+        ? ` Its ${off.join(", ")} power${off.length > 1 ? "s are" : " is"} off until the user switches ${off.length > 1 ? "them" : "it"} on in Arrange → Your modules; tell them.`
+        : "";
+    return { text: `Saved module ${module.data.id}. It is in the board's module list.${waiting}` };
   };
 
   const getModule = async (args: Record<string, unknown>): Promise<Outcome> => {
@@ -219,7 +233,8 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     }
     const list = deps.modules();
     const lines = list.map(
-      (m) => `- ${m.id} ${m.name} (icon ${m.icon}; reads: ${m.reads.join(", ") || "none"})`,
+      (m) =>
+        `- ${m.id} ${m.name} (icon ${m.icon}; uses: ${[...m.reads, ...m.powers].join(", ") || "none"}${m.off.length > 0 ? `; off: ${m.off.join(", ")}` : ""})`,
     );
     return {
       text: `${MODULE_GUIDE}\n\n${lines.length > 0 ? `Saved modules:\n${lines.join("\n")}` : "No modules saved yet."}`,

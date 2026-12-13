@@ -22,10 +22,33 @@ export const MODULE_ICONS = [
 export const ModuleIconName = z.enum(MODULE_ICONS);
 export type ModuleIconName = z.infer<typeof ModuleIconName>;
 
-/** What a module's page may ask the app for. */
-export const MODULE_READS = ["thread", "changes", "files", "file", "pullRequest", "usage"] as const;
+/** What a module's page may ask the app for. `image` and `limits` came with decision 323. */
+export const MODULE_READS = [
+  "thread",
+  "changes",
+  "files",
+  "file",
+  "pullRequest",
+  "usage",
+  "image",
+  "limits",
+] as const;
 export const ModuleRead = z.enum(MODULE_READS);
 export type ModuleRead = z.infer<typeof ModuleRead>;
+
+/**
+ * What a module may do beyond reading (decision 323): follow the agent live (`feed`), act in the
+ * thread (`act`), write files in its folder (`write`), run commands there (`run`) and reach the
+ * network (`network`). The user can switch each off per module.
+ */
+export const MODULE_POWERS = ["feed", "act", "write", "run", "network"] as const;
+export const ModulePower = z.enum(MODULE_POWERS);
+export type ModulePower = z.infer<typeof ModulePower>;
+
+const unique = <T>(list: readonly T[]) => new Set(list).size === list.length;
+const Powers = z
+  .array(ModulePower)
+  .check(z.maxLength(MODULE_POWERS.length), z.refine(unique, "powers are listed twice"));
 
 export const MAX_MODULES = 50;
 export const MODULE_NAME_LIMIT = 60;
@@ -45,16 +68,45 @@ export const CustomModuleView = z.object({
   min: ModuleSize,
   /** The page's sha256 in the page store. */
   page: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
-  reads: z.array(ModuleRead).check(
-    z.maxLength(MODULE_READS.length),
-    z.refine((reads) => new Set(reads).size === reads.length, "reads are listed twice"),
-  ),
+  reads: z
+    .array(ModuleRead)
+    .check(z.maxLength(MODULE_READS.length), z.refine(unique, "reads are listed twice")),
+  /** What the agent asked the module to be able to do (decision 323). */
+  powers: z._default(Powers, []),
+  /** The powers the user switched off; the agent saving again does not change them. */
+  off: z._default(Powers, []),
   /** The thread whose agent made it, while that thread is kept. */
   threadId: z.nullable(ThreadId),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
 export type CustomModuleView = z.infer<typeof CustomModuleView>;
+
+/**
+ * Powers that act on the user's machine or in the thread: an agent asking for one does not turn
+ * it on, the user does, in Your modules (decision 323). Otherwise an agent, perhaps misled by
+ * something it read, could make a module that runs or approves what its thread's mode asks first.
+ */
+export const USER_GRANTED_POWERS: readonly ModulePower[] = ["act", "write", "run"];
+
+/**
+ * The powers that are off once the agent saves the module with `powers`: what the user switched
+ * off stays off, and a power that needs the user's grant and is new to the module starts off.
+ */
+export function offAfterSave(
+  saved: Pick<CustomModuleView, "powers" | "off"> | null,
+  powers: readonly ModulePower[],
+): ModulePower[] {
+  return powers.filter(
+    (p) =>
+      saved?.off.includes(p) || (USER_GRANTED_POWERS.includes(p) && !saved?.powers.includes(p)),
+  );
+}
+
+/** Whether the module may use a power now: asked for, and not switched off. */
+export function hasPower(module: Pick<CustomModuleView, "powers" | "off">, power: ModulePower) {
+  return module.powers.includes(power) && !module.off.includes(power);
+}
 
 export type CustomKind = `custom:${string}`;
 

@@ -17,19 +17,32 @@ const UNUSED_TTL_MS = 24 * 60 * 60_000;
  * load scripts, styles, fonts and images over HTTPS, and nothing else: no requests from script,
  * no forms, no frames.
  */
-const PAGE_CSP = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' https:",
-  "style-src 'unsafe-inline' https:",
-  "img-src data: blob: https:",
-  "font-src data: https:",
-  "media-src data: blob: https:",
-  "connect-src 'none'",
-  "form-action 'none'",
-  "frame-src 'none'",
-  "base-uri 'none'",
-  "sandbox allow-scripts",
-].join("; ");
+const PAGE_CSP = csp(false);
+
+/**
+ * A custom module that may use the network (decision 323) gets its page with the network open:
+ * requests, sockets, frames and resources over http and https. The frame's sandbox is the same,
+ * so it still has an origin of its own and nothing of the app's.
+ */
+const NETWORK_CSP = csp(true);
+
+function csp(network: boolean): string {
+  const net = network ? " http: https: ws: wss:" : "";
+  const web = network ? " http: https:" : " https:";
+  return [
+    "default-src 'none'",
+    `script-src 'unsafe-inline'${web}`,
+    `style-src 'unsafe-inline'${web}`,
+    `img-src data: blob:${web}`,
+    `font-src data:${web}`,
+    `media-src data: blob:${web}`,
+    `connect-src ${network ? net.trim() : "'none'"}`,
+    "form-action 'none'",
+    `frame-src ${network ? web.trim() : "'none'"}`,
+    "base-uri 'none'",
+    "sandbox allow-scripts",
+  ].join("; ");
+}
 
 /**
  * Defaults a page starts from: the app's light colours under the names the app's own
@@ -65,15 +78,16 @@ addEventListener("load",size);
 })()</script>`;
 
 /**
- * The page's side of a custom module's one door to the app (decision 319): `window.codeforge`
- * sends requests to the frame's parent and waits for its reply. A page shown in a thread has it
- * too, and nothing answers there: each request gives up after 10 seconds.
+ * The page's side of a custom module's one door to the app (decisions 319, 323):
+ * `window.codeforge` sends requests to the frame's parent and waits for its reply. A page shown
+ * in a thread has it too, and nothing answers there: each request gives up after 10 seconds, or a
+ * command's own timeout and 5 more.
  */
 const MODULE_API = `<script>(()=>{
 let next=0;const waiting=new Map(),watchers=new Map();
 const say=(m)=>parent.postMessage({codeforgePage:1,...m},"*");
-const ask=(m)=>new Promise((ok,no)=>{const id=++next;
-const timer=setTimeout(()=>{waiting.delete(id);no(new Error("No answer from CodeForge."))},10000);
+const ask=(m,ms)=>new Promise((ok,no)=>{const id=++next;
+const timer=setTimeout(()=>{waiting.delete(id);no(new Error("No answer from CodeForge."))},ms||10000);
 waiting.set(id,{ok,no,timer});say({type:"request",id,...m})});
 addEventListener("message",(e)=>{
 const d=e.data;
@@ -82,6 +96,7 @@ if(d.type==="reply"){const w=waiting.get(d.id);if(!w)return;waiting.delete(d.id)
 if(d.ok)w.ok(d.value);else w.no(new Error(String(d.error||"Refused.")));return}
 if(d.type==="update")for(const fn of watchers.get(d.name)||[]){try{fn(d.value)}catch(x){console.error(x)}}
 });
+const op=(o,params,value,ms)=>ask({op:o,...(params===undefined?{}:{params}),...(value===undefined?{}:{value})},ms);
 window.codeforge={
 read:(name,params)=>ask(params===undefined?{op:"read",name}:{op:"read",name,params}),
 on(name,fn){if(!watchers.has(name)){watchers.set(name,new Set());say({type:"request",id:0,op:"watch",name})}
@@ -89,7 +104,15 @@ watchers.get(name).add(fn);return()=>watchers.get(name).delete(fn)},
 data:{
 async get(key){const all=((await ask({op:"data.get"}))||{}).data||{};
 return key===undefined?all:Object.prototype.hasOwnProperty.call(all,key)?all[key]:null},
-set:(key,value)=>ask({op:"data.set",key,value:value===undefined?null:value})}
+set:(key,value)=>ask({op:"data.set",key,value:value===undefined?null:value})},
+send:(text)=>op("send",undefined,String(text)),
+compose:(text)=>op("compose",undefined,String(text)),
+answer:(askId,optionId)=>op("answer",{askId:String(askId),optionId:String(optionId)}),
+stop:()=>op("stop"),
+preview:(url)=>op("preview",{url:String(url)}),
+write:(path,content,o)=>op("write",{path:String(path),base64:!!(o&&o.base64)},String(content),60000),
+run:(command,o)=>{const t=Math.min(Math.max(Number(o&&o.timeoutMs)||30000,100),120000);
+return op("run",{command:String(command),timeoutMs:t},undefined,t+5000)}
 };
 })()</script>`;
 
@@ -103,8 +126,11 @@ export interface Pages {
   save(html: string): Promise<{ page: string; bytes: number }>;
   /** The stored HTML, as the agent wrote it; null when it is not stored. */
   read(page: string): Promise<string | null>;
-  /** A short-lived address for a frame to load the page from; null when it is not stored. */
-  signedUrl(page: string): string | null;
+  /**
+   * A short-lived address for a frame to load the page from; null when it is not stored. With
+   * `network`, the page is served with the network open (a custom module's, decision 323).
+   */
+  signedUrl(page: string, options?: { network?: boolean }): string | null;
   serve(page: string, query: URLSearchParams, res: ServerResponse): Promise<boolean>;
   /** Maintenance: pages no item shows any more, a day after they were written. */
   sweep(): Promise<number>;
@@ -119,8 +145,10 @@ export function createPages(deps: { db: DatabaseSync; dataDir: string; clock: Cl
   const secret = randomBytes(32);
   const fileOf = (page: string) => path.join(root, `${page}.html`);
   const known = (page: string) => /^[0-9a-f]{64}$/.test(page) && existsSync(fileOf(page));
-  const sign = (page: string, exp: number) =>
-    createHmac("sha256", secret).update(`${page}:${exp}`).digest("base64url");
+  const sign = (page: string, exp: number, net: boolean) =>
+    createHmac("sha256", secret)
+      .update(`${page}:${exp}${net ? ":net" : ""}`)
+      .digest("base64url");
 
   return {
     async save(html) {
@@ -144,16 +172,18 @@ export function createPages(deps: { db: DatabaseSync; dataDir: string; clock: Cl
       return readFile(fileOf(page), "utf8").catch(() => null);
     },
 
-    signedUrl(page) {
+    signedUrl(page, options) {
       if (!known(page)) return null;
       const exp = deps.clock.now() + URL_TTL_MS;
-      return `/api/pages/${page}?exp=${exp}&sig=${sign(page, exp)}`;
+      const net = options?.network === true;
+      return `/api/pages/${page}?exp=${exp}${net ? "&net=1" : ""}&sig=${sign(page, exp, net)}`;
     },
 
     async serve(page, query, res) {
       const exp = Number(query.get("exp") ?? 0);
       if (!known(page) || !(exp >= deps.clock.now())) return false;
-      const expected = Buffer.from(sign(page, exp));
+      const net = query.get("net") === "1";
+      const expected = Buffer.from(sign(page, exp, net));
       const given = Buffer.from(query.get("sig") ?? "");
       if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
       const html = await readFile(fileOf(page), "utf8").catch(() => null);
@@ -163,7 +193,7 @@ export function createPages(deps: { db: DatabaseSync; dataDir: string; clock: Cl
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
         "cache-control": "private, max-age=600",
-        "content-security-policy": PAGE_CSP,
+        "content-security-policy": net ? NETWORK_CSP : PAGE_CSP,
       });
       res.end(pageDocument(html));
       return true;

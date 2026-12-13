@@ -622,3 +622,38 @@ describe("S36 — terminals", () => {
 });
 
 void ({} as ThreadId);
+
+describe("custom module writes and commands (decision 323)", () => {
+  it("writes text and base64 files inside the folder, making folders, and refuses .git and escapes", async () => {
+    const { threadId, call } = await setup();
+    expect(
+      await call.call("files.write", { threadId, path: "data/balance.json", text: '{"hp":10}' }),
+    ).toEqual({ path: "data/balance.json", size: 9 });
+    expect(await readFile(path.join(root, "data", "balance.json"), "utf8")).toBe('{"hp":10}');
+    await call.call("files.write", {
+      threadId,
+      path: "art/dot.bin",
+      base64: Buffer.from([1, 2, 3]).toString("base64"),
+    });
+    expect([...(await readFile(path.join(root, "art", "dot.bin")))]).toEqual([1, 2, 3]);
+    for (const bad of [".git/config", "../outside.txt", ""]) {
+      await expect(
+        call.call("files.write", { threadId, path: bad, text: "x" }),
+      ).rejects.toBeInstanceOf(ServiceError);
+    }
+    await expect(
+      call.call("files.write", { threadId, path: "a.txt", text: "x", base64: "eA==" }),
+    ).rejects.toMatchObject({ code: "validation_failed" });
+  });
+
+  it("runs a command in the thread's folder and returns its output", async () => {
+    const { threadId, call } = await setup();
+    const result = (await call.call("terminal.exec", {
+      threadId,
+      command: "echo module-ran",
+    })) as { exitCode: number; stdout: string; timedOut: boolean };
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("module-ran");
+    expect(result.timedOut).toBe(false);
+  });
+});

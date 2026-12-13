@@ -7,11 +7,13 @@ import {
   CreatePairingParams,
   commandRunText,
   DeviceIdParams,
+  FILE_WRITE_LIMIT,
   FilesImageParams,
   type FilesImageResult,
   FilesListParams,
   FilesReadParams,
   FilesSearchParams,
+  FilesWriteParams,
   FoldersBrowseParams,
   GitApproveHooksParams,
   GitCommitParams,
@@ -22,6 +24,7 @@ import {
   GitPullRequestParams,
   GitSwitchBranchParams,
   HistoryPageParams,
+  hasPower,
   type InstanceId,
   InstanceParams,
   InstanceSetEnvironmentParams,
@@ -46,6 +49,7 @@ import {
   SettingsSetParams,
   SuggestCommitMessageParams,
   serviceScopes,
+  TerminalExecParams,
   TerminalIdParams,
   TerminalInputParams,
   TerminalOpenParams,
@@ -81,7 +85,13 @@ import type { Settings } from "../settings.ts";
 import { git } from "../workspace/git.ts";
 import { PathError, resolveInside } from "../workspace/paths.ts";
 import { ServiceError } from "./errors.ts";
-import { listDirectory, readTextFile, searchContent, searchNames } from "./files.ts";
+import {
+  listDirectory,
+  readTextFile,
+  searchContent,
+  searchNames,
+  writeFileInside,
+} from "./files.ts";
 import { browseFolders } from "./folders.ts";
 import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
@@ -257,6 +267,23 @@ export function createServices(deps: ServicesDeps): Services {
       const { threadId, path, maxBytes } = parse(FilesReadParams, p);
       return readTextFile(placeOf(store, threadId).cwd, path, maxBytes);
     },
+    "files.write": (p) => {
+      const { threadId, path, text, base64 } = parse(FilesWriteParams, p);
+      if ((text === undefined) === (base64 === undefined)) {
+        throw new ServiceError(
+          "validation_failed",
+          "Give the file as text or as base64, not both.",
+        );
+      }
+      const bytes = text === undefined ? Buffer.from(base64 ?? "", "base64") : Buffer.from(text);
+      if (bytes.length > FILE_WRITE_LIMIT) {
+        throw new ServiceError(
+          "file_too_large",
+          `A module writes at most ${FILE_WRITE_LIMIT} bytes.`,
+        );
+      }
+      return writeFileInside(placeOf(store, threadId).cwd, path, bytes);
+    },
     "files.image": async (p): Promise<FilesImageResult> => {
       const { threadId, path } = parse(FilesImageParams, p);
       if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
@@ -288,7 +315,11 @@ export function createServices(deps: ServicesDeps): Services {
       return { ok: true };
     },
     "page.url": (p): PageUrlResult => {
-      const url = deps.pages?.signedUrl(parse(PageUrlParams, p).page);
+      const { page, moduleId } = parse(PageUrlParams, p);
+      // A custom module's page reaches the network while the module may (decision 323).
+      const module = moduleId ? store.read.customModule(moduleId) : null;
+      const network = module?.page === page && hasPower(module, "network");
+      const url = deps.pages?.signedUrl(page, { network });
       if (!url) throw new ServiceError("not_found", "That page is no longer kept.");
       return { url };
     },
@@ -417,6 +448,16 @@ export function createServices(deps: ServicesDeps): Services {
         cols,
         rows,
         title,
+        account: store.read.instance(thread.instanceId),
+      });
+    },
+    "terminal.exec": (p) => {
+      const { threadId, command, timeoutMs } = parse(TerminalExecParams, p);
+      const { thread, cwd } = placeOf(store, threadId);
+      return deps.terminals.exec({
+        cwd,
+        command,
+        timeoutMs,
         account: store.read.instance(thread.instanceId),
       });
     },

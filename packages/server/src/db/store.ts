@@ -526,10 +526,15 @@ export function createStore(
   const all = (db: DatabaseSync, sql: string, ...params: SQLInputValue[]) =>
     prep(db, sql).all(...params) as Row[];
   const run = (sql: string, ...params: SQLInputValue[]) => prep(writer, sql).run(...params);
+  /** A saved module; one saved before decision 323 has no powers. */
+  const moduleOf = (data: SQLOutputValue | undefined): CustomModuleView => {
+    const saved = json<Partial<CustomModuleView> & Omit<CustomModuleView, "powers" | "off">>(data);
+    return { ...saved, powers: saved.powers ?? [], off: saved.off ?? [] };
+  };
   /** By name, as the module list shows them. */
   const customModules = (db: DatabaseSync) =>
     all(db, "SELECT data FROM custom_modules")
-      .map((r) => json<CustomModuleView>(r.data))
+      .map((r) => moduleOf(r.data))
       .sort((a, b) => a.name.localeCompare(b.name));
 
   function insert(table: string, map: ColumnMap, record: { id: string }) {
@@ -759,7 +764,7 @@ export function createStore(
     customModules: () => customModules(writer),
     customModule: (id) => {
       const r = one(writer, "SELECT data FROM custom_modules WHERE id = ?", id);
-      return r ? json<CustomModuleView>(r.data) : null;
+      return r ? moduleOf(r.data) : null;
     },
     schedule: (id) => {
       const r = one(writer, "SELECT data FROM schedules WHERE id = ?", id);
@@ -915,7 +920,7 @@ export function createStore(
     renameCustomModule: (id, name, at) => {
       const r = one(writer, "SELECT data FROM custom_modules WHERE id = ?", id);
       if (!r) return;
-      const next = { ...json<CustomModuleView>(r.data), name, updatedAt: at };
+      const next = { ...moduleOf(r.data), name, updatedAt: at };
       run("UPDATE custom_modules SET data = ? WHERE id = ?", JSON.stringify(next), id);
     },
     deleteCustomModule: (id) => {

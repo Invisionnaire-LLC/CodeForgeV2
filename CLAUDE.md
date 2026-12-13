@@ -97,5 +97,10 @@ The package layout and commands are in `README.md`.
   `show_page` frame and reaches the app only through `window.codeforge`
   (`web/src/board/moduleBridge.ts`, `ModuleFrame.tsx`). On the board its kind is
   `custom:<id>`, and the board rules get its sizes through `specOf`.
+- Module powers (decision 323): beside its reads a module may ask for `feed`, `act`, `write`,
+  `run` and `network` (`hasPower` in `contracts/src/modules.ts`). `act`, `write` and `run` start
+  off until the user switches them on in Your modules (`module.setPower`); writes go through
+  `files.write`, commands through `terminal.exec` (`server/src/services/exec.ts`), and a network
+  page gets a wider content policy from a signed `&net=1` address.
 - Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
   and wake runs, hand walks of S31, S35, S40 and S50.

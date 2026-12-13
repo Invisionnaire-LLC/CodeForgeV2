@@ -244,7 +244,9 @@ describe("generic ACP agents (M8)", () => {
     // One message: the page's answer, then the module's (decision 319).
     expect(
       said.find((text) => String(text).startsWith("The page is shown in the thread.")),
-    ).toMatch(/ Saved module mod_\S+\. It is in the board's module list\.$/);
+    ).toMatch(
+      / Saved module mod_\S+\. It is in the board's module list\. Its act, write, run powers are off until the user switches them on/,
+    );
     const page = Object.values(state.items).find((i) => i.kind === "page");
     expect(page).toMatchObject({ status: "done", payload: { title: "Sales by month" } });
     const { url } = (await client.call("page.url", { page: page?.payload.page })) as {

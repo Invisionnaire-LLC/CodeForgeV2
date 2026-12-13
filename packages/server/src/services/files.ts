@@ -1,15 +1,17 @@
 import { spawn } from "node:child_process";
-import { open, readdir, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, open, readdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
   FileEntry,
   FilesListResult,
   FilesReadResult,
   FilesSearchResult,
+  FilesWriteResult,
   SearchMatch,
 } from "@codeforge/contracts";
 import { git, splitNul } from "../workspace/git.ts";
-import { resolveInside, toWire } from "../workspace/paths.ts";
+import { PathError, resolveInside, toWire } from "../workspace/paths.ts";
 import { openRepo } from "../workspace/snapshots.ts";
 
 /** Folders listed but not expanded or searched by default (07: "ignoring heavy folders"). */
@@ -94,6 +96,32 @@ export async function readTextFile(
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * Writes a file for a custom module (decision 323): inside the folder by the same check as
+ * reading, never in `.git`, its folders made as needed, written whole or not at all.
+ */
+export async function writeFileInside(
+  root: string,
+  file: string,
+  bytes: Buffer,
+): Promise<FilesWriteResult> {
+  const absolute = await resolveInside(root, file);
+  const wire = toWire(root, absolute);
+  if (wire === "" || wire.split("/").includes(".git")) {
+    throw new PathError("path_outside_project", "Modules do not write there.");
+  }
+  await mkdir(path.dirname(absolute), { recursive: true });
+  // The folders just made could not have been links, but check the whole path again anyway.
+  await resolveInside(root, file);
+  const temp = path.join(
+    path.dirname(absolute),
+    `.${path.basename(absolute)}.${randomBytes(6).toString("hex")}.tmp`,
+  );
+  await writeFile(temp, bytes);
+  await rename(temp, absolute);
+  return { path: wire, size: bytes.length };
 }
 
 /** Every searchable file: git's view (respects .gitignore) when in a repo, else a bounded walk. */

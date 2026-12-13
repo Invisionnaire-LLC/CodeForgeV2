@@ -109,6 +109,24 @@ describe("pages an agent shows in a thread (decision 238)", () => {
     expect(rule("script-src")).toBe("script-src 'unsafe-inline' https:");
   });
 
+  it("serves a module's page with the network open only through its own signed address (decision 323)", async () => {
+    const { pages } = setup();
+    const { page } = await pages.save(HTML);
+    const address = pages.signedUrl(page, { network: true }) ?? "";
+    expect(address).toMatch(/&net=1&sig=/);
+    const served = await fetchPage(pages, address);
+    expect(served.status).toBe(200);
+    const policy = served.headers.get("content-security-policy") ?? "";
+    expect(policy).toContain("connect-src http: https: ws: wss:");
+    expect(policy).toContain("frame-src http: https:");
+    expect(policy).toContain("sandbox allow-scripts");
+    expect(policy).not.toContain("allow-same-origin");
+    // The plain address's signature does not open the network, nor does adding net=1 to it.
+    const plain = pages.signedUrl(page) ?? "";
+    expect((await fetchPage(pages, plain.replace("&sig=", "&net=1&sig="))).status).toBe(404);
+    expect((await fetchPage(pages, address.replace("&net=1", ""))).status).toBe(404);
+  });
+
   it("puts the app's bridge ahead of the agent's page, which stays as written", () => {
     const document = pageDocument(HTML);
     expect(document.startsWith("<!doctype html>")).toBe(true);
@@ -165,6 +183,23 @@ describe("pages an agent shows in a thread (decision 238)", () => {
     const note = codeforge.data.get("note");
     answer({ type: "reply", id: sent.at(-1)?.id, ok: true, value: { data: { note: "hi" } } });
     expect(await note).toBe("hi");
+    // Decision 320: acting, writing and running are requests like any other.
+    const api320 = window.codeforge as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    void api320.send?.("hello");
+    expect(sent.at(-1)).toMatchObject({ op: "send", value: "hello" });
+    void api320.answer?.("ask_1", "allow");
+    expect(sent.at(-1)).toMatchObject({
+      op: "answer",
+      params: { askId: "ask_1", optionId: "allow" },
+    });
+    void api320.write?.("a/b.png", "AAAA", { base64: true });
+    expect(sent.at(-1)).toMatchObject({
+      op: "write",
+      params: { path: "a/b.png", base64: true },
+      value: "AAAA",
+    });
+    void api320.run?.("ls", { timeoutMs: 999_999 });
+    expect(sent.at(-1)).toMatchObject({ op: "run", params: { command: "ls", timeoutMs: 120_000 } });
   });
 
   it("sweeps pages no item shows after a day, and keeps the ones a thread still has", async () => {

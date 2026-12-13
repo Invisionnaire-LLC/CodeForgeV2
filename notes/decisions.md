@@ -3173,3 +3173,35 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      (a conic gradient turned through a registered `--trace-angle`, masked to a 2 px ring). With
      less motion asked for, only the tint and edge stay. Waiting for input and errors keep their
      coloured dot only, so the moving light means just one thing: the agent is working.
+
+323. **Custom modules get powers: the agent's work, acting, writing files, running commands and
+     the internet.** Asked by the user on 2026-12-13, after an agent refused modules (a
+     shorts-maker, a game-dev board, a table browser) that the page API could not support; the
+     user asked for the platform, not those modules. Design in
+     `docs/superpowers/specs/2026-12-13-module-powers-design.md`.
+     - Two new reads, `image` (a picture in the folder, as a data URL up to 8 MB) and `limits`
+       (the account's usage windows, watchable). Five powers, beside the reads in one `uses` list
+       on `save_module` (`reads` is still taken): `feed` (`read`/`on` of `items`, `runs`,
+       `asks`: the thread page's own store, strings cut to 8 KB, items sent as they change),
+       `act` (`send`, `compose` into the message box, `answer` an approval of this thread,
+       `stop`, `preview` an http(s) address), `write` (`files.write`, text or base64 up to
+       8 MB), `run` (`terminal.exec`: the thread's shell and account environment in its folder,
+       output 1 MB per stream, 100 ms to 2 min, the process group killed on timeout and
+       recorded so a restart reaps it) and `network` (the page served with a wider content
+       policy: http(s) scripts, styles, media, frames, `fetch` and WebSockets).
+     - Who turns them on: `act`, `write` and `run` start off and only the user turns them on, in
+       Arrange → Your modules (`module.setPower`, admin; it emits `module.saved`). A security
+       review found that otherwise an agent, perhaps misled by something it read, could make a
+       module that runs commands or answers its own thread's approvals, getting round Ask
+       first; the user chose this over powers that are on at once. A power the module already
+       had keeps its switch when the agent saves again; one asked for anew starts off. `feed`
+       and `network` start on. `save_module` tells the agent which powers wait, so it can tell
+       the user. A switched-off power is refused with that reason.
+     - Deviations: `files.write` uses the `files-write` scope and `terminal.exec` the `terminal`
+       scope, so a device's scopes still bound what its tiles do. Decision 240's "the To-do
+       module is the only place a client writes a file" no longer holds: a module with `write`
+       writes inside the folder (never `.git`, never outside, through a temporary file and a
+       rename). A network page keeps the opaque origin (`sandbox="allow-scripts"` only), so it
+       cannot reach CodeForge's own API, and some embeds that want their own origin's storage
+       fail. The network flag is part of the page's signed address, so a page cannot ask for it.
+       Old module records read as having no powers.

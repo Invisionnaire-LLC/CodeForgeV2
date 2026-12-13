@@ -124,7 +124,7 @@ async function prompt({ sessionId, prompt: blocks }) {
       name: "Thread notes",
       html: MODULE_PAGE,
       icon: "notes",
-      reads: ["thread"],
+      uses: ["thread", "feed", "act", "write", "run", "network"],
     });
     update(sessionId, {
       sessionUpdate: "agent_message_chunk",

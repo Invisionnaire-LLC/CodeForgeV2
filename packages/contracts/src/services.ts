@@ -77,7 +77,11 @@ export const ModuleDataSetParams = z.object({
 });
 
 /** A page an agent showed in a thread, named by the `page` of its item. */
-export const PageUrlParams = z.object({ page: z.string().check(z.regex(/^[0-9a-f]{64}$/)) });
+export const PageUrlParams = z.object({
+  page: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
+  /** The custom module showing it: a module that may use the network gets a page that can. */
+  moduleId: z.optional(CustomModuleId),
+});
 /** A short-lived address for a sandboxed frame to load the page from. */
 export const PageUrlResult = z.object({ url: z.string() });
 export type PageUrlResult = z.infer<typeof PageUrlResult>;
@@ -87,6 +91,18 @@ export const FilesReadParams = z.object({
   path: RelPath.check(z.minLength(1)),
   maxBytes: z._default(z.int().check(z.positive(), z.lte(5_000_000)), 1_000_000),
 });
+/** The largest file a module writes, in bytes (decision 323). */
+export const FILE_WRITE_LIMIT = 8 * 1024 * 1024;
+/** A custom module writing a file in the thread's folder: text, or bytes in base64. */
+export const FilesWriteParams = z.object({
+  threadId: ThreadId,
+  path: RelPath.check(z.minLength(1)),
+  text: z.optional(z.string().check(z.maxLength(FILE_WRITE_LIMIT))),
+  base64: z.optional(z.string().check(z.maxLength(Math.ceil(FILE_WRITE_LIMIT / 3) * 4))),
+});
+export const FilesWriteResult = z.object({ path: z.string(), size: z.number() });
+export type FilesWriteResult = z.infer<typeof FilesWriteResult>;
+
 export const FilesReadResult = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"),
@@ -373,6 +389,23 @@ export const TerminalRunParams = z.object({
   cols: z._default(z.int().check(z.gte(2), z.lte(1000)), 80),
   rows: z._default(z.int().check(z.gte(2), z.lte(500)), 24),
 });
+/** A command a custom module runs in the thread's folder and waits for (decision 323). */
+export const TerminalExecParams = z.object({
+  threadId: ThreadId,
+  command: z.string().check(z.trim(), z.minLength(1), z.maxLength(16_000)),
+  timeoutMs: z._default(z.int().check(z.gte(100), z.lte(120_000)), 30_000),
+});
+export const TerminalExecResult = z.object({
+  /** Null when the command was stopped by a signal (the timeout included). */
+  exitCode: z.nullable(z.int()),
+  stdout: z.string(),
+  stderr: z.string(),
+  timedOut: z.boolean(),
+  /** Output past 1 MB a stream was dropped. */
+  truncated: z.boolean(),
+});
+export type TerminalExecResult = z.infer<typeof TerminalExecResult>;
+
 export const TerminalView = z.object({
   id: TerminalId,
   /** Null for an account's setup terminal, which belongs to no thread. */
@@ -652,6 +685,8 @@ export const serviceScopes = {
   "usage.summary": "read",
   "files.list": "read",
   "files.read": "read",
+  // A custom module's writes (decision 323), like the other writes a client asks for.
+  "files.write": "files-write",
   "files.image": "read",
   "page.url": "read",
   "module.data.get": "read",
@@ -678,6 +713,7 @@ export const serviceScopes = {
   "git.approveHooks": "admin",
   "terminal.open": "terminal",
   "terminal.run": "terminal",
+  "terminal.exec": "terminal",
   "terminal.input": "terminal",
   "terminal.resize": "terminal",
   "terminal.rename": "terminal",

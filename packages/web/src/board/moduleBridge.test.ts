@@ -1,6 +1,20 @@
-import type { CustomModuleView, ThreadId, ThreadView } from "@codeforge/contracts";
+import type {
+  CustomModuleView,
+  ItemView,
+  RunView,
+  ThreadId,
+  ThreadView,
+} from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { moduleRequest, serviceFor, threadSnapshot } from "./moduleBridge.ts";
+import {
+  changedItems,
+  FEED_TEXT_LIMIT,
+  feedItem,
+  moduleRequest,
+  runningRun,
+  serviceFor,
+  threadSnapshot,
+} from "./moduleBridge.ts";
 
 const threadId = "thr_0190b3a5-7c1e-7abc-8def-0123456789ab" as ThreadId;
 const module = {
@@ -11,6 +25,8 @@ const module = {
   min: { w: 2, h: 2 },
   page: "a".repeat(64),
   reads: ["thread", "changes", "files", "file", "pullRequest", "usage"],
+  powers: [],
+  off: [],
   threadId: null,
   createdAt: 1,
   updatedAt: 1,
@@ -35,7 +51,7 @@ describe("a custom module's requests (decision 319)", () => {
     expect(moduleRequest("read")).toBeNull();
     expect(ask({ op: "delete", name: "thread" })).toBeNull();
     expect(ask({ id: "1", op: "read", name: "thread" })).toBeNull();
-    expect(ask({ op: "read", name: "files", params: { dir: "x".repeat(5 * 1024) } })).toBeNull();
+    expect(ask({ op: "read", name: "files", params: { dir: "x".repeat(21 * 1024) } })).toBeNull();
     expect(ask({ op: "read", name: "files", params: ["src"] })).toBeNull();
     expect(ask({ op: "data.set", key: "note", value: "x".repeat(65 * 1024) })).toBeNull();
     expect(ask({ op: "data.set", value: "x" })).toBeNull();
@@ -110,5 +126,116 @@ describe("a custom module's requests (decision 319)", () => {
       lastActivityAt: 5,
     });
     expect(JSON.stringify(snapshot)).not.toContain("/secret/path");
+  });
+});
+
+describe("a custom module's powers (decision 323)", () => {
+  const strong = {
+    ...module,
+    reads: [...module.reads, "image", "limits"],
+    powers: ["feed", "act", "write", "run", "network"],
+  } as CustomModuleView;
+  const map = (m: CustomModuleView, request: Record<string, unknown>) =>
+    serviceFor({ id: 1, ...request } as never, m, threadId);
+
+  it("takes the new requests, with room for a file and a message", () => {
+    expect(ask({ op: "send", value: "hi" })).toMatchObject({ op: "send", value: "hi" });
+    expect(
+      ask({ op: "write", params: { path: "a.png", base64: true }, value: "A".repeat(200_000) }),
+    ).not.toBeNull();
+    expect(ask({ op: "send", value: "x".repeat(100_001) })).toBeNull();
+    expect(ask({ op: "send" })).toBeNull();
+    expect(ask({ op: "write", params: { path: "a" } })).toBeNull();
+  });
+
+  it("maps acting, writing and running to the device's own commands and calls", () => {
+    expect(map(strong, { op: "send", value: "go" })).toEqual({
+      command: "run.send",
+      payload: { threadId, text: "go" },
+    });
+    expect(map(strong, { op: "answer", params: { askId: "ask_1", optionId: "allow" } })).toEqual({
+      command: "ask.respond",
+      payload: { askId: "ask_1", answer: { optionId: "allow" } },
+    });
+    expect(map(strong, { op: "compose", value: "draft" })).toEqual({
+      local: "compose",
+      text: "draft",
+    });
+    expect(map(strong, { op: "stop" })).toEqual({ local: "stop" });
+    expect(map(strong, { op: "preview", params: { url: "http://localhost:5173" } })).toEqual({
+      local: "preview",
+      url: "http://localhost:5173",
+    });
+    expect(map(strong, { op: "preview", params: { url: "javascript:alert(1)" } })).toHaveProperty(
+      "refuse",
+    );
+    expect(map(strong, { op: "write", params: { path: "a.json" }, value: "{}" })).toEqual({
+      method: "files.write",
+      params: { threadId, path: "a.json", text: "{}" },
+    });
+    expect(
+      map(strong, { op: "write", params: { path: "a.png", base64: true }, value: "AAAA" }),
+    ).toEqual({ method: "files.write", params: { threadId, path: "a.png", base64: "AAAA" } });
+    expect(map(strong, { op: "run", params: { command: "ls", timeoutMs: 500 } })).toEqual({
+      method: "terminal.exec",
+      params: { threadId, command: "ls", timeoutMs: 500 },
+    });
+    expect(map(strong, { op: "read", name: "items" })).toEqual({ local: "items" });
+    expect(map(strong, { op: "watch", name: "asks" })).toEqual({ local: "asks" });
+    expect(map(strong, { op: "read", name: "image", params: { path: "a.png" } })).toEqual({
+      local: "image",
+      path: "a.png",
+    });
+    expect(map(strong, { op: "watch", name: "limits" })).toEqual({ local: "limits" });
+  });
+
+  it("refuses a power the module did not ask for, or the user switched off", () => {
+    for (const request of [
+      { op: "send", value: "go" },
+      { op: "stop" },
+      { op: "write", params: { path: "a" }, value: "" },
+      { op: "run", params: { command: "ls" } },
+      { op: "watch", name: "items" },
+      { op: "read", name: "runs" },
+      { op: "read", name: "image", params: { path: "a.png" } },
+    ]) {
+      expect(map(module, request), JSON.stringify(request)).toHaveProperty("refuse");
+    }
+    const off = { ...strong, off: ["run"] } as CustomModuleView;
+    expect(map(off, { op: "run", params: { command: "ls" } })).toEqual({
+      refuse:
+        "This module's run power is off; the user can switch it on in Arrange → Your modules.",
+    });
+    expect(map(off, { op: "send", value: "go" })).toHaveProperty("command");
+  });
+
+  it("cuts long strings in a feed item and sends only items that changed", () => {
+    const item = (id: string, sequence: number, output: string) =>
+      ({
+        id,
+        threadId,
+        runId: "run_1",
+        sequence,
+        kind: "command",
+        status: "running",
+        startedAt: 1,
+        endedAt: null,
+        payload: { command: "ls", output },
+        parentItemId: null,
+      }) as unknown as ItemView;
+    const long = feedItem(item("a", 1, "x".repeat(FEED_TEXT_LIMIT + 50)));
+    expect((long.payload as { output: string }).output).toHaveLength(FEED_TEXT_LIMIT);
+    const a = item("a", 1, "");
+    const b = item("b", 2, "");
+    const before = { a, b };
+    const b2 = { ...b, status: "done" } as ItemView;
+    const c = item("c", 3, "");
+    expect(changedItems({ a, b: b2, c }, before).map((i) => i.id)).toEqual(["b", "c"]);
+  });
+
+  it("finds the run a module's stop would end", () => {
+    const run = (id: string, status: string) => ({ id, status }) as unknown as RunView;
+    expect(runningRun({ a: run("a", "completed"), b: run("b", "running") })?.id).toBe("b");
+    expect(runningRun({ a: run("a", "completed") })).toBeNull();
   });
 });

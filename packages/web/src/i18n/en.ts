@@ -1275,6 +1275,11 @@ export const en = {
   "module.deleteConfirm":
     "Delete the module {name}? It leaves the board on every device, with what it kept.",
   "module.close": "Close",
+  "module.power.feed": "Sees the agent work",
+  "module.power.act": "Sends messages and answers approvals",
+  "module.power.write": "Writes files",
+  "module.power.run": "Runs commands",
+  "module.power.network": "Uses the internet",
   "module.waitingWorktree": "Waiting for the thread's worktree.",
   "board.saveFailed": "The board was not saved: {error}",
   "board.drawer.add": "Add to board",

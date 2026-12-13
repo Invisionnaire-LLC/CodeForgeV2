@@ -21,6 +21,8 @@ function record(h: Harness, overrides: Partial<CustomModuleView> = {}): CustomMo
     min: { w: 2, h: 2 },
     page: "a".repeat(64),
     reads: [],
+    powers: [],
+    off: [],
     threadId: null,
     createdAt: 1,
     updatedAt: 1,
@@ -201,5 +203,45 @@ describe("a custom module's own data (decision 319)", () => {
   it("reading needs read, writing needs run", () => {
     expect(serviceScopes["module.data.get"]).toBe("read");
     expect(serviceScopes["module.data.set"]).toBe("run");
+  });
+});
+
+describe("module powers (decision 323)", () => {
+  it("switches a power off and on, and the agent saving again keeps it off", async () => {
+    const h = await createHarness();
+    const module = record(h, { powers: ["feed", "network"] });
+    save(h, module);
+    const setPower = (power: "feed" | "network", on: boolean) =>
+      h.client({ type: "module.setPower", payload: { moduleId: module.id, power, on } });
+    expect(setPower("network", false)).toMatchObject({ status: "accepted" });
+    expect(h.engine.read.customModule(module.id)?.off).toEqual(["network"]);
+    save(h, { ...module, page: "c".repeat(64), off: [] });
+    expect(h.engine.read.customModule(module.id)).toMatchObject({
+      page: "c".repeat(64),
+      powers: ["feed", "network"],
+      off: ["network"],
+    });
+    expect(setPower("network", true)).toMatchObject({ status: "accepted" });
+    expect(h.engine.read.customModule(module.id)?.off).toEqual([]);
+  });
+
+  it("refuses an unknown module, and switching a power needs admin", async () => {
+    const h = await createHarness();
+    expect(
+      h.client({
+        type: "module.setPower",
+        payload: { moduleId: h.ids.next("module"), power: "run", on: false },
+      }),
+    ).toMatchObject({ status: "rejected", error: { code: "not_found" } });
+    expect(commandScopes["module.setPower"]).toBe("admin");
+    expect(serviceScopes["files.write"]).toBe("files-write");
+    expect(serviceScopes["terminal.exec"]).toBe("terminal");
+  });
+
+  it("reads a module saved before powers existed as having none", async () => {
+    const h = await createHarness();
+    const { powers: _p, off: _o, ...old } = record(h);
+    save(h, old as CustomModuleView);
+    expect(h.engine.read.customModules()[0]).toMatchObject({ powers: [], off: [] });
   });
 });

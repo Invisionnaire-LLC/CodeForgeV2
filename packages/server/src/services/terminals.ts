@@ -1,11 +1,18 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { InstanceView, TerminalId, TerminalView, ThreadId } from "@codeforge/contracts";
+import type {
+  InstanceView,
+  TerminalExecResult,
+  TerminalId,
+  TerminalView,
+  ThreadId,
+} from "@codeforge/contracts";
 import type { IdGenerator, Logger } from "@codeforge/shared";
 import type { IPty } from "@lydell/node-pty";
 import { threadShellEnvironment } from "../providers.ts";
 import { ServiceError } from "./errors.ts";
+import { execCommand } from "./exec.ts";
 
 type PtyModule = typeof import("@lydell/node-pty");
 
@@ -79,6 +86,13 @@ export interface TerminalManager {
     /** `output` is the scrollback; `killed` when the user closed the terminal first. */
     onExit?: (exitCode: number | null, end: { output: string; killed: boolean }) => void;
   }): TerminalView;
+  /** Runs one command for a custom module and waits for it, without a terminal (decision 323). */
+  exec(input: {
+    cwd: string;
+    command: string;
+    timeoutMs: number;
+    account: Pick<InstanceView, "kind" | "homeDir"> | null;
+  }): Promise<TerminalExecResult>;
   input(id: TerminalId, data: string): void;
   resize(id: TerminalId, cols: number, rows: number): void;
   rename(id: TerminalId, title: string): TerminalView;
@@ -147,6 +161,23 @@ export function createTerminalManager(deps: TerminalManagerDeps): TerminalManage
   };
 
   return {
+    exec({ cwd, command, timeoutMs, account }) {
+      return execCommand({
+        shell: commandShell(deps.shell ?? defaultShell(), command),
+        cwd,
+        env: {
+          ...threadShellEnvironment(deps.env ?? process.env, account),
+          TERM_PROGRAM: "CodeForge",
+        },
+        timeoutMs,
+        record: (pid) => {
+          const at = deps.now();
+          deps.record(pid, at);
+          return () => deps.forget(pid, at);
+        },
+      });
+    },
+
     open({ threadId, cwd, cols, rows, title, env, account, typed, run, onExit }) {
       const base = deps.shell ?? defaultShell();
       const shell = run === undefined ? base : commandShell(base, run);

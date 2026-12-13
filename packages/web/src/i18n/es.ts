@@ -1299,6 +1299,11 @@ export const es: Record<MessageKey, string> = {
   "module.deleteConfirm":
     "¿Eliminar el módulo {name}? Sale del tablero en todos los dispositivos, con lo que guardaba.",
   "module.close": "Cerrar",
+  "module.power.feed": "Ve trabajar al agente",
+  "module.power.act": "Envía mensajes y responde aprobaciones",
+  "module.power.write": "Escribe archivos",
+  "module.power.run": "Ejecuta comandos",
+  "module.power.network": "Usa internet",
   "module.waitingWorktree": "Esperando el worktree del hilo.",
   "board.saveFailed": "El tablero no se guardó: {error}",
   "board.drawer.add": "Añadir al tablero",
