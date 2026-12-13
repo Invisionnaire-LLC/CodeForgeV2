@@ -244,4 +244,25 @@ describe("module powers (decision 323)", () => {
     save(h, old as CustomModuleView);
     expect(h.engine.read.customModules()[0]).toMatchObject({ powers: [], off: [] });
   });
+
+  it("starts act, write and run off until the user turns them on; a new page needs them again", async () => {
+    const h = await createHarness();
+    const module = record(h, { powers: ["feed", "act", "write", "run", "network"] });
+    const off = () => h.engine.read.customModule(module.id)?.off;
+    save(h, module);
+    expect(off()).toEqual(["act", "write", "run"]);
+    h.client({ type: "module.setPower", payload: { moduleId: module.id, power: "run", on: true } });
+    // The same page saved again keeps the grant.
+    save(h, module);
+    expect(off()).toEqual(["act", "write"]);
+    // A new page is new code: the grant was for the old one.
+    save(h, { ...module, page: "d".repeat(64) });
+    expect(off()).toEqual(["act", "write", "run"]);
+    h.client({ type: "module.setPower", payload: { moduleId: module.id, power: "run", on: true } });
+    // Dropped and asked for again, it waits for the user once more.
+    save(h, { ...module, page: "d".repeat(64), powers: ["feed"] });
+    expect(off()).toEqual([]);
+    save(h, { ...module, page: "d".repeat(64), powers: ["feed", "run"] });
+    expect(off()).toEqual(["run"]);
+  });
 });

@@ -29,7 +29,10 @@ export function decideModuleSave(
   }
   // What the user switched off stays off, and powers that act start off until the user turns
   // them on, whatever the agent asks for (decision 323).
-  const off = offAfterSave(saved, payload.module.powers ?? []);
+  const off = offAfterSave(saved, {
+    powers: payload.module.powers ?? [],
+    page: payload.module.page,
+  });
   const module = saved
     ? { ...payload.module, createdAt: saved.createdAt, off }
     : { ...payload.module, off };

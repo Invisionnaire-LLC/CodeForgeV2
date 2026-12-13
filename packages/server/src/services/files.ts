@@ -109,7 +109,7 @@ export async function writeFileInside(
 ): Promise<FilesWriteResult> {
   const absolute = await resolveInside(root, file);
   const wire = toWire(root, absolute);
-  if (wire === "" || wire.split("/").includes(".git")) {
+  if (wire === "" || wire.split("/").some((part) => part.toLowerCase() === ".git")) {
     throw new PathError("path_outside_project", "Modules do not write there.");
   }
   await mkdir(path.dirname(absolute), { recursive: true });

@@ -17,7 +17,7 @@ Layout: fill the tile. Use html, body { height: 100%; margin: 0 } and no vh unit
 
 Colours: follow the app's theme in light and dark with these CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent, --danger, --warning, --success.
 
-Everything below goes through window.codeforge and works only when its name is in save_module's uses (others are refused). The act, write and run powers start switched off: the user turns each on in Arrange → Your modules, so after saving tell the user which to switch on. Each call returns a promise that rejects with a message when the app refuses or cannot answer. Some calls also need the device to have a scope (run, files-write, terminal); the error says so.
+Everything below goes through window.codeforge and works only when its name is in save_module's uses (others are refused). The act, write and run powers start switched off: the user turns each on in Arrange → Your modules, so after saving tell the user which to switch on (again after each new page). Each call returns a promise that rejects with a message when the app refuses or cannot answer. Some calls also need the device to have a scope (run, files-write, terminal); the error says so.
 
 Reads (uses: ${MODULE_READS.join(", ")}):
   await codeforge.read("thread")   // { title, status, model, account, branch, context, lastActivityAt }

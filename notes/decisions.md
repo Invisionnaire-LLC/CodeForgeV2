@@ -3194,7 +3194,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        review found that otherwise an agent, perhaps misled by something it read, could make a
        module that runs commands or answers its own thread's approvals, getting round Ask
        first; the user chose this over powers that are on at once. A power the module already
-       had keeps its switch when the agent saves again; one asked for anew starts off. `feed`
+       had keeps its switch when the agent saves the same page again; a new page, or a power asked
+       for anew, starts off, since the user granted the code they had (a second review's
+       finding: otherwise the agent could swap the page after the grant). `feed`
        and `network` start on. `save_module` tells the agent which powers wait, so it can tell
        the user. A switched-off power is refused with that reason.
      - Deviations: `files.write` uses the `files-write` scope and `terminal.exec` the `terminal`

@@ -341,10 +341,11 @@ describe("CodeForge tools for agents (M8)", () => {
     expect(h.store.read.customModule(module.id)).toMatchObject({
       reads: ["thread"],
       powers: ["feed", "act", "network"],
-      off: ["network"],
+      // A new page needs the user's grant again; what they switched off stays off.
+      off: ["act", "network"],
     });
     const list = JSON.stringify((await call("get_module", {})).body);
-    expect(list).toContain("off: network");
+    expect(list).toContain("off: act, network");
     expect(list).toContain("codeforge.run");
   });
 

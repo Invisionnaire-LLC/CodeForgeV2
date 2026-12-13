@@ -90,16 +90,17 @@ export type CustomModuleView = z.infer<typeof CustomModuleView>;
 export const USER_GRANTED_POWERS: readonly ModulePower[] = ["act", "write", "run"];
 
 /**
- * The powers that are off once the agent saves the module with `powers`: what the user switched
- * off stays off, and a power that needs the user's grant and is new to the module starts off.
+ * The powers that are off once the agent saves the module: what the user switched off stays off,
+ * and a power that needs the user's grant starts off when it is new to the module or the page is
+ * new, since the user granted it to the code they had, not to what the agent puts in its place.
  */
 export function offAfterSave(
-  saved: Pick<CustomModuleView, "powers" | "off"> | null,
-  powers: readonly ModulePower[],
+  saved: Pick<CustomModuleView, "powers" | "off" | "page"> | null,
+  next: Pick<CustomModuleView, "powers" | "page">,
 ): ModulePower[] {
-  return powers.filter(
-    (p) =>
-      saved?.off.includes(p) || (USER_GRANTED_POWERS.includes(p) && !saved?.powers.includes(p)),
+  const granted = (p: ModulePower) => saved?.page === next.page && saved.powers.includes(p);
+  return next.powers.filter(
+    (p) => saved?.off.includes(p) || (USER_GRANTED_POWERS.includes(p) && !granted(p)),
   );
 }
 

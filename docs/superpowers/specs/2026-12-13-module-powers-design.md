@@ -43,7 +43,8 @@ Powers, new, listed on the module beside its reads:
   record splits it. Re-saving keeps the user's `off`.
 - `act`, `write` and `run` start off: the agent asking for one does not turn it on, the user does,
   in Your modules (a security review's finding, the user's choice). A power the module already
-  had keeps its switch when the agent saves again; one asked for anew starts off again. `feed`
+  had keeps its switch when the agent saves the same page again; a new page, or a power asked
+  for anew, starts off again. `feed`
   and `network` start on. `save_module` says which powers wait for the user.
 - A device without the files-write scope cannot write, and one without terminal scope cannot run.
 - Switching is the admin command `module.setPower { moduleId, power, on }`, which emits
