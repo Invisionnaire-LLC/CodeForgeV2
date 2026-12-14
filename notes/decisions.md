@@ -3274,3 +3274,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        (decisions 275, 310).
      - Deviation: this is the server's third request to the internet on its own, after model
        prices and Claude's usage windows (decisions 229, 256).
+
+328. **The MCP module no longer lists CodeForge's own tools.** Asked by the user on 2026-12-14.
+     The "CodeForge · built in" row (decision 275) showed the loopback tool server every thread
+     gets (`server/src/agentTools.ts`, decisions 158–163); it is part of the app, has no switch
+     and is not one of the user's servers, so `mcpServers` leaves it out, and calls to it (Claude's
+     `mcp__codeforge__…`, Codex's `codeforge: …`) no longer add it back as a server only its calls
+     show. It no longer counts in the module's summary or its "in use" chip. The tools themselves
+     are unchanged, and their calls still show in the thread's timeline.

@@ -56,10 +56,9 @@ describe("mcpCallName (decision 275)", () => {
 });
 
 describe("mcpServers (decision 275)", () => {
-  it("lists CodeForge first, then connectors by label with the off ones last", () => {
+  it("lists connectors by label with the off ones last", () => {
     const rows = mcpServers(claude, []);
     expect(rows.map((r) => [r.label, r.source, r.state])).toEqual([
-      ["codeforge", "codeforge", "connected"],
       ["Gmail", "claudeai", "connected"],
       ["Google Drive", "claudeai", "connected"],
       ["Notion", "claudeai", "needs-auth"],
@@ -80,10 +79,9 @@ describe("mcpServers (decision 275)", () => {
     const by = Object.fromEntries(rows.map((r) => [r.label, r]));
     expect(by["Google Drive"]?.calls.map((c) => c.tool)).toEqual(["search_files", "read_file"]);
     expect(by["Google Drive"]?.failed).toBe(1);
-    expect(by.codeforge?.calls).toHaveLength(1);
     expect(by.Gmail?.running?.tool).toBe("get_thread");
     expect(mcpSummary(rows)).toEqual({
-      connected: 3,
+      connected: 2,
       "needs-auth": 1,
       pending: 0,
       failed: 0,
@@ -92,15 +90,14 @@ describe("mcpServers (decision 275)", () => {
     });
   });
 
-  it("adds a server only its calls show, and keeps the order while calls come and go", () => {
+  it("adds a server only its calls show, never CodeForge's own (decision 328)", () => {
     const rows = mcpServers(undefined, [
       call("mcp__acme__ping"),
       call("mcp__codeforge__set_theme"),
     ]);
-    expect(rows.map((r) => [r.key, r.source])).toEqual([
-      ["codeforge", "codeforge"],
-      ["acme", "agent"],
-    ]);
+    expect(rows.map((r) => [r.key, r.source])).toEqual([["acme", "agent"]]);
+    const codex = mcpServers({ ...claude, kind: "codex" }, [call("codeforge: show_page")]);
+    expect(codex.some((r) => r.key === "codeforge")).toBe(false);
   });
 });
 
@@ -139,10 +136,10 @@ describe("mcpProjectUse (decision 276)", () => {
   });
 
   it("counts a thread's own calls the same way until the project's arrive", () => {
-    const rows = mcpServers(claude, [
-      call("mcp__codeforge__show_page"),
-      call("mcp__codeforge__show_page", "failed"),
-      call("mcp__codeforge__set_theme"),
+    const rows = mcpServers(undefined, [
+      call("mcp__acme__show_page"),
+      call("mcp__acme__show_page", "failed"),
+      call("mcp__acme__set_theme"),
     ]);
     const latest = Math.max(...(rows[0]?.calls ?? []).map((c) => c.startedAt));
     expect(mcpThreadUse(rows[0]?.calls ?? [], latest)).toEqual({
@@ -236,17 +233,16 @@ describe("mcpGroups (decision 310)", () => {
     };
     const groups = mcpGroups(mcpServers(account, []));
     expect(groups.map((g) => [g.source, g.servers.map((s) => s.label)])).toEqual([
-      ["codeforge", ["codeforge"]],
       ["claudeai", ["Gmail", "Google Drive", "Notion", "ClickUp"]],
       ["local", ["unityMCP"]],
     ]);
-    const local = groups[2]?.servers[0];
+    const local = groups[1]?.servers[0];
     expect(local).toMatchObject({
       name: "unityMCP",
       on: false,
       origin: { source: "claude-desktop", transport: "local" },
     });
-    expect(groups[1]?.servers[0]).toMatchObject({ name: "claude.ai Gmail", on: true });
+    expect(groups[0]?.servers[0]).toMatchObject({ name: "claude.ai Gmail", on: true });
   });
 });
 
@@ -259,7 +255,7 @@ describe("mcpGroups by use (decision 320)", () => {
     ]);
     const project = mcpProjectUse([counted("mcp__claude_ai_ClickUp__search", false, 40, 0)]);
     const groups = mcpGroups(servers, (server) => mcpRowUse(server, project, 0));
-    expect(groups[1]?.servers.map((s) => s.label)).toEqual([
+    expect(groups[0]?.servers.map((s) => s.label)).toEqual([
       "Google Drive",
       "Notion",
       "Gmail",
@@ -274,7 +270,7 @@ describe("mcpGroups by use (decision 320)", () => {
       counted("mcp__claude_ai_Notion__search", false, 9, 1),
     ]);
     const groups = mcpGroups(servers, (server) => mcpRowUse(server, project, 0));
-    expect(groups[1]?.servers.map((s) => s.label)).toEqual([
+    expect(groups[0]?.servers.map((s) => s.label)).toEqual([
       "Notion",
       "Gmail",
       "Google Drive",
@@ -285,12 +281,12 @@ describe("mcpGroups by use (decision 320)", () => {
 
 describe("justUsed (decision 277)", () => {
   it("keeps a row lit for a few seconds after its last call ends, not while one runs", () => {
-    const [server] = mcpServers(undefined, [call("mcp__codeforge__show_page")]);
+    const [server] = mcpServers(undefined, [call("mcp__acme__show_page")]);
     const ended = server?.calls.at(-1)?.endedAt ?? 0;
     expect(server && justUsed(server, ended)).toBe(true);
     expect(server && justUsed(server, ended + AFTERGLOW_MS - 1)).toBe(true);
     expect(server && justUsed(server, ended + AFTERGLOW_MS)).toBe(false);
-    const [busy] = mcpServers(undefined, [call("mcp__codeforge__show_page", "running")]);
+    const [busy] = mcpServers(undefined, [call("mcp__acme__show_page", "running")]);
     expect(busy && justUsed(busy, Date.now())).toBe(false);
   });
 });

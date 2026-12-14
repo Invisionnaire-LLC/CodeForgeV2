@@ -1257,8 +1257,6 @@ export const es: Record<MessageKey, string> = {
   "module.projects": "Proyectos",
   "module.todo": "Tareas",
   "module.mcp": "MCP",
-  "mcp.codeforge": "CodeForge",
-  "mcp.source.codeforge": "integrado",
   "mcp.group.claudeai": "Conectores de claude.ai",
   "mcp.group.local": "En este equipo",
   "mcp.group.agent": "Vistos en este hilo",

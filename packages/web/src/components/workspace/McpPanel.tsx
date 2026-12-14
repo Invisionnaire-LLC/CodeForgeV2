@@ -80,15 +80,9 @@ function took(call: McpCall, now: number): number {
 
 /**
  * A connected server's logo takes a tint of its own, from its name, so servers tell apart at a
- * glance; CodeForge's is the accent. One that is not connected stays plain.
+ * glance. One that is not connected stays plain.
  */
 function logoStyle(server: McpServer): CSSProperties | undefined {
-  if (server.source === "codeforge") {
-    return {
-      background: "color-mix(in srgb, var(--accent) 20%, var(--card))",
-      color: "var(--accent)",
-    };
-  }
   if (server.state !== "connected") return undefined;
   let hue = 0;
   for (const char of server.label) hue = (hue * 31 + char.charCodeAt(0)) % 360;
@@ -98,8 +92,7 @@ function logoStyle(server: McpServer): CSSProperties | undefined {
   };
 }
 
-function initials(server: McpServer, label: string): string {
-  if (server.source === "codeforge") return "CF";
+function initials(label: string): string {
   return label.slice(0, 1).toUpperCase();
 }
 
@@ -252,7 +245,7 @@ function Row(props: {
   toggle: { locked: boolean; set(on: boolean): void } | null;
 }) {
   const { server, use, now, toggle } = props;
-  const label = server.source === "codeforge" ? t("mcp.codeforge") : server.label;
+  const label = server.label;
   const canOpen = server.calls.length > 0;
   const off = server.state === "off";
   const used = use !== undefined && use.count > 0 && !off;
@@ -301,7 +294,7 @@ function Row(props: {
             {props.icon ? (
               <img src={props.icon} alt="" className="size-6 rounded-sm object-contain" />
             ) : (
-              initials(server, label)
+              initials(label)
             )}
             {!off && (
               <Dot
@@ -317,8 +310,6 @@ function Row(props: {
                 <Badge className={cn(NAME_CHIP, TINT.warning)}>{t("mcp.chip.needs-auth")}</Badge>
               ) : server.state === "failed" ? (
                 <Badge className={cn(NAME_CHIP, TINT.danger)}>{t("mcp.chip.failed")}</Badge>
-              ) : server.source === "codeforge" ? (
-                <Badge className={NAME_CHIP}>{t("mcp.source.codeforge")}</Badge>
               ) : null}
             </span>
             {line && (
@@ -438,10 +429,7 @@ export function McpPanel(props: {
     [usage.data],
   );
   // Logos are asked for again only when the list of servers changes (decision 327).
-  const names = servers
-    .filter((server) => server.source !== "codeforge")
-    .map((server) => server.name)
-    .slice(0, 100);
+  const names = servers.map((server) => server.name).slice(0, 100);
   const icons = useCall<McpIcons>(
     "mcp.icons",
     { threadId: props.ui.threadId, names },
@@ -461,21 +449,19 @@ export function McpPanel(props: {
       {error && <FieldError className="px-3">{error}</FieldError>}
       {mcpGroups(servers, (server) => mcpRowUse(server, project, now)).map((group) => (
         <section key={group.source} className="pb-1">
-          {group.source !== "codeforge" && (
-            <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-              {t(`mcp.group.${group.source}`)}
-              <span className="font-normal tracking-normal normal-case">
-                {group.source === "claudeai" && allOff
-                  ? t("mcp.group.allOff")
-                  : group.source === "agent"
-                    ? group.servers.length
-                    : t("mcp.group.count", {
-                        on: group.servers.filter((server) => server.state !== "off").length,
-                        total: group.servers.length,
-                      })}
-              </span>
-            </h3>
-          )}
+          <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            {t(`mcp.group.${group.source}`)}
+            <span className="font-normal tracking-normal normal-case">
+              {group.source === "claudeai" && allOff
+                ? t("mcp.group.allOff")
+                : group.source === "agent"
+                  ? group.servers.length
+                  : t("mcp.group.count", {
+                      on: group.servers.filter((server) => server.state !== "off").length,
+                      total: group.servers.length,
+                    })}
+            </span>
+          </h3>
           <ul className="m-0 list-none p-0">
             {group.servers.map((server) => (
               <Row

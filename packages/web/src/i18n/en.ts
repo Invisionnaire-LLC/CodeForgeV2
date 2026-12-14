@@ -1233,8 +1233,6 @@ export const en = {
   "module.projects": "Projects",
   "module.todo": "To-do",
   "module.mcp": "MCP",
-  "mcp.codeforge": "CodeForge",
-  "mcp.source.codeforge": "built in",
   "mcp.group.claudeai": "claude.ai connectors",
   "mcp.group.local": "On this computer",
   "mcp.group.agent": "Seen in this thread",

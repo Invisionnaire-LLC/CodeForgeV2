@@ -26,10 +26,10 @@ export interface McpServer {
   name: string;
   label: string;
   /**
-   * CodeForge's own tools, an account's claude.ai connector, a server set up on this machine
-   * (decision 280; off until turned on for the account), or a server only its calls show.
+   * An account's claude.ai connector, a server set up on this machine (decision 280; off until
+   * turned on for the account), or a server only its calls show.
    */
-  source: "codeforge" | "claudeai" | "local" | "agent";
+  source: "claudeai" | "local" | "agent";
   state: McpState;
   /** Its own switch; a connector's stays on while all connectors are off together. */
   on: boolean;
@@ -47,7 +47,10 @@ export interface McpServer {
   failed: number;
 }
 
-/** CodeForge's own tool server, as agents see it (`server/src/agentTools.ts`). */
+/**
+ * CodeForge's own tool server, as agents see it (`server/src/agentTools.ts`). It is part of the
+ * app, not one of the user's servers, so the module does not list it (decision 328).
+ */
 const CODEFORGE = "codeforge";
 
 /**
@@ -70,9 +73,10 @@ function serverKey(name: string): string {
 }
 
 /**
- * The MCP servers a thread can reach and what its agent asked of them (decision 275): CodeForge's
- * own first, then the account's claude.ai connectors, the servers set up on this machine and any
- * server only seen in the thread's calls by name, with those turned off last. The order holds while calls come and go.
+ * The MCP servers a thread can reach and what its agent asked of them (decision 275): the
+ * account's claude.ai connectors, the servers set up on this machine and any server only seen in
+ * the thread's calls by name, with those turned off last. The order holds while calls come and
+ * go. CodeForge's own tools are left out, calls to them too (decision 328).
  */
 export function mcpServers(
   instance:
@@ -90,13 +94,6 @@ export function mcpServers(
   ) => {
     servers.set(key, { key, ...server, calls: [], running: null, failed: 0 });
   };
-  add(CODEFORGE, {
-    name: CODEFORGE,
-    label: CODEFORGE,
-    source: "codeforge",
-    state: "connected",
-    on: true,
-  });
   for (const row of instance ? connectorRows(instance) : []) {
     const key = serverKey(row.name);
     if (!servers.has(key)) add(key, { ...row, source: "claudeai" });
@@ -134,6 +131,7 @@ export function mcpServers(
     );
     if (!name) continue;
     const key = serverKey(name.server);
+    if (key === CODEFORGE) continue;
     if (!servers.has(key)) {
       add(key, {
         name: name.server,
@@ -156,16 +154,14 @@ export function mcpServers(
     if (call.status === "running") server.running = call;
     if (call.status === "failed") server.failed += 1;
   }
-  const [codeforge, ...rest] = [...servers.values()];
-  rest.sort(
+  return [...servers.values()].sort(
     (a, b) =>
       Number(a.state === "off") - Number(b.state === "off") || a.label.localeCompare(b.label),
   );
-  return codeforge ? [codeforge, ...rest] : rest;
 }
 
 /** The module's sections, in this order; one with no server is left out. */
-const GROUPS = ["codeforge", "claudeai", "local", "agent"] as const;
+const GROUPS = ["claudeai", "local", "agent"] as const;
 
 /**
  * The servers by where they come from (decision 310), each section's most called first by the
