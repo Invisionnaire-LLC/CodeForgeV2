@@ -3210,3 +3210,65 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        cannot reach CodeForge's own API, and some embeds that want their own origin's storage
        fail. The network flag is part of the page's signed address, so a page cannot ask for it.
        Old module records read as having no powers.
+
+324. **Settings open in a window over the page, not as pages of their own.** Asked by the user on
+     2026-12-13, as T3 Code does it. Replaces decision 184's Settings page, whose menu took the
+     project sidebar's place and had a Back link. The gear in the top bar, the palette's
+     Settings actions, Onboarding's Set up and an account's All settings open a modal window
+     (`web/src/components/settings/SettingsDialog.tsx`) with the menu and its search on the left
+     and the page on the right; Esc (after clearing a search), its close button or a press
+     outside closes it, and the page behind stays as it was. Where it stands (page, one
+     account, the setting a search hit points at) is held in a small store
+     (`settings/settingsDialog.ts`), not in the address, so the pages keep their
+     `/settings/...` names only as identifiers. Deviation: Settings no longer have addresses
+     of their own; an old `/settings/...` address (a bookmark) opens the window at that page
+     over the home page. The window loads on demand in one chunk with the Schedules page
+     (decision 270).
+
+325. **The thread's top bar loses Settle, and Edit layout reads "Add modules".** Asked by the user
+     on 2026-12-13. The checkmark that settled the thread from its top bar (decisions 214, 217)
+     is gone; settling stays on the sidebar row's menu, in the palette and on Mod+Shift+S. The
+     arrange button keeps its grid icon and now shows the words "Add modules", what people
+     open it for; its tooltip and the palette action keep "Edit layout", since arranging also
+     moves and resizes modules.
+
+326. **The agent's work in the thread reads as a rail of steps.** Asked by the user on 2026-12-13,
+     from a screenshot of another agent app: steps with green checks joined by a line. The
+     commands, tool calls, web searches and fetches, file changes and reasoning between the
+     agent's text, asks and steers now sit on one rail (`web/src/components/workSteps.ts`,
+     `Steps.tsx`), each with a mark beside its row: a filled check once done, a ring that turns
+     while it runs (still under reduced motion), a cross when it failed, a command exited
+     non-zero or a tool reported an error, a dash when stopped, a quiet dot for finished
+     reasoning. The line below a done step is green. The marks replace the rows' Running,
+     Failed and Interrupted badges and the red dot (each mark carries its word for screen
+     readers and as a tooltip). Commands run back to back still fold into one "Ran N commands"
+     step as decisions 223 and 247 have it; its mark is the liveliest or worst of its
+     commands, and open, its rows are a rail of their own. A plan's (to-do list's) entries use
+     the same marks, done ones muted rather than struck through, and a subagent's work inside
+     its card is drawn the same way. The rows keep their icons (decision 257).
+
+327. **The MCP module's rows get logos, a day's activity line and the account switch at full
+     size.** Asked by the user on 2026-12-13 with a mock-up: each server as a bordered logo tile,
+     its name, "24 calls · 2m ago", a line of its activity, and its switch. The user chose logos
+     fetched as servers are added over a bundled logo set (the web bundle had 6 KB left).
+     - Logos: the server fetches them (`server/src/mcp/icons.ts`) and clients get them as data
+       URLs from `mcp.icons`, so a page never reaches another site. A server is looked up by name
+       in a fixed list of sites (Google's apps point at their product logos); a local server
+       that runs elsewhere and is not on it uses its own address's site. So an agent's or a
+       repository's choice of name or address never picks where the server goes: a project
+       `.mcp.json`'s address is not used. The site's page is read for its icons (the largest
+       given size, a scalable one, the apple-touch-icon), then `/favicon.ico`; https only, no
+       address on this machine or its network, redirects followed by hand and checked, 512 KB a
+       page, 48 KB a logo, 6 s a request. Logos are kept in `mcp-icons/` in the data folder;
+       a site with none is asked again after a week. A server with no logo keeps its tinted
+       letter. Tests and replay-only runs fetch nothing.
+     - Activity: `mcp.usage` now gives each tool name its latest call and its calls in each of
+       the last 24 hours; a row draws them as a line filled below in the accent, with the
+       counts per tool (decision 276's bars) as its tooltip, and shows only in a tile wide
+       enough (a container query). Until the project's counts arrive a row draws this thread's
+       own calls the same way.
+     - The line under a name reads the calls and when the last was, in place of the last tool's
+       name; the switch is the standard size. The summary line and the sections stay
+       (decisions 275, 310).
+     - Deviation: this is the server's third request to the internet on its own, after model
+       prices and Claude's usage windows (decisions 229, 256).

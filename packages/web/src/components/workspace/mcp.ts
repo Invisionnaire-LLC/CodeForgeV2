@@ -1,9 +1,10 @@
-import type {
-  InstanceView,
-  ItemStatus,
-  ItemView,
-  LocalMcpServer,
-  McpUsage,
+import {
+  type InstanceView,
+  type ItemStatus,
+  type ItemView,
+  type LocalMcpServer,
+  MCP_HOURS,
+  type McpUsage,
 } from "@codeforge/contracts";
 import { connectorRows } from "../settings/connectors.ts";
 import { localMcpRows } from "../settings/localMcp.ts";
@@ -204,17 +205,31 @@ export function mcpSummary(servers: readonly McpServer[]): Record<McpState | "bu
   return counts;
 }
 
-/** A server's calls by tool, most used first. */
+/** A server's calls by tool, most used first, when it was last called and its last day. */
 export interface McpUse {
   count: number;
   failed: number;
+  /** When its latest call started, epoch ms; null when none is known. */
+  last: number | null;
+  /** Its calls in each of the last `MCP_HOURS` hours, oldest first (decision 326). */
+  hours: number[];
   tools: { tool: string; count: number; failed: number }[];
 }
 
-function tallyOf(entries: Iterable<{ tool: string; count: number; failed: number }>): McpUse {
+interface UseEntry {
+  tool: string;
+  count: number;
+  failed: number;
+  last: number | null;
+  hours: readonly number[];
+}
+
+function tallyOf(entries: Iterable<UseEntry>): McpUse {
   const tools = new Map<string, { tool: string; count: number; failed: number }>();
   let count = 0;
   let failed = 0;
+  let last: number | null = null;
+  const hours = new Array<number>(MCP_HOURS).fill(0);
   for (const entry of entries) {
     const tool = tools.get(entry.tool) ?? { tool: entry.tool, count: 0, failed: 0 };
     tool.count += entry.count;
@@ -222,11 +237,24 @@ function tallyOf(entries: Iterable<{ tool: string; count: number; failed: number
     tools.set(entry.tool, tool);
     count += entry.count;
     failed += entry.failed;
+    if (entry.last !== null) last = Math.max(last ?? entry.last, entry.last);
+    entry.hours.forEach((n, i) => {
+      hours[i] = (hours[i] ?? 0) + n;
+    });
   }
   const sorted = [...tools.values()].sort(
     (a, b) => b.count - a.count || a.tool.localeCompare(b.tool),
   );
-  return { count, failed, tools: sorted };
+  return { count, failed, last, hours, tools: sorted };
+}
+
+/** The hours a call started at as the server counts them: one in its hour of the last day. */
+function hourOf(startedAt: number, now: number): number[] {
+  const hours = new Array<number>(MCP_HOURS).fill(0);
+  const since = now - MCP_HOURS * 3600_000;
+  if (startedAt >= since)
+    hours[Math.min(Math.floor((startedAt - since) / 3600_000), MCP_HOURS - 1)] = 1;
+  return hours;
 }
 
 /**
@@ -234,25 +262,33 @@ function tallyOf(entries: Iterable<{ tool: string; count: number; failed: number
  * sends per tool name.
  */
 export function mcpProjectUse(calls: McpUsage["calls"]): Map<string, McpUse> {
-  const byServer = new Map<string, { tool: string; count: number; failed: number }[]>();
+  const byServer = new Map<string, UseEntry[]>();
   for (const call of calls) {
     const name = mcpCallName(call.name, call.codex);
     if (!name) continue;
     const key = serverKey(name.server);
     const list = byServer.get(key) ?? [];
-    list.push({ tool: name.tool, count: call.count, failed: call.failed });
+    list.push({
+      tool: name.tool,
+      count: call.count,
+      failed: call.failed,
+      last: call.last,
+      hours: call.hours,
+    });
     byServer.set(key, list);
   }
   return new Map([...byServer].map(([key, list]) => [key, tallyOf(list)]));
 }
 
 /** The same, from one thread's calls: what a row shows until the project's counts arrive. */
-export function mcpThreadUse(calls: readonly McpCall[]): McpUse {
+export function mcpThreadUse(calls: readonly McpCall[], now: number): McpUse {
   return tallyOf(
     calls.map((call) => ({
       tool: call.tool,
       count: 1,
       failed: call.status === "failed" ? 1 : 0,
+      last: call.startedAt,
+      hours: hourOf(call.startedAt, now),
     })),
   );
 }
@@ -261,8 +297,9 @@ export function mcpThreadUse(calls: readonly McpCall[]): McpUse {
 export function mcpRowUse(
   server: Pick<McpServer, "key" | "calls">,
   project: Map<string, McpUse> | null,
+  now: number,
 ): McpUse | undefined {
   const counted = project?.get(server.key);
   if (counted) return counted;
-  return server.calls.length > 0 ? mcpThreadUse(server.calls) : undefined;
+  return server.calls.length > 0 ? mcpThreadUse(server.calls, now) : undefined;
 }

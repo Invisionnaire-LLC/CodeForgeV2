@@ -104,20 +104,33 @@ describe("mcpServers (decision 275)", () => {
   });
 });
 
+const QUIET = new Array<number>(24).fill(0);
+/** A project's counts for one tool name, all called in the last hour, the latest at 50. */
+const counted = (name: string, codex: boolean, count: number, failed: number) => ({
+  name,
+  codex,
+  count,
+  failed,
+  last: name.includes("search_threads") ? 50 : 10,
+  hours: QUIET.map((n, i) => (i === 23 ? count : n)),
+});
+
 describe("mcpProjectUse (decision 276)", () => {
   it("adds the project's calls up by server and tool, most used first", () => {
     const use = mcpProjectUse([
-      { name: "mcp__claude_ai_Gmail__search_threads", codex: false, count: 4, failed: 1 },
-      { name: "mcp__codeforge__show_page", codex: false, count: 3, failed: 0 },
-      { name: "mcp__claude_ai_Gmail__get_thread", codex: false, count: 5, failed: 0 },
-      { name: "figma: get_screenshot", codex: true, count: 3, failed: 0 },
+      counted("mcp__claude_ai_Gmail__search_threads", false, 4, 1),
+      counted("mcp__codeforge__show_page", false, 3, 0),
+      counted("mcp__claude_ai_Gmail__get_thread", false, 5, 0),
+      counted("figma: get_screenshot", true, 3, 0),
       // A Claude thread's tool title that looks like Codex's form is not an MCP call.
-      { name: "Fetch: https://example.com", codex: false, count: 9, failed: 0 },
+      counted("Fetch: https://example.com", false, 9, 0),
     ]);
     expect([...use.keys()]).toEqual(["claude_ai_Gmail", "codeforge", "figma"]);
     expect(use.get("claude_ai_Gmail")).toEqual({
       count: 9,
       failed: 1,
+      last: 50,
+      hours: QUIET.map((n, i) => (i === 23 ? 9 : n)),
       tools: [
         { tool: "get_thread", count: 5, failed: 0 },
         { tool: "search_threads", count: 4, failed: 1 },
@@ -131,9 +144,12 @@ describe("mcpProjectUse (decision 276)", () => {
       call("mcp__codeforge__show_page", "failed"),
       call("mcp__codeforge__set_theme"),
     ]);
-    expect(mcpThreadUse(rows[0]?.calls ?? [])).toEqual({
+    const latest = Math.max(...(rows[0]?.calls ?? []).map((c) => c.startedAt));
+    expect(mcpThreadUse(rows[0]?.calls ?? [], latest)).toEqual({
       count: 3,
       failed: 1,
+      last: latest,
+      hours: QUIET.map((n, i) => (i === 23 ? 3 : n)),
       tools: [
         { tool: "show_page", count: 2, failed: 1 },
         { tool: "set_theme", count: 1, failed: 0 },
@@ -241,10 +257,8 @@ describe("mcpGroups by use (decision 320)", () => {
       call("mcp__claude_ai_Google_Drive__search"),
       call("mcp__claude_ai_Google_Drive__fetch"),
     ]);
-    const project = mcpProjectUse([
-      { name: "mcp__claude_ai_ClickUp__search", codex: false, count: 40, failed: 0 },
-    ]);
-    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project));
+    const project = mcpProjectUse([counted("mcp__claude_ai_ClickUp__search", false, 40, 0)]);
+    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project, 0));
     expect(groups[1]?.servers.map((s) => s.label)).toEqual([
       "Google Drive",
       "Notion",
@@ -256,10 +270,10 @@ describe("mcpGroups by use (decision 320)", () => {
   it("prefers the project's counts once they arrive", () => {
     const servers = mcpServers(claude, [call("mcp__claude_ai_Gmail__search")]);
     const project = mcpProjectUse([
-      { name: "mcp__claude_ai_Gmail__search", codex: false, count: 2, failed: 0 },
-      { name: "mcp__claude_ai_Notion__search", codex: false, count: 9, failed: 1 },
+      counted("mcp__claude_ai_Gmail__search", false, 2, 0),
+      counted("mcp__claude_ai_Notion__search", false, 9, 1),
     ]);
-    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project));
+    const groups = mcpGroups(servers, (server) => mcpRowUse(server, project, 0));
     expect(groups[1]?.servers.map((s) => s.label)).toEqual([
       "Notion",
       "Gmail",

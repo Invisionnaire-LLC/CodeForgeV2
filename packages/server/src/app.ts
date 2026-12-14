@@ -45,6 +45,7 @@ import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
 import { createStore, type Store } from "./db/store.ts";
 import { createEditorOpener } from "./editor.ts";
+import { createMcpIcons } from "./mcp/icons.ts";
 import { localMcpFiles, pluginFiles, readLocalMcp } from "./mcp/localServers.ts";
 import { type Connection, createConnection } from "./net/connection.ts";
 import { createHttpServer } from "./net/http.ts";
@@ -107,6 +108,11 @@ export interface ServerOptions {
    * (decision 280). The command line turns it on; tests leave it off.
    */
   localMcp?: boolean;
+  /**
+   * Fetch the MCP module's logos from the servers' sites (decision 326). The command line turns
+   * it on; tests leave it off, so they make no request.
+   */
+  mcpIcons?: boolean;
   /** Liveness bounds (04); tests shorten them. */
   watchdog?: {
     silenceMs?: number;
@@ -431,6 +437,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         }),
         home: (kind, homeDir) => homeDir ?? path.join(homedir(), `.${kind}`),
       },
+      ...(options.mcpIcons
+        ? {
+            mcpIcons: {
+              ...createMcpIcons({
+                dir: path.join(options.dataDir, "mcp-icons"),
+                fetch,
+                now: () => clock.now(),
+                logger: logger.child({ part: "mcp-icons" }),
+              }),
+              hosts: (threadId) => providers.localMcpHosts(threadId),
+            },
+          }
+        : {}),
       logger: logger.child({ part: "services" }),
     });
     const checkAccount = (id: InstanceId) => void providers.checkAuth(id);

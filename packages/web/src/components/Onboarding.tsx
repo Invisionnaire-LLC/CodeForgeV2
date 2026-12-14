@@ -1,7 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { Circle, CircleCheck } from "lucide-react";
 import { useState } from "react";
-import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { Button } from "~/components/ui/button.tsx";
 import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useCan, useShell } from "../client.tsx";
@@ -9,6 +8,7 @@ import { formatShortcut } from "../commands/keys.ts";
 import { bindingOf, useRegistry } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { AddProjectDialog } from "./AddProject.tsx";
+import { openSettings } from "./settings/settingsDialog.ts";
 
 function Step(props: { done: boolean; title: string; children: React.ReactNode }) {
   return (
@@ -80,9 +80,13 @@ export function Onboarding() {
               ))}
             </ul>
             {admin && (
-              <Link to="/settings/accounts" className={buttonVariants({ size: "sm" })}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => openSettings({ page: "/settings/accounts" })}
+              >
                 {t("onboarding.setUp")}
-              </Link>
+              </Button>
             )}
           </Step>
           <Step done={false} title={t("onboarding.tryTitle")}>

@@ -47,6 +47,20 @@ const GLYPH: Record<ProjectActionIcon, LucideIcon> = {
   debug: Bug,
 };
 
+/** Docked rows are cards with a play glyph; in the header menu they stay plain rows. */
+const DOCKED_ROW =
+  "rounded-md border border-[var(--card-border)] bg-background/40 hover:bg-accent hover:border-border";
+const DOCKED_LABEL = "gap-3 py-2.5 px-3 text-[14px]";
+
+/** A docked row's leading glyph: it runs, whatever the action's own icon. */
+function RunGlyph() {
+  return (
+    <span className="inline-flex justify-center w-[1.2em] text-success" aria-hidden="true">
+      <Play size={16} strokeWidth={2} />
+    </span>
+  );
+}
+
 /** An action's icon; a .codeforge file may name one CodeForge does not know, which plays. */
 function ActionIcon(props: { icon: string | null }) {
   const Icon = GLYPH[props.icon as ProjectActionIcon] ?? Play;
@@ -323,6 +337,17 @@ export function ProjectActionsMenu(props: {
     void reorder(scope, next);
   };
 
+  const glyph = (icon: string | null) =>
+    docked ? (
+      <RunGlyph />
+    ) : (
+      <span
+        className="inline-flex justify-center w-[1.2em] text-muted-foreground"
+        aria-hidden="true"
+      >
+        <ActionIcon icon={icon} />
+      </span>
+    );
   const row = (action: ProjectActionView, scope: "global" | "own") => {
     const live = running[action.id] !== undefined;
     return (
@@ -330,6 +355,7 @@ export function ProjectActionsMenu(props: {
         key={action.id}
         className={cn(
           "group/action flex items-center gap-1.5 rounded-[6px] hover:bg-accent",
+          docked && DOCKED_ROW,
           dragging === action.id && "opacity-50",
         )}
         draggable={admin || canRun}
@@ -343,7 +369,10 @@ export function ProjectActionsMenu(props: {
       >
         <button
           type="button"
-          className="flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-pointer text-[13px] text-inherit"
+          className={cn(
+            "flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-pointer text-[13px] text-inherit",
+            docked && DOCKED_LABEL,
+          )}
           disabled={!canRun}
           onClick={() => void run(action)}
           onKeyDown={(e) => {
@@ -354,12 +383,7 @@ export function ProjectActionsMenu(props: {
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           title={`${action.command} — ${t("actions.reorderHint")}`}
         >
-          <span
-            className="inline-flex justify-center w-[1.2em] text-muted-foreground"
-            aria-hidden="true"
-          >
-            <ActionIcon icon={action.icon} />
-          </span>
+          {glyph(action.icon)}
           <span className="overflow-hidden text-ellipsis whitespace-nowrap">{action.label}</span>
           {action.runOnWorktreeCreate && <Badge>{t("actions.tagSetup")}</Badge>}
           {action.runOnSettle && <Badge>{t("actions.tagOnSettle")}</Badge>}
@@ -420,33 +444,39 @@ export function ProjectActionsMenu(props: {
       )}
       {open && (
         <List
-          className={docked ? "p-1" : "absolute top-[calc(100%+4px)] right-0 z-20 m-0 w-85"}
+          className={docked ? "p-2" : "absolute top-[calc(100%+4px)] right-0 z-20 m-0 w-85"}
           role="menu"
         >
           {global.length + own.length === 0 && fileRows.length === 0 && (
             <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">{t("actions.none")}</p>
           )}
-          <ul className="list-none m-0 p-0">
+          <ul className={cn("list-none m-0 p-0", docked && "flex flex-col gap-2")}>
             {listOf("global").map((a) => row(a, "global"))}
             {listOf("own").map((a) => row(a, "own"))}
           </ul>
           {fileRows.length > 0 && (
-            <ul className="list-none mt-1 mr-0 mb-0 ml-0 pt-1 pr-0 pb-0 pl-0 border-t border-border">
+            <ul
+              className={cn(
+                "list-none mt-1 mr-0 mb-0 ml-0 pt-1 pr-0 pb-0 pl-0 border-t border-border",
+                docked && "mt-2 pt-2 flex flex-col gap-2",
+              )}
+            >
               {fileRows.map((c) => (
                 <li
                   key={c.name}
-                  className="flex items-center gap-1.5 rounded-[6px] hover:bg-accent"
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-[6px] hover:bg-accent",
+                    docked && DOCKED_ROW,
+                  )}
                 >
                   <span
-                    className="flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-default text-[13px] text-inherit"
+                    className={cn(
+                      "flex-1 flex items-center gap-1.5 min-w-0 py-1.5 px-2 border-0 bg-transparent text-left cursor-default text-[13px] text-inherit",
+                      docked && DOCKED_LABEL,
+                    )}
                     title={c.command}
                   >
-                    <span
-                      className="inline-flex justify-center w-[1.2em] text-muted-foreground"
-                      aria-hidden="true"
-                    >
-                      <ActionIcon icon={c.icon} />
-                    </span>
+                    {glyph(c.icon)}
                     <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                       {c.name}
                     </span>

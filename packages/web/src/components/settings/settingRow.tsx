@@ -1,10 +1,9 @@
 import type { RuntimeMode, StartIn } from "@codeforge/contracts";
-import { useRouterState } from "@tanstack/react-router";
 import { FolderGit2, FolderOpen, Info, PencilLine, ShieldCheck, Zap } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 import { PageHeader, PageTitle } from "~/components/ui/page-header.tsx";
 import { cn } from "~/lib/utils.ts";
-import { t } from "../../i18n/t.ts";
+import { useSettingsDialog } from "./settingsDialog.ts";
 
 // The pieces every Settings page is made of (decision 296), shared by the pages, which load on
 // demand, and Project settings, which does not.
@@ -21,21 +20,20 @@ export const START_OPTIONS = [
 ] as const satisfies readonly { value: StartIn; label: string; Icon: unknown }[];
 
 /**
- * A Settings page: "Settings / {title}" over a centred column of sections; `actions` sit at the
- * right of the header.
+ * A Settings page, in the Settings window: its title over a centred column of sections; `actions`
+ * sit at the right of the header, clear of the window's close button.
  */
 export function SettingsFrame(props: {
   title: string;
-  /** The page this one belongs to, as a link, between "Settings" and the title. */
+  /** The page this one belongs to, as a link, before the title. */
   parent?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex min-h-0 w-full flex-col">
-      <PageHeader>
+      <PageHeader className="pr-14">
         <PageTitle>
-          <span className="text-muted-foreground">{t("settings.title")} / </span>
           {props.parent && (
             <>
               {props.parent}
@@ -84,7 +82,7 @@ export function SettingsSection(props: {
 /**
  * A setting: its name, one short line on what it does, and its control on the right. A longer
  * explanation goes in `info`, behind an (i) that shows it on hover or focus. A row with an `id` is
- * one the Settings search finds: arriving with `#id` scrolls it into view and flashes it.
+ * one the Settings search finds: opening Settings at it scrolls it into view and flashes it.
  */
 export function SettingRow(props: {
   id?: string;
@@ -93,7 +91,7 @@ export function SettingRow(props: {
   info?: string | undefined;
   children?: ReactNode;
 }) {
-  const hash = useRouterState({ select: (s) => s.location.hash });
+  const hash = useSettingsDialog((s) => s.at?.anchor);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const el = row.current;

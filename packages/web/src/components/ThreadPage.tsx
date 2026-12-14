@@ -1,6 +1,5 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import {
-  type AskView,
   type AttachmentRef,
   continuesConversation,
   type DiffTarget,
@@ -22,7 +21,6 @@ import {
   CornerDownRight,
   FileDiff,
   Paperclip,
-  RotateCcw,
   Square,
   Undo2,
   X,
@@ -74,7 +72,7 @@ import { copyText } from "./copyText.ts";
 import { readDraft, writeDraft } from "./drafts.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
-import { CommandGroup, ItemBlock } from "./Items.tsx";
+import { ItemBlock, WorkSteps } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
 import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
@@ -96,6 +94,7 @@ import {
 } from "./threadActions.ts";
 import { formatReset, LimitMeters, usePassed } from "./UsageLimits.tsx";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
+import { type Entry, foldWork } from "./workSteps.ts";
 import {
   type RevealKind,
   useWorkspaceUi,
@@ -423,11 +422,6 @@ function SteerBubble(props: { message: MessageView }) {
   );
 }
 
-type Entry =
-  | { type: "item"; at: number; item: ItemView }
-  | { type: "ask"; at: number; ask: AskView }
-  | { type: "steer"; at: number; message: MessageView };
-
 /** Whether two entries show the same thing: an item, ask or message is replaced when it changes. */
 const sameEntry = (a: Entry, b: Entry) =>
   a.at === b.at &&
@@ -438,39 +432,6 @@ const sameEntry = (a: Entry, b: Entry) =>
       : b.type === "steer" && a.message === b.message);
 
 const NO_ATTACHMENTS: readonly AttachmentRef[] = [];
-
-/** What a run shows: its entries, with commands run back to back folded into one group. */
-type Shown = Entry | { type: "commands"; at: number; items: ItemView[] };
-
-/**
- * Commands that follow each other fold into a group; the agent's reasoning between them goes in
- * the group too, while its text, asks and anything else end it. A lone command stays a row.
- */
-function foldCommands(entries: Entry[]): Shown[] {
-  const shown: Shown[] = [];
-  let work: ItemView[] = [];
-  const flush = () => {
-    const commands = work.filter((item) => item.kind === "command").length;
-    const first = work[0];
-    if (commands > 1 && first) {
-      shown.push({ type: "commands", at: first.sequence, items: work });
-    } else {
-      for (const item of work) shown.push({ type: "item", at: item.sequence, item });
-    }
-    work = [];
-  };
-  for (const entry of entries) {
-    const kind = entry.type === "item" ? entry.item.kind : null;
-    if (entry.type === "item" && (kind === "command" || kind === "reasoning-summary")) {
-      work.push(entry.item);
-    } else {
-      flush();
-      shown.push(entry);
-    }
-  }
-  flush();
-  return shown;
-}
 
 /** The user's message: a bubble, or the card of a command a Run button ran (decision 308). */
 function UserText(props: { text: string }) {
@@ -498,13 +459,9 @@ const RunBlock = memo(function RunBlock(props: {
       )}
       {props.userText !== null && <UserText text={props.userText} />}
       <MessageAttachments attachments={props.userAttachments} />
-      {foldCommands(props.entries).map((entry) =>
-        entry.type === "commands" ? (
-          <CommandGroup
-            key={`group-${entry.items[0]?.id}`}
-            store={props.store}
-            items={entry.items}
-          />
+      {foldWork(props.entries).map((entry) =>
+        entry.type === "work" ? (
+          <WorkSteps key={`work-${entry.at}`} store={props.store} steps={entry.steps} />
         ) : entry.type === "item" ? (
           <ItemBlock key={entry.item.id} store={props.store} item={entry.item} />
         ) : entry.type === "ask" ? (
@@ -1284,24 +1241,8 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           {slot &&
             createPortal(
               <>
+                {/* Settling is in the thread's menu in the sidebar and the palette. */}
                 <span className="flex-1" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-pressed={thread.settledAt !== null}
-                  aria-label={
-                    thread.settledAt !== null ? t("sidebar.unsettle") : t("sidebar.settle")
-                  }
-                  title={thread.settledAt !== null ? t("sidebar.unsettle") : t("sidebar.settle")}
-                  onClick={() => settle(thread)}
-                >
-                  {thread.settledAt !== null ? (
-                    <RotateCcw size={16} aria-hidden="true" />
-                  ) : (
-                    <Check size={16} aria-hidden="true" />
-                  )}
-                </Button>
                 {!onBoard.has("usage") && <LimitMeters instance={instance} compact />}
               </>,
               slot,

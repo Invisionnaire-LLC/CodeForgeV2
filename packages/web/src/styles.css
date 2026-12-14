@@ -505,6 +505,13 @@ h2 {
     transform: rotate(360deg);
   }
 }
+/* A running step's ring on the timeline's rail turns (decision 326); still for people who ask
+   for less motion, where its brighter top edge alone marks it. */
+@media (prefers-reduced-motion: no-preference) {
+  .step-running {
+    animation: branch-spin 0.9s linear infinite;
+  }
+}
 /* A running thread in the sidebar (decision 322): a faint tint and edge in the accent, and a
    light that runs round the edge. With less motion asked for, only the tint and edge stay. The
    layers sit under the row's text: `isolation` keeps them above the row's own background. */

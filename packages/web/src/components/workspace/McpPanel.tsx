@@ -1,5 +1,5 @@
-import type { InstanceView, ItemView, McpUsage, ProjectId } from "@codeforge/contracts";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import type { InstanceView, ItemView, McpIcons, McpUsage, ProjectId } from "@codeforge/contracts";
+import { type CSSProperties, useEffect, useId, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { Badge } from "~/components/ui/badge.tsx";
@@ -23,8 +23,7 @@ import {
 } from "./mcp.ts";
 import { useCall } from "./useCall.ts";
 
-/** Tools in a row's chart, and calls listed when a row opens. */
-const TOOLS = 8;
+/** Calls listed when a row opens. */
 const HISTORY = 5;
 const STATES = ["connected", "needs-auth", "pending", "failed", "off"] as const;
 
@@ -143,15 +142,6 @@ function Status(props: { server: McpServer; now: number }) {
       </>
     );
   }
-  const last = server.calls.at(-1);
-  if (last) {
-    return (
-      <>
-        <span className="truncate font-mono">{last.tool}</span>
-        <span>{`· ${ago(last.startedAt, now)}`}</span>
-      </>
-    );
-  }
   if (server.state !== "connected" && server.state !== "off") {
     return <span>{t(`mcp.hint.${server.state}`)}</span>;
   }
@@ -173,43 +163,65 @@ function Status(props: { server: McpServer; now: number }) {
 }
 
 /**
- * The project's calls to a server as one bar per tool, rising to the most used, with its failures
- * as a red bar at the end; the tool running now is in the accent (decision 276).
+ * A server's last day as a line, one point an hour, filled below in the accent (decision 326; it
+ * replaces decision 276's bar per tool, whose counts are its tooltip now). A quiet day is flat.
  */
-function ToolChart(props: { use: McpUse; running: string | null }) {
-  const tools = props.use.tools.slice(0, TOOLS).reverse();
-  const most = Math.max(1, ...tools.map((tool) => tool.count), props.use.failed);
-  const height = (count: number) => 4 + Math.round((12 * count) / most);
+function Sparkline(props: { use: McpUse }) {
+  const fill = useId();
+  const { hours } = props.use;
+  const width = 88;
+  const height = 26;
+  const most = Math.max(1, ...hours);
+  const points = hours.map((n, i): [number, number] => [
+    (i / Math.max(1, hours.length - 1)) * width,
+    height - 2 - ((height - 4) * n) / most,
+  ]);
+  // Through the midpoints, so the line bends smoothly between hours.
+  const [first = [0, height], ...rest] = points;
+  let line = `M${first[0]},${first[1]}`;
+  let [x0, y0] = first;
+  for (const [x1, y1] of rest) {
+    line += ` Q${x0},${y0} ${(x0 + x1) / 2},${(y0 + y1) / 2}`;
+    [x0, y0] = [x1, y1];
+  }
+  const end = points.at(-1) ?? first;
+  line += ` L${end[0]},${end[1]}`;
   return (
-    <span
-      className="flex h-4 items-end gap-0.5"
-      title={props.use.tools.map((tool) => `${tool.tool} ${tool.count}`).join(" · ")}
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
+      className="hidden flex-none overflow-visible text-primary @[22rem]:block"
+      role="img"
+      aria-label={t("mcp.lastDay")}
     >
-      {tools.map((tool) => (
-        <i
-          key={tool.tool}
-          className={cn(
-            "w-[3px] rounded-[1px]",
-            tool.tool === props.running
-              ? "bg-primary"
-              : "bg-[color-mix(in_srgb,var(--text-muted)_45%,transparent)]",
-          )}
-          style={{ height: height(tool.count) }}
-        />
-      ))}
-      {props.use.failed > 0 && (
-        <i
-          className="w-[3px] rounded-[1px] bg-destructive"
-          style={{ height: height(props.use.failed) }}
-        />
-      )}
-    </span>
+      <title>
+        {[t("mcp.lastDay"), ...props.use.tools.map((tool) => `${tool.tool} ${tool.count}`)].join(
+          "\n",
+        )}
+      </title>
+      <defs>
+        <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.35" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${fill})`} />
+      <path
+        d={line}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
 function Calls(props: { calls: readonly McpCall[]; now: number }) {
   return (
-    <ul className="m-0 list-none border-b border-[color-mix(in_srgb,var(--card-border)_60%,transparent)] pt-1 pr-3 pb-2 pl-[50px] text-[12px]">
+    <ul className="m-0 list-none border-b border-[color-mix(in_srgb,var(--card-border)_60%,transparent)] pt-1 pr-3 pb-2 pl-16 text-[12px]">
       {props.calls
         .slice(-HISTORY)
         .reverse()
@@ -231,6 +243,8 @@ function Row(props: {
   server: McpServer;
   /** The project's calls to it, or this thread's until those arrive. */
   use: McpUse | undefined;
+  /** Its logo as a data URL, once the server has fetched it (decision 326). */
+  icon: string | undefined;
   now: number;
   open: boolean;
   onToggle(): void;
@@ -241,14 +255,27 @@ function Row(props: {
   const label = server.source === "codeforge" ? t("mcp.codeforge") : server.label;
   const canOpen = server.calls.length > 0;
   const off = server.state === "off";
-  const status = <Status server={server} now={now} />;
-  const hasStatus =
-    server.running !== null ||
-    canOpen ||
-    server.origin !== undefined ||
-    (server.state !== "connected" && !off);
+  const used = use !== undefined && use.count > 0 && !off;
+  // Under the name: the call running, else its calls and when the last was, else its trouble or
+  // where it comes from.
+  const line = server.running ? (
+    <Status server={server} now={now} />
+  ) : used ? (
+    <span className="truncate">
+      {[
+        use.failed > 0
+          ? t("mcp.callsFailed", { count: use.count, failed: use.failed })
+          : t("mcp.calls", { count: use.count }),
+        use.last !== null ? ago(use.last, now) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </span>
+  ) : server.origin !== undefined || (server.state !== "connected" && !off) ? (
+    <Status server={server} now={now} />
+  ) : null;
   return (
-    <li>
+    <li className="border-border not-first:border-t">
       <div
         className={cn(
           "relative flex items-center hover:bg-accent",
@@ -259,7 +286,7 @@ function Row(props: {
         <button
           type="button"
           className={cn(
-            "grid min-w-0 flex-1 grid-cols-[26px_1fr_auto] items-center gap-2.5 border-0 bg-transparent py-[7px] pr-2 pl-3 text-left text-foreground",
+            "flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent py-2.5 pr-2 pl-3 text-left text-foreground",
             canOpen ? "cursor-pointer" : "cursor-default",
             off && "opacity-55",
           )}
@@ -267,11 +294,15 @@ function Row(props: {
           onClick={canOpen ? props.onToggle : undefined}
         >
           <span
-            className="relative grid size-[26px] place-items-center rounded-[7px] bg-secondary text-[11.5px] font-bold"
-            style={logoStyle(server)}
+            className="relative grid size-10 flex-none place-items-center rounded-[10px] border border-border bg-background text-[14px] font-bold"
+            style={props.icon ? undefined : logoStyle(server)}
             aria-hidden="true"
           >
-            {initials(server, label)}
+            {props.icon ? (
+              <img src={props.icon} alt="" className="size-6 rounded-sm object-contain" />
+            ) : (
+              initials(server, label)
+            )}
             {!off && (
               <Dot
                 state={server.running ? "busy" : server.state}
@@ -279,8 +310,8 @@ function Row(props: {
               />
             )}
           </span>
-          <span className="min-w-0">
-            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
               <span className="truncate">{label}</span>
               {server.state === "needs-auth" ? (
                 <Badge className={cn(NAME_CHIP, TINT.warning)}>{t("mcp.chip.needs-auth")}</Badge>
@@ -290,29 +321,22 @@ function Row(props: {
                 <Badge className={NAME_CHIP}>{t("mcp.source.codeforge")}</Badge>
               ) : null}
             </span>
-            {hasStatus && (
+            {line && (
               <span
                 className={cn(
-                  "mt-px flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground",
+                  "mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground",
                   server.running && "text-primary",
                 )}
               >
-                {status}
+                {line}
               </span>
             )}
           </span>
-          {use && use.count > 0 && !off && (
-            <span className="flex flex-col items-end gap-[3px] text-[11px] whitespace-nowrap text-muted-foreground">
-              <ToolChart use={use} running={server.running?.tool ?? null} />
-              {use.failed > 0
-                ? t("mcp.callsFailed", { count: use.count, failed: use.failed })
-                : t("mcp.calls", { count: use.count })}
-            </span>
-          )}
+          {used && <Sparkline use={use} />}
         </button>
         {toggle && (
           <Switch
-            className="mr-3 ml-1 h-4 w-7 before:size-3 checked:before:translate-x-3"
+            className="mr-3 ml-1"
             checked={!off}
             disabled={toggle.locked}
             aria-label={
@@ -413,8 +437,18 @@ export function McpPanel(props: {
     () => (usage.data ? mcpProjectUse(usage.data.calls) : null),
     [usage.data],
   );
+  // Logos are asked for again only when the list of servers changes (decision 326).
+  const names = servers
+    .filter((server) => server.source !== "codeforge")
+    .map((server) => server.name)
+    .slice(0, 100);
+  const icons = useCall<McpIcons>(
+    "mcp.icons",
+    { threadId: props.ui.threadId, names },
+    `${props.ui.threadId}:${names.join("\n")}`,
+  ).data?.icons;
   return (
-    <div>
+    <div className="@container">
       <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 border-b border-border px-3 py-2.5 text-[11.5px] text-muted-foreground">
         {STATES.filter((state) => summary[state] > 0).map((state) => (
           <span key={state} className="flex min-w-0 items-center gap-1.5">
@@ -425,7 +459,7 @@ export function McpPanel(props: {
         ))}
       </p>
       {error && <FieldError className="px-3">{error}</FieldError>}
-      {mcpGroups(servers, (server) => mcpRowUse(server, project)).map((group) => (
+      {mcpGroups(servers, (server) => mcpRowUse(server, project, now)).map((group) => (
         <section key={group.source} className="pb-1">
           {group.source !== "codeforge" && (
             <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
@@ -447,7 +481,8 @@ export function McpPanel(props: {
               <Row
                 key={server.key}
                 server={server}
-                use={mcpRowUse(server, project)}
+                use={mcpRowUse(server, project, now)}
+                icon={icons?.[server.name]}
                 now={now}
                 open={open === server.key}
                 onToggle={() => setOpen(open === server.key ? null : server.key)}

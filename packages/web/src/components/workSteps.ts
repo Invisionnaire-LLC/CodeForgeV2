@@ -1,0 +1,109 @@
+import type { AskView, ItemView, MessageView } from "@codeforge/contracts";
+
+/** What a run's timeline holds, in order: its items, the agent's asks and the user's steers. */
+export type Entry =
+  | { type: "item"; at: number; item: ItemView }
+  | { type: "ask"; at: number; ask: AskView }
+  | { type: "steer"; at: number; message: MessageView };
+
+/** One step on the rail: an item, or commands run back to back folded into one line. */
+export type Step = { type: "item"; item: ItemView } | { type: "commands"; items: ItemView[] };
+
+/** What a run shows: its entries, with the agent's work between them as rails of steps. */
+export type Shown = Entry | { type: "work"; at: number; steps: Step[] };
+
+/** How a step's mark on the rail looks (decision 326). */
+export type StepState = "done" | "running" | "failed" | "stopped" | "pending" | "thought";
+
+/** The item kinds that are the agent's work: each is a step on the rail. */
+const WORK_KINDS: ReadonlySet<string> = new Set([
+  "command",
+  "reasoning-summary",
+  "file-change",
+  "tool-call",
+  "web-search",
+  "web-fetch",
+]);
+
+/**
+ * The steps of one stretch of work. Commands that follow each other fold into one step, with the
+ * reasoning between them (decision 223); a lone command stays a step of its own, and any other
+ * tool ends the fold.
+ */
+function stepsOf(work: ItemView[]): Step[] {
+  const steps: Step[] = [];
+  let run: ItemView[] = [];
+  const flush = () => {
+    if (run.filter((item) => item.kind === "command").length > 1) {
+      steps.push({ type: "commands", items: run });
+    } else {
+      for (const item of run) steps.push({ type: "item", item });
+    }
+    run = [];
+  };
+  for (const item of work) {
+    if (item.kind === "command" || item.kind === "reasoning-summary") {
+      run.push(item);
+    } else {
+      flush();
+      steps.push({ type: "item", item });
+    }
+  }
+  flush();
+  return steps;
+}
+
+/**
+ * The agent's work between its text, asks and steers becomes one rail of steps; everything
+ * else stays as it was.
+ */
+export function foldWork(entries: readonly Entry[]): Shown[] {
+  const shown: Shown[] = [];
+  let work: ItemView[] = [];
+  const flush = () => {
+    const first = work[0];
+    if (first) shown.push({ type: "work", at: first.sequence, steps: stepsOf(work) });
+    work = [];
+  };
+  for (const entry of entries) {
+    if (entry.type === "item" && WORK_KINDS.has(entry.item.kind)) {
+      work.push(entry.item);
+    } else {
+      flush();
+      shown.push(entry);
+    }
+  }
+  flush();
+  return shown;
+}
+
+/** Whether an item went wrong: it failed, a command exited non-zero, or a tool reported an error. */
+function wentWrong(item: ItemView): boolean {
+  if (item.status === "failed") return true;
+  const p = item.payload as Record<string, unknown>;
+  if (item.kind === "command") return typeof p.exitCode === "number" && p.exitCode !== 0;
+  return typeof p.error === "string" && p.error !== "";
+}
+
+/** The mark of one item's step: reasoning that has finished is a quiet dot, not a check. */
+export function itemStep(item: ItemView): StepState {
+  if (item.status === "running") return "running";
+  if (wentWrong(item)) return "failed";
+  if (item.status === "stopped") return "stopped";
+  return item.kind === "reasoning-summary" ? "thought" : "done";
+}
+
+/** The mark of a step that holds several items: the liveliest or worst of them. */
+export function groupStep(items: readonly ItemView[]): StepState {
+  const states = items.map(itemStep);
+  for (const state of ["running", "failed", "stopped"] as const) {
+    if (states.includes(state)) return state;
+  }
+  return "done";
+}
+
+/** The mark of a plan entry: done, being worked on, or still to come. */
+export function todoStep(state: string | undefined): StepState {
+  if (state === "done") return "done";
+  return state === "in-progress" ? "running" : "pending";
+}

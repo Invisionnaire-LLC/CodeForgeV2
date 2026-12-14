@@ -1,5 +1,4 @@
 import { acpAgentId } from "@codeforge/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Settings } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge.tsx";
@@ -22,6 +21,7 @@ import {
 } from "./AccountsPage.tsx";
 import { accountStatus } from "./accountStatus.ts";
 import { kindLabel } from "./kinds.ts";
+import { openSettings } from "./settingsDialog.ts";
 
 /**
  * One account at a glance, opened from the eye beside it in the sidebar's account menu
@@ -31,7 +31,6 @@ import { kindLabel } from "./kinds.ts";
 export function AccountDialog(props: { instanceId: string; onClose(): void }) {
   const instance = useShell((s) => s.instances.find((i) => i.id === props.instanceId));
   const admin = useCan("admin");
-  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   if (!instance) {
     return (
@@ -126,10 +125,7 @@ export function AccountDialog(props: { instanceId: string; onClose(): void }) {
             className="inline-flex items-center gap-1.5 mr-auto"
             onClick={() => {
               props.onClose();
-              void navigate({
-                to: "/settings/accounts/$instanceId",
-                params: { instanceId: instance.id },
-              });
+              openSettings({ page: "/settings/accounts", account: instance.id });
             }}
           >
             <Settings size={14} aria-hidden="true" />

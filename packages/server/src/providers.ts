@@ -560,6 +560,8 @@ export interface ProviderRegistry {
   connectorsChanged(id: InstanceId): Promise<void>;
   /** Brings the account's open sessions to its turned-on local MCP servers (decision 280). */
   localMcpChanged(id: InstanceId): Promise<void>;
+  /** The hosts of a thread's local MCP servers that run elsewhere, by name (decision 326). */
+  localMcpHosts(threadId: ThreadId): Record<string, string>;
   /** The environment and login command for an account's setup terminal. */
   setup(id: InstanceId): { command: string; env: Record<string, string | undefined> } | null;
 }
@@ -1060,6 +1062,9 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       const adapter = adapters.get(id)?.adapter;
       if (instance && adapter?.applyConnectors)
         await adapter.applyConnectors(instance.connectorsOff);
+    },
+    localMcpHosts(threadId) {
+      return localMcp?.remoteHosts(threadId) ?? {};
     },
     async localMcpChanged(id) {
       const adapter = adapters.get(id)?.adapter;

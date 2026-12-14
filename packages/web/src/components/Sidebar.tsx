@@ -164,10 +164,10 @@ function RailBadge(props: { instanceId: string; settled: boolean }) {
 }
 
 /**
- * The fixed sidebar's frame beside the page, which Settings' own list shares: a container like
- * the board's tiles (decision 216), across the top of a narrow window.
+ * The fixed sidebar's frame beside the page: a container like the board's tiles (decision 216),
+ * across the top of a narrow window.
  */
-export const SIDEBAR_FRAME =
+const SIDEBAR_FRAME =
   "my-1.5 ml-1.5 w-(--sidebar-width) shrink-0 rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] narrow:mx-1.5 narrow:mb-0 narrow:max-h-[40vh] narrow:w-auto [.sidebar-hidden>&]:hidden";
 
 /** Something needed the user's eyes since a client last showed the thread. */

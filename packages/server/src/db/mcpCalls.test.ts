@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest";
 import { migrate } from "./migrations.ts";
 import { createStore } from "./store.ts";
 
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+const NOW = 10 * DAY;
+const quiet = new Array<number>(24).fill(0);
+const at = (hour: number, count: number) => quiet.map((n, i) => (i === hour ? count : n));
+
 /** A database with two projects, a Claude and a Codex thread, and tool calls in each. */
 async function seeded() {
   const db = new DatabaseSync(":memory:");
@@ -30,14 +36,24 @@ async function seeded() {
     ).run(`r-${id}`, id ?? "");
   }
   let sequence = 0;
-  const call = (thread: string, name: string, status = "done", kind = "tool-call") => {
+  const call = (thread: string, name: string, status = "done", kind = "tool-call", at = 0) => {
     sequence += 1;
     db.prepare(
-      "INSERT INTO items (id, thread_id, run_id, sequence, kind, status, started_at, payload) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
-    ).run(`i${sequence}`, thread, `r-${thread}`, sequence, kind, status, JSON.stringify({ name }));
+      "INSERT INTO items (id, thread_id, run_id, sequence, kind, status, started_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(
+      `i${sequence}`,
+      thread,
+      `r-${thread}`,
+      sequence,
+      kind,
+      status,
+      at,
+      JSON.stringify({ name }),
+    );
   };
-  call("t1", "mcp__claude_ai_Gmail__search_threads");
-  call("t1", "mcp__claude_ai_Gmail__search_threads", "failed");
+  // Gmail's two calls: one in the day's first hour, one in its last.
+  call("t1", "mcp__claude_ai_Gmail__search_threads", "done", "tool-call", NOW - DAY + 60_000);
+  call("t1", "mcp__claude_ai_Gmail__search_threads", "failed", "tool-call", NOW - 60_000);
   call("t1", "mcp__codeforge__show_page");
   call("t1", "Bash");
   // On a Claude thread a `server: tool` name is not an MCP call; on a Codex thread it is.
@@ -51,12 +67,26 @@ async function seeded() {
 describe("mcpCalls (decision 276)", () => {
   it("counts a project's MCP calls by name, most first, with their failures", async () => {
     const store = await seeded();
-    expect(store.mcpCalls("p1" as ProjectId)).toEqual([
-      { name: "mcp__claude_ai_Gmail__search_threads", codex: false, count: 2, failed: 1 },
-      { name: "figma: get_screenshot", codex: true, count: 1, failed: 0 },
-      { name: "mcp__codeforge__show_page", codex: false, count: 1, failed: 0 },
+    expect(store.mcpCalls("p1" as ProjectId, NOW)).toEqual([
+      {
+        name: "mcp__claude_ai_Gmail__search_threads",
+        codex: false,
+        count: 2,
+        failed: 1,
+        last: NOW - 60_000,
+        hours: at(23, 1).map((n, i) => (i === 0 ? 1 : n)),
+      },
+      { name: "figma: get_screenshot", codex: true, count: 1, failed: 0, last: 0, hours: quiet },
+      {
+        name: "mcp__codeforge__show_page",
+        codex: false,
+        count: 1,
+        failed: 0,
+        last: 0,
+        hours: quiet,
+      },
     ]);
-    expect(store.mcpCalls("p2" as ProjectId).map((c) => c.name)).toEqual([
+    expect(store.mcpCalls("p2" as ProjectId, NOW).map((c) => c.name)).toEqual([
       "mcp__codeforge__set_theme",
     ]);
   });

@@ -30,6 +30,11 @@ export function createLocalMcpState(deps: {
   refresh(): void;
   /** Reads the files again; the account's turned-on servers that are still listed, to run. */
   onFor(id: InstanceId, threadId: ThreadId): Record<string, LocalMcpConfig>;
+  /**
+   * The hosts of the servers a thread can see that run elsewhere, by name, for their logos
+   * (decision 326). A project file's are left out: its address is repository content.
+   */
+  remoteHosts(threadId: ThreadId): Record<string, string>;
   /** The state a session of the account, open on a thread, read for its local servers. */
   report(
     id: InstanceId,
@@ -89,6 +94,18 @@ export function createLocalMcpState(deps: {
           .filter((e) => on.has(localMcpKey(e)))
           .map((e) => [e.name, e.config]),
       );
+    },
+    remoteHosts(threadId) {
+      const hosts: Record<string, string> = {};
+      for (const entry of visible(threadId).values()) {
+        if (entry.projectId || entry.config.type === "stdio") continue;
+        try {
+          hosts[entry.name] = new URL(entry.config.url).hostname;
+        } catch {
+          // An address that does not parse gives no logo.
+        }
+      }
+      return hosts;
     },
     report(id, threadId, list) {
       const instance = deps.instance(id);

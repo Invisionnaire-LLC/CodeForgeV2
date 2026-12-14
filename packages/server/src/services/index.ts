@@ -30,6 +30,7 @@ import {
   InstanceSetEnvironmentParams,
   type InstanceSetup,
   InstanceSetupParams,
+  McpIconsParams,
   MODULE_DATA_LIMIT,
   ModuleDataGetParams,
   ModuleDataSetParams,
@@ -56,6 +57,7 @@ import {
   TerminalRenameParams,
   TerminalResizeParams,
   TerminalRunParams,
+  type ThreadId,
   ThreadParams,
   TodoAddParams,
   TodoSetDoneParams,
@@ -77,6 +79,7 @@ import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
 import { GatewayModelsError } from "../gatewayModels.ts";
+import { iconSource, type McpIcons } from "../mcp/icons.ts";
 import type { Pages } from "../pages.ts";
 import { type ProviderRegistry, proposeHome } from "../providers.ts";
 import type { RemoteAccessHelpers } from "../remoteAccess.ts";
@@ -133,6 +136,11 @@ export interface ServicesDeps {
   openEditor?: (file: string, line: number | undefined) => Promise<void>;
   /** The account's adapter, for one-shot calls (05 rule 20). */
   adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
+  /**
+   * Logos for the MCP module, fetched from the servers' sites (decision 326), and the hosts of a
+   * thread's local servers that run elsewhere. Left out, no logo is fetched.
+   */
+  mcpIcons?: Pick<McpIcons, "get"> & { hosts(threadId: ThreadId): Record<string, string> };
   /** The CLIs' session histories and model prices, for the Usage window (decision 229). */
   usage?: UsageSources;
   logger?: Logger;
@@ -383,7 +391,26 @@ export function createServices(deps: ServicesDeps): Services {
     "mcp.usage": (p) => {
       const thread = store.read.thread(parse(ThreadParams, p).threadId);
       if (!thread) throw new ServiceError("not_found", "No such thread.");
-      return { calls: store.mcpCalls(thread.projectId) };
+      return { calls: store.mcpCalls(thread.projectId, deps.now()) };
+    },
+    // Logos for the servers a thread's MCP module lists (decision 326).
+    "mcp.icons": async (p) => {
+      const { threadId, names } = parse(McpIconsParams, p);
+      if (!store.read.thread(threadId)) throw new ServiceError("not_found", "No such thread.");
+      if (!deps.mcpIcons) return { icons: {} };
+      const hosts = deps.mcpIcons.hosts(threadId);
+      const sources = new Map<string, string>();
+      for (const name of names) {
+        const source = iconSource(name, hosts[name]);
+        if (source) sources.set(name, source);
+      }
+      const got = await deps.mcpIcons.get([...sources.values()]);
+      const icons: Record<string, string> = {};
+      for (const [name, source] of sources) {
+        const data = got.get(source);
+        if (data) icons[name] = data;
+      }
+      return { icons };
     },
     "todo.read": (p) => readTodo(placeOf(store, parse(ThreadParams, p).threadId).cwd),
     "todo.add": (p) => {

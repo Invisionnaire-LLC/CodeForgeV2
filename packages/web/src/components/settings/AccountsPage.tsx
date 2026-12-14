@@ -11,7 +11,6 @@ import {
   type InstanceSetup,
   type InstanceView,
 } from "@codeforge/contracts";
-import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
@@ -35,16 +34,7 @@ import { type VariableRow, variableEntries, variableRows } from "./accountVariab
 import { KINDS, kindLabel } from "./kinds.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
 import { InfoTip, SETTINGS_ROW, SettingsFrame, SettingsSection } from "./settingRow.tsx";
-
-// Every Settings page and Schedules load on demand from this chunk, so they are one file of the
-// desktop package, whose file budget counts the web client's files (decisions 258, 270).
-export { SchedulesPage } from "../SchedulesPage.tsx";
-export { AccountPage } from "./AccountPage.tsx";
-export { AppearancePage } from "./AppearancePage.tsx";
-export { DevicesPage } from "./DevicesPage.tsx";
-export { GeneralPage } from "./GeneralPage.tsx";
-export { KeybindingsPage } from "./KeybindingsPage.tsx";
-export { ThreadsPage } from "./ThreadsPage.tsx";
+import { openSettings } from "./settingsDialog.ts";
 
 const TerminalPane = lazy(() =>
   import("../workspace/TerminalDrawer.tsx").then((m) => ({ default: m.TerminalPane })),
@@ -547,10 +537,10 @@ function AccountItem(props: { instance: InstanceView }) {
   const line = instance.gateway ?? instance.cliVersion;
   return (
     <li className={SETTINGS_ROW}>
-      <Link
-        to="/settings/accounts/$instanceId"
-        params={{ instanceId: instance.id }}
-        className="mr-auto flex min-w-0 items-center gap-2.5 text-inherit no-underline"
+      <button
+        type="button"
+        onClick={() => openSettings({ page: "/settings/accounts", account: instance.id })}
+        className="mr-auto flex min-w-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left font-[inherit] text-inherit"
       >
         <AccountIcon account={instance} size={22} />
         <span className="min-w-0">
@@ -564,7 +554,7 @@ function AccountItem(props: { instance: InstanceView }) {
             </FieldError>
           )}
         </span>
-      </Link>
+      </button>
       <Switch
         checked={instance.enabled}
         disabled={!admin}

@@ -140,6 +140,9 @@ export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
  * The project's tool calls that name an MCP server, by tool name as the provider gave it. `codex`
  * says the thread runs on a Codex account, whose calls read `server: tool`.
  */
+/** Calls in each of the last 24 hours, oldest first, for a row's activity line (decision 326). */
+export const MCP_HOURS = 24;
+
 export const McpUsage = z.object({
   calls: z.array(
     z.object({
@@ -147,10 +150,23 @@ export const McpUsage = z.object({
       codex: z.boolean(),
       count: z.int().check(z.nonnegative()),
       failed: z.int().check(z.nonnegative()),
+      /** When the latest call started, epoch ms. */
+      last: z.number(),
+      /** Calls started in each of the last `MCP_HOURS` hours, oldest first. */
+      hours: z.array(z.int().check(z.nonnegative())).check(z.length(MCP_HOURS)),
     }),
   ),
 });
 export type McpUsage = z.infer<typeof McpUsage>;
+
+/** The MCP servers a module lists, by name, whose logos it asks for (decision 326). */
+export const McpIconsParams = z.object({
+  threadId: ThreadId,
+  names: z.array(z.string().check(z.minLength(1), z.maxLength(200))).check(z.maxLength(100)),
+});
+/** Logos as data URLs, by server name; a server with none is left out. */
+export const McpIcons = z.object({ icons: z.record(z.string(), z.string()) });
+export type McpIcons = z.infer<typeof McpIcons>;
 
 // To-do list: the TODO.md at the top of the thread's folder (decision 240)
 
@@ -695,6 +711,7 @@ export const serviceScopes = {
   "files.search": "read",
   "todo.read": "read",
   "mcp.usage": "read",
+  "mcp.icons": "read",
   "todo.add": "files-write",
   "todo.setDone": "files-write",
   "git.status": "read",

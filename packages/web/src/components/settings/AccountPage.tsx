@@ -8,15 +8,13 @@ import {
   type InstanceView,
   type ModelCatalog,
 } from "@codeforge/contracts";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { Badge } from "~/components/ui/badge.tsx";
-import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input, NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { ItemTitle } from "~/components/ui/item.tsx";
 import { Switch } from "~/components/ui/switch.tsx";
-import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
 import { errorText, t } from "../../i18n/t.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
@@ -36,6 +34,7 @@ import { accountStatus } from "./accountStatus.ts";
 import { type VariableRow, variableEntries, variableRows } from "./accountVariables.ts";
 import { type MarkDraft, MarkField } from "./MarkField.tsx";
 import { SettingRow, SettingsFrame, SettingsSection, StackedRow } from "./settingRow.tsx";
+import { openSettings } from "./settingsDialog.ts";
 
 type Outcome = { status?: string; error?: { code: string; message: string } } | null;
 
@@ -72,15 +71,14 @@ const lines = (text: string) =>
  * how its CLI runs, and for Claude its connectors. Each setting saves as it changes, except the
  * runtime ones, which go together with Save.
  */
-export function AccountPage() {
-  const { instanceId } = useParams({ strict: false }) as { instanceId?: string };
-  const instance = useShell((s) => s.instances.find((i) => i.id === instanceId));
+export function AccountPage(props: { instanceId: string }) {
+  const instance = useShell((s) => s.instances.find((i) => i.id === props.instanceId));
   const client = useClient();
-  const navigate = useNavigate();
+  const toList = () => openSettings({ page: "/settings/accounts" });
   const back = (
-    <Link to="/settings/accounts" className={cn(buttonVariants({ variant: "link" }), "p-0")}>
+    <Button type="button" variant="link" className="p-0 text-[16px]" onClick={toList}>
       {t("accounts.title")}
-    </Link>
+    </Button>
   );
   if (!instance) {
     return (
@@ -105,7 +103,7 @@ export function AccountPage() {
                 client.command("instance.remove", { instanceId: instance.id }),
               );
               if (problem) window.alert(problem);
-              else void navigate({ to: "/settings/accounts" });
+              else toList();
             }}
           >
             {t("accounts.remove")}

@@ -3,11 +3,13 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  redirect,
 } from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell.tsx";
 import { PairPage } from "./components/auth/PairPage.tsx";
 import { Home } from "./components/Home.tsx";
 import { Onboarding } from "./components/Onboarding.tsx";
+import { openSettings, settingsTargetOf } from "./components/settings/settingsDialog.ts";
 import { ThreadPage } from "./components/ThreadPage.tsx";
 
 const rootRoute = createRootRoute({ component: AppShell });
@@ -20,69 +22,29 @@ const threadRoute = createRoute({
   component: ThreadPage,
 });
 
-/**
- * Settings and Schedules are opened now and then: they load when first opened, all from the
- * Accounts page's chunk (decision 270).
- */
-const settingsPage = (
-  name:
-    | "AccountPage"
-    | "AccountsPage"
-    | "AppearancePage"
-    | "DevicesPage"
-    | "GeneralPage"
-    | "KeybindingsPage"
-    | "SchedulesPage"
-    | "ThreadsPage",
-) => lazyRouteComponent(() => import("./components/settings/AccountsPage.tsx"), name);
-
-const accountsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/accounts",
-  component: settingsPage("AccountsPage"),
-});
-
-/** One account's settings (decision 297). */
-const accountRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/accounts/$instanceId",
-  component: settingsPage("AccountPage"),
-});
-
-const devicesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/devices",
-  component: settingsPage("DevicesPage"),
-});
-
-const generalRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/general",
-  component: settingsPage("GeneralPage"),
-});
-
-const threadsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/threads",
-  component: settingsPage("ThreadsPage"),
-});
-
-const keybindingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/keybindings",
-  component: settingsPage("KeybindingsPage"),
-});
-
-const appearanceRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/appearance",
-  component: settingsPage("AppearancePage"),
-});
-
+/** Schedules is opened now and then: it loads when first opened, with Settings (decision 270). */
 const schedulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/schedules",
-  component: settingsPage("SchedulesPage"),
+  component: lazyRouteComponent(
+    () => import("./components/settings/SettingsDialog.tsx"),
+    "SchedulesPage",
+  ),
+});
+
+/**
+ * Settings are a window over the page you are on, not pages of their own (decision 324): an old
+ * Settings address opens that window over the home page.
+ */
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/$",
+  beforeLoad: ({ location }) => {
+    openSettings(
+      settingsTargetOf(location.pathname, location.hash) ?? { page: "/settings/general" },
+    );
+    throw redirect({ to: "/" });
+  },
 });
 
 const onboardingRoute = createRoute({
@@ -99,15 +61,9 @@ const pairRoute = createRoute({
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
-    accountRoute,
     indexRoute,
     threadRoute,
-    accountsRoute,
-    devicesRoute,
-    generalRoute,
-    threadsRoute,
-    keybindingsRoute,
-    appearanceRoute,
+    settingsRoute,
     schedulesRoute,
     onboardingRoute,
     pairRoute,

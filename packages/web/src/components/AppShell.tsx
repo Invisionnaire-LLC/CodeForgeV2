@@ -1,7 +1,7 @@
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Bell, LayoutGrid, Settings } from "lucide-react";
-import { type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Button, buttonVariants } from "~/components/ui/button.tsx";
+import { type CSSProperties, lazy, Suspense, useEffect, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
 import { boardOf } from "../board/grid.ts";
 import { useArranging } from "../board/useArranging.ts";
@@ -22,7 +22,7 @@ import { ThemePicker } from "../theme/ThemePicker.tsx";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge } from "./SidebarEdge.tsx";
-import { SettingsNav } from "./settings/SettingsNav.tsx";
+import { openSettings, useSettingsDialog } from "./settings/settingsDialog.ts";
 import { SIDEBAR_RAIL } from "./sidebarWidth.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
@@ -51,26 +51,26 @@ function NotifyButton() {
 }
 
 /**
- * Arrange mode from the top bar (decision 204). It runs the palette's own action, so it is there
+ * Arrange mode from the top bar (decision 204), named for what people open it for: adding
+ * modules (decision 325). It runs the palette's own action, so it is there
  * exactly when that is: on a thread page whose board can be arranged.
  */
 function EditLayoutButton() {
   const arrange = useRegistry((s) => s.handlers["board.arrange"]?.at(-1));
   const arranging = useArranging((s) => s.on);
   if (!arrange) return null;
-  const label = t("action.arrangeBoard");
   return (
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      className="text-foreground aria-pressed:bg-secondary"
-      aria-label={label}
-      title={label}
+      size="sm"
+      className="inline-flex items-center gap-1.5 text-foreground aria-pressed:bg-secondary"
+      title={t("action.arrangeBoard")}
       aria-pressed={arranging}
       onClick={() => arrange.run()}
     >
       <LayoutGrid size={16} aria-hidden="true" />
+      {t("board.addModules")}
     </Button>
   );
 }
@@ -141,6 +141,10 @@ function useConnectionProbe() {
 const UsageDialog = lazy(() =>
   import("./UsageDialog.tsx").then((m) => ({ default: m.UsageDialog })),
 );
+// So is Settings, with the Schedules page's chunk (decisions 270, 324).
+const SettingsDialog = lazy(() =>
+  import("./settings/SettingsDialog.tsx").then((m) => ({ default: m.SettingsDialog })),
+);
 
 function useShellActions(admin: boolean) {
   const navigate = useNavigate();
@@ -148,8 +152,8 @@ function useShellActions(admin: boolean) {
   // A thread page offers this action for all three sides of its board (decision 194).
   const onThread = useRouterState({ select: (s) => s.location.pathname.startsWith("/thread/") });
   useShortcuts();
-  useAction("settings.appearance", () => void navigate({ to: "/settings/appearance" }));
-  useAction("settings.threads", () => void navigate({ to: "/settings/threads" }));
+  useAction("settings.appearance", () => openSettings({ page: "/settings/appearance" }));
+  useAction("settings.threads", () => openSettings({ page: "/settings/threads" }));
   useAction("onboarding.open", () => void navigate({ to: "/onboarding" }));
   useAction("schedules.open", () => void navigate({ to: "/schedules" }));
   useAction("palette.open", () => useRegistry.getState().setPaletteOpen(true));
@@ -166,12 +170,12 @@ function useShellActions(admin: boolean) {
     prefs.setToolCallsOpen(!prefs.toolCallsOpen);
   });
   useAction("panel.left", () => toggleSide("left"), { enabled: !onThread });
-  useAction("settings.open", () => void navigate({ to: "/settings/general" }));
-  useAction("settings.keybindings", () => void navigate({ to: "/settings/keybindings" }));
-  useAction("settings.accounts", () => void navigate({ to: "/settings/accounts" }), {
+  useAction("settings.open", () => openSettings({ page: "/settings/general" }));
+  useAction("settings.keybindings", () => openSettings({ page: "/settings/keybindings" }));
+  useAction("settings.accounts", () => openSettings({ page: "/settings/accounts" }), {
     enabled: admin,
   });
-  useAction("settings.devices", () => void navigate({ to: "/settings/devices" }), {
+  useAction("settings.devices", () => openSettings({ page: "/settings/devices" }), {
     enabled: admin,
   });
 }
@@ -206,28 +210,26 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   // Usage opens over any page: from the top bar, the palette or its shortcut (decision 227).
   const [usageOpen, setUsageOpen] = useState(false);
   useAction("usage.open", () => setUsageOpen(true));
+  // So do Settings, a window over the page you are on (decision 324).
+  const settingsAt = useSettingsDialog((s) => s.at);
+  const closeSettings = useSettingsDialog((s) => s.close);
   // The left side this device hides is this sidebar, and on a thread page the board's too.
   const sidebarHidden = useSides((s) => s.hidden.left);
-  // Settings replace the project sidebar with their own list; Back returns to where you were.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const inSettings = pathname.startsWith("/settings");
   // On a thread page the board may hold the projects list as a module; then the fixed sidebar
   // steps aside, and comes back if the module is removed (decision 191).
   const savedBoard = useShell((s) => s.board);
   const docked =
     pathname.startsWith("/thread/") &&
     boardOf(savedBoard).tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
-  const lastPage = useRef("/");
-  if (!inSettings) lastPage.current = pathname;
   const setSlot = useTopbarSlot((s) => s.set);
   const setTools = useTopbarSlot((s) => s.setTools);
   // With the fixed sidebar on screen the brand sits over it.
-  const fixedSidebar = !inSettings && !docked && !sidebarHidden;
+  const fixedSidebar = !docked && !sidebarHidden;
   // The sidebar's width is this device's, set by dragging its edge (decision 219).
   const sidebarWidth = useDisplayPrefs((s) => s.sidebarWidth);
-  // Folded to a rail it is one icon wide and has no edge to drag (decision 220); the settings
-  // list keeps the full width.
-  const rail = useDisplayPrefs((s) => s.sidebarRail) && !inSettings && !docked;
+  // Folded to a rail it is one icon wide and has no edge to drag (decision 220).
+  const rail = useDisplayPrefs((s) => s.sidebarRail) && !docked;
   const widths = {
     "--sidebar-width": `${rail ? SIDEBAR_RAIL : sidebarWidth}px`,
   } as CSSProperties;
@@ -240,7 +242,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
               "flex-none text-[14px] font-semibold tracking-[-0.01em]",
               // With the sidebar under it, the brand takes the sidebar's width, so what the page
               // says of itself starts where the page does; over the rail the name is wider.
-              (fixedSidebar || inSettings) &&
+              fixedSidebar &&
                 "w-[calc(var(--sidebar-width)+10px-var(--topbar-pad))] min-w-max narrow:w-auto",
             )}
           >
@@ -253,31 +255,28 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             <EditLayoutButton />
             {/* The sidebar's Usage button and new-thread account, wherever the sidebar is. */}
             <span className="contents" ref={setTools} />
-            {!inSettings && (
-              <Link
-                to="/settings/general"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "icon" }),
-                  "text-foreground aria-pressed:bg-secondary",
-                )}
-                aria-label={t("settings.title")}
-                title={t("settings.title")}
-              >
-                <Settings size={16} aria-hidden="true" />
-              </Link>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-foreground aria-pressed:bg-secondary"
+              aria-label={t("settings.title")}
+              title={t("settings.title")}
+              aria-pressed={settingsAt !== null}
+              onClick={() => openSettings({ page: "/settings/general" })}
+            >
+              <Settings size={16} aria-hidden="true" />
+            </Button>
           </span>
         </header>
-        {/* Hiding the project sidebar leaves the settings menu, the only way between pages. */}
         <div
           className={cn(
             "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:light-dark(var(--bg),#000)] narrow:flex-col",
-            sidebarHidden && !inSettings && "sidebar-hidden",
+            sidebarHidden && "sidebar-hidden",
           )}
         >
-          {inSettings && <SettingsNav back={lastPage.current} />}
-          {!inSettings && !docked && <Sidebar />}
-          {(inSettings || (!docked && !rail)) && <SidebarEdge />}
+          {!docked && <Sidebar />}
+          {!docked && !rail && <SidebarEdge />}
           <main className="m-1.5 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] has-data-[slot=board]:m-0 has-data-[slot=board]:rounded-none has-data-[slot=board]:bg-transparent has-data-[slot=board]:[box-shadow:none]">
             <Outlet />
           </main>
@@ -287,6 +286,11 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
         {usageOpen && (
           <Suspense fallback={null}>
             <UsageDialog onClose={() => setUsageOpen(false)} />
+          </Suspense>
+        )}
+        {settingsAt && (
+          <Suspense fallback={null}>
+            <SettingsDialog at={settingsAt} onClose={closeSettings} />
           </Suspense>
         )}
       </div>

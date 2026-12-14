@@ -27,7 +27,7 @@ import type {
   ThreadSnapshot,
   ThreadView,
 } from "@codeforge/contracts";
-import { NO_CONNECTORS_OFF } from "@codeforge/contracts";
+import { MCP_HOURS, NO_CONNECTORS_OFF } from "@codeforge/contracts";
 import type {
   AskRecord,
   AttachmentRecord,
@@ -479,7 +479,8 @@ export interface Store extends EngineDb, JobStore {
   usageRows(since: number): UsageRow[];
   usageRuns(since: number): UsageRun[];
   /** The project's MCP tool calls, counted by name, most first (decision 276). */
-  mcpCalls(projectId: ProjectId): McpUsage["calls"];
+  /** A project's MCP calls by tool name, with each one's last 24 hours up to `now` (decision 326). */
+  mcpCalls(projectId: ProjectId, now: number): McpUsage["calls"];
   /** A custom module's own data (decision 319): not event-sourced, the last write wins. */
   moduleData(id: CustomModuleId): Record<string, string>;
   setModuleData(id: CustomModuleId, key: string, value: string | null): void;
@@ -1245,17 +1246,37 @@ export function createStore(
         at,
       );
     },
-    mcpCalls: (projectId) =>
-      all(
-        reader,
-        `SELECT json_extract(i.payload, '$.name') AS name, COALESCE(p.kind = 'codex', 0) AS codex,
-                COUNT(*) AS count, SUM(i.status = 'failed') AS failed
-           FROM items i
+    mcpCalls: (projectId, now) => {
+      const calls = `FROM items i
            JOIN threads t ON t.id = i.thread_id
            LEFT JOIN provider_instances p ON p.id = t.instance_id
           WHERE t.project_id = ? AND i.kind = 'tool-call'
             AND (json_extract(i.payload, '$.name') LIKE 'mcp\\_\\_%' ESCAPE '\\'
-              OR (p.kind = 'codex' AND json_extract(i.payload, '$.name') LIKE '%: %'))
+              OR (p.kind = 'codex' AND json_extract(i.payload, '$.name') LIKE '%: %'))`;
+      const name = `json_extract(i.payload, '$.name') AS name, COALESCE(p.kind = 'codex', 0) AS codex`;
+      const since = now - MCP_HOURS * 3600_000;
+      // Each call of the last day lands in its hour, the oldest hour first.
+      const hours = new Map<string, number[]>();
+      for (const row of all(
+        reader,
+        `SELECT ${name}, MIN(CAST((i.started_at - ?) / 3600000 AS INTEGER), ${MCP_HOURS - 1}) AS hour,
+                COUNT(*) AS count
+           ${calls} AND i.started_at >= ?
+          GROUP BY 1, 2, 3`,
+        since,
+        projectId,
+        since,
+      )) {
+        const key = `${Number(row.codex)}:${String(row.name)}`;
+        const list = hours.get(key) ?? new Array<number>(MCP_HOURS).fill(0);
+        list[Number(row.hour)] = Number(row.count);
+        hours.set(key, list);
+      }
+      return all(
+        reader,
+        `SELECT ${name}, COUNT(*) AS count, SUM(i.status = 'failed') AS failed,
+                MAX(i.started_at) AS last
+           ${calls}
           GROUP BY 1, 2
           ORDER BY count DESC, name
           LIMIT 500`,
@@ -1265,7 +1286,12 @@ export function createStore(
         codex: Number(row.codex) === 1,
         count: Number(row.count),
         failed: Number(row.failed),
-      })),
+        last: Number(row.last),
+        hours:
+          hours.get(`${Number(row.codex)}:${String(row.name)}`) ??
+          new Array<number>(MCP_HOURS).fill(0),
+      }));
+    },
     usageRuns: (since) =>
       all(
         reader,

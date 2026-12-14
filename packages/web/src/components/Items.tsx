@@ -1,6 +1,5 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
 import type { ItemView } from "@codeforge/contracts";
-import { Check, Circle, CircleDot } from "lucide-react";
 import { type ComponentProps, lazy, memo, Suspense, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
@@ -19,9 +18,11 @@ import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { type RowIconSlot, rowIcon, toolSlot } from "./rowIcons.ts";
+import { Step, StepRail } from "./Steps.tsx";
 import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useRevealedText } from "./useRevealedText.ts";
+import { foldWork, groupStep, itemStep, todoStep, type Step as WorkStep } from "./workSteps.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
 type Store = StoreApi<ThreadState>;
@@ -73,12 +74,6 @@ type Payload = Record<string, unknown>;
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
-
-/** The mark before a to-do entry: done, in progress or waiting. */
-function TodoMark(props: { state: string | undefined }) {
-  const Icon = props.state === "done" ? Check : props.state === "in-progress" ? CircleDot : Circle;
-  return <Icon size={13} className="todo-mark" aria-hidden="true" />;
-}
 
 function StatusBadge(props: { item: ItemView }) {
   if (props.item.status === "running") return <Badge>{t("item.commandRunning")}</Badge>;
@@ -135,7 +130,6 @@ function Reasoning(props: { store: Store; item: ItemView }) {
           {t("item.reasoning")}
         </span>
         <Chevron />
-        <StatusBadge item={props.item} />
       </summary>
       <div
         className="assistant-text mx-0 mt-0.5 mb-2 ml-[13px] text-[13px] text-muted-foreground"
@@ -160,7 +154,6 @@ function CommandItem(props: { item: ItemView }) {
   const description = str(p.description);
   const exitCode = num(p.exitCode);
   const running = item.status === "running";
-  const failed = item.status === "failed" || (exitCode !== null && exitCode !== 0);
   const [open, setOpen] = useState(false);
   return (
     <div className="my-0.5">
@@ -181,16 +174,6 @@ function CommandItem(props: { item: ItemView }) {
           </code>
         )}
         <Chevron />
-        {running && <Badge>{t("item.commandRunning")}</Badge>}
-        {item.status === "stopped" && <Badge>{t("run.interrupted")}</Badge>}
-        {failed && (
-          <span
-            className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
-            title={t("item.failed")}
-          >
-            <span className="sr-only">{t("item.failed")}</span>
-          </span>
-        )}
       </button>
       {open && (
         <div className="mx-0 mt-0.5 mb-2 ml-[13px]">
@@ -218,14 +201,11 @@ function CommandItem(props: { item: ItemView }) {
 /**
  * Commands run back to back share one line ("Ran 5 commands") over their rows (and the reasoning
  * between them). The group is open or folded into that line as this device chose, the same while
- * one of them runs as afterwards (decisions 223 and 247).
+ * one of them runs as afterwards (decisions 223 and 247). Its own mark on the rail says whether
+ * any of them runs or failed; open, its rows are a rail of their own (decision 326).
  */
-export function CommandGroup(props: { store: Store; items: ItemView[] }) {
+function CommandGroup(props: { store: Store; items: ItemView[] }) {
   const commands = props.items.filter((i) => i.kind === "command");
-  const running = commands.some((i) => i.status === "running");
-  const failed = commands.some(
-    (i) => i.status === "failed" || (num((i.payload as Payload).exitCode) ?? 0) !== 0,
-  );
   const [choice, setChoice] = useState<boolean | null>(null);
   const keepOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const open = groupOpen(choice, keepOpen);
@@ -242,24 +222,53 @@ export function CommandGroup(props: { store: Store; items: ItemView[] }) {
           {t("item.ranCommands", { count: commands.length })}
         </span>
         <Chevron />
-        {running && !open && <Badge>{t("item.commandRunning")}</Badge>}
-        {failed && (
-          <span
-            className="flex-none w-[7px] h-[7px] rounded-[50%] bg-destructive"
-            title={t("item.failed")}
-          >
-            <span className="sr-only">{t("item.failed")}</span>
-          </span>
-        )}
       </button>
       {open && (
-        <div className="mt-0.5 mr-0 mb-1.5 ml-0.5 border-l border-border pl-3 [&_[data-slot=tool-card]]:my-1">
+        <StepRail className="mb-1">
           {props.items.map((item) => (
-            <ItemBlock key={item.id} store={props.store} item={item} />
+            <ItemStep key={item.id} store={props.store} item={item} />
           ))}
-        </div>
+        </StepRail>
       )}
     </div>
+  );
+}
+
+/**
+ * One item as a step on the rail. Reasoning with no text yet shows nothing, not a lone mark.
+ * Memoized like `ItemBlock`: a step that did not change is not drawn again (decision 234).
+ */
+const ItemStep = memo(function ItemStep(props: { store: Store; item: ItemView }) {
+  const { item } = props;
+  const blank = useStore(
+    props.store,
+    (s) => item.kind === "reasoning-summary" && !itemText(s, item.id).trim(),
+  );
+  if (blank) return null;
+  return (
+    <Step state={itemStep(item)}>
+      <ItemBlock store={props.store} item={item} />
+    </Step>
+  );
+});
+
+/**
+ * The agent's work between its words: each command, tool, file change and thought a step with
+ * its mark (a check once done), joined by a line, as other agent apps draw it (decision 326).
+ */
+export function WorkSteps(props: { store: Store; steps: WorkStep[] }) {
+  return (
+    <StepRail className="my-0.5">
+      {props.steps.map((step) =>
+        step.type === "commands" ? (
+          <Step key={`group-${step.items[0]?.id}`} state={groupStep(step.items)}>
+            <CommandGroup store={props.store} items={step.items} />
+          </Step>
+        ) : (
+          <ItemStep key={step.item.id} store={props.store} item={step.item} />
+        ),
+      )}
+    </StepRail>
   );
 }
 
@@ -306,7 +315,6 @@ function FileChange(props: { item: ItemView }) {
           <code className="[font:12px_var(--font-code)]">{c.path}</code>
         </span>
       ))}
-      <StatusBadge item={props.item} />
     </>
   );
   return (
@@ -355,17 +363,20 @@ function TodoList(props: { item: ItemView }) {
       <div className="flex items-center gap-2 flex-wrap text-[13px]">
         <span className="text-[12.5px] font-medium text-muted-foreground">{t("item.todo")}</span>
       </div>
-      <ul className="mx-0 mt-1.5 mb-0 list-none p-0 text-[13px] [&_li]:flex [&_li]:items-center [&_li]:gap-1.5">
+      <StepRail className="mt-0.5">
         {entries.map((e) => (
-          <li
-            key={e.text}
-            className={cn(e.state === "done" && "text-muted-foreground line-through")}
-          >
-            <TodoMark state={e.state} />
-            {e.text}
-          </li>
+          <Step key={e.text} state={todoStep(e.state)}>
+            <div
+              className={cn(
+                "my-0.5 py-[3px] text-[13px] [overflow-wrap:anywhere]",
+                e.state === "done" && "text-muted-foreground",
+              )}
+            >
+              {e.text}
+            </div>
+          </Step>
         ))}
-      </ul>
+      </StepRail>
     </ToolCard>
   );
 }
@@ -386,7 +397,6 @@ function ToolCall(props: { item: ItemView; label: string; summary: string; slot:
             <span className="ml-[7px] [font:12px_var(--font-code)]">{props.summary}</span>
           )}
         </span>
-        <StatusBadge item={props.item} />
       </div>
       {str(p.error) && (
         <FieldError className="mt-0 mb-1 ml-[13px] mr-0 [overflow-wrap:anywhere]">
@@ -443,9 +453,15 @@ function Subagent(props: { store: Store; item: ItemView }) {
       {str(p.error) && <FieldError className="[overflow-wrap:anywhere]">{str(p.error)}</FieldError>}
       {open && children.length > 0 && (
         <div className="mt-2 mr-0 mb-0 ml-1.5 pl-2.5 [border-left:2px_solid_var(--card-border)]">
-          {children.map((child) => (
-            <ItemBlock key={child.id} store={props.store} item={child} />
-          ))}
+          {foldWork(
+            children.map((child) => ({ type: "item", at: child.sequence, item: child })),
+          ).map((shown) =>
+            shown.type === "work" ? (
+              <WorkSteps key={`work-${shown.at}`} store={props.store} steps={shown.steps} />
+            ) : shown.type === "item" ? (
+              <ItemBlock key={shown.item.id} store={props.store} item={shown.item} />
+            ) : null,
+          )}
         </div>
       )}
     </ToolCard>
