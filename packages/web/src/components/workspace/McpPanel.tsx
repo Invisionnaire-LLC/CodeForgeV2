@@ -163,7 +163,7 @@ function Status(props: { server: McpServer; now: number }) {
 }
 
 /**
- * A server's last day as a line, one point an hour, filled below in the accent (decision 326; it
+ * A server's last day as a line, one point an hour, filled below in the accent (decision 327; it
  * replaces decision 276's bar per tool, whose counts are its tooltip now). A quiet day is flat.
  */
 function Sparkline(props: { use: McpUse }) {
@@ -243,7 +243,7 @@ function Row(props: {
   server: McpServer;
   /** The project's calls to it, or this thread's until those arrive. */
   use: McpUse | undefined;
-  /** Its logo as a data URL, once the server has fetched it (decision 326). */
+  /** Its logo as a data URL, once the server has fetched it (decision 327). */
   icon: string | undefined;
   now: number;
   open: boolean;
@@ -437,7 +437,7 @@ export function McpPanel(props: {
     () => (usage.data ? mcpProjectUse(usage.data.calls) : null),
     [usage.data],
   );
-  // Logos are asked for again only when the list of servers changes (decision 326).
+  // Logos are asked for again only when the list of servers changes (decision 327).
   const names = servers
     .filter((server) => server.source !== "codeforge")
     .map((server) => server.name)

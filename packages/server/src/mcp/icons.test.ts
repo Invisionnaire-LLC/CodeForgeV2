@@ -2,9 +2,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createMcpIcons, iconLinks, iconSource, siteOf } from "./icons.ts";
+import { createMcpIcons, iconLinks, iconSource, publicAddress, siteOf } from "./icons.ts";
 
-describe("where an MCP server's logo comes from (decision 326)", () => {
+describe("where an MCP server's logo comes from (decision 327)", () => {
   it("uses the site a remote server runs at", () => {
     expect(siteOf("mcp.linear.app")).toBe("linear.app");
     expect(siteOf("api.example.co.uk")).toBe("example.co.uk");
@@ -54,45 +54,79 @@ describe("a page's icons", () => {
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 
-function fakeFetch(routes: Record<string, () => Response>) {
+/** Every name resolves to a public address unless the test says otherwise. */
+const PUBLIC = [{ address: "93.184.216.34", family: 4 }];
+
+function fakeFetch(
+  routes: Record<string, () => Response>,
+  names: Record<string, { address: string; family: number }[]> = {},
+) {
   const asked: string[] = [];
-  const fetch = (async (input: string | URL | Request) => {
-    const url = String(input);
+  const sentTo: string[] = [];
+  const fetch = async (url: string, init: { to: { address: string } }) => {
     asked.push(url);
+    sentTo.push(init.to.address);
     return routes[url]?.() ?? new Response("no", { status: 404 });
-  }) as typeof globalThis.fetch;
-  return { fetch, asked };
+  };
+  const lookup = async (host: string) => names[host] ?? PUBLIC;
+  return { fetch, lookup, asked, sentTo };
 }
 
 const page = (html: string) => () =>
   new Response(html, { headers: { "content-type": "text/html" } });
 const png = () => () => new Response(PNG, { headers: { "content-type": "image/png" } });
 
+describe("addresses a logo may come from", () => {
+  it("are public ones only", () => {
+    expect(publicAddress("93.184.216.34")).toBe(true);
+    expect(publicAddress("2606:4700::6810:84e5")).toBe(true);
+    for (const inside of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.101.102.103",
+      "0.0.0.0",
+      "224.0.0.1",
+      "::1",
+      "::",
+      "fd00::1",
+      "fe80::1",
+      "::ffff:127.0.0.1",
+      "::ffff:7f00:1",
+      "not an address",
+    ]) {
+      expect(publicAddress(inside), inside).toBe(false);
+    }
+  });
+});
+
 describe("fetching logos", () => {
   const dir = () => mkdtempSync(path.join(tmpdir(), "mcp-icons-"));
 
   it("reads the site's page for its icon, then keeps it", async () => {
-    const { fetch, asked } = fakeFetch({
+    const { fetch, lookup, asked } = fakeFetch({
       "https://linear.app/": page('<link rel="icon" href="/icon.png" sizes="64x64">'),
       "https://linear.app/icon.png": png(),
     });
     const folder = dir();
-    const icons = createMcpIcons({ dir: folder, fetch, now: () => 0 });
+    const icons = createMcpIcons({ dir: folder, fetch, lookup, now: () => 0 });
     const got = await icons.get(["linear.app", "linear.app"]);
     expect(got.get("linear.app")).toBe(
       `data:image/png;base64,${Buffer.from(PNG).toString("base64")}`,
     );
     expect(asked).toEqual(["https://linear.app/", "https://linear.app/icon.png"]);
     // A new server process reads it from the folder, asking nothing.
-    const again = createMcpIcons({ dir: folder, fetch, now: () => 0 });
+    const again = createMcpIcons({ dir: folder, fetch, lookup, now: () => 0 });
     expect((await again.get(["linear.app"])).has("linear.app")).toBe(true);
     expect(asked).toHaveLength(2);
   });
 
   it("falls back to /favicon.ico, and remembers a site with none for a week", async () => {
     let now = 0;
-    const { fetch, asked } = fakeFetch({ "https://none.dev/": page("<title>x</title>") });
-    const icons = createMcpIcons({ dir: dir(), fetch, now: () => now });
+    const { fetch, lookup, asked } = fakeFetch({ "https://none.dev/": page("<title>x</title>") });
+    const icons = createMcpIcons({ dir: dir(), fetch, lookup, now: () => now });
     expect((await icons.get(["none.dev"])).size).toBe(0);
     expect(asked).toEqual(["https://none.dev/", "https://none.dev/favicon.ico"]);
     await icons.get(["none.dev"]);
@@ -103,22 +137,52 @@ describe("fetching logos", () => {
   });
 
   it("follows no redirect to this machine's network, and takes no page as a logo", async () => {
-    const { fetch, asked } = fakeFetch({
+    const { fetch, lookup, asked } = fakeFetch({
       "https://site.com/": () =>
         new Response(null, { status: 302, headers: { location: "http://10.0.0.1/" } }),
       "https://site.com/favicon.ico": page("<html>not an image</html>"),
     });
-    const icons = createMcpIcons({ dir: dir(), fetch, now: () => 0 });
+    const icons = createMcpIcons({ dir: dir(), fetch, lookup, now: () => 0 });
     expect((await icons.get(["site.com"])).size).toBe(0);
     expect(asked).not.toContain("http://10.0.0.1/");
   });
 
+  it("asks nothing of a name that resolves to this machine or its network", async () => {
+    const { fetch, lookup, asked } = fakeFetch(
+      { "https://10.0.0.1.nip.io/favicon.ico": png() },
+      {
+        "10.0.0.1.nip.io": [{ address: "10.0.0.1", family: 4 }],
+        "mixed.example.com": [
+          { address: "93.184.216.34", family: 4 },
+          { address: "::ffff:127.0.0.1", family: 6 },
+        ],
+      },
+    );
+    const icons = createMcpIcons({ dir: dir(), fetch, lookup, now: () => 0 });
+    expect((await icons.get(["10.0.0.1.nip.io", "mixed.example.com"])).size).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it("follows no redirect to a name that resolves inside, and sends to the address it vetted", async () => {
+    const { fetch, lookup, asked, sentTo } = fakeFetch(
+      {
+        "https://site.com/": () =>
+          new Response(null, { status: 302, headers: { location: "https://inside.example.com/" } }),
+      },
+      { "inside.example.com": [{ address: "169.254.169.254", family: 4 }] },
+    );
+    const icons = createMcpIcons({ dir: dir(), fetch, lookup, now: () => 0 });
+    await icons.get(["site.com"]);
+    expect(asked).not.toContain("https://inside.example.com/");
+    expect(sentTo.every((address) => address === "93.184.216.34")).toBe(true);
+  });
+
   it("refuses a logo too large to send", async () => {
-    const { fetch } = fakeFetch({
+    const { fetch, lookup } = fakeFetch({
       "https://www.gstatic.com/big.png": () =>
         new Response(new Uint8Array(100 * 1024), { headers: { "content-type": "image/png" } }),
     });
-    const icons = createMcpIcons({ dir: dir(), fetch, now: () => 0 });
+    const icons = createMcpIcons({ dir: dir(), fetch, lookup, now: () => 0 });
     expect((await icons.get(["https://www.gstatic.com/big.png"])).size).toBe(0);
   });
 });

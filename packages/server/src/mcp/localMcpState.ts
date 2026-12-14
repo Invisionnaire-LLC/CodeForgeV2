@@ -32,7 +32,7 @@ export function createLocalMcpState(deps: {
   onFor(id: InstanceId, threadId: ThreadId): Record<string, LocalMcpConfig>;
   /**
    * The hosts of the servers a thread can see that run elsewhere, by name, for their logos
-   * (decision 326). A project file's are left out: its address is repository content.
+   * (decision 327). A project file's are left out: its address is repository content.
    */
   remoteHosts(threadId: ThreadId): Record<string, string>;
   /** The state a session of the account, open on a thread, read for its local servers. */

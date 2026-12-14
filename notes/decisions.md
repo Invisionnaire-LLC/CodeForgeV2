@@ -3258,7 +3258,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        repository's choice of name or address never picks where the server goes: a project
        `.mcp.json`'s address is not used. The site's page is read for its icons (the largest
        given size, a scalable one, the apple-touch-icon), then `/favicon.ico`; https only, no
-       address on this machine or its network, redirects followed by hand and checked, 512 KB a
+       address on this machine or its network (each hop's name is looked up and refused if
+       any address it gives is not public, and the request goes to that vetted address, so a
+       name cannot change its answer in between), redirects followed by hand and checked, 512 KB a
        page, 48 KB a logo, 6 s a request. Logos are kept in `mcp-icons/` in the data folder;
        a site with none is asked again after a week. A server with no logo keeps its tinted
        letter. Tests and replay-only runs fetch nothing.

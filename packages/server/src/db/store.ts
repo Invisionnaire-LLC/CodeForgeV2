@@ -479,7 +479,7 @@ export interface Store extends EngineDb, JobStore {
   usageRows(since: number): UsageRow[];
   usageRuns(since: number): UsageRun[];
   /** The project's MCP tool calls, counted by name, most first (decision 276). */
-  /** A project's MCP calls by tool name, with each one's last 24 hours up to `now` (decision 326). */
+  /** A project's MCP calls by tool name, with each one's last 24 hours up to `now` (decision 327). */
   mcpCalls(projectId: ProjectId, now: number): McpUsage["calls"];
   /** A custom module's own data (decision 319): not event-sourced, the last write wins. */
   moduleData(id: CustomModuleId): Record<string, string>;

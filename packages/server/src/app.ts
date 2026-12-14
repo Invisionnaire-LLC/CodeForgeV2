@@ -109,7 +109,7 @@ export interface ServerOptions {
    */
   localMcp?: boolean;
   /**
-   * Fetch the MCP module's logos from the servers' sites (decision 326). The command line turns
+   * Fetch the MCP module's logos from the servers' sites (decision 327). The command line turns
    * it on; tests leave it off, so they make no request.
    */
   mcpIcons?: boolean;
@@ -442,7 +442,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
             mcpIcons: {
               ...createMcpIcons({
                 dir: path.join(options.dataDir, "mcp-icons"),
-                fetch,
                 now: () => clock.now(),
                 logger: logger.child({ part: "mcp-icons" }),
               }),

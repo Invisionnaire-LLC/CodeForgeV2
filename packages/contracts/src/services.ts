@@ -140,7 +140,7 @@ export type FilesSearchResult = z.infer<typeof FilesSearchResult>;
  * The project's tool calls that name an MCP server, by tool name as the provider gave it. `codex`
  * says the thread runs on a Codex account, whose calls read `server: tool`.
  */
-/** Calls in each of the last 24 hours, oldest first, for a row's activity line (decision 326). */
+/** Calls in each of the last 24 hours, oldest first, for a row's activity line (decision 327). */
 export const MCP_HOURS = 24;
 
 export const McpUsage = z.object({
@@ -159,7 +159,7 @@ export const McpUsage = z.object({
 });
 export type McpUsage = z.infer<typeof McpUsage>;
 
-/** The MCP servers a module lists, by name, whose logos it asks for (decision 326). */
+/** The MCP servers a module lists, by name, whose logos it asks for (decision 327). */
 export const McpIconsParams = z.object({
   threadId: ThreadId,
   names: z.array(z.string().check(z.minLength(1), z.maxLength(200))).check(z.maxLength(100)),

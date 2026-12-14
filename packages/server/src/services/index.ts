@@ -137,7 +137,7 @@ export interface ServicesDeps {
   /** The account's adapter, for one-shot calls (05 rule 20). */
   adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
   /**
-   * Logos for the MCP module, fetched from the servers' sites (decision 326), and the hosts of a
+   * Logos for the MCP module, fetched from the servers' sites (decision 327), and the hosts of a
    * thread's local servers that run elsewhere. Left out, no logo is fetched.
    */
   mcpIcons?: Pick<McpIcons, "get"> & { hosts(threadId: ThreadId): Record<string, string> };
@@ -393,7 +393,7 @@ export function createServices(deps: ServicesDeps): Services {
       if (!thread) throw new ServiceError("not_found", "No such thread.");
       return { calls: store.mcpCalls(thread.projectId, deps.now()) };
     },
-    // Logos for the servers a thread's MCP module lists (decision 326).
+    // Logos for the servers a thread's MCP module lists (decision 327).
     "mcp.icons": async (p) => {
       const { threadId, names } = parse(McpIconsParams, p);
       if (!store.read.thread(threadId)) throw new ServiceError("not_found", "No such thread.");

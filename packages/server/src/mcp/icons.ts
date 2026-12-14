@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isIP } from "node:net";
+import { request } from "node:https";
+import { BlockList, isIP } from "node:net";
 import path from "node:path";
+import { Readable } from "node:stream";
 import type { Logger } from "@codeforge/shared";
 
 /**
- * Logos for the MCP module's rows (decision 326), fetched by this server the first time a server
+ * Logos for the MCP module's rows (decision 327), fetched by this server the first time a server
  * is listed and kept in the data folder, so the page never reaches another site.
  *
  * Where a logo comes from is never a name an agent picks: a server is looked up by name in this
@@ -147,6 +150,106 @@ const RETRY_MS = 7 * 24 * 3600_000;
 
 type Cached = { data: string } | { failed: number };
 
+/**
+ * Addresses a logo is never fetched from: this machine, its networks (Tailscale's 100.64/10
+ * included), link-local (cloud metadata), and the special, multicast and reserved ranges.
+ */
+const BLOCKED = new BlockList();
+for (const [net, bits] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 3],
+] as const) {
+  BLOCKED.addSubnet(net, bits, "ipv4");
+}
+for (const [net, bits] of [
+  ["::", 127],
+  ["64:ff9b:1::", 48],
+  ["100::", 64],
+  ["2001:db8::", 32],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["fec0::", 10],
+  ["ff00::", 8],
+] as const) {
+  BLOCKED.addSubnet(net, bits, "ipv6");
+}
+
+/**
+ * Whether a resolved address is out on the internet, so a logo may be fetched from it. An
+ * IPv4 address written as IPv6 ("::ffff:10.0.0.1") is judged as the IPv4 address it is.
+ */
+export function publicAddress(address: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  const ip = mapped ?? address;
+  const family = isIP(ip);
+  if (family === 0) return false;
+  return !BLOCKED.check(ip, family === 4 ? "ipv4" : "ipv6");
+}
+
+interface Resolved {
+  address: string;
+  family: number;
+}
+
+/** One GET of a logo or a site's page, sent to the address given, never one looked up again. */
+type IconFetch = (
+  url: string,
+  init: { to: Resolved; signal: AbortSignal; headers: Record<string, string> },
+) => Promise<Response>;
+
+/**
+ * The real GET: https to the vetted address, the certificate still checked against the URL's
+ * host, so a name that changes its answer between the check and the connection (DNS rebinding)
+ * cannot send it elsewhere. No redirect is followed and nothing is decompressed.
+ */
+const pinnedFetch: IconFetch = (url, init) =>
+  new Promise((resolve, reject) => {
+    const sent = request(
+      url,
+      {
+        method: "GET",
+        signal: init.signal,
+        headers: { ...init.headers, "accept-encoding": "identity" },
+        lookup: (_host, options, done) => {
+          if ((options as { all?: boolean }).all) {
+            (done as (e: null, all: Resolved[]) => void)(null, [init.to]);
+          } else {
+            done(null, init.to.address, init.to.family);
+          }
+        },
+      },
+      (res) => {
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(res.headers)) {
+          if (typeof value === "string") headers.set(name, value);
+          else if (Array.isArray(value)) for (const v of value) headers.append(name, v);
+        }
+        const status = res.statusCode ?? 502;
+        const empty = status === 204 || status === 304 || (status >= 300 && status < 400);
+        if (empty) res.resume();
+        resolve(
+          new Response(empty ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>), {
+            status,
+            headers,
+          }),
+        );
+      },
+    );
+    sent.on("error", reject);
+    sent.end();
+  });
+
 export interface McpIcons {
   /** Data URLs by source, for those that have a logo; missing ones are fetched first. */
   get(sources: readonly string[]): Promise<Map<string, string>>;
@@ -154,10 +257,15 @@ export interface McpIcons {
 
 export function createMcpIcons(deps: {
   dir: string;
-  fetch: typeof fetch;
   now(): number;
   logger?: Logger;
+  /** Tests answer here; the server sends a pinned https request. */
+  fetch?: IconFetch;
+  /** Tests answer here; the server asks the system's resolver for every address. */
+  lookup?: (host: string) => Promise<Resolved[]>;
 }): McpIcons {
+  const get = deps.fetch ?? pinnedFetch;
+  const lookup = deps.lookup ?? ((host: string) => dnsLookup(host, { all: true }));
   const memory = new Map<string, Cached>();
   const pending = new Map<string, Promise<Cached>>();
   const fileOf = (source: string) =>
@@ -167,12 +275,17 @@ export function createMcpIcons(deps: {
   const download = async (start: string, max: number) => {
     let url = start;
     let response: Response | null = null;
-    // Redirects are followed here, a few at most, each to https and off this machine's network.
+    // Redirects are followed here, a few at most, each to https and off this machine's network:
+    // every hop's name is looked up, refused if any address it gives is not public, and the
+    // request goes to the address that passed.
     for (let hop = 0; hop < 4; hop += 1) {
       const at = new URL(url);
       if (at.protocol !== "https:" || !siteOf(at.hostname)) return null;
-      const got = await deps.fetch(url, {
-        redirect: "manual",
+      const addresses = await lookup(at.hostname);
+      const to = addresses[0];
+      if (!to || !addresses.every((a) => publicAddress(a.address))) return null;
+      const got = await get(url, {
+        to,
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { accept: "text/html,image/*;q=0.9,*/*;q=0.5" },
       });

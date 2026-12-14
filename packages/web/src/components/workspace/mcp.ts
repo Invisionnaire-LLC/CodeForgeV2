@@ -211,7 +211,7 @@ export interface McpUse {
   failed: number;
   /** When its latest call started, epoch ms; null when none is known. */
   last: number | null;
-  /** Its calls in each of the last `MCP_HOURS` hours, oldest first (decision 326). */
+  /** Its calls in each of the last `MCP_HOURS` hours, oldest first (decision 327). */
   hours: number[];
   tools: { tool: string; count: number; failed: number }[];
 }
