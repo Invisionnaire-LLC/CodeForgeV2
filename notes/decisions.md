@@ -3282,3 +3282,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `mcp__codeforge__…`, Codex's `codeforge: …`) no longer add it back as a server only its calls
      show. It no longer counts in the module's summary or its "in use" chip. The tools themselves
      are unchanged, and their calls still show in the thread's timeline.
+
+329. **The images an agent looks at, makes or gets from a tool show in the thread.** Asked by the
+     user on 2026-12-14, with a screenshot of the Codex app: "Viewed 4 images" over a strip of
+     thumbnails. Codex reported them all along; the adapter dropped `imageGeneration` items,
+     kept only the path of an `imageView`, and only the name of a tool call that returned one.
+     - **The server keeps a copy when the item completes** (`server/src/agentImages.ts`, in
+       `<data>/images` by content hash). Agents draw each screenshot over the last and clean up
+       after themselves: of the 1,296 files viewed in two weeks of the user's Codex sessions,
+       601 were gone. The copy is made at once, in the event's own turn, so the item carries its
+       name (`images: [{ image, path? }]` in the payload, `keptImages` in the contracts). The
+       adapter asks the host (`keepImage`) and still reads no files itself.
+     - Only PNG, JPEG, GIF and WebP by their first bytes, at most 20 MB, at most 12 from one
+       tool call. An image a tool gives as a web address is not loaded (decision 237). One that
+       could not be kept is named by its path, as are those from before this decision.
+     - A client asks for copies by name (`image.urls`, scope `read`) and gets signed
+       ten-minute addresses; it can never ask for a file. Copies no item lists go after a day.
+     - **An image a reply names** (decision 237) falls back to the copy this thread's agent
+       reported for that same path, so one in Downloads or another project shows if the agent
+       looked at it or made it. Otherwise the folder rule stands.
+     - Images viewed in a row share one step, open until folded; a generated image is drawn
+       larger, a tool's own under its row. A click shows one over the page.
+     - Codex only for now: Claude's and ACP agents' tool images are not carried yet.

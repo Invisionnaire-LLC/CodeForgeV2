@@ -37,6 +37,7 @@ import pkg from "../package.json" with { type: "json" };
 import { createAccountEnv } from "./accountEnv.ts";
 import { createAccountIcons } from "./accountIcons.ts";
 import { createActionRunner } from "./actions.ts";
+import { createAgentImages } from "./agentImages.ts";
 import { createAgentTools } from "./agentTools.ts";
 import { createAttachments } from "./attachments.ts";
 import { type Auth, createAuth } from "./auth/auth.ts";
@@ -195,7 +196,14 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       files: replayFiles,
     });
     const workspace = options.workspace ?? createWorkspacePort();
+    const agentImages = createAgentImages({
+      db: db.writer,
+      dataDir: options.dataDir,
+      clock,
+      logger: logger.child({ part: "images" }),
+    });
     const providers = createProviderRegistry({
+      keepImage: agentImages.keep,
       read: store.read,
       replay,
       clis: { claude: claudeCli, codex: codexCli },
@@ -410,6 +418,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const services = createServices({
       auth,
       attachments,
+      agentImages,
       replyImages,
       pages,
       network: () => networkInfo(options.host, listenPort, options.tls !== undefined),
@@ -544,6 +553,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       auth,
       attachments,
       accountIcons,
+      agentImages,
       replyImages,
       pages,
       tls: options.tls
@@ -580,11 +590,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     auth.onRevoked((deviceId) => {
       for (const c of connections) if (c.deviceId === deviceId) c.revoke();
     });
-    // Attachments no message uses, and pages no item shows, are removed after a day (08).
+    // Attachments no message uses, and pages and images no item shows, go after a day (08).
     void attachments.sweep().catch(() => {});
+    void agentImages.sweep().catch(() => {});
     void pages.sweep().catch(() => {});
     let cancelAttachmentSweep = scheduler.setTimeout(function sweepAttachments() {
       void attachments.sweep().catch(() => {});
+      void agentImages.sweep().catch(() => {});
       void pages.sweep().catch(() => {});
       cancelAttachmentSweep = scheduler.setTimeout(sweepAttachments, 60 * 60_000);
     }, 60 * 60_000);

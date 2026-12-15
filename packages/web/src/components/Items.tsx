@@ -1,5 +1,5 @@
 import { itemText, type ThreadState } from "@codeforge/client-runtime";
-import type { ItemView } from "@codeforge/contracts";
+import { type ItemView, keptImages } from "@codeforge/contracts";
 import { type ComponentProps, lazy, memo, Suspense, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
@@ -14,6 +14,7 @@ import { useClient } from "../client.tsx";
 import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
+import { AgentImages } from "./AgentImages.tsx";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { PageFrame } from "./PageFrame.tsx";
@@ -253,6 +254,43 @@ const ItemStep = memo(function ItemStep(props: { store: Store; item: ItemView })
 });
 
 /**
+ * Images the agent looked at one after another, under one line ("Viewed 4 images") that folds
+ * them away (decision 329). One the server could not keep is named by its path.
+ */
+function ImageViews(props: { items: ItemView[] }) {
+  const [open, setOpen] = useState(true);
+  const images = props.items.flatMap((item) => keptImages(item.payload));
+  const unkept = props.items.filter((item) => keptImages(item.payload).length === 0);
+  return (
+    <div className="my-0.5">
+      <button
+        type="button"
+        className={WORK_HEAD}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <RowIcon slot="image" />
+        <span>{t("item.viewedImages", { count: props.items.length })}</span>
+        <Chevron />
+      </button>
+      {open && (
+        <>
+          <AgentImages images={images} />
+          {unkept.map((item) => (
+            <div
+              key={item.id}
+              className="text-muted-foreground [font:12px_var(--font-code)] [overflow-wrap:anywhere]"
+            >
+              {str((item.payload as Payload).summary)}
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * The agent's work between its words: each command, tool, file change and thought a step with
  * its mark (a check once done), joined by a line, as other agent apps draw it (decision 326).
  */
@@ -263,6 +301,10 @@ export function WorkSteps(props: { store: Store; steps: WorkStep[] }) {
         step.type === "commands" ? (
           <Step key={`group-${step.items[0]?.id}`} state={groupStep(step.items)}>
             <CommandGroup store={props.store} items={step.items} />
+          </Step>
+        ) : step.type === "images" ? (
+          <Step key={`images-${step.items[0]?.id}`} state={groupStep(step.items)}>
+            <ImageViews items={step.items} />
           </Step>
         ) : (
           <ItemStep key={step.item.id} store={props.store} item={step.item} />
@@ -383,7 +425,8 @@ function TodoList(props: { item: ItemView }) {
 
 /**
  * A tool the agent used: its icon, its name and what it was used on. A long name, summary or
- * error wraps, breaking inside a word if it must, so the timeline never scrolls sideways.
+ * error wraps, breaking inside a word if it must, so the timeline never scrolls sideways. Images
+ * it made or returned show under it (decision 329).
  */
 function ToolCall(props: { item: ItemView; label: string; summary: string; slot: RowIconSlot }) {
   const p = props.item.payload as Payload;
@@ -403,6 +446,7 @@ function ToolCall(props: { item: ItemView; label: string; summary: string; slot:
           {str(p.error)}
         </FieldError>
       )}
+      <AgentImages images={keptImages(p)} large={str(p.name) === "Generate image"} />
     </div>
   );
 }

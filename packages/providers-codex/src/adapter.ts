@@ -8,6 +8,7 @@ import type {
 import {
   type AdapterEvent,
   type Capabilities,
+  type KeepImage,
   type ProviderAdapter,
   type ProviderSession,
   type TurnRef,
@@ -50,6 +51,8 @@ export interface CodexHost {
    * it, so Codex looks it up by id.
    */
   carryConversation?(threadId: string): Promise<string | null>;
+  /** Keeps a copy of an image Codex reports, for the thread to show (decision 329). */
+  keepImage?: KeepImage;
   /** CodeForge's version, sent in the handshake. */
   clientVersion: string;
 }
@@ -283,7 +286,7 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
     },
     async openSession({ sessionId, cwd, runtimeMode, resumeRef, modelSelection, toolServer }) {
       const { rpc, child } = await start(host, cwd);
-      const translator = createCodexTranslator();
+      const translator = createCodexTranslator(host.keepImage);
       const listeners = new Set<(event: AdapterEvent) => void>();
       const exitListeners = new Set<(reason: string) => void>();
       const asks = new Map<

@@ -2,10 +2,11 @@ import type {
   ErrorCode,
   ItemKind,
   ItemStatus,
+  KeptImage,
   RuntimeMode,
   UsageLimit,
 } from "@codeforge/contracts";
-import type { AdapterEvent, TurnFailure, TurnRef } from "@codeforge/core";
+import type { AdapterEvent, KeepImage, TurnFailure, TurnRef } from "@codeforge/core";
 
 type Json = Record<string, unknown>;
 
@@ -146,13 +147,63 @@ function describe(item: Json): { kind: ItemKind; payload: Json } | null {
       return { kind: "subagent", payload: { label: str(item.prompt) || str(item.agentPath) } };
     case "imageView":
       return { kind: "tool-call", payload: { name: "View image", summary: str(item.path) } };
+    case "imageGeneration":
+      return {
+        kind: "tool-call",
+        payload: {
+          name: "Generate image",
+          summary: "",
+          ...(isObject(item.failure) ? { error: "The image generation limit was reached." } : {}),
+        },
+      };
     default:
       // userMessage echoes our own input; hook prompts and review markers are not shown.
       return null;
   }
 }
 
+/** The most images one item shows: a tool may return any number. */
+const MOST_IMAGES = 12;
+
+/** Copies of the images a finished item looked at, made or returned (decision 329). */
+function imagesOf(item: Json, keep: KeepImage): KeptImage[] {
+  const file = (path: string): KeptImage | null => {
+    const image = path ? keep({ path }) : null;
+    return image ? { image, path } : null;
+  };
+  const bytes = (base64: string): KeptImage | null => {
+    const image = base64 ? keep({ base64 }) : null;
+    return image ? { image } : null;
+  };
+  const each = (list: unknown, read: (entry: Json) => string): KeptImage[] =>
+    (Array.isArray(list) ? list.filter(isObject) : [])
+      .map(read)
+      .filter(Boolean)
+      .slice(0, MOST_IMAGES)
+      .flatMap((data) => bytes(data) ?? []);
+  switch (item.type) {
+    case "imageView":
+      return [file(str(item.path)) ?? []].flat();
+    case "imageGeneration":
+      return [file(str(item.savedPath)) ?? bytes(str(item.result)) ?? []].flat();
+    case "mcpToolCall":
+      return each(isObject(item.result) ? item.result.content : null, (c) =>
+        c.type === "image" ? str(c.data) : "",
+      );
+    case "dynamicToolCall":
+      // Only an image that came with the result: a web address is never loaded (decision 237).
+      return each(item.contentItems, (c) =>
+        c.type === "inputImage"
+          ? (/^data:image\/[\w.+-]+;base64,(.+)$/s.exec(str(c.imageUrl))?.[1] ?? "")
+          : "",
+      );
+    default:
+      return [];
+  }
+}
+
 function itemStatus(item: Json, completed: boolean): ItemStatus {
+  if (item.type === "imageGeneration" && isObject(item.failure)) return "failed";
   const status = STATUS[str(item.status)];
   if (status) return status;
   return completed ? "done" : "running";
@@ -173,9 +224,10 @@ export interface CodexTranslator {
 
 /**
  * Pure mapping of app-server notifications to adapter events (05). Unknown notifications and
- * item types are skipped: the CLI moves faster than any pinned schema.
+ * item types are skipped: the CLI moves faster than any pinned schema. `keepImage` is the host's:
+ * without it, images are named and not shown.
  */
-export function createCodexTranslator(): CodexTranslator {
+export function createCodexTranslator(keepImage: KeepImage = () => null): CodexTranslator {
   let turn: TurnRef | null = null;
   let codexTurnId: string | null = null;
   let failure: TurnFailure | null = null;
@@ -312,6 +364,9 @@ export function createCodexTranslator(): CodexTranslator {
           if (described.kind === "command" && !payload.output && known?.output) {
             payload.output = capOutput(known.output);
           }
+          // At completion and not before: a file may still be being written until then.
+          const images = completed ? imagesOf(item, keepImage) : [];
+          if (images.length > 0) payload.images = images;
           return [
             {
               type: "item-updated",

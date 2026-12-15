@@ -25,6 +25,7 @@ import {
   CODEX_INSTANCE_ID,
   type Engine,
   type InstanceLookup,
+  type KeepImage,
   type ProviderAdapter,
   REPLAY_INSTANCE_ID,
   type ReadModel,
@@ -577,6 +578,8 @@ export interface RegistryDeps {
   processes: ProcessHost;
   ids: IdGenerator;
   appVersion: string;
+  /** Keeps a copy of an image an agent reports (decision 329); none are shown when left out. */
+  keepImage?: KeepImage;
   /**
    * Reads the MCP servers set up on this machine for Claude Code and the Claude desktop app
    * (decision 280). Left out, Claude accounts list none: tests and replay-only runs.
@@ -684,6 +687,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
           homes: homesOf("codex"),
           locate: codexLocate(threadId),
         }),
+      ...(deps.keepImage ? { keepImage: deps.keepImage } : {}),
       clientVersion: deps.appVersion,
       logger: logger.child({ provider: "codex" }),
       killTree: (pid) => deps.processes.killTree(pid),

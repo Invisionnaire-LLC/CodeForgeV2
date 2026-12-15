@@ -53,6 +53,34 @@ describe("the agent's work as a rail of steps (decision 326)", () => {
     ]);
   });
 
+  it("puts images looked at in a row in one strip, a lone one too (decision 329)", () => {
+    const view = () => item("tool-call", { payload: { name: "View image", summary: "/a.png" } });
+    const [a, b, c, d] = [view(), view(), view(), view()];
+    const blank = item("reasoning-summary");
+    const thought = item("reasoning-summary", { payload: { text: "It looks right." } });
+    const tool = item("tool-call", { payload: { name: "unityMCP: shot" } });
+    const [work] = foldWork([a, blank, b, thought, c, tool, d].map(entry));
+    expect(work?.type === "work" && work.steps).toEqual([
+      { type: "images", items: [a, b] },
+      { type: "item", item: thought },
+      { type: "images", items: [c] },
+      { type: "item", item: tool },
+      { type: "images", items: [d] },
+    ]);
+  });
+
+  it("keeps commands before an image apart from those after it", () => {
+    const commands = [item("command"), item("command"), item("command"), item("command")];
+    const [one, two, three, four] = commands as [ItemView, ItemView, ItemView, ItemView];
+    const look = item("tool-call", { payload: { name: "View image" } });
+    const [work] = foldWork([one, two, look, three, four].map(entry));
+    expect(work?.type === "work" && work.steps).toEqual([
+      { type: "commands", items: [one, two] },
+      { type: "images", items: [look] },
+      { type: "commands", items: [three, four] },
+    ]);
+  });
+
   it("ends a rail at an ask or a plan", () => {
     const one = item("tool-call");
     const plan = item("todo-list");

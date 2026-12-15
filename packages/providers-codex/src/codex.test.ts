@@ -1,3 +1,4 @@
+import type { ReportedImage } from "@codeforge/core";
 import { createRpc, noopLogger, type RpcChild, RpcClosed } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
 import { capOutput, classifyError, createCodexTranslator, unaskedAnswer } from "./translate.ts";
@@ -254,5 +255,124 @@ describe("translator", () => {
     const capped = capOutput("😀".repeat(30_000), 1000);
     expect(capped.includes("�")).toBe(false);
     expect(capped).toContain("omitted");
+  });
+});
+
+describe("images Codex reports (decision 329)", () => {
+  /** A translator whose host keeps every image but those named "gone", and says what it was given. */
+  function setup() {
+    const given: ReportedImage[] = [];
+    const translator = createCodexTranslator((source) => {
+      given.push(source);
+      return "path" in source && source.path.includes("gone") ? null : `${given.length}.png`;
+    });
+    translator.beginTurn(ref);
+    const send = (method: string, item: Record<string, unknown>) =>
+      translator.notification(method, { item })[0] as {
+        kind?: string;
+        status: string;
+        payload: Record<string, unknown>;
+      };
+    return { given, send };
+  }
+
+  it("keeps an image the agent looked at, once, when the item completes", () => {
+    const { given, send } = setup();
+    const item = { type: "imageView", id: "v1", path: "/tmp/a/view.png" };
+    expect(send("item/started", item).payload).toEqual({
+      name: "View image",
+      summary: "/tmp/a/view.png",
+    });
+    expect(given).toEqual([]);
+    expect(send("item/completed", item).payload).toEqual({
+      name: "View image",
+      summary: "/tmp/a/view.png",
+      images: [{ image: "1.png", path: "/tmp/a/view.png" }],
+    });
+    expect(given).toEqual([{ path: "/tmp/a/view.png" }]);
+  });
+
+  it("says only the path of an image that could not be kept", () => {
+    const { send } = setup();
+    const done = send("item/completed", { type: "imageView", id: "v1", path: "/tmp/gone.png" });
+    expect(done.payload).toEqual({ name: "View image", summary: "/tmp/gone.png" });
+  });
+
+  it("shows a generated image from its saved file, or from its bytes without one", () => {
+    const { given, send } = setup();
+    const item = { type: "imageGeneration", id: "g1", status: "in_progress", result: "" };
+    expect(send("item/started", item)).toMatchObject({ kind: "tool-call", status: "running" });
+    const saved = { ...item, status: "completed", result: "iVBORw0K", savedPath: "/home/g1.png" };
+    expect(send("item/completed", saved)).toMatchObject({
+      status: "done",
+      payload: { name: "Generate image", images: [{ image: "1.png", path: "/home/g1.png" }] },
+    });
+    const bytes = { type: "imageGeneration", id: "g2", status: "completed", result: "iVBORw0K" };
+    expect(send("item/completed", bytes).payload.images).toEqual([{ image: "2.png" }]);
+    const lost = { ...bytes, id: "g3", savedPath: "/home/gone.png" };
+    expect(send("item/completed", lost).payload.images).toEqual([{ image: "4.png" }]);
+    expect(given).toEqual([
+      { path: "/home/g1.png" },
+      { base64: "iVBORw0K" },
+      { path: "/home/gone.png" },
+      { base64: "iVBORw0K" },
+    ]);
+  });
+
+  it("says why an image was not generated", () => {
+    const { given, send } = setup();
+    const failed = send("item/completed", {
+      type: "imageGeneration",
+      id: "g1",
+      status: "completed",
+      result: "",
+      failure: { type: "usageLimitExceeded", limitId: "images", resetsAt: null },
+    });
+    expect(failed.status).toBe("failed");
+    expect(failed.payload.error).toMatch(/limit/);
+    expect(given).toEqual([]);
+  });
+
+  it("keeps the images a tool returned, at most 12, and loads nothing from the web", () => {
+    const { given, send } = setup();
+    const mcp = send("item/completed", {
+      type: "mcpToolCall",
+      id: "m1",
+      server: "unityMCP",
+      tool: "manage_camera",
+      status: "completed",
+      result: {
+        content: [
+          { type: "text", text: "Done." },
+          { type: "image", data: "iVBORw0K", mimeType: "image/png" },
+        ],
+      },
+    });
+    expect(mcp.payload).toEqual({
+      name: "unityMCP: manage_camera",
+      summary: "",
+      images: [{ image: "1.png" }],
+    });
+    const dynamic = send("item/completed", {
+      type: "dynamicToolCall",
+      id: "d1",
+      tool: "shot",
+      status: "completed",
+      contentItems: [
+        { type: "inputImage", imageUrl: "https://example.com/a.png" },
+        { type: "inputImage", imageUrl: "data:image/jpeg;base64,/9j/4AAQ" },
+      ],
+    });
+    expect(dynamic.payload.images).toEqual([{ image: "2.png" }]);
+    expect(given).toEqual([{ base64: "iVBORw0K" }, { base64: "/9j/4AAQ" }]);
+    const many = send("item/completed", {
+      type: "mcpToolCall",
+      id: "m2",
+      server: "s",
+      tool: "t",
+      status: "completed",
+      result: { content: Array.from({ length: 20 }, () => ({ type: "image", data: "iVBORw0K" })) },
+    });
+    expect(many.payload.images).toHaveLength(12);
   });
 });

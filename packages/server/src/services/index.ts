@@ -25,6 +25,8 @@ import {
   GitSwitchBranchParams,
   HistoryPageParams,
   hasPower,
+  type ImageUrls,
+  ImageUrlsParams,
   type InstanceId,
   InstanceParams,
   InstanceSetEnvironmentParams,
@@ -75,6 +77,7 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import { z } from "zod/mini";
 import { type AccountEnv, AccountEnvError } from "../accountEnv.ts";
 import { type ActionRunner, readFileCommands } from "../actions.ts";
+import type { AgentImages } from "../agentImages.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
@@ -125,6 +128,8 @@ export interface ServicesDeps {
   /** Tunnels to this server: Tailscale Serve and SSH (M8). */
   remote?: RemoteAccessHelpers;
   attachments?: Pick<Attachments, "signedUrl">;
+  /** Copies of the images agents looked at, made or got from a tool (decision 329). */
+  agentImages?: Pick<AgentImages, "signedUrl" | "keptFrom">;
   /** Images a reply names, shown from the thread's folder (decision 237). */
   replyImages?: Pick<ReplyImages, "link">;
   /** Pages agents show in a thread (decision 238). */
@@ -253,6 +258,15 @@ export function createServices(deps: ServicesDeps): Services {
       }
       return { urls };
     },
+    "image.urls": (p): ImageUrls => {
+      const { images } = parse(ImageUrlsParams, p);
+      const urls: Record<string, string> = {};
+      for (const image of images) {
+        const url = deps.agentImages?.signedUrl(image);
+        if (url) urls[image] = url;
+      }
+      return { urls };
+    },
     "usage.summary": (p) =>
       readUsage(
         {
@@ -295,7 +309,16 @@ export function createServices(deps: ServicesDeps): Services {
     "files.image": async (p): Promise<FilesImageResult> => {
       const { threadId, path } = parse(FilesImageParams, p);
       if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
-      return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
+      try {
+        return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
+      } catch (error) {
+        // Elsewhere or gone, but this thread's agent looked at it or made it: the copy kept then
+        // stands in (decision 329). The file itself is still not read.
+        const kept = deps.agentImages?.keptFrom(threadId, path);
+        const url = kept ? deps.agentImages?.signedUrl(kept) : null;
+        if (!url) throw error;
+        return { url };
+      }
     },
     "module.data.get": (p) => {
       const { moduleId } = parse(ModuleDataGetParams, p);

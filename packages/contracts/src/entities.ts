@@ -399,6 +399,29 @@ export type MessageView = z.infer<typeof MessageView>;
 export const ItemPayload = z.record(z.string(), z.unknown());
 export type ItemPayload = z.infer<typeof ItemPayload>;
 
+/** The name of an image the server keeps for an item: its SHA-256 and its type. */
+export const KeptImageName = z.string().check(z.regex(/^[0-9a-f]{64}\.(png|jpg|gif|webp)$/));
+
+/**
+ * An image an agent looked at, made or got from a tool, as its item's payload lists it under
+ * `images` (decision 329): the server's own copy, and the file it was copied from, if it was one.
+ */
+export interface KeptImage {
+  image: string;
+  path?: string;
+}
+
+/** The images an item's payload lists; anything that is not one is left out. */
+export function keptImages(payload: ItemPayload): KeptImage[] {
+  if (!Array.isArray(payload.images)) return [];
+  return payload.images.flatMap((entry: unknown) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const { image, path } = entry as Record<string, unknown>;
+    if (!KeptImageName.safeParse(image).success) return [];
+    return [{ image: image as string, ...(typeof path === "string" ? { path } : {}) }];
+  });
+}
+
 export const ItemView = z.object({
   id: ItemId,
   threadId: ThreadId,

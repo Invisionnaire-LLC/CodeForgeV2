@@ -12,6 +12,7 @@ import type { Logger } from "@codeforge/shared";
 import { WebSocketServer } from "ws";
 import type { AccountIcons } from "../accountIcons.ts";
 import { ACCOUNT_ICON_LARGEST } from "../accountIcons.ts";
+import type { AgentImages } from "../agentImages.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Pages } from "../pages.ts";
@@ -30,6 +31,8 @@ export interface HttpDeps {
   auth: Auth;
   attachments?: Attachments;
   accountIcons?: AccountIcons;
+  /** Copies of the images agents reported (decision 329). */
+  agentImages?: Pick<AgentImages, "serve">;
   replyImages?: Pick<ReplyImages, "serve">;
   pages?: Pick<Pages, "serve">;
   /** Serve HTTPS (and WSS) with this certificate and key (08, transport security). */
@@ -288,6 +291,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && icon?.[1] && deps.accountIcons) {
         // Named by its content: only someone who has the image knows its address (decision 251).
         if (!(await deps.accountIcons.serve(icon[1], res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const kept = url.pathname.match(/^\/api\/agent-images\/([0-9a-f]{64}\.\w+)$/);
+      if (req.method === "GET" && kept?.[1] && deps.agentImages) {
+        // Signed, short-lived and bound to this one image: grants nothing else (decision 329).
+        if (!(await deps.agentImages.serve(kept[1], url.searchParams, res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

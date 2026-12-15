@@ -1,5 +1,6 @@
 import { z } from "zod/mini";
 import { RuntimeMode, Scope } from "./domain.ts";
+import { KeptImageName } from "./entities.ts";
 import {
   CheckpointId,
   CustomModuleId,
@@ -595,6 +596,13 @@ export const AttachmentUrlsParams = z.object({
 export const AttachmentUrls = z.object({ urls: z.record(z.string(), z.string()) });
 export type AttachmentUrls = z.infer<typeof AttachmentUrls>;
 
+/** Short-lived signed URLs for the images the server keeps for items (decision 329). */
+export const ImageUrlsParams = z.object({
+  images: z.array(KeptImageName).check(z.minLength(1), z.maxLength(100)),
+});
+export const ImageUrls = z.object({ urls: z.record(z.string(), z.string()) });
+export type ImageUrls = z.infer<typeof ImageUrls>;
+
 /** Server-wide settings: every key, with defaults filled in (14, settings keys). */
 export const SettingsSetParams = z.object({
   values: z.record(z.string(), z.unknown()),
@@ -752,6 +760,7 @@ export const serviceScopes = {
   "server.remoteAccess": "admin",
   "folders.browse": "admin",
   "attachment.urls": "read",
+  "image.urls": "read",
   "settings.get": "read",
   "settings.set": "admin",
   "git.suggestCommitMessage": "run",

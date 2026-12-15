@@ -6,8 +6,14 @@ export type Entry =
   | { type: "ask"; at: number; ask: AskView }
   | { type: "steer"; at: number; message: MessageView };
 
-/** One step on the rail: an item, or commands run back to back folded into one line. */
-export type Step = { type: "item"; item: ItemView } | { type: "commands"; items: ItemView[] };
+/**
+ * One step on the rail: an item, commands run back to back folded into one line, or images the
+ * agent looked at one after another, in one strip.
+ */
+export type Step =
+  | { type: "item"; item: ItemView }
+  | { type: "commands"; items: ItemView[] }
+  | { type: "images"; items: ItemView[] };
 
 /** What a run shows: its entries, with the agent's work between them as rails of steps. */
 export type Shown = Entry | { type: "work"; at: number; steps: Step[] };
@@ -25,10 +31,24 @@ const WORK_KINDS: ReadonlySet<string> = new Set([
   "web-fetch",
 ]);
 
+/** A look at an image (Codex's `imageView`), by the name its adapter gives the call. */
+const isImageView = (item: ItemView) =>
+  item.kind === "tool-call" && (item.payload as { name?: unknown }).name === "View image";
+
+/** Reasoning that ended without a word: it draws nothing, so it parts nothing either. */
+const isBlankThought = (item: ItemView) => {
+  const { text } = item.payload as { text?: unknown };
+  return (
+    item.kind === "reasoning-summary" &&
+    item.status !== "running" &&
+    !(typeof text === "string" && text.trim())
+  );
+};
+
 /**
  * The steps of one stretch of work. Commands that follow each other fold into one step, with the
  * reasoning between them (decision 223); a lone command stays a step of its own, and any other
- * tool ends the fold.
+ * tool ends the fold. Images looked at in a row share a step too, even a lone one (decision 329).
  */
 function stepsOf(work: ItemView[]): Step[] {
   const steps: Step[] = [];
@@ -42,7 +62,16 @@ function stepsOf(work: ItemView[]): Step[] {
     run = [];
   };
   for (const item of work) {
-    if (item.kind === "command" || item.kind === "reasoning-summary") {
+    const last = steps.at(-1);
+    if (isImageView(item)) {
+      if (last?.type === "images" && run.every(isBlankThought)) {
+        run = [];
+        last.items.push(item);
+      } else {
+        flush();
+        steps.push({ type: "images", items: [item] });
+      }
+    } else if (item.kind === "command" || item.kind === "reasoning-summary") {
       run.push(item);
     } else {
       flush();

@@ -96,6 +96,7 @@ const TOOL_SLOTS: Readonly<Record<string, RowIconSlot>> = {
   bashoutput: "command",
   killshell: "command",
   "view image": "image",
+  "generate image": "image",
 };
 
 /**

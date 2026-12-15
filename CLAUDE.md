@@ -102,5 +102,10 @@ The package layout and commands are in `README.md`.
   off until the user switches them on in Your modules (`module.setPower`); writes go through
   `files.write`, commands through `terminal.exec` (`server/src/services/exec.ts`), and a network
   page gets a wider content policy from a signed `&net=1` address.
+- Images Codex looks at, makes or gets from a tool show in the thread (decision 329): the server
+  copies each when its item completes (`server/src/agentImages.ts`, `<data>/images`), the item's
+  payload lists the copies (`keptImages` in the contracts), and `web/src/components/AgentImages.tsx`
+  draws them. `e2e/src/fixtures/fake-codex.mjs` is a stand-in `codex app-server` for tests and
+  hand checks.
 - Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
   and wake runs, hand walks of S31, S35, S40 and S50.

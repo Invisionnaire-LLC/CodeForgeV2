@@ -79,6 +79,13 @@ export type AdapterEvent =
   | ({ type: "limits-updated"; limits: UsageLimit[] } & TurnRef)
   | ({ type: "error"; failure: TurnFailure; fatal: boolean } & TurnRef);
 
+/**
+ * An image the provider reports: a file on this computer, or its bytes. The server keeps a copy
+ * and gives its name, or null when it is not an image it can show (decision 329).
+ */
+export type ReportedImage = { path: string } | { base64: string };
+export type KeepImage = (source: ReportedImage) => string | null;
+
 export interface Capabilities {
   resume: boolean;
   steer: boolean;
