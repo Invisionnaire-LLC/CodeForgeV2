@@ -1,6 +1,6 @@
 import type { ItemView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { type Entry, foldWork, groupStep, itemStep, todoStep } from "./workSteps.ts";
+import { currentCall, type Entry, foldWork, groupStep, itemStep, todoStep } from "./workSteps.ts";
 
 let sequence = 0;
 function item(kind: string, extra: Partial<ItemView> = {}): ItemView {
@@ -25,22 +25,36 @@ describe("the agent's work as a rail of steps (decision 326)", () => {
     const shown = foldWork([text, search, edit, reply].map(entry));
     expect(shown.map((s) => s.type)).toEqual(["item", "work", "item"]);
     const work = shown[1];
-    expect(work?.type === "work" && work.steps).toEqual([
-      { type: "item", item: search },
-      { type: "item", item: edit },
-    ]);
+    expect(work?.type === "work" && work.steps).toEqual([{ type: "tools", items: [search, edit] }]);
   });
 
-  it("folds commands run back to back into one step, with the reasoning between them", () => {
+  it("folds tool calls of any sort into one step, with the reasoning between them (decision 347)", () => {
     const one = item("command");
     const thought = item("reasoning-summary");
     const two = item("command");
     const tool = item("tool-call");
     const [work] = foldWork([one, thought, two, tool].map(entry));
     expect(work?.type === "work" && work.steps).toEqual([
-      { type: "commands", items: [one, thought, two] },
-      { type: "item", item: tool },
+      { type: "tools", items: [one, thought, two, tool] },
     ]);
+  });
+
+  it("keeps a tool that returned images out of the fold", () => {
+    const [one, two] = [item("command"), item("file-change")];
+    const image = `${"a".repeat(64)}.png`;
+    const shot = item("tool-call", { payload: { name: "unityMCP: shot", images: [{ image }] } });
+    const [work] = foldWork([one, two, shot].map(entry));
+    expect(work?.type === "work" && work.steps).toEqual([
+      { type: "tools", items: [one, two] },
+      { type: "item", item: shot },
+    ]);
+  });
+
+  it("names the newest call running, or the last one made between two calls", () => {
+    const [one, two] = [item("command", { status: "running" }), item("tool-call")];
+    const thought = item("reasoning-summary", { status: "running" });
+    expect(currentCall([one, two, thought])).toBe(one);
+    expect(currentCall([two, thought])).toBe(two);
   });
 
   it("leaves a lone command a step of its own", () => {
@@ -75,9 +89,9 @@ describe("the agent's work as a rail of steps (decision 326)", () => {
     const look = item("tool-call", { payload: { name: "View image" } });
     const [work] = foldWork([one, two, look, three, four].map(entry));
     expect(work?.type === "work" && work.steps).toEqual([
-      { type: "commands", items: [one, two] },
+      { type: "tools", items: [one, two] },
       { type: "images", items: [look] },
-      { type: "commands", items: [three, four] },
+      { type: "tools", items: [three, four] },
     ]);
   });
 

@@ -1,4 +1,4 @@
-import type { AskView, ItemView, MessageView } from "@codeforge/contracts";
+import { type AskView, type ItemView, keptImages, type MessageView } from "@codeforge/contracts";
 
 /** What a run's timeline holds, in order: its items, the agent's asks and the user's steers. */
 export type Entry =
@@ -7,12 +7,12 @@ export type Entry =
   | { type: "steer"; at: number; message: MessageView };
 
 /**
- * One step on the rail: an item, commands run back to back folded into one line, or images the
- * agent looked at one after another, in one strip.
+ * One step on the rail: an item, tool calls made back to back folded into one line, or images
+ * the agent looked at one after another, in one strip.
  */
 export type Step =
   | { type: "item"; item: ItemView }
-  | { type: "commands"; items: ItemView[] }
+  | { type: "tools"; items: ItemView[] }
   | { type: "images"; items: ItemView[] };
 
 /** What a run shows: its entries, with the agent's work between them as rails of steps. */
@@ -45,17 +45,31 @@ const isBlankThought = (item: ItemView) => {
   );
 };
 
+/** The tool calls in a stretch of work: all of it but the reasoning. */
+export const toolCalls = (items: readonly ItemView[]) =>
+  items.filter((item) => item.kind !== "reasoning-summary");
+
 /**
- * The steps of one stretch of work. Commands that follow each other fold into one step, with the
- * reasoning between them (decision 223); a lone command stays a step of its own, and any other
- * tool ends the fold. Images looked at in a row share a step too, even a lone one (decision 329).
+ * The call a folded group names while the agent works: the newest one running, or between two
+ * calls the last one made (decision 347).
+ */
+export function currentCall(items: readonly ItemView[]): ItemView | undefined {
+  const calls = toolCalls(items);
+  return calls.findLast((item) => item.status === "running") ?? calls.at(-1);
+}
+
+/**
+ * The steps of one stretch of work. Tool calls of any sort that follow each other fold into one
+ * step, with the reasoning between them (decision 347); a lone one stays a step of its own.
+ * Images looked at in a row share a step too, even a lone one (decision 329), and a tool that
+ * made or returned images stands alone, so folding never hides them.
  */
 function stepsOf(work: ItemView[]): Step[] {
   const steps: Step[] = [];
   let run: ItemView[] = [];
   const flush = () => {
-    if (run.filter((item) => item.kind === "command").length > 1) {
-      steps.push({ type: "commands", items: run });
+    if (toolCalls(run).length > 1) {
+      steps.push({ type: "tools", items: run });
     } else {
       for (const item of run) steps.push({ type: "item", item });
     }
@@ -71,11 +85,11 @@ function stepsOf(work: ItemView[]): Step[] {
         flush();
         steps.push({ type: "images", items: [item] });
       }
-    } else if (item.kind === "command" || item.kind === "reasoning-summary") {
-      run.push(item);
-    } else {
+    } else if (keptImages(item.payload).length > 0) {
       flush();
       steps.push({ type: "item", item });
+    } else {
+      run.push(item);
     }
   }
   flush();

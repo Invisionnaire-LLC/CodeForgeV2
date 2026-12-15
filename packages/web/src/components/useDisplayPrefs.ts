@@ -18,8 +18,8 @@ interface DisplayPrefs {
   debug: boolean;
   setDebug(on: boolean): void;
   /**
-   * Tool calls stay listed after they finish (decision 223). Turned off, a finished run of them
-   * folds into one line. Expanded unless turned off.
+   * Tool calls made back to back stay listed (decision 223) instead of sharing one line. Folded
+   * unless turned on (decision 347).
    */
   toolCallsOpen: boolean;
   setToolCallsOpen(open: boolean): void;
@@ -50,7 +50,7 @@ export const useDisplayPrefs = create<DisplayPrefs>((set) => ({
     localStorage.setItem(DEBUG, on ? "1" : "0");
     set({ debug: on });
   },
-  toolCallsOpen: typeof localStorage === "undefined" || localStorage.getItem(TOOL_CALLS) !== "1",
+  toolCallsOpen: typeof localStorage !== "undefined" && localStorage.getItem(TOOL_CALLS) === "0",
   setToolCallsOpen(open) {
     localStorage.setItem(TOOL_CALLS, open ? "0" : "1");
     set({ toolCallsOpen: open });

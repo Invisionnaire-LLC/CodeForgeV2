@@ -490,9 +490,14 @@ const RunBlock = memo(function RunBlock(props: {
       )}
       {props.userText !== null && <UserText text={props.userText} />}
       <MessageAttachments attachments={props.userAttachments} />
-      {foldWork(props.entries).map((entry) =>
+      {foldWork(props.entries).map((entry, index, all) =>
         entry.type === "work" ? (
-          <WorkSteps key={`work-${entry.at}`} store={props.store} steps={entry.steps} />
+          <WorkSteps
+            key={`work-${entry.at}`}
+            store={props.store}
+            steps={entry.steps}
+            live={props.run.endedAt === null && index === all.length - 1}
+          />
         ) : entry.type === "item" ? (
           <ItemBlock key={entry.item.id} store={props.store} item={entry.item} />
         ) : entry.type === "ask" ? (

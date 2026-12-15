@@ -17,13 +17,20 @@ import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { AgentImages } from "./AgentImages.tsx";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
-import { PageFrame } from "./PageFrame.tsx";
 import { type RowIconSlot, rowIcon, toolSlot } from "./rowIcons.ts";
 import { Step, StepRail } from "./Steps.tsx";
 import { groupOpen } from "./toolCalls.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useRevealedText } from "./useRevealedText.ts";
-import { foldWork, groupStep, itemStep, todoStep, type Step as WorkStep } from "./workSteps.ts";
+import {
+  currentCall,
+  foldWork,
+  groupStep,
+  itemStep,
+  todoStep,
+  toolCalls,
+  type Step as WorkStep,
+} from "./workSteps.ts";
 import { useWorkspaceUi } from "./workspace/context.tsx";
 
 type Store = StoreApi<ThreadState>;
@@ -98,6 +105,8 @@ const AssistantText = memo(function AssistantText(props: { store: Store; item: I
   );
 });
 
+/** Fetched the first time an agent shows a page: few threads have one (decision 347). */
+const PageFrame = lazy(() => import("./PageFrame.tsx").then((m) => ({ default: m.PageFrame })));
 const RowGlyph = lazy(() => import("./iconSets.tsx").then((m) => ({ default: m.RowGlyph })));
 /** Holds the icon's place while the icons load, so the row does not shift. */
 const GLYPH_ROOM = { flex: "none", width: 14, height: 14 } as const;
@@ -199,14 +208,41 @@ function CommandItem(props: { item: ItemView }) {
   );
 }
 
+/** What names a tool call: its icon, its label, and in code what it was used on. */
+function callName(item: ItemView): [slot: RowIconSlot, label: string, detail: string] {
+  const p = item.payload as Payload;
+  switch (item.kind) {
+    case "command": {
+      const description = str(p.description);
+      return ["command", description, description ? "" : str(p.command)];
+    }
+    case "file-change": {
+      const change = (Array.isArray(p.changes) ? (p.changes as Change[]) : []).at(-1);
+      if (!change?.path) return ["file", t("item.fileChange"), ""];
+      const label = t(change.kind === "written" ? "item.fileWritten" : "item.fileModified");
+      return ["file", label, change.path.replace(/^.*[\\/]/, "")];
+    }
+    case "web-search":
+      return ["webSearch", t("item.webSearch"), str(p.query)];
+    case "web-fetch":
+      return ["webFetch", t("item.webFetch"), str(p.url)];
+    default:
+      return [toolSlot(str(p.name)), str(p.name) || t("item.tool"), str(p.summary)];
+  }
+}
+
 /**
- * Commands run back to back share one line ("Ran 5 commands") over their rows (and the reasoning
- * between them). The group is open or folded into that line as this device chose, the same while
- * one of them runs as afterwards (decisions 223 and 247). Its own mark on the rail says whether
- * any of them runs or failed; open, its rows are a rail of their own (decision 326).
+ * Tool calls made back to back share one line over their rows (and the reasoning between them).
+ * While the agent works (`live`) the line names the call it is on; afterwards it counts them
+ * (decision 347). The group is folded or open as this device chose, the same while it runs as
+ * afterwards (decisions 223 and 247). Open, its rows are a rail of their own (decision 326).
  */
-function CommandGroup(props: { store: Store; items: ItemView[] }) {
-  const commands = props.items.filter((i) => i.kind === "command");
+function ToolGroup(props: { store: Store; items: ItemView[]; live: boolean }) {
+  const calls = toolCalls(props.items);
+  const current = props.live ? currentCall(props.items) : undefined;
+  const [slot, label, detail] = current ? callName(current) : [];
+  const failed = calls.filter((item) => itemStep(item) === "failed").length;
+  const onlyCommands = calls.every((item) => item.kind === "command");
   const [choice, setChoice] = useState<boolean | null>(null);
   const keepOpen = useDisplayPrefs((s) => s.toolCallsOpen);
   const open = groupOpen(choice, keepOpen);
@@ -218,9 +254,17 @@ function CommandGroup(props: { store: Store; items: ItemView[] }) {
         aria-expanded={open}
         onClick={() => setChoice(!open)}
       >
-        <RowIcon slot="commands" />
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-          {t("item.ranCommands", { count: commands.length })}
+        <RowIcon slot={slot ?? (onlyCommands ? "commands" : "tool")} />
+        {current && (
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+            {label} <code className="[font:12.5px_var(--font-code)]">{detail}</code>
+          </span>
+        )}
+        <span className={cn("flex-none whitespace-nowrap", current && "opacity-70")}>
+          {onlyCommands && !current
+            ? t("item.ranCommands", { count: calls.length })
+            : t("item.toolCalls", { count: calls.length })}
+          {failed > 0 && <> · {t("item.callsFailed", { count: failed })}</>}
         </span>
         <Chevron />
       </button>
@@ -293,14 +337,16 @@ function ImageViews(props: { items: ItemView[] }) {
 /**
  * The agent's work between its words: each command, tool, file change and thought a step with
  * its mark (a check once done), joined by a line, as other agent apps draw it (decision 326).
+ * `live` says the agent is still at it: nothing has followed these steps and its turn goes on.
  */
-export function WorkSteps(props: { store: Store; steps: WorkStep[] }) {
+export function WorkSteps(props: { store: Store; steps: WorkStep[]; live: boolean }) {
   return (
     <StepRail className="my-0.5">
-      {props.steps.map((step) =>
-        step.type === "commands" ? (
-          <Step key={`group-${step.items[0]?.id}`} state={groupStep(step.items)}>
-            <CommandGroup store={props.store} items={step.items} />
+      {props.steps.map((step, index) => {
+        const live = props.live && index === props.steps.length - 1;
+        return step.type === "tools" ? (
+          <Step key={`group-${step.items[0]?.id}`} state={live ? "running" : groupStep(step.items)}>
+            <ToolGroup store={props.store} items={step.items} live={live} />
           </Step>
         ) : step.type === "images" ? (
           <Step key={`images-${step.items[0]?.id}`} state={groupStep(step.items)}>
@@ -308,8 +354,8 @@ export function WorkSteps(props: { store: Store; steps: WorkStep[] }) {
           </Step>
         ) : (
           <ItemStep key={step.item.id} store={props.store} item={step.item} />
-        ),
-      )}
+        );
+      })}
     </StepRail>
   );
 }
@@ -428,17 +474,16 @@ function TodoList(props: { item: ItemView }) {
  * error wraps, breaking inside a word if it must, so the timeline never scrolls sideways. Images
  * it made or returned show under it (decision 329).
  */
-function ToolCall(props: { item: ItemView; label: string; summary: string; slot: RowIconSlot }) {
+function ToolCall(props: { item: ItemView }) {
+  const [slot, label, summary] = callName(props.item);
   const p = props.item.payload as Payload;
   return (
     <div className="my-0.5">
       <div className={`${WORK_LINE} cursor-default items-start`}>
-        <RowIcon slot={props.slot} className="mt-[3px]" />
+        <RowIcon slot={slot} className="mt-[3px]" />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <span className="text-foreground">{props.label}</span>
-          {props.summary && (
-            <span className="ml-[7px] [font:12px_var(--font-code)]">{props.summary}</span>
-          )}
+          <span className="text-foreground">{label}</span>
+          {summary && <span className="ml-[7px] [font:12px_var(--font-code)]">{summary}</span>}
         </span>
       </div>
       {str(p.error) && (
@@ -503,9 +548,14 @@ function Subagent(props: { store: Store; item: ItemView }) {
         <div className="mt-2 mr-0 mb-0 ml-1.5 pl-2.5 [border-left:2px_solid_var(--card-border)]">
           {foldWork(
             children.map((child) => ({ type: "item", at: child.sequence, item: child })),
-          ).map((shown) =>
+          ).map((shown, index, all) =>
             shown.type === "work" ? (
-              <WorkSteps key={`work-${shown.at}`} store={props.store} steps={shown.steps} />
+              <WorkSteps
+                key={`work-${shown.at}`}
+                store={props.store}
+                steps={shown.steps}
+                live={item.status === "running" && index === all.length - 1}
+              />
             ) : shown.type === "item" ? (
               <ItemBlock key={shown.item.id} store={props.store} item={shown.item} />
             ) : null,
@@ -621,22 +671,9 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
     case "todo-list":
       return <TodoList item={item} />;
     case "tool-call":
-      return (
-        <ToolCall
-          item={item}
-          slot={toolSlot(str(p.name))}
-          label={str(p.name) || t("item.tool")}
-          summary={str(p.summary)}
-        />
-      );
     case "web-search":
-      return (
-        <ToolCall item={item} slot="webSearch" label={t("item.webSearch")} summary={str(p.query)} />
-      );
     case "web-fetch":
-      return (
-        <ToolCall item={item} slot="webFetch" label={t("item.webFetch")} summary={str(p.url)} />
-      );
+      return <ToolCall item={item} />;
     case "subagent":
       return <Subagent store={props.store} item={item} />;
     case "usage":
@@ -644,7 +681,11 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
     case "notice":
       return <Notice item={item} />;
     case "page":
-      return <PageFrame item={item} />;
+      return (
+        <Suspense fallback={null}>
+          <PageFrame item={item} />
+        </Suspense>
+      );
     default:
       return (
         <div className="text-muted-foreground text-[12px] [border:1px_dashed_var(--card-border)] rounded-sm py-1.5 px-2.5 mb-2">

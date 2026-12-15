@@ -82,6 +82,9 @@ export const es: Record<MessageKey, string> = {
   "page.gone": "Esta página ya no está guardada.",
   "item.stopped": "Se detuvo antes de terminar.",
   "item.ranCommands": "{count, plural, one {Ejecutó # comando} other {Ejecutó # comandos}}",
+  "item.toolCalls":
+    "{count, plural, one {# llamada a herramienta} other {# llamadas a herramientas}}",
+  "item.callsFailed": "{count} con error",
   "item.viewedImages": "{count, plural, one {Vio una imagen} other {Vio # imágenes}}",
   "item.image": "Imagen",
   "item.imageOpen": "Ver {name} más grande",
@@ -619,7 +622,7 @@ export const es: Record<MessageKey, string> = {
   "action.toggleRunUsage": "Mostrar u ocultar tokens y costo bajo las respuestas",
   "action.toggleDebug": "Activar o desactivar los detalles de depuración bajo las respuestas",
   "action.toggleToolCalls":
-    "Mantener expandidas las llamadas a herramientas o plegar las terminadas",
+    "Mantener expandidas las llamadas a herramientas o plegarlas en una línea",
   "action.toggleSidebarRail": "Contraer la barra lateral a iconos o expandirla",
   "action.settings": "Configuración",
   "action.accounts": "Cuentas",
@@ -670,7 +673,7 @@ export const es: Record<MessageKey, string> = {
   "display.timeline": "Conversación",
   "display.toolCalls": "Mantener expandidas las llamadas a herramientas",
   "display.toolCallsHint":
-    "Cada comando que ejecuta el agente queda a la vista. Si se desactiva, se pliegan en una línea, como «Ejecutó 5 comandos». Solo en este dispositivo.",
+    "Cada herramienta que usa el agente queda a la vista. Si se desactiva, comparten una línea que nombra la que está en uso, y un clic las muestra. Solo en este dispositivo.",
   "display.runUsage": "Mostrar tokens, costo y tiempo bajo cada respuesta",
   "display.runUsageHint": "Solo en este dispositivo.",
   "display.debug": "Modo de depuración: mostrar los detalles de cada respuesta",
@@ -783,7 +786,8 @@ export const es: Record<MessageKey, string> = {
   "theme.reason.no-background": "El tema no tiene color de fondo del editor.",
   "palette.placeholder": "Escribe un comando",
   "palette.none": "Ningún comando coincide.",
-  "display.toolCallsLine": "Los comandos siguen listados en vez de plegarse en una línea.",
+  "display.toolCallsLine":
+    "Las llamadas a herramientas siguen listadas en vez de compartir una línea.",
   "display.debugLine": "El modelo, la cuenta y los tiempos bajo cada respuesta.",
   "display.rowIconsLine": "El icono al inicio de cada tipo de fila de la cronología.",
   "theme.section": "Tema",

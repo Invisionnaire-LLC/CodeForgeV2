@@ -3542,3 +3542,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        not changed. When that config cannot be read, nothing is passed, so it is not overridden.
      - An AGENTS.md in the same folder still wins. Codex stops reading project instructions at
        `project_doc_max_bytes` (32 KB unless the user sets it), and does not follow `@file` imports.
+
+347. **Tool calls share one line that names the current one.** Asked by the user on 2026-12-15: a
+     turn with many MCP calls and edits filled the timeline with a row each.
+     - Only commands used to fold together (decision 223), and any other tool ended the fold. Now
+       commands, file changes, searches and every other tool made back to back share a line, with
+       the reasoning between them. The agent's text, an ask, a plan or a subagent still ends it.
+     - While the agent works the line names the call it is on, with the count so far. Between two
+       calls it keeps the last one's name and its turning mark, so it does not flicker. Afterwards
+       it says "21 tool calls" ("Ran 5 commands" when they were all commands), and how many failed.
+     - A click lists the calls. They start folded, where decision 223 had them expanded; "Keep
+       tool calls expanded" still lists them always, and a device that turned it on keeps it.
+     - Images the agent looked at, and tools that returned images, stay out of the fold.
+     - The frame for an agent's page is fetched the first time one is shown, as the entry script was
+       at its ceiling (280 KB).
