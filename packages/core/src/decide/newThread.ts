@@ -76,8 +76,7 @@ export function resolveNewThread(input: {
   }
 
   const listed = instances.get(chosen.instanceId)?.models;
-  const model =
-    chosen.model !== null && (!listed || listed.includes(chosen.model)) ? chosen.model : null;
+  const dropped = chosen.model !== null && listed && !listed.includes(chosen.model);
 
   const wanted = own?.runtimeMode ?? defaults.runtimeMode;
   const ceiling = payload.modeCeiling ?? "full-access";
@@ -85,7 +84,11 @@ export function resolveNewThread(input: {
 
   return {
     instanceId: chosen.instanceId,
-    modelSelection: { model, effort: model ? chosen.effort : null, agentMode: null },
+    modelSelection: {
+      model: dropped ? null : chosen.model,
+      effort: dropped ? null : chosen.effort,
+      agentMode: null,
+    },
     runtimeMode,
     startIn: own?.startIn ?? defaults.startIn,
   };

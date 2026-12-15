@@ -51,7 +51,6 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
   if (!instance) return null;
 
   const models = pickerModels(instance, thread.modelSelection.model);
-  const model = models.find((m) => m.id === thread.modelSelection.model);
   const modes = MODES.filter((m) => instance.capabilities.runtimeModes.includes(m));
   const mode = modes.includes(thread.runtimeMode) ? thread.runtimeMode : "supervised";
 
@@ -60,7 +59,6 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
     setError(r.status === "rejected" && r.error ? errorText(r.error.code) : null);
   };
   const agentModes = instance.catalog?.agentModes ?? [];
-  const hasEffort = model && model.efforts.length > 0;
   const agentDefault = agentModes.find((m) => m.id === instance.catalog?.defaultAgentMode);
   const select = (changes: Partial<ModelSelection>) =>
     void run(
@@ -78,8 +76,9 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
       speed: speed && offersSpeed(next, speed) ? speed : null,
     });
   };
-  // With no model chosen the account's default runs, and its speed still costs usage.
+  // With no model chosen the account's default runs: its effort and speed can still be set.
   const runsOn = selectedModel(instance.catalog, thread.modelSelection.model);
+  const hasEffort = runsOn && runsOn.efforts.length > 0;
   const speeds = runsOn?.speeds ?? [];
   // What "Default" runs at: the account's own speed, else the one the Codex config gives.
   const accountSpeed = speedFor({ model: thread.modelSelection.model }, instance);
@@ -162,24 +161,24 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
           <Picker
             hideChevron
             className={`${trigger} capitalize`}
-            buttonLabel={thread.modelSelection.effort ?? model.defaultEffort ?? undefined}
+            buttonLabel={thread.modelSelection.effort ?? runsOn.defaultEffort ?? undefined}
             label={t("model.effort")}
             value={thread.modelSelection.effort ?? ""}
             options={[
               {
                 value: "",
-                label: model.defaultEffort
-                  ? t("model.defaultNamed", { name: model.defaultEffort })
+                label: runsOn.defaultEffort
+                  ? t("model.defaultNamed", { name: runsOn.defaultEffort })
                   : t("model.default"),
                 icon: effortIcon,
               },
-              ...model.efforts.map((effort) => ({
+              ...runsOn.efforts.map((effort) => ({
                 value: effort,
                 label: effort,
                 icon: effortIcon,
               })),
             ]}
-            onChange={(effort) => setModel(model.id, effort || null)}
+            onChange={(effort) => select({ effort: effort || null })}
           />
         )}
         {speeds.length > 0 && (

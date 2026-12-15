@@ -110,6 +110,13 @@ describe("model selection", () => {
       error: { code: "model_unknown" },
     });
     expect(set(null).status).toBe("accepted");
+    // With no model chosen the effort is the default model's (decision 350).
+    expect(set(null, "high").status).toBe("accepted");
+    expect(threadOf(h, threadId).modelSelection).toMatchObject({ model: null, effort: "high" });
+    expect(set(null, "max")).toMatchObject({
+      status: "rejected",
+      error: { code: "model_unknown" },
+    });
   });
 
   it("passes on only an agent mode the account offers, and keeps it across accounts that offer it", async () => {

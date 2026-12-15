@@ -17,6 +17,7 @@ const shell = {
           {
             id: "first",
             label: "First model",
+            isDefault: true,
             efforts: ["low", "high"],
             defaultEffort: "high",
             speeds: [{ id: "fast", label: "Fast" }],
@@ -33,7 +34,7 @@ vi.mock("../client.tsx", () => ({
   useShell: (select: (state: typeof shell) => unknown) => select(shell),
 }));
 
-function Rows({ model }: { model: string }) {
+function Rows({ model }: { model: string | null }) {
   const settings = useThreadSettings(
     {
       instanceId: "one",
@@ -63,6 +64,12 @@ describe("the two composer rows", () => {
     expect(header).toContain(">Fast</span>");
     expect(header).not.toContain("Full access");
     expect(access).toContain("Mode: Full access");
+  });
+
+  it("offers the default model's effort when no model is chosen (decision 350)", () => {
+    const html = renderToStaticMarkup(createElement(Rows, { model: null }));
+    expect(html).toContain("Model: Default (First model)");
+    expect(html).toContain("Effort: Default (high)");
   });
 
   it("omits effort and speed when the selected model has neither", () => {

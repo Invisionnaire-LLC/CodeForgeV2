@@ -57,10 +57,12 @@ function carriedSelection(selection: ModelSelection, instance: InstanceView): Mo
   // A speed chosen on purpose stays chosen, Standard above all: it is what the user pays.
   const speed =
     selection.speed && offersSpeed(runsOn, selection.speed) ? { speed: selection.speed } : {};
-  if (!model) return { model: null, effort: null, agentMode, ...speed };
+  // An effort chosen for a model that is gone does not move to the default one.
+  const effortOn = selection.model === null ? runsOn : model;
   return {
-    model: model.id,
-    effort: selection.effort && model.efforts.includes(selection.effort) ? selection.effort : null,
+    model: model?.id ?? null,
+    effort:
+      selection.effort && effortOn?.efforts.includes(selection.effort) ? selection.effort : null,
     agentMode,
     ...speed,
   };
@@ -102,7 +104,7 @@ export function decideThreadSetModel(
   if (model !== null && model.toLowerCase() === "default") {
     return reject("model_unknown", "Choose a model, or clear the choice for the default.");
   }
-  const known = model === null ? null : instance?.catalog?.models.find((m) => m.id === model);
+  const known = selectedModel(instance?.catalog, model);
   if (model !== null && instance?.catalog && !known) {
     return reject("model_unknown", "This account does not offer that model.");
   }

@@ -163,18 +163,22 @@ const FAST_TIER = "fast";
 const CLAUDE_FILE = "CLAUDE.md";
 
 /**
- * What the user set in Codex's own config, as it applies in a folder: the model, the speed, and
- * the files that stand in for a missing AGENTS.md (null when the config could not be read).
+ * What the user set in Codex's own config, as it applies in a folder: the model, its effort, the
+ * speed, and the files that stand in for a missing AGENTS.md (null when it could not be read).
  */
-async function configured(
-  host: CodexHost,
-  rpc: Rpc,
-  cwd: string,
-): Promise<{ model: string | null; tier: string | null; docFallbacks: string[] | null }> {
+interface OwnConfig {
+  model: string | null;
+  effort: string | null;
+  tier: string | null;
+  docFallbacks: string[] | null;
+}
+
+async function configured(host: CodexHost, rpc: Rpc, cwd: string): Promise<OwnConfig> {
   try {
     const { config } = await rpc.request<{
       config?: {
         model?: string | null;
+        model_reasoning_effort?: string | null;
         service_tier?: string | null;
         project_doc_fallback_filenames?: string[] | null;
       };
@@ -182,13 +186,14 @@ async function configured(
     const tier = config?.service_tier || null;
     return {
       model: config?.model || null,
+      effort: config?.model_reasoning_effort || null,
       tier: tier === FAST_TIER ? "priority" : tier,
       docFallbacks: config?.project_doc_fallback_filenames ?? [],
     };
   } catch (error) {
     if (!(error instanceof RpcError)) throw error;
     host.logger.warn("codex config could not be read", { message: error.message });
-    return { model: null, tier: null, docFallbacks: null };
+    return { model: null, effort: null, tier: null, docFallbacks: null };
   }
 }
 
@@ -216,6 +221,58 @@ export interface CodexProbe {
   }[];
 }
 
+/** The models Codex offers, with the defaults the user's own config gives them. */
+async function listModels(rpc: Rpc, own: OwnConfig): Promise<CodexProbe["models"]> {
+  const models: CodexProbe["models"] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 10; page += 1) {
+    const list: {
+      data: {
+        id: string;
+        displayName?: string;
+        hidden?: boolean;
+        isDefault?: boolean;
+        supportedReasoningEfforts?: { reasoningEffort: string }[];
+        defaultReasoningEffort?: string;
+        serviceTiers?: { id: string; name: string; description?: string }[];
+        defaultServiceTier?: string | null;
+      }[];
+      nextCursor: string | null;
+    } = await rpc.request("model/list", { cursor, includeHidden: false });
+    for (const m of list.data) {
+      if (m.hidden) continue;
+      const speeds = (m.serviceTiers ?? []).map((s) => ({
+        id: s.id,
+        label: s.name,
+        description: s.description ?? "",
+      }));
+      const efforts = (m.supportedReasoningEfforts ?? []).map((e) => e.reasoningEffort);
+      const tier = own.tier ?? m.defaultServiceTier;
+      models.push({
+        id: m.id,
+        label: m.displayName || m.id,
+        isDefault: m.isDefault === true,
+        efforts,
+        // The config's effort applies to every model that takes it (decision 350).
+        defaultEffort:
+          own.effort && efforts.includes(own.effort)
+            ? own.effort
+            : (m.defaultReasoningEffort ?? null),
+        ...(speeds.length > 0
+          ? { speeds, defaultSpeed: speeds.find((s) => s.id === tier)?.id ?? STANDARD_SPEED }
+          : {}),
+      });
+    }
+    cursor = list.nextCursor;
+    if (!cursor) break;
+  }
+  // With no model chosen Codex runs the config's, whatever its list marks as the default.
+  if (models.some((m) => m.id === own.model)) {
+    for (const m of models) m.isDefault = m.id === own.model;
+  }
+  return models;
+}
+
 /**
  * A passive check (05 rule 4): handshake, sign-in state and the model list. No thread starts, so
  * no tool servers, hooks or login flows run.
@@ -239,48 +296,7 @@ export async function probeCodex(host: CodexHost, cwd: string): Promise<CodexPro
       requiresOpenaiAuth: boolean;
     }>("account/read", { refreshToken: false });
     const own = await configured(host, rpc, cwd);
-    const models: CodexProbe["models"] = [];
-    let cursor: string | null = null;
-    for (let page = 0; page < 10; page += 1) {
-      const list: {
-        data: {
-          id: string;
-          displayName?: string;
-          hidden?: boolean;
-          isDefault?: boolean;
-          supportedReasoningEfforts?: { reasoningEffort: string }[];
-          defaultReasoningEffort?: string;
-          serviceTiers?: { id: string; name: string; description?: string }[];
-          defaultServiceTier?: string | null;
-        }[];
-        nextCursor: string | null;
-      } = await rpc.request("model/list", { cursor, includeHidden: false });
-      for (const m of list.data) {
-        if (m.hidden) continue;
-        const speeds = (m.serviceTiers ?? []).map((s) => ({
-          id: s.id,
-          label: s.name,
-          description: s.description ?? "",
-        }));
-        const tier = own.tier ?? m.defaultServiceTier;
-        models.push({
-          id: m.id,
-          label: m.displayName || m.id,
-          isDefault: m.isDefault === true,
-          efforts: (m.supportedReasoningEfforts ?? []).map((e) => e.reasoningEffort),
-          defaultEffort: m.defaultReasoningEffort ?? null,
-          ...(speeds.length > 0
-            ? { speeds, defaultSpeed: speeds.find((s) => s.id === tier)?.id ?? STANDARD_SPEED }
-            : {}),
-        });
-      }
-      cursor = list.nextCursor;
-      if (!cursor) break;
-    }
-    // With no model chosen Codex runs the config's, whatever its list marks as the default.
-    if (models.some((m) => m.id === own.model)) {
-      for (const m of models) m.isDefault = m.id === own.model;
-    }
+    const models = await listModels(rpc, own);
     const a = account.account;
     return {
       version,
@@ -416,17 +432,37 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         speed ? (speed === STANDARD_SPEED ? STANDARD_TIER : speed) : (ownTier ?? STANDARD_TIER);
       const chosen = modelSelection?.speed;
       let currentTier = STANDARD_TIER;
+      // The effort (decision 350). Codex keeps the last one it was sent, through a resume too, so
+      // once it holds one, going back to the default means sending the default's own level.
+      let own: OwnConfig | null = null;
+      let runningModel = modelSelection?.model ?? null;
+      let heldEffort: string | null = null;
+      let models: CodexProbe["models"] | null = null;
+      const defaultEffort = async (): Promise<string | null> => {
+        if (!own) return null;
+        try {
+          models ??= await listModels(rpc, own);
+        } catch (error) {
+          if (!(error instanceof RpcError)) throw error;
+          host.logger.warn("codex models could not be read", { message: error.message });
+          return own.effort;
+        }
+        const model = models.find((m) => (runningModel ? m.id === runningModel : m.isDefault));
+        return model?.defaultEffort ?? null;
+      };
       const startFresh = async () => {
-        const started = await rpc.request<{ thread: { id: string }; serviceTier?: string | null }>(
-          "thread/start",
-          chosen ? { ...base, serviceTier: tierOf(chosen) } : base,
-        );
+        const started = await rpc.request<{
+          thread: { id: string };
+          model?: string;
+          serviceTier?: string | null;
+        }>("thread/start", chosen ? { ...base, serviceTier: tierOf(chosen) } : base);
+        runningModel = started.model ?? runningModel;
         currentTier = started.serviceTier ?? (chosen ? tierOf(chosen) : STANDARD_TIER);
         if (!chosen) ownTier = currentTier;
         return started.thread.id;
       };
       try {
-        const own = await configured(host, rpc, cwd);
+        own = await configured(host, rpc, cwd);
         ownTier = own.tier;
         // After the user's own names; unknown ones are not replaced.
         if (own.docFallbacks) {
@@ -436,7 +472,11 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         if (resumeRef) {
           const rollout = await carry(resumeRef);
           try {
-            const resumed = await rpc.request<{ thread: { id: string } }>("thread/resume", {
+            const resumed = await rpc.request<{
+              thread: { id: string };
+              model?: string;
+              reasoningEffort?: string | null;
+            }>("thread/resume", {
               threadId: resumeRef,
               // The carried file, read by its path: a copy Codex has not indexed yet.
               ...(rollout ? { path: rollout } : {}),
@@ -445,6 +485,8 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
               excludeTurns: true,
             });
             threadId = resumed.thread.id;
+            runningModel = resumed.model ?? runningModel;
+            heldEffort = resumed.reasoningEffort ?? null;
           } catch (error) {
             // A conversation that no longer exists starts fresh; a transient failure keeps the ref
             // (05 rule 15): only "not found" style errors fall through.
@@ -656,11 +698,17 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
           const selection = input.modelSelection;
           const tier = selection ? tierOf(selection.speed) : currentTier;
           try {
+            if (selection?.model) runningModel = selection.model;
+            let effort = selection?.effort ?? null;
+            if (selection && !effort && heldEffort) {
+              const level = await defaultEffort();
+              if (level !== heldEffort) effort = level;
+            }
             const response = await rpc.request<{ turn: { id: string } }>("turn/start", {
               threadId,
               input: userInput(input.text, input.attachments),
               ...(selection?.model ? { model: selection.model } : {}),
-              ...(selection?.effort ? { effort: selection.effort } : {}),
+              ...(effort ? { effort } : {}),
               ...(tier !== currentTier ? { serviceTier: tier } : {}),
               ...(modeChanged
                 ? {
@@ -670,6 +718,7 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
                 : {}),
             });
             currentTier = tier;
+            if (effort) heldEffort = effort;
             if (!translator.codexTurnId) translator.setCodexTurnId(response.turn.id);
             if (interruptWanted) {
               await rpc.request("turn/interrupt", { threadId, turnId: response.turn.id });

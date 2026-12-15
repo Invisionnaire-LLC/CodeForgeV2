@@ -116,6 +116,11 @@ describe("resolveNewThread (decision 246)", () => {
     expect(r.modelSelection.model).toBeNull();
   });
 
+  it("an effort without a model goes to the account's default model (decision 350)", () => {
+    const r = resolve({}, { defaults: defaults({ model: { ...opus, model: null } }) });
+    expect(r.modelSelection).toEqual({ model: null, effort: "high", agentMode: null });
+  });
+
   it("a model the account's catalog no longer lists is dropped with its effort", () => {
     const r = resolve(
       {},

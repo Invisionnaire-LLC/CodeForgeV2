@@ -1,4 +1,4 @@
-import type { InstanceView, ModelDefault } from "@codeforge/contracts";
+import { type InstanceView, type ModelDefault, selectedModel } from "@codeforge/contracts";
 import { Cpu, Gauge, Users } from "lucide-react";
 import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
@@ -20,7 +20,7 @@ export function ModelDefaultPicker(props: {
   const { value } = props;
   const instance = value ? instances.find((i) => i.id === value.instanceId) : undefined;
   const models = pickerModels(instance, value?.model);
-  const model = models.find((m) => m.id === value?.model);
+  const model = selectedModel(instance?.catalog, value?.model ?? null);
   const shown = (i: InstanceView) => i.id === value?.instanceId || i.enabled;
 
   const modelIcon = <Cpu size={14} aria-hidden="true" />;

@@ -3572,3 +3572,13 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The desktop app has no `window.prompt` (Electron throws), so renaming a thread or a
        terminal, making a thread a project and fixing a project's path did nothing there. They now
        ask in a window of the app's own (`askText`).
+
+350. **A thread on its account's default model has an effort too.** Asked by the user on
+     2026-12-15: a Codex thread on "Default (GPT-6.3-Astra)" showed no effort to choose.
+     - The picker needed a model chosen by name. It now offers the efforts of the model that runs,
+       as the speed does (decision 331), and choosing one leaves the model on the default. The
+       pickers for new threads' default model do the same.
+     - "Default" names the level in Codex's config (`model_reasoning_effort`) where the model takes
+       it, else the model's own. It is read when the account is checked, like the speed.
+     - Codex keeps the last effort it was sent, through a resume too. So going back to the default
+       sends the default's level, and a resumed thread on the default is put back on it.

@@ -632,14 +632,26 @@ describe("the speed a thread runs at (decision 331)", () => {
   const FAST = { id: "priority", name: "Fast", description: "2x speed, increased usage" };
 
   /** A Codex that answers each request at once; `config` is the user's own config.toml. */
-  function scripted(config: { model?: string; service_tier?: string }) {
+  function scripted(
+    config: { model?: string; service_tier?: string; model_reasoning_effort?: string },
+    keptEffort: string | null = null,
+  ) {
     const sent: { method: string; params: Record<string, unknown> }[] = [];
     const results: Record<string, (params: Record<string, unknown>) => unknown> = {
       "account/read": () => ({ account: null, requiresOpenaiAuth: false }),
       "config/read": () => ({ config }),
       "model/list": () => ({
         data: [
-          { id: "astra", isDefault: true, serviceTiers: [FAST], defaultServiceTier: null },
+          {
+            id: "astra",
+            isDefault: true,
+            serviceTiers: [FAST],
+            defaultServiceTier: null,
+            supportedReasoningEfforts: ["low", "medium", "high"].map((reasoningEffort) => ({
+              reasoningEffort,
+            })),
+            defaultReasoningEffort: "medium",
+          },
           { id: "plain", isDefault: false },
         ],
         nextCursor: null,
@@ -648,7 +660,7 @@ describe("the speed a thread runs at (decision 331)", () => {
         thread: { id: "t" },
         serviceTier: p.serviceTier ?? (config.service_tier === "fast" ? "priority" : null),
       }),
-      "thread/resume": () => ({ thread: { id: "t" } }),
+      "thread/resume": () => ({ thread: { id: "t" }, reasoningEffort: keptEffort }),
       "turn/start": () => ({ turn: { id: "turn" } }),
     };
     const host: CodexHost = {
@@ -675,7 +687,8 @@ describe("the speed a thread runs at (decision 331)", () => {
     };
     const tiers = (method: string) =>
       sent.filter((m) => m.method === method).map((m) => m.params.serviceTier);
-    return { host, tiers };
+    const efforts = () => sent.filter((m) => m.method === "turn/start").map((m) => m.params.effort);
+    return { host, tiers, efforts };
   }
 
   const pick = (speed: string | null) => ({ model: "astra", effort: null, agentMode: null, speed });
@@ -738,6 +751,49 @@ describe("the speed a thread runs at (decision 331)", () => {
       } as never);
     }
     expect(codex.tiers("turn/start")).toEqual([undefined, "default", undefined, "priority"]);
+  });
+
+  /** One turn for each effort; null is the default. */
+  const turns = async (
+    codex: ReturnType<typeof scripted>,
+    efforts: (string | null)[],
+    resumeRef: string | null = null,
+  ) => {
+    const session = await open(codex.host, null, resumeRef);
+    for (const [i, effort] of efforts.entries()) {
+      await session.startTurn({
+        runId: ref.runId,
+        attempt: i + 1,
+        text: "hi",
+        modelSelection: { model: null, effort, agentMode: null },
+      } as never);
+    }
+    return codex.efforts();
+  };
+
+  it("the config's effort is the default where the model takes it (decision 350)", async () => {
+    const effort = async (level?: string) =>
+      (await probeCodex(scripted(level ? { model_reasoning_effort: level } : {}).host, "/w"))
+        .models[0]?.defaultEffort;
+    expect(await effort("high")).toBe("high");
+    expect(await effort("unheard-of")).toBe("medium");
+    expect(await effort()).toBe("medium");
+  });
+
+  it("an effort needs no model, and clearing it returns to the default (decision 350)", async () => {
+    expect(await turns(scripted({}), [null, "low", null, null])).toEqual([
+      undefined,
+      "low",
+      "medium",
+      undefined,
+    ]);
+    const own = scripted({ model_reasoning_effort: "high" });
+    expect(await turns(own, ["low", null])).toEqual(["low", "high"]);
+  });
+
+  it("a resumed thread does not stay on an effort Codex kept for it (decision 350)", async () => {
+    expect(await turns(scripted({}, "low"), [null], "t")).toEqual(["medium"]);
+    expect(await turns(scripted({}, "medium"), [null], "t")).toEqual([undefined]);
   });
 });
 
