@@ -640,6 +640,44 @@ describe("this machine's skills (decision 343)", () => {
   });
 });
 
+describe("the session's prompt (decision 345)", () => {
+  it.each([
+    ["Be brief.", { type: "preset", preset: "claude_code", append: "Be brief." }],
+    [null, { type: "preset", preset: "claude_code" }],
+  ])("is Claude Code's own, followed by the instructions %s", async (text, systemPrompt) => {
+    let options: Parameters<Query>[0]["options"];
+    const asked: string[] = [];
+    const never = new Promise<never>(() => {});
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query: ((args: Parameters<Query>[0]) => {
+        options = args.options;
+        return { [Symbol.asyncIterator]: () => ({ next: () => never }) };
+      }) as unknown as Query,
+      instructions: (cwd) => {
+        asked.push(cwd);
+        return text;
+      },
+    });
+    await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+    expect(asked).toEqual(["/work/app"]);
+    expect(options?.systemPrompt).toEqual(systemPrompt);
+    expect(options?.settingSources).toEqual([]);
+  });
+});
+
 describe("the CLI's own model list (decision 342)", () => {
   const host = (supportedModels: () => Promise<unknown>) => {
     const seen: { signal?: AbortSignal | undefined } = {};

@@ -590,6 +590,8 @@ export interface RegistryDeps {
   localMcp?: () => LocalMcpEntry[];
   /** The plugin of this machine's skills, for every Claude account (decision 343). */
   skillsPlugin?: () => string | null;
+  /** The CLAUDE.md text for a folder and an account's config folder (decision 345). */
+  claudeInstructions?: (cwd: string, accountDir: string) => string | null;
   /** Set once the engine exists (it needs `lookup` first). */
   engine?: Engine;
   /** Variables set on each account (decision 292); none when left out. */
@@ -841,6 +843,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
           }
         : {}),
       ...(deps.skillsPlugin ? { skillsPlugin: deps.skillsPlugin } : {}),
+      instructions: (cwd) =>
+        deps.claudeInstructions?.(cwd, homeOf("claude", instance.homeDir)) ?? null,
       carryConversation: async (id) => {
         await carryConversation({
           target: homeOf("claude", instance.homeDir),

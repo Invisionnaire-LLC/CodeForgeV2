@@ -42,6 +42,7 @@ import { createAgentTools } from "./agentTools.ts";
 import { createAttachments } from "./attachments.ts";
 import { type Auth, createAuth } from "./auth/auth.ts";
 import type { BuildKind } from "./buildInfo.ts";
+import { claudeInstructions } from "./claudeInstructions.ts";
 import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
 import { createStore, type Store } from "./db/store.ts";
@@ -115,6 +116,11 @@ export interface ServerOptions {
    * it on; tests leave it off.
    */
   skills?: boolean;
+  /**
+   * Give Claude sessions the user's and the project's CLAUDE.md (decision 345). The command line
+   * turns it on; tests leave it off.
+   */
+  claudeInstructions?: boolean;
   /**
    * Fetch the MCP module's logos from the servers' sites (decision 327). The command line turns
    * it on; tests leave it off, so they make no request.
@@ -247,6 +253,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
                 path.join(options.dataDir, "skills-plugin"),
                 logger,
               ),
+          }
+        : {}),
+      ...(options.claudeInstructions
+        ? {
+            claudeInstructions: (cwd: string, accountDir: string) =>
+              claudeInstructions(cwd, accountDir, logger),
           }
         : {}),
       accountEnv,

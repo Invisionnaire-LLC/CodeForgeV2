@@ -94,6 +94,8 @@ export interface ClaudeHost {
   localMcp?(threadId: ThreadId): Record<string, LocalMcpConfig>;
   /** A plugin folder holding this machine's skills, read when each session opens (decision 343). */
   skillsPlugin?(): string | null;
+  /** The text of the CLAUDE.md files for a folder, read when a session opens (decision 345). */
+  instructions?(cwd: string): string | null;
   /** Receives the state of the local servers a thread's session runs, by name. */
   reportLocalMcp?(list: { name: string; status: ConnectorStatus }[], threadId: ThreadId): void;
   /** Receives fixture entries when recording is on. */
@@ -374,6 +376,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       // The local MCP servers this session starts with; the account may change them while it runs.
       const startLocal = host.localMcp?.(threadId) ?? {};
       const skills = host.skillsPlugin?.() ?? null;
+      const instructions = host.instructions?.(cwd) ?? null;
       let appliedLocal: Record<string, LocalMcpConfig> = startLocal;
       /** Servers added while the session runs, which the SDK replaces as a set. */
       const addedLocal: Record<string, LocalMcpConfig> = {};
@@ -453,6 +456,13 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           ...(currentEffort && isEffort(currentEffort) ? { effort: currentEffort } : {}),
           abortController: abort,
           includePartialMessages: true,
+          // Claude Code's own prompt: without it the SDK sends a short one that, among other things,
+          // does not say how to save a memory (decision 345).
+          systemPrompt: {
+            type: "preset",
+            preset: "claude_code",
+            ...(instructions ? { append: instructions } : {}),
+          },
           // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
           settingSources: [],
           ...(Object.keys(startSettings).length > 0 ? { settings: startSettings } : {}),

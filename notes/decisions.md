@@ -3517,3 +3517,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        message box. A reply's images still open one at a time, as each stands alone in its text.
      - The viewer is fetched the first time an image is opened, as the entry script was at its
        ceiling (280 KB).
+
+345. **Claude threads run on Claude Code's own prompt, with the CLAUDE.md files.** Asked by the user
+     on 2026-12-15: whether "remember that" works in CodeForge.
+     - The Agent SDK sends a short prompt of its own unless the host asks for Claude Code's. The
+       short one loads the saved memories but does not say how or where to save one. The adapter
+       now asks for the `claude_code` preset.
+     - `settingSources: []` (05) also left out every CLAUDE.md, the user's and the project's. It
+       stays, as the settings would bring hooks and permission rules. The server reads the files
+       (`server/src/claudeInstructions.ts`) and adds their text to the prompt.
+     - The user's own comes from the account's folder, or from `~/.claude` when the account has
+       none. The project's are read from the repository's root down to the thread's folder, with
+       `.claude/CLAUDE.md`, `CLAUDE.local.md` and `@file` imports. A project's file cannot import
+       one from outside the project: Claude Code asks first, and here nobody is asked.
+     - The CLI may record a conversation's prompt and reuse it, so a thread already begun can keep
+       the old one until it is compacted. New threads have it at once.
+     - Left out: `.claude/rules`, and a CLAUDE.md in a folder below the thread's, which Claude
+       Code reads only when it works there.
