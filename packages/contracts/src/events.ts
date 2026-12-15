@@ -113,6 +113,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
       launchArgs: z.optional(z.nullable(z.array(z.string()))),
       customModels: z.optional(z.array(z.string())),
       hiddenModels: z.optional(z.array(z.string())),
+      speed: z.optional(z.nullable(z.string())),
       logo: z.optional(z.nullable(AccountLogo)),
       accentColor: z.optional(z.nullable(z.string())),
       mark: z.optional(z.nullable(AccountMark)),

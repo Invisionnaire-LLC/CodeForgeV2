@@ -925,6 +925,7 @@ export const es: Record<MessageKey, string> = {
   "model.speedStandard": "Estándar",
   "model.speedDefault": "Predeterminado ({speed})",
   "model.speedDefaultHint": "de tu configuración de Codex",
+  "model.speedAccountHint": "de esta cuenta",
   "mode.label": "Modo",
   "mode.supervised": "Supervisado",
   "mode.auto-edit": "Edición automática",
@@ -1054,6 +1055,10 @@ export const es: Record<MessageKey, string> = {
   "accounts.runtime": "Ejecución",
   "accounts.envAllowlistShort": "HTTPS_PROXY, ANTHROPIC_*",
   "accounts.models": "Modelos",
+  "accounts.speed": "Velocidad predeterminada",
+  "accounts.speedHint":
+    "Para los hilos sin velocidad propia, desde su próximo mensaje. Un modelo sin esta velocidad sigue tu configuración de Codex.",
+  "accounts.speedOwn": "Configuración de Codex ({speed})",
   "accounts.defaultModel": "Modelo predeterminado",
   "accounts.defaultModelHint": "Ejecuta los hilos nuevos de esta cuenta y escribe sus títulos.",
   "accounts.addModel": "Añadir un modelo",

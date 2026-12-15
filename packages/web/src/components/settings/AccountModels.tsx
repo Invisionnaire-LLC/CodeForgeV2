@@ -1,4 +1,4 @@
-import type { InstanceView } from "@codeforge/contracts";
+import { accountSpeeds, type InstanceView, STANDARD_SPEED } from "@codeforge/contracts";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Badge } from "~/components/ui/badge.tsx";
 import { Button } from "~/components/ui/button.tsx";
@@ -32,7 +32,13 @@ export function AccountModels(props: { instance: InstanceView; refresh?: ReactNo
   // Adding replaces the CLI's own list, so it is offered where the account has a list of its own
   // or a gateway to run one.
   const canAdd = instance.kind === "claude" && (own.length > 0 || instance.gateway !== null);
-  const update = async (payload: { hiddenModels?: string[]; customModels?: string[] }) => {
+  const speeds = accountSpeeds(instance.catalog);
+  const cliSpeed = instance.catalog?.models.find((m) => m.isDefault)?.defaultSpeed;
+  const update = async (payload: {
+    hiddenModels?: string[];
+    customModels?: string[];
+    speed?: string | null;
+  }) => {
     setError(null);
     const result = await client.command("instance.update", { instanceId: instance.id, ...payload });
     if (result.status === "rejected")
@@ -88,6 +94,29 @@ export function AccountModels(props: { instance: InstanceView; refresh?: ReactNo
               {own.map((id) => (
                 <option key={id} value={id}>
                   {id}
+                </option>
+              ))}
+            </NativeSelect>
+          </SettingRow>
+        )}
+        {speeds.length > 0 && (
+          <SettingRow title={t("accounts.speed")} hint={t("accounts.speedHint")}>
+            <NativeSelect
+              size="sm"
+              value={instance.speed ?? ""}
+              disabled={!admin}
+              aria-label={t("accounts.speed")}
+              onChange={(e) => void update({ speed: e.target.value || null })}
+            >
+              <option value="">
+                {t("accounts.speedOwn", {
+                  speed: speeds.find((s) => s.id === cliSpeed)?.label ?? t("model.speedStandard"),
+                })}
+              </option>
+              <option value={STANDARD_SPEED}>{t("model.speedStandard")}</option>
+              {speeds.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
                 </option>
               ))}
             </NativeSelect>

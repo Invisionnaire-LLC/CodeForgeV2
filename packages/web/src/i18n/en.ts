@@ -906,6 +906,7 @@ export const en = {
   "model.speedStandard": "Standard",
   "model.speedDefault": "Default ({speed})",
   "model.speedDefaultHint": "from your Codex settings",
+  "model.speedAccountHint": "from this account",
   "mode.label": "Mode",
   "mode.supervised": "Supervised",
   "mode.auto-edit": "Auto-edit",
@@ -1034,6 +1035,10 @@ export const en = {
   "accounts.runtime": "Runtime",
   "accounts.envAllowlistShort": "HTTPS_PROXY, ANTHROPIC_*",
   "accounts.models": "Models",
+  "accounts.speed": "Default speed",
+  "accounts.speedHint":
+    "For threads with no speed of their own, from their next message. A model without this speed follows your Codex settings.",
+  "accounts.speedOwn": "Codex settings ({speed})",
   "accounts.defaultModel": "Default model",
   "accounts.defaultModelHint": "Runs new threads on this account and writes thread titles.",
   "accounts.addModel": "Add a model",

@@ -523,6 +523,14 @@ CREATE TABLE module_data (
 );
 `,
   },
+  {
+    version: 31,
+    name: "account speed",
+    sql: `
+-- The speed the account's threads run at with none of their own; NULL follows the CLI's (decision 332).
+ALTER TABLE provider_instances ADD COLUMN speed TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

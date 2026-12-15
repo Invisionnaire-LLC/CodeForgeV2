@@ -1,5 +1,6 @@
 import {
   ACP_CUSTOM,
+  accountSpeeds,
   acpAgent,
   acpAgentId,
   type CommandPayload,
@@ -11,6 +12,7 @@ import {
   type ModelSelection,
   offersSpeed,
   type RuntimeMode,
+  STANDARD_SPEED,
   selectedModel,
   type ThreadView,
   type UsageLimit,
@@ -334,6 +336,13 @@ export function decideInstanceUpdate(
   if (payload.customModels?.length && !takesCustomModels(instance.kind)) {
     return reject("validation_failed", "Only Claude accounts take their own model list.");
   }
+  if (payload.speed) {
+    const speeds = accountSpeeds(instance.catalog);
+    const offered = payload.speed === STANDARD_SPEED || speeds.some((s) => s.id === payload.speed);
+    if (speeds.length === 0 || !offered) {
+      return reject("validation_failed", "No model of this account offers that speed.");
+    }
+  }
   return accept([
     {
       event: {
@@ -366,6 +375,7 @@ export function decideInstanceUpdate(
           ...(payload.hiddenModels === undefined
             ? {}
             : { hiddenModels: uniqueModels(payload.hiddenModels) }),
+          ...(payload.speed === undefined ? {} : { speed: payload.speed }),
           ...(payload.logo === undefined ? {} : { logo: payload.logo }),
           ...(payload.accentColor === undefined ? {} : { accentColor: payload.accentColor }),
           ...(payload.mark === undefined ? {} : { mark: payload.mark }),

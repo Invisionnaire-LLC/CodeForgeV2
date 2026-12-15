@@ -6,6 +6,7 @@ import {
   type RuntimeMode,
   STANDARD_SPEED,
   selectedModel,
+  speedFor,
   type ThreadView,
 } from "@codeforge/contracts";
 import {
@@ -77,7 +78,9 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
   // With no model chosen the account's default runs, and its speed still costs usage.
   const runsOn = selectedModel(instance.catalog, thread.modelSelection.model);
   const speeds = runsOn?.speeds ?? [];
-  const ownSpeed = speeds.find((s) => s.id === runsOn?.defaultSpeed);
+  // What "Default" runs at: the account's own speed, else the one the Codex config gives.
+  const accountSpeed = speedFor({ model: thread.modelSelection.model }, instance);
+  const ownSpeed = speeds.find((s) => s.id === (accountSpeed ?? runsOn?.defaultSpeed));
   const switchTo = (target: InstanceView) => {
     // Say what is lost before moving (S42): another provider means a summarized handoff; an
     // account of the same provider continues the conversation (decision 263).
@@ -161,7 +164,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
               label: t("model.speedDefault", {
                 speed: ownSpeed?.label ?? t("model.speedStandard"),
               }),
-              hint: t("model.speedDefaultHint"),
+              hint: t(accountSpeed ? "model.speedAccountHint" : "model.speedDefaultHint"),
               icon: speedIcon,
             },
             { value: STANDARD_SPEED, label: t("model.speedStandard"), icon: speedIcon },

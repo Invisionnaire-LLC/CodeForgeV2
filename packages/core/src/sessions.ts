@@ -1,11 +1,12 @@
-import type {
-  AskId,
-  InstanceId,
-  MessageId,
-  ModelSelection,
-  RunId,
-  RuntimeMode,
-  ThreadId,
+import {
+  type AskId,
+  type InstanceId,
+  type MessageId,
+  type ModelSelection,
+  type RunId,
+  type RuntimeMode,
+  speedFor,
+  type ThreadId,
 } from "@codeforge/contracts";
 import type { IdGenerator, Logger, Scheduler } from "@codeforge/shared";
 import type { ProviderAdapter, ProviderSession, ToolServer } from "./adapter.ts";
@@ -256,6 +257,9 @@ export function createTurnStartHandler(deps: TurnJobDeps): JobHandler<"turn-star
     }
     const instance = engine.read.instance(thread.instanceId);
     const runtimeMode = effectiveMode(thread, instance);
+    // The account's speed stands in for a thread without one (decision 332).
+    const speed = speedFor(thread.modelSelection, instance);
+    const modelSelection = { ...thread.modelSelection, speed };
     // Entering or leaving full access is decided when a provider process starts: reopen it
     // (resuming the conversation). Other mode changes apply to the live session.
     const openMode = deps.sessions.openMode(thread.instanceId, thread.id);
@@ -276,7 +280,7 @@ export function createTurnStartHandler(deps: TurnJobDeps): JobHandler<"turn-star
       cwd,
       runtimeMode,
       resumeRef,
-      modelSelection: thread.modelSelection,
+      modelSelection,
     });
     // The stored conversation is gone: go on in the new one, with a summary (05 rule 15).
     const lost = opening && resumeRef !== undefined && session.resumeLost === true;
@@ -308,7 +312,7 @@ export function createTurnStartHandler(deps: TurnJobDeps): JobHandler<"turn-star
             const a = engine.read.attachment(ref.id);
             return a ? [{ name: a.name, mime: a.mime, kind: a.kind, path: a.path }] : [];
           }),
-      modelSelection: thread.modelSelection,
+      modelSelection,
       runtimeMode,
     });
     if (thread.handoffPending) {

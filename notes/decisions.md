@@ -3334,5 +3334,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Limits: the picker's "Default" is read for the home folder, so a project's own
        `.codex/config.toml` may differ, and an edit to the config shows at the next check of the
        account. If an account's catalog sets a default speed of its own and the config none (no
-       model does today), a resumed thread runs at Standard. There is no default speed for new
-       threads in Settings yet.
+       model does today), a resumed thread runs at Standard.
+
+332. **A Codex account has a default speed for its threads.** Asked by the user on 2026-12-15, to
+     set Standard once rather than on each thread (decision 331).
+     - It is the account's (`speed` on the account, its page's Models section), not part of the
+       default model for new threads (decision 246): that one applies only on its own account,
+       and the user's is a Claude account, so it would never have reached the Codex threads they
+       start by picking the account.
+     - It is read when a turn starts (`speedFor`), not copied onto a new thread. So it also
+       covers the threads already there that have no speed of their own, from their next message,
+       and a thread moved to the account. The order: the thread's speed, the account's, then
+       Codex's config; each only where the model offers it.
+     - The thread's picker says which applies: "Default (Standard), from this account".

@@ -196,7 +196,7 @@ export const ModelSelection = z.object({
   agentMode: z._default(z.nullable(z.string().check(z.minLength(1))), null),
   /**
    * How fast the model answers: one of its `speeds`, or `STANDARD_SPEED`. Absent follows the
-   * account's own setting (decision 331).
+   * account's speed (decisions 331, 332).
    */
   speed: z.optional(z.nullable(z.string().check(z.minLength(1)))),
 });
@@ -515,7 +515,7 @@ export const CatalogModel = z.object({
   defaultEffort: z._default(z.nullable(z.string()), null),
   /** The speeds above standard it can run at (decision 331); absent when it has none. */
   speeds: z.optional(z.array(ModelSpeed)),
-  /** The speed it runs at when none is chosen, by the account's own setting. */
+  /** The speed it runs at when none is chosen, by the CLI's own setting. */
   defaultSpeed: z.optional(z.string()),
 });
 export type CatalogModel = z.infer<typeof CatalogModel>;
@@ -750,6 +750,8 @@ export const InstanceView = z.object({
   customModels: z._default(z.array(z.string()).check(z.maxLength(MAX_ACCOUNT_MODELS)), []),
   /** Models switched off on the Providers page: left out of the model picker (decision 295). */
   hiddenModels: z._default(z.array(z.string()).check(z.maxLength(MAX_ACCOUNT_MODELS)), []),
+  /** The speed its threads run at with none of their own; null follows the CLI's own setting. */
+  speed: z.optional(z.nullable(z.string())),
   /** A logo shown in place of the agent's, such as AWS for a gateway account (decision 295). */
   logo: z._default(z.nullable(AccountLogo), null),
   /**

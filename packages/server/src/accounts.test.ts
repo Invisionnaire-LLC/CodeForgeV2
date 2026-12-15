@@ -6,7 +6,7 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@codeforge/contracts";
-import { REPLAY_INSTANCE_ID } from "@codeforge/core";
+import { createReplayAdapter, REPLAY_INSTANCE_ID } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
 import { createAccountEnv } from "./accountEnv.ts";
 import { GatewayModelsError } from "./gatewayModels.ts";
@@ -240,6 +240,59 @@ describe("S42 — switch a thread's account", () => {
     expect(speed()).toBe("standard");
     expect(set(null, null)).toBe("accepted");
     expect(speed()).toBeUndefined();
+  });
+
+  it("an account's speed stands in for a thread without one, where the model has it (decision 332)", async () => {
+    const speeds = [{ id: "priority", label: "Fast", description: "" }];
+    const asked: (string | null | undefined)[] = [];
+    const h = await createHarness({
+      catalog: {
+        ...catalog,
+        models: catalog.models.map((m) => (m.id === "model-a" ? { ...m, speeds } : m)),
+      },
+      adapter: (scheduler) => {
+        const replay = createReplayAdapter({ scheduler, clock: scheduler.clock });
+        return {
+          ...replay,
+          async openSession(options) {
+            const session = await replay.openSession(options);
+            const startTurn = session.startTurn.bind(session);
+            return Object.assign(session, {
+              startTurn: (input: Parameters<typeof startTurn>[0]) => {
+                asked.push(input.modelSelection?.speed);
+                return startTurn(input);
+              },
+            });
+          },
+        };
+      },
+    });
+    const threadId = await h.thread(await h.project());
+    const account = (speed: string | null) =>
+      h.client({ type: "instance.update", payload: { instanceId: REPLAY_INSTANCE_ID, speed } })
+        .status;
+    const thread = (model: string | null, speed: string | null) =>
+      h.client({
+        type: "thread.setModel",
+        payload: { threadId, modelSelection: { model, effort: null, speed } },
+      });
+    const turn = async () => {
+      h.send(threadId, "hi");
+      await h.advance(60_000);
+    };
+    await turn();
+    expect(account("ultrafast")).toBe("rejected");
+    expect(account("standard")).toBe("accepted");
+    expect(h.store.read.instance(REPLAY_INSTANCE_ID)?.speed).toBe("standard");
+    await turn(); // a thread already open follows it too
+    thread(null, "priority");
+    await turn();
+    thread("model-b", null);
+    await turn();
+    thread(null, null);
+    expect(account(null)).toBe("accepted");
+    await turn();
+    expect(asked).toEqual([null, "standard", "priority", null, null]);
   });
 
   it("keeps a model the new account offers, otherwise falls back to its default", async () => {

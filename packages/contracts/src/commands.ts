@@ -175,6 +175,8 @@ export const InstanceUpdate = command(
     label: z.optional(InstanceLabel),
     homeDir: z.optional(HomeDir),
     ...InstanceOptions,
+    /** One of its models' speeds, or Standard; null follows the CLI's own (decision 332). */
+    speed: z.optional(z.nullable(z.string().check(z.minLength(1), z.maxLength(80)))),
   }),
 );
 /** Installing a theme with an id already used replaces it (10, themes). */
