@@ -81,6 +81,8 @@ export const en = {
   "item.image": "Image",
   "item.imageOpen": "Show {name} larger",
   "item.imageClose": "Close the image",
+  "item.imagePrevious": "Previous image",
+  "item.imageNext": "Next image",
   "item.commandRunning": "Running…",
   "item.noOutput": "No output",
   "item.fileChange": "Edited files",

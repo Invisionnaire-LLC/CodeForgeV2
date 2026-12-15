@@ -86,6 +86,8 @@ export const es: Record<MessageKey, string> = {
   "item.image": "Imagen",
   "item.imageOpen": "Ver {name} más grande",
   "item.imageClose": "Cerrar la imagen",
+  "item.imagePrevious": "Imagen anterior",
+  "item.imageNext": "Imagen siguiente",
   "item.commandRunning": "Ejecutando…",
   "item.noOutput": "Sin salida",
   "item.fileChange": "Archivos editados",

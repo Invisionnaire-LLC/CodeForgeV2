@@ -263,7 +263,16 @@ export function AttachmentChips(props: {
         </li>
       ))}
       {shown?.preview && (
-        <ImageViewer src={shown.preview} name={shown.name} onClose={() => setShownKey(null)} />
+        <ImageViewer
+          src={shown.preview}
+          name={shown.name}
+          onClose={() => setShownKey(null)}
+          among={{
+            keys: props.items.filter((item) => item.preview).map((item) => item.key),
+            at: shown.key,
+            show: setShownKey,
+          }}
+        />
       )}
     </ul>
   );
@@ -275,7 +284,8 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
   const live = useConnection((s) => s.status === "live");
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [tries, setTries] = useState(0);
-  const [shown, setShown] = useState<AttachmentRef | null>(null);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const shown = props.attachments.find((a) => a.id === shownId);
   const ids = props.attachments.map((a) => a.id).join(",");
   // biome-ignore lint/correctness/useExhaustiveDependencies: another try asks again.
   useEffect(() => {
@@ -308,7 +318,7 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
                 type="button"
                 className="cursor-zoom-in border-0 bg-transparent p-0"
                 aria-label={t("item.imageOpen", { name: a.name })}
-                onClick={() => setShown(a)}
+                onClick={() => setShownId(a.id)}
               >
                 <img
                   src={url}
@@ -350,8 +360,13 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
         <ImageViewer
           src={urls[shown.id as AttachmentId]}
           name={shown.name}
-          onClose={() => setShown(null)}
+          onClose={() => setShownId(null)}
           onError={again}
+          among={{
+            keys: props.attachments.filter((a) => a.kind === "image").map((a) => a.id as string),
+            at: shown.id,
+            show: setShownId,
+          }}
         />
       )}
     </ul>

@@ -18,7 +18,8 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
   const live = useConnection((s) => s.status === "live");
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [tries, setTries] = useState(0);
-  const [shown, setShown] = useState<KeptImage | null>(null);
+  // Its place, as one image may be looked at twice; -1 for none.
+  const [shownAt, setShownAt] = useState(-1);
   const names = [...new Set(props.images.map((i) => i.image))].join(",");
   // biome-ignore lint/correctness/useExhaustiveDependencies: another try asks again.
   useEffect(() => {
@@ -38,6 +39,7 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
   // An address lasts ten minutes, and an image far down the thread may be fetched later.
   const again = () => setTries((n) => Math.min(n + 1, MOST_TRIES));
   const nameOf = (image: KeptImage) => image.path?.split(/[\\/]/).pop() || t("item.image");
+  const shown = props.images[shownAt];
   return (
     <div className="mt-1 mb-2 flex flex-wrap gap-1.5">
       {props.images.map((image, n) => (
@@ -51,7 +53,7 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
           )}
           title={image.path}
           aria-label={t("item.imageOpen", { name: nameOf(image) })}
-          onClick={() => setShown(image)}
+          onClick={() => setShownAt(n)}
         >
           {urls[image.image] && (
             <img
@@ -71,8 +73,9 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
         <ImageViewer
           src={urls[shown.image]}
           name={nameOf(shown)}
-          onClose={() => setShown(null)}
+          onClose={() => setShownAt(-1)}
           onError={again}
+          among={{ keys: [...props.images.keys()], at: shownAt, show: setShownAt }}
         />
       )}
     </div>

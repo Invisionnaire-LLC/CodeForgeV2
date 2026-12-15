@@ -3509,3 +3509,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The CLI names them `skills:<name>`. Some lean on tools only the desktop app has.
      - Left out: a repository's own `.claude/skills`, which is not the user's content, and the
        skills of Claude Code's plugins.
+
+344. **The arrow keys go through images shown together.** Asked by the user on 2026-12-15.
+     - With an image open larger, the left and right arrows, or a button at each side of the
+       window, show the one before or after it, and go round at the ends.
+     - The images are those of one strip: one "Viewed images" step, one sent message, or the
+       message box. A reply's images still open one at a time, as each stands alone in its text.
+     - The viewer is fetched the first time an image is opened, as the entry script was at its
+       ceiling (280 KB).
