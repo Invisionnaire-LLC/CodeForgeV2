@@ -272,6 +272,8 @@ let lastDataDir: string | null = null;
 
 function focusWindow() {
   if (!window) createWindow();
+  // Focus alone does not bring back an app hidden with Cmd+H.
+  if (process.platform === "darwin") app.show();
   if (window?.isMinimized()) window.restore();
   window?.focus();
 }
@@ -376,6 +378,15 @@ function buildMenu() {
             click: () => openLogs(),
           },
           { type: "separator" },
+          // macOS has no Cmd+H of its own: the shortcut works only through these menu items.
+          ...(process.platform === "darwin"
+            ? [
+                { role: "hide" as const },
+                { role: "hideOthers" as const },
+                { role: "unhide" as const },
+                { type: "separator" as const },
+              ]
+            : []),
           { role: "quit" },
         ],
       },

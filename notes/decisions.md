@@ -3619,3 +3619,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        API stays off, since its fields may change in any release.
      - A run that fails with the code `internal` now shows its message in the thread, and the server
        log has the message of every failed job. Both said only that something went wrong.
+
+353. **Cmd+H hides the Mac app.** Reported by the user on 2026-12-15. macOS gives an app this shortcut
+     only through a Hide item in its menu, and the desktop app's own menu had none. It now has Hide,
+     Hide Others and Show All, on macOS only. The tray, links and notifications show a hidden app
+     again before focusing its window.
