@@ -116,14 +116,15 @@ export function useConnection<T>(selector: (state: ConnectionState) => T): T {
  */
 export function useThreadStore(threadId: ThreadId): StoreApi<ThreadState> | null {
   const client = useClient();
-  const [store, setStore] = useState<StoreApi<ThreadState> | null>(null);
+  const [opened, setOpened] = useState<{ id: ThreadId; store: StoreApi<ThreadState> } | null>(null);
   useEffect(() => {
     const handle = client.openThread(threadId);
-    setStore(() => handle.store);
+    setOpened({ id: threadId, store: handle.store });
     return () => {
-      setStore(null);
+      setOpened(null);
       handle.release();
     };
   }, [client, threadId]);
-  return store;
+  // On a change of thread the first render still holds the last one's store: never hand that out.
+  return opened?.id === threadId ? opened.store : null;
 }

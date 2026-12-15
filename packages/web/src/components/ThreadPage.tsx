@@ -31,6 +31,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   memo,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -777,6 +778,8 @@ function Composer(props: {
   accepts: { images: boolean; files: boolean };
   draft: string;
   setDraft(text: string): void;
+  /** True until the message box has taken focus once for this visit to the thread. */
+  takeFocus: RefObject<boolean>;
 }) {
   const client = useClient();
   const { activeRun, draft: text, setDraft: setText } = props;
@@ -819,6 +822,17 @@ function Composer(props: {
   const input = useRef<HTMLTextAreaElement>(null);
   useAction("run.stop", stop, { enabled: activeRun !== null });
   useAction("composer.focus", () => input.current?.focus());
+  // Opening a thread puts the keyboard in its message box (decision 340), after its draft. Only
+  // once: the board may draw the chat again. On a touch screen it would raise the keyboard.
+  const { takeFocus } = props;
+  useEffect(() => {
+    const box = input.current;
+    if (!box || !takeFocus.current) return;
+    takeFocus.current = false;
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [takeFocus]);
 
   // Typing @ and part of a name offers the thread's files; a pick writes the path into the
   // message, which the agent reads as a pointer to the file (decision 210).
@@ -1045,6 +1059,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   // The draft outlives a visit to another thread or a reload (decision 317).
   const [draft, setDraft] = useState(() => readDraft(props.threadId).text);
   useEffect(() => writeDraft(props.threadId, { text: draft }), [props.threadId, draft]);
+  const takeFocus = useRef(true);
   // One board for every thread replaces fixed panels (decisions 182, 190).
   const { board, change: changeBoard, failed: boardFailed } = useBoard();
   const boardRef = useRef(board);
@@ -1099,7 +1114,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
       },
       showTerminal(id) {
         reveal("terminal");
-        setTerminalFocus((current) => ({ id, version: (current?.version ?? 0) + 1 }));
+        setTerminalFocus((current) => ({ id: id ?? null, version: (current?.version ?? 0) + 1 }));
       },
       terminalFocus,
       showPreview(url) {
@@ -1140,7 +1155,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
 
   // The thread's buttons, in the palette and on shortcuts too (S71).
   const workspaceReady = !thread?.worktree || thread.worktree.state === "ready";
-  useAction("terminal.toggle", () => reveal("terminal"), {
+  useAction("terminal.toggle", () => ui.showTerminal(), {
     enabled: canTerminal && workspaceReady,
   });
   useAction("panel.diff", () => reveal("changes"), { enabled: workspaceReady });
@@ -1264,6 +1279,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           accepts={instance?.capabilities.attachments ?? { images: false, files: false }}
           draft={draft}
           setDraft={setDraft}
+          takeFocus={takeFocus}
         />
       </div>
     ),

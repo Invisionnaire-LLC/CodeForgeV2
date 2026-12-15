@@ -3461,3 +3461,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The terminal has no tab strip until one is open. MCP rows are smaller, with a plain
        heading, and the usage bars end together.
      - Settings and dialogs keep the outlined look.
+
+340. **Opening a thread or a terminal puts the keyboard in it.** Asked by the user on 2026-12-15.
+     - A new thread, or a change to another one, focuses its message box with the caret after the
+       draft. It happens once per visit, so a redrawn board never takes focus back, and not on a
+       touch screen, where it would raise the on-screen keyboard.
+     - A terminal takes the keyboard when it is opened, picked from its tabs, or brought forward
+       by a project action or a Run button, and so does an account's sign-in terminal. A terminal
+       that was already there when the thread opens does not.
+     - The Terminal shortcut (Mod+`) focuses the current terminal, or with none open the button
+       that starts one.
+     - `useThreadStore` no longer hands out the last thread's store for one render after a change
+       of thread: that drew the old message box, which took the focus and was then replaced.

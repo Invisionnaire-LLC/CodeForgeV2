@@ -26,12 +26,15 @@ function themeFromCss() {
 export function TerminalPane(props: {
   terminalId: TerminalId;
   visible: boolean;
+  /** Takes the keyboard each time this changes to another number; 0 leaves focus alone. */
+  focus: number;
   /** Opens a `file:line` printed in the output; without it, only URLs are links. */
   onFileLink?: (path: string, line: number | undefined) => void;
 }) {
   const client = useClient();
   const host = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
+  const termRef = useRef<Terminal | null>(null);
   const fileLink = useRef(props.onFileLink);
   fileLink.current = props.onFileLink;
   const { terminalId } = props;
@@ -49,6 +52,7 @@ export function TerminalPane(props: {
     });
     const fit = new FitAddon();
     fitRef.current = fit;
+    termRef.current = term;
     term.loadAddon(fit);
     term.open(element);
     // URLs and file:line paths in the output open on click (07).
@@ -112,12 +116,17 @@ export function TerminalPane(props: {
       off();
       term.dispose();
       fitRef.current = null;
+      termRef.current = null;
     };
   }, [client, terminalId]);
 
   useEffect(() => {
     if (props.visible) fitRef.current?.fit();
   }, [props.visible]);
+
+  useEffect(() => {
+    if (props.focus > 0) termRef.current?.focus();
+  }, [props.focus]);
 
   return (
     <div
@@ -135,6 +144,16 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
   const [terminals, setTerminals] = useState<TerminalView[]>([]);
   const [active, setActive] = useState<TerminalId | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // The terminal that should have the keyboard, and a counter that changes each time (decision 340).
+  const [keyboard, setKeyboard] = useState<{ id: TerminalId | null; version: number }>({
+    id: null,
+    version: 0,
+  });
+  const starter = useRef<HTMLButtonElement>(null);
+  const bringUp = useCallback((id: TerminalId) => {
+    setActive(id);
+    setKeyboard((current) => ({ id, version: current.version + 1 }));
+  }, []);
 
   const refresh = useCallback(async () => {
     const list = (await client.call("terminal.list", { threadId })) as TerminalList;
@@ -155,17 +174,25 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       rows: 20,
     })) as TerminalView;
     setTerminals((list) => [...list, view]);
-    setActive(view.id);
-  }, [client, threadId]);
+    bringUp(view.id);
+  }, [client, threadId, bringUp]);
 
-  // A project action ran: show its terminal, which may be new (07).
+  // A project action ran: show its terminal, which may be new (07). Without an id the module
+  // itself was asked for: its current terminal, or the button that starts one.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const focus = props.ui.terminalFocus;
   useEffect(() => {
     if (!focus) return;
     void refresh()
-      .then(() => setActive(focus.id))
+      .then((list) => {
+        const current = list.find((x) => x.id === activeRef.current) ?? list.at(-1);
+        const id = focus.id ?? current?.id;
+        if (id) bringUp(id);
+        else starter.current?.focus();
+      })
       .catch(() => {});
-  }, [focus, refresh]);
+  }, [focus, refresh, bringUp]);
 
   // A shell starts only when asked for: the board shows this module on every thread (decision 182).
   useEffect(() => {
@@ -217,7 +244,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
                 role="tab"
                 aria-selected={term.id === active}
                 className="min-w-0 truncate bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
-                onClick={() => setActive(term.id)}
+                onClick={() => bringUp(term.id)}
                 onDoubleClick={() => void rename(term)}
                 title={t("terminal.renameHint", { title: term.title })}
               >
@@ -253,7 +280,13 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
         {loaded && terminals.length === 0 && (
           <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">
             {t("terminal.none")}{" "}
-            <Button type="button" variant="link" size="sm" onClick={() => void open()}>
+            <Button
+              ref={starter}
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => void open()}
+            >
               {t("terminal.new")}
             </Button>
           </p>
@@ -263,6 +296,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
             key={term.id}
             terminalId={term.id}
             visible={term.id === active}
+            focus={term.id === keyboard.id ? keyboard.version : 0}
             onFileLink={openFile}
           />
         ))}

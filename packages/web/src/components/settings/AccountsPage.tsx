@@ -160,7 +160,7 @@ export function SignInTerminal(props: { instanceId: string }) {
       {setup?.terminal && (
         <div className="relative my-2 h-80 rounded-sm border border-border">
           <Suspense fallback={null}>
-            <TerminalPane terminalId={setup.terminal.id} visible />
+            <TerminalPane terminalId={setup.terminal.id} visible focus={1} />
           </Suspense>
         </div>
       )}

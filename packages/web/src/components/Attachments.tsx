@@ -13,6 +13,10 @@ import { cn } from "~/lib/utils.ts";
 import { desktop, deviceToken, useClient, useConnection } from "../client.tsx";
 import { errorText, formatBytes, t } from "../i18n/t.ts";
 import { readDraft, writeDraft } from "./drafts.ts";
+import { ImageViewer } from "./ImageViewer.tsx";
+
+/** How often a message asks for new addresses when its images do not load. */
+const MOST_TRIES = 3;
 
 export interface DraftAttachment {
   key: string;
@@ -199,6 +203,8 @@ export function AttachmentChips(props: {
   onRemove(key: string): void;
   className?: string;
 }) {
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const shown = props.items.find((item) => item.key === shownKey);
   if (props.items.length === 0) return null;
   return (
     <ul className={cn("m-0 flex list-none flex-wrap gap-1.5 p-0 mb-1.5", props.className)}>
@@ -212,7 +218,18 @@ export function AttachmentChips(props: {
           )}
         >
           {item.preview ? (
-            <img src={item.preview} alt="" className="w-9 h-9 [object-fit:cover] rounded-[4px]" />
+            <button
+              type="button"
+              className="shrink-0 cursor-zoom-in border-0 bg-transparent p-0"
+              aria-label={t("item.imageOpen", { name: item.name })}
+              onClick={() => setShownKey(item.key)}
+            >
+              <img
+                src={item.preview}
+                alt=""
+                className="block w-9 h-9 [object-fit:cover] rounded-[4px]"
+              />
+            </button>
           ) : (
             <span
               className="inline-flex justify-center w-6 text-muted-foreground"
@@ -245,6 +262,9 @@ export function AttachmentChips(props: {
           </Button>
         </li>
       ))}
+      {shown?.preview && (
+        <ImageViewer src={shown.preview} name={shown.name} onClose={() => setShownKey(null)} />
+      )}
     </ul>
   );
 }
@@ -254,7 +274,10 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
   const client = useClient();
   const live = useConnection((s) => s.status === "live");
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [tries, setTries] = useState(0);
+  const [shown, setShown] = useState<AttachmentRef | null>(null);
   const ids = props.attachments.map((a) => a.id).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another try asks again.
   useEffect(() => {
     if (!live || ids === "") return;
     let current = true;
@@ -267,8 +290,10 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
     return () => {
       current = false;
     };
-  }, [client, ids, live]);
+  }, [client, ids, live, tries]);
   if (props.attachments.length === 0) return null;
+  // An address lasts ten minutes, and the image may be opened later than that.
+  const again = () => setTries((n) => Math.min(n + 1, MOST_TRIES));
   return (
     <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 -mt-1.5 mb-3 justify-end">
       {props.attachments.map((a) => {
@@ -279,9 +304,19 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
             className="inline-flex max-w-65 items-center gap-2 rounded-sm border border-border bg-card px-1.5 py-1"
           >
             {a.kind === "image" && url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                <img src={url} alt={a.name} className="max-w-60 max-h-45 rounded-[6px] block" />
-              </a>
+              <button
+                type="button"
+                className="cursor-zoom-in border-0 bg-transparent p-0"
+                aria-label={t("item.imageOpen", { name: a.name })}
+                onClick={() => setShown(a)}
+              >
+                <img
+                  src={url}
+                  alt=""
+                  className="max-w-60 max-h-45 rounded-[6px] block"
+                  onError={again}
+                />
+              </button>
             ) : (
               <>
                 <span
@@ -311,6 +346,14 @@ export function MessageAttachments(props: { attachments: readonly AttachmentRef[
           </li>
         );
       })}
+      {shown && (
+        <ImageViewer
+          src={urls[shown.id as AttachmentId]}
+          name={shown.name}
+          onClose={() => setShown(null)}
+          onError={again}
+        />
+      )}
     </ul>
   );
 }

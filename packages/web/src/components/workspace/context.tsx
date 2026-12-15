@@ -17,10 +17,13 @@ export interface WorkspaceUi {
   reveal(kind: RevealKind): void;
   diffTarget: DiffTarget;
   showDiff(target: DiffTarget): void;
-  /** Brings the terminal module forward on this terminal (a project action's output, 07). */
-  showTerminal(terminalId: TerminalId): void;
-  /** The terminal the terminal module should bring forward, and a counter that changes each time. */
-  terminalFocus: { id: TerminalId; version: number } | null;
+  /**
+   * Brings the terminal module forward with the keyboard in it: on this terminal (a project
+   * action's output, 07), or on its current one.
+   */
+  showTerminal(terminalId?: TerminalId): void;
+  /** The terminal to bring forward (null: the current one), and a counter that changes each time. */
+  terminalFocus: { id: TerminalId | null; version: number } | null;
   /** Brings the preview forward, on this page when one is given (it becomes the thread's). */
   showPreview(url?: string): void;
   openRollback(run: RunView): void;

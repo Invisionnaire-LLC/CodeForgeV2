@@ -1,9 +1,9 @@
 import type { ImageUrls, KeptImage } from "@codeforge/contracts";
 import { useEffect, useState } from "react";
-import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useClient, useConnection } from "../client.tsx";
 import { t } from "../i18n/t.ts";
+import { ImageViewer } from "./ImageViewer.tsx";
 
 /** How often a strip asks for new addresses when its images do not load. */
 const MOST_TRIES = 3;
@@ -68,23 +68,12 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
         </button>
       ))}
       {shown && (
-        <Dialog onClose={() => setShown(null)} className="w-[fit-content] p-1.5">
-          <DialogTitle className="sr-only">{nameOf(shown)}</DialogTitle>
-          <button
-            type="button"
-            className="block cursor-pointer border-0 bg-transparent p-0"
-            aria-label={t("item.imageClose")}
-            onClick={() => setShown(null)}
-          >
-            <img
-              src={urls[shown.image]}
-              alt={nameOf(shown)}
-              className="block max-w-full rounded-sm"
-              style={{ maxHeight: "80vh" }}
-              onError={again}
-            />
-          </button>
-        </Dialog>
+        <ImageViewer
+          src={urls[shown.image]}
+          name={nameOf(shown)}
+          onClose={() => setShown(null)}
+          onError={again}
+        />
       )}
     </div>
   );
