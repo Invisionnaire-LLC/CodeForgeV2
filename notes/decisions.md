@@ -3534,3 +3534,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        the old one until it is compacted. New threads have it at once.
      - Left out: `.claude/rules`, and a CLAUDE.md in a folder below the thread's, which Claude
        Code reads only when it works there.
+
+346. **Codex threads read a folder's CLAUDE.md when it has no AGENTS.md.** Asked by the user on
+     2026-12-15: most of their projects have only a CLAUDE.md, so Codex ran without their rules.
+     - The adapter passes Codex's own `project_doc_fallback_filenames` as each thread starts or
+       resumes, with CLAUDE.md after any names the user's config has. The user's `config.toml` is
+       not changed. When that config cannot be read, nothing is passed, so it is not overridden.
+     - An AGENTS.md in the same folder still wins. Codex stops reading project instructions at
+       `project_doc_max_bytes` (32 KB unless the user sets it), and does not follow `@file` imports.

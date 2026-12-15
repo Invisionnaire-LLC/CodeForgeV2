@@ -777,3 +777,61 @@ describe("a message steered into a Codex turn (decision 336)", () => {
     expect(t.notification("item/started", echo("msg_1", "wait"))).toEqual([]);
   });
 });
+
+describe("a folder's CLAUDE.md for Codex (decision 346)", () => {
+  /** The config sent as a session opens; `read` is Codex's answer about the user's own. */
+  async function sentConfig(method: string, read: Record<string, unknown>) {
+    let config: unknown;
+    const results: Record<string, Record<string, unknown>> = {
+      "config/read": read,
+      "thread/start": { result: { thread: { id: "t" } } },
+      "thread/resume": { result: { thread: { id: "t" } } },
+    };
+    await createCodexAdapter({
+      executablePath: "codex",
+      env: {},
+      clientVersion: "0",
+      logger: noopLogger,
+      killTree: async () => {},
+      spawn: () => {
+        const f = fakeChild();
+        return {
+          ...f.child,
+          write: (text) => {
+            const message = JSON.parse(text);
+            if (message.id === undefined) return true;
+            if (message.method === method) config = message.params.config;
+            const answer = results[message.method] ?? { result: {} };
+            queueMicrotask(() => f.push(`${JSON.stringify({ id: message.id, ...answer })}\n`));
+            return true;
+          },
+          end: () => f.exit("ended"),
+        };
+      },
+    }).openSession({
+      sessionId: "s",
+      cwd: "/w",
+      runtimeMode: "supervised",
+      resumeRef: method === "thread/resume" ? "t" : null,
+      toolServer: { name: "codeforge", url: "http://x", headers: {}, tools: ["a"] },
+    } as never);
+    return config;
+  }
+  const tools = {
+    "mcp_servers.codeforge": { url: "http://x", http_headers: {}, enabled_tools: ["a"] },
+  };
+
+  it.each(["thread/start", "thread/resume"])("%s names it after the user's own", async (method) => {
+    expect(await sentConfig(method, { result: { config: {} } })).toEqual({
+      ...tools,
+      project_doc_fallback_filenames: ["CLAUDE.md"],
+    });
+    const own = { project_doc_fallback_filenames: ["TEAM.md", "CLAUDE.md"] };
+    expect(await sentConfig(method, { result: { config: own } })).toEqual({ ...tools, ...own });
+  });
+
+  it("leaves the user's setting alone when it could not be read", async () => {
+    const failed = { error: { code: -1, message: "no" } };
+    expect(await sentConfig("thread/start", failed)).toEqual(tools);
+  });
+});

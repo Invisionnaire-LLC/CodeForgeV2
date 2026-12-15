@@ -159,22 +159,36 @@ const STANDARD_TIER = "default";
 /** The config's older word for the tier the models list as `priority`. */
 const FAST_TIER = "fast";
 
-/** The model and speed the user set in Codex's own config, as it applies in a folder. */
+/** Read as a folder's instructions when it has no AGENTS.md (decision 346). */
+const CLAUDE_FILE = "CLAUDE.md";
+
+/**
+ * What the user set in Codex's own config, as it applies in a folder: the model, the speed, and
+ * the files that stand in for a missing AGENTS.md (null when the config could not be read).
+ */
 async function configured(
   host: CodexHost,
   rpc: Rpc,
   cwd: string,
-): Promise<{ model: string | null; tier: string | null }> {
+): Promise<{ model: string | null; tier: string | null; docFallbacks: string[] | null }> {
   try {
     const { config } = await rpc.request<{
-      config?: { model?: string | null; service_tier?: string | null };
+      config?: {
+        model?: string | null;
+        service_tier?: string | null;
+        project_doc_fallback_filenames?: string[] | null;
+      };
     }>("config/read", { includeLayers: false, cwd });
     const tier = config?.service_tier || null;
-    return { model: config?.model || null, tier: tier === FAST_TIER ? "priority" : tier };
+    return {
+      model: config?.model || null,
+      tier: tier === FAST_TIER ? "priority" : tier,
+      docFallbacks: config?.project_doc_fallback_filenames ?? [],
+    };
   } catch (error) {
     if (!(error instanceof RpcError)) throw error;
     host.logger.warn("codex config could not be read", { message: error.message });
-    return { model: null, tier: null };
+    return { model: null, tier: null, docFallbacks: null };
   }
 }
 
@@ -376,25 +390,23 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
       };
 
       const policy = POLICY[runtimeMode];
+      const config: Record<string, unknown> = {};
       const base = {
         cwd,
         approvalPolicy: policy.approvalPolicy,
         sandbox: policy.sandbox,
         approvalsReviewer: "user",
         ...(modelSelection?.model ? { model: modelSelection.model } : {}),
-        // CodeForge's own tools for this thread (M8), next to the user's configured servers.
-        ...(toolServer
-          ? {
-              config: {
-                [`mcp_servers.${toolServer.name}`]: {
-                  url: toolServer.url,
-                  http_headers: toolServer.headers,
-                  enabled_tools: [...toolServer.tools],
-                },
-              },
-            }
-          : {}),
+        config,
       };
+      // CodeForge's own tools for this thread (M8), next to the user's configured servers.
+      if (toolServer) {
+        config[`mcp_servers.${toolServer.name}`] = {
+          url: toolServer.url,
+          http_headers: toolServer.headers,
+          enabled_tools: [...toolServer.tools],
+        };
+      }
       let threadId: string;
       let resumeLost = false;
       // The speed (decision 331). Codex keeps a thread's last one and brings it back on resume, so
@@ -414,7 +426,12 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         return started.thread.id;
       };
       try {
-        ownTier = (await configured(host, rpc, cwd)).tier;
+        const own = await configured(host, rpc, cwd);
+        ownTier = own.tier;
+        // After the user's own names; unknown ones are not replaced.
+        if (own.docFallbacks) {
+          config.project_doc_fallback_filenames = [...new Set([...own.docFallbacks, CLAUDE_FILE])];
+        }
         currentTier = tierOf(chosen);
         if (resumeRef) {
           const rollout = await carry(resumeRef);
