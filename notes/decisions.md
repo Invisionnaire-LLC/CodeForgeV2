@@ -3557,6 +3557,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The frame for an agent's page is fetched the first time one is shown, as the entry script was
        at its ceiling (280 KB).
 
+348. **The light round a running thread's row keeps one speed.** Asked by the user on 2026-12-15:
+     it seemed to go half way, stop, and go again.
+     - Decision 322 turned a conic gradient at a steady angle. On a wide, short row that rushes the
+       light along the long edges and slows it at the ends. It is now an SVG outline whose dashes
+       move by distance, so it flows evenly at any row width and bends round the corners.
+     - Eight dashes of different lengths share a centre, so both ends fade. A lap takes 4 s, where
+       it took 2.2 s. The tint, the edge and the reduced-motion behaviour are unchanged.
+
 349. **Projects can be renamed, and an agent can give a thread a new title.** Asked by the user on
      2026-12-15, with T3 Code's "Regenerate title" as the model.
      - A project's menu has "Rename project…"; a right-click on its row now opens that menu too.

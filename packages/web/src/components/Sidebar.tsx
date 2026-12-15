@@ -26,7 +26,16 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
-import { lazy, type MouseEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  lazy,
+  type MouseEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
@@ -366,6 +375,7 @@ function ThreadRow(props: {
               : thread.title
           }
         >
+          {running && <RunningTrace />}
           <RailBadge instanceId={thread.instanceId} settled={settled} />
           <span className="sr-only">{thread.title}</span>
           {/* Only a thread that is doing something, or wants something, carries a mark. */}
@@ -397,6 +407,7 @@ function ThreadRow(props: {
             : undefined
         }
       >
+        {running && <RunningTrace />}
         <ThreadIcon thread={thread} settled={settled} />
         <span
           className={cn(
@@ -1162,5 +1173,19 @@ export function Sidebar(props: { docked?: boolean }) {
           tools,
         )}
     </nav>
+  );
+}
+
+/** Dash lengths of the light round a running row, in hundredths of the way round. */
+const TRACE_DASHES = [4, 8, 12, 16, 20, 24, 28, 32];
+
+/** The light that runs round a running thread's row at one speed (decision 348). */
+function RunningTrace() {
+  return (
+    <svg className="thread-trace" aria-hidden="true">
+      {TRACE_DASHES.map((dash) => (
+        <rect key={dash} pathLength={100} style={{ "--dash": `${dash}px` } as CSSProperties} />
+      ))}
+    </svg>
   );
 }

@@ -515,16 +515,10 @@ h2 {
 /* A running thread in the sidebar (decision 322): a faint tint and edge in the accent, and a
    light that runs round the edge. With less motion asked for, only the tint and edge stay. The
    layers sit under the row's text: `isolation` keeps them above the row's own background. */
-@property --trace-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
 .thread-running {
   position: relative;
   isolation: isolate;
 }
-.thread-running::before,
 .thread-running::after {
   content: "";
   position: absolute;
@@ -532,31 +526,45 @@ h2 {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-}
-.thread-running::after {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
 }
+/* The light is dashes on the edge itself, so it moves by distance and keeps one speed on a wide
+   row (decision 348). Dashes of several lengths share a centre, which fades both ends. Lengths
+   are hundredths of the way round (`pathLength`). */
+.thread-trace {
+  display: none;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .thread-running::before {
-    padding: 2px;
-    background: conic-gradient(
-      from var(--trace-angle),
-      transparent 0 50%,
-      color-mix(in srgb, var(--accent) 45%, transparent) 80%,
-      var(--accent) 97%,
-      transparent
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    animation: thread-trace 2.2s linear infinite;
+  .thread-trace {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .thread-trace rect {
+    x: 0.75px;
+    y: 0.75px;
+    width: calc(100% - 1.5px);
+    height: calc(100% - 1.5px);
+    rx: calc(var(--radius-sm) - 0.75px);
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5px;
+    stroke-opacity: 0.14;
+    stroke-dasharray: var(--dash) calc(100px - var(--dash));
+    animation: thread-trace 4s linear infinite;
   }
 }
 @keyframes thread-trace {
+  from {
+    stroke-dashoffset: calc(var(--dash) / 2);
+  }
   to {
-    --trace-angle: 360deg;
+    stroke-dashoffset: calc(var(--dash) / 2 - 100px);
   }
 }
 /* The MCP module (decision 275): a server's row in use, and for a few seconds after (decision
