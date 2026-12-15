@@ -1,6 +1,6 @@
 import type { InstanceView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { pickerModels } from "./pickerModels.ts";
+import { defaultModelLabel, pickerModels } from "./pickerModels.ts";
 
 const catalog: InstanceView["catalog"] = {
   models: ["glm-5.4", "kimi-k3.1", "nova-pro"].map((id) => ({
@@ -30,5 +30,10 @@ describe("the models a picker offers (decision 295)", () => {
   it("offers nothing for an account without a catalog", () => {
     expect(pickerModels({ catalog: null, hiddenModels: [] }, null)).toEqual([]);
     expect(pickerModels(undefined, null)).toEqual([]);
+  });
+
+  it("names the model Default runs, where the catalog marks one (decision 342)", () => {
+    expect(defaultModelLabel(catalog)).toBe("Default (kimi-k3.1)");
+    expect(defaultModelLabel(null)).toBe("Default");
   });
 });

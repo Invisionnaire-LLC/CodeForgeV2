@@ -26,7 +26,7 @@ import { useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
-import { pickerModels } from "./pickerModels.ts";
+import { defaultModelLabel, pickerModels } from "./pickerModels.ts";
 
 const MODES: readonly RuntimeMode[] = ["supervised", "auto-edit", "full-access"];
 /** Asks first, edits on its own, does anything on its own. */
@@ -148,12 +148,11 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
           label={t("model.label")}
           value={thread.modelSelection.model ?? ""}
           options={[
-            { value: "", label: t("model.default"), icon: modelIcon },
+            { value: "", label: defaultModelLabel(instance.catalog), icon: modelIcon },
             ...models.map((m) => ({
               value: m.id,
               label: m.label,
               icon: modelIcon,
-              hint: m.isDefault ? t("model.isDefault") : undefined,
             })),
           ]}
           onChange={(id) => setModel(id || null, null)}
@@ -170,7 +169,7 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
               {
                 value: "",
                 label: model.defaultEffort
-                  ? t("model.effortDefault", { effort: model.defaultEffort })
+                  ? t("model.defaultNamed", { name: model.defaultEffort })
                   : t("model.default"),
                 icon: effortIcon,
               },
@@ -196,9 +195,7 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
               options={[
                 {
                   value: "",
-                  label: t("model.speedDefault", {
-                    speed: defaultSpeed,
-                  }),
+                  label: t("model.defaultNamed", { name: defaultSpeed }),
                   hint: t(accountSpeed ? "model.speedAccountHint" : "model.speedDefaultHint"),
                   icon: speedIcon,
                 },

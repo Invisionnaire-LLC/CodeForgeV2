@@ -1,4 +1,5 @@
-import type { InstanceView } from "@codeforge/contracts";
+import { type InstanceView, selectedModel } from "@codeforge/contracts";
+import { t } from "../i18n/t.ts";
 
 type Model = NonNullable<InstanceView["catalog"]>["models"][number];
 
@@ -12,4 +13,10 @@ export function pickerModels(
 ): Model[] {
   const hidden = new Set(instance?.hiddenModels ?? []);
   return (instance?.catalog?.models ?? []).filter((m) => m.id === chosen || !hidden.has(m.id));
+}
+
+/** The "Default" choice, naming the model it runs where the account's catalog says (342). */
+export function defaultModelLabel(catalog: InstanceView["catalog"] | undefined): string {
+  const model = selectedModel(catalog, null);
+  return model ? t("model.defaultNamed", { name: model.label }) : t("model.default");
 }

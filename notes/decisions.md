@@ -3481,3 +3481,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - An image that is a link's content still follows the link, and remote images stay links
        (decision 237).
      - A sent image whose address has expired asks for a new one, at most three times.
+
+342. **Claude models show their full names, read from the CLI.** Asked by the user on 2026-12-15:
+     "Opus" did not say which Opus.
+     - The bundled list had only the aliases `opus`, `sonnet` and `haiku`. The CLI lists its models
+       when it starts ("Opus 5.5", and older ones such as "Opus 5"), so the account check and
+       Refresh models now read that list (`probeClaudeModels`). No message is sent, and the CLI is
+       stopped once it answers. Names follow the CLI, so an update brings new ones by itself.
+     - The ids are the CLI's, so a thread set to `opus` keeps its choice and moves with the alias;
+       an older version has its full id and stays put.
+     - "Default" names the model it runs, "Default (Opus 5.5)", for any account whose list marks
+       one, Codex included, which replaces the "default" hint on that model's own row. The
+       CLI's own "default" row is not listed as a model.
+     - An account with its own list (decision 292) keeps it. The bundled names show only until the
+       CLI has answered once.

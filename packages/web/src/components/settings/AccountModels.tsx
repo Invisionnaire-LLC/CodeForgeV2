@@ -158,9 +158,7 @@ export function AccountModels(props: { instance: InstanceView; refresh?: ReactNo
             <li key={row.id} className={cn(SETTINGS_ROW, "py-2")}>
               <span className="flex items-center font-medium">
                 <code>{row.label}</code>
-                {row.isDefault && (
-                  <Badge style={{ marginLeft: 8 }}>{t("accounts.modelDefault")}</Badge>
-                )}
+                {row.isDefault && <Badge style={{ marginLeft: 8 }}>{t("model.default")}</Badge>}
               </span>
               <Switch
                 checked={row.on}

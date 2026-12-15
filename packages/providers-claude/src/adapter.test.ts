@@ -2,7 +2,7 @@ import type { RuntimeMode } from "@codeforge/contracts";
 import type { AdapterEvent } from "@codeforge/core";
 import { noopLogger } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ClaudeHost, createClaudeAdapter } from "./adapter.ts";
+import { type ClaudeHost, createClaudeAdapter, probeClaudeModels } from "./adapter.ts";
 
 type Query = NonNullable<ClaudeHost["query"]>;
 type CanUseTool = NonNullable<NonNullable<Parameters<Query>[0]["options"]>["canUseTool"]>;
@@ -603,5 +603,48 @@ describe("a gateway account's default model (decision 292)", () => {
     await session.startTurn(turn(1));
     await adapter.sideCall?.({ cwd: "/work/app", prompt: "Name it" });
     expect(sdk.models).toEqual([undefined, "haiku"]);
+  });
+});
+
+describe("the CLI's own model list (decision 342)", () => {
+  const host = (supportedModels: () => Promise<unknown>) => {
+    const seen: { signal?: AbortSignal | undefined } = {};
+    const query = ((args: Parameters<Query>[0]) => {
+      seen.signal = args.options?.abortController?.signal;
+      return { supportedModels };
+    }) as unknown as Query;
+    const spawn = () => {
+      throw new Error("the fake SDK starts no process");
+    };
+    return { seen, host: { executablePath: "/bin/claude", env: {}, spawn, query } };
+  };
+
+  it("keeps full names and marks the model the default row stands for", async () => {
+    const efforts = ["low", "high"];
+    const { host: h, seen } = host(async () => [
+      { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default" },
+      {
+        value: "opus",
+        resolvedModel: "claude-opus-5-5",
+        displayName: "Opus 5.5",
+        supportsEffort: true,
+        supportedEffortLevels: efforts,
+      },
+      { value: "claude-opus-5", resolvedModel: "claude-opus-5", displayName: "Opus 5" },
+    ]);
+    expect(await probeClaudeModels(h, "/w")).toEqual([
+      { id: "opus", label: "Opus 5.5", isDefault: true, efforts, defaultEffort: null },
+      { id: "claude-opus-5", label: "Opus 5", isDefault: false, efforts: [], defaultEffort: null },
+    ]);
+    // The CLI is stopped once it has answered.
+    expect(seen.signal?.aborted).toBe(true);
+  });
+
+  it("stops the CLI when it cannot list them", async () => {
+    const { host: h, seen } = host(async () => {
+      throw new Error("no");
+    });
+    await expect(probeClaudeModels(h, "/w")).rejects.toThrow("no");
+    expect(seen.signal?.aborted).toBe(true);
   });
 });

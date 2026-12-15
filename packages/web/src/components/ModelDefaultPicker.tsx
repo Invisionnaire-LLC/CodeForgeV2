@@ -4,7 +4,7 @@ import { useShell } from "../client.tsx";
 import { t } from "../i18n/t.ts";
 import { AccountIcon } from "./AccountIcon.tsx";
 import { Picker } from "./Picker.tsx";
-import { pickerModels } from "./pickerModels.ts";
+import { defaultModelLabel, pickerModels } from "./pickerModels.ts";
 
 /**
  * An account, then its model and effort (decision 246): the model list is the account's own, so
@@ -51,12 +51,11 @@ export function ModelDefaultPicker(props: {
           value={value.model ?? ""}
           disabled={props.disabled}
           options={[
-            { value: "", label: t("model.default"), icon: modelIcon },
+            { value: "", label: defaultModelLabel(instance?.catalog), icon: modelIcon },
             ...models.map((m) => ({
               value: m.id,
               label: m.label,
               icon: modelIcon,
-              hint: m.isDefault ? t("model.isDefault") : undefined,
             })),
           ]}
           onChange={(id) => props.onChange({ ...value, model: id || null, effort: null })}
@@ -71,7 +70,7 @@ export function ModelDefaultPicker(props: {
             {
               value: "",
               label: model.defaultEffort
-                ? t("model.effortDefault", { effort: model.defaultEffort })
+                ? t("model.defaultNamed", { name: model.defaultEffort })
                 : t("model.default"),
               icon: effortIcon,
             },

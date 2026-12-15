@@ -8,6 +8,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import type {
   AskAnswer,
+  CatalogModel,
   Connector,
   ConnectorStatus,
   ConnectorsOff,
@@ -179,6 +180,65 @@ function withConfigDir<T>(dir: string | undefined, fn: () => Promise<T>): Promis
   });
   configLock = run.catch(() => {});
   return run;
+}
+
+const MODELS_TIMEOUT_MS = 30_000;
+
+/**
+ * The models the CLI offers this account, under their full names ("Opus 5.5"; decision 342). A
+ * passive check (05 rule 4): the CLI lists them when it starts, and no message is ever sent.
+ * The CLI's own "default" row is not a model: it marks the one it stands for.
+ */
+export async function probeClaudeModels(
+  host: Pick<ClaudeHost, "executablePath" | "env" | "spawn" | "query">,
+  cwd: string,
+): Promise<CatalogModel[]> {
+  const input = createChannel<SDKUserMessage>();
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const call = (host.query ?? query)({
+      prompt: input,
+      options: {
+        cwd,
+        pathToClaudeCodeExecutable: host.executablePath,
+        env: host.env,
+        spawnClaudeCodeProcess: (options) => host.spawn(options),
+        tools: [],
+        persistSession: false,
+        // As in a session, so the default listed is the default a thread gets.
+        settingSources: [],
+        mcpServers: {},
+        strictMcpConfig: true,
+        plugins: [],
+        hooks: {},
+        abortController: abort,
+      },
+    });
+    const listed = await Promise.race([
+      call.supportedModels(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("The CLI did not list its models in time.")),
+          MODELS_TIMEOUT_MS,
+        );
+      }),
+    ]);
+    const standard = listed.find((m) => m.value === "default")?.resolvedModel;
+    const models = listed.filter((m) => m.value !== "default");
+    const first = standard ? models.find((m) => m.resolvedModel === standard) : undefined;
+    return models.map((m) => ({
+      id: m.value,
+      label: m.displayName || m.value,
+      isDefault: m === first,
+      efforts: m.supportsEffort ? (m.supportedEffortLevels ?? []) : [],
+      defaultEffort: null,
+    }));
+  } finally {
+    clearTimeout(timer);
+    input.end();
+    abort.abort();
+  }
 }
 
 export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {

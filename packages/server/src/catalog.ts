@@ -2,7 +2,7 @@ import type { CatalogModel, ModelCatalog } from "@codeforge/contracts";
 
 /**
  * The bundled model manifest (05, model catalog): what the app knows offline. A provider's own
- * list replaces it when one can be read passively (Codex `model/list`). Bump `updatedAt` on every
+ * list replaces it once read (Codex `model/list`, Claude's start-up list; decision 342). Bump `updatedAt` on every
  * edit; a newer remote copy may override the bundle only when its `updatedAt` is greater.
  */
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];

@@ -38,8 +38,10 @@ import {
   probeAcp,
 } from "@codeforge/providers-acp";
 import {
+  type ClaudeHost,
   createClaudeAdapter,
   type FixtureEntry,
+  probeClaudeModels,
   sanitizeFixtureEntry,
 } from "@codeforge/providers-claude";
 import {
@@ -553,7 +555,7 @@ export interface ProviderRegistry {
   adapterFor(id: InstanceId): ProviderAdapter | null;
   /** Records which CLI each account can use (and its capabilities), passively. */
   refreshHealth(): void;
-  /** Passive sign-in check; Codex also refreshes its model list from the same probe. */
+  /** Passive sign-in check, which also reads the CLI's model list. */
   checkAuth(id: InstanceId): Promise<void>;
   refreshCatalog(id: InstanceId): Promise<void>;
   /** A Codex account's usage windows, read between turns (decision 265); null when it cannot. */
@@ -806,19 +808,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     return undefined;
   }
 
-  function build(instance: InstanceView): ProviderAdapter | null {
-    if (instance.kind === "replay") return deps.replay;
-    if (acpLaunch(instance)) {
-      const state = acpStateFor(instance);
-      return state?.status === "ready"
-        ? createAcpAdapter(acpHost(instance, state.path), state.probe)
-        : null;
-    }
-    const kind = instance.kind as ProviderKind;
-    const cli = cliFor(instance);
-    if (!cli?.supported) return null;
-    if (kind === "codex") return createCodexAdapter(codexHost(cli, instance));
-    return createClaudeAdapter({
+  function claudeHost(cli: DetectedCli, instance: InstanceView): ClaudeHost {
+    return {
       executablePath: cli.path,
       env: instanceEnvironment(
         "claude",
@@ -868,9 +859,24 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         child.stderr?.on("data", (chunk: Buffer) =>
           logger.debug("claude stderr", { text: chunk.toString().slice(0, 500) }),
         );
-        return child as unknown as ReturnType<Parameters<typeof createClaudeAdapter>[0]["spawn"]>;
+        return child as unknown as ReturnType<ClaudeHost["spawn"]>;
       },
-    });
+    };
+  }
+
+  function build(instance: InstanceView): ProviderAdapter | null {
+    if (instance.kind === "replay") return deps.replay;
+    if (acpLaunch(instance)) {
+      const state = acpStateFor(instance);
+      return state?.status === "ready"
+        ? createAcpAdapter(acpHost(instance, state.path), state.probe)
+        : null;
+    }
+    const kind = instance.kind as ProviderKind;
+    const cli = cliFor(instance);
+    if (!cli?.supported) return null;
+    if (kind === "codex") return createCodexAdapter(codexHost(cli, instance));
+    return createClaudeAdapter(claudeHost(cli, instance));
   }
 
   function adapterFor(id: InstanceId): ProviderAdapter | null {
@@ -1015,6 +1021,33 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     updatedAt: Date.now(),
   });
 
+  /**
+   * The CLI's own model list, with each model's full name, as the account's catalog (decision
+   * 342). An account with its own list keeps it; when the CLI cannot say, what is known stays.
+   */
+  async function claudeModels(instance: InstanceView): Promise<void> {
+    const cli = cliFor(instance);
+    let models: ModelCatalog["models"] = [];
+    if (cli?.supported) {
+      try {
+        models = await probeClaudeModels(claudeHost(cli, instance), homedir());
+      } catch (error) {
+        logger.warn("the CLI's models could not be read", {
+          instanceId: instance.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    // The account may have changed, or gone, while the CLI answered.
+    const now = closed ? null : read.instance(instance.id);
+    if (!now) return;
+    const catalog =
+      models.length > 0 && now.customModels.length === 0
+        ? catalogFrom(models, "provider")
+        : claudeCatalogChange(now, Date.now());
+    if (catalog) submit({ type: "instance.catalog", payload: { instanceId: now.id, catalog } });
+  }
+
   async function codexProbe(instance: InstanceView, cli: DetectedCli) {
     const probe = await probeCodex(codexHost(cli, instance), homedir());
     submit({
@@ -1144,6 +1177,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         } else {
           const auth = await claudeAuth(instance, cli);
           submit({ type: "instance.auth", payload: { instanceId: id, ...auth } });
+          if (instance.customModels.length === 0) await claudeModels(instance);
         }
       } catch (error) {
         logger.warn("auth check failed", {
@@ -1175,8 +1209,11 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
         if (listed && JSON.stringify(listed) !== JSON.stringify(instance.customModels)) {
           submit({ type: "instance.update", payload: { instanceId: id, customModels: listed } });
         }
-        const catalog =
-          models.length > 0 ? accountCatalog(models, Date.now()) : bundledCatalog("claude");
+        if (models.length === 0) {
+          await claudeModels(instance);
+          return;
+        }
+        const catalog = accountCatalog(models, Date.now());
         submit({ type: "instance.catalog", payload: { instanceId: id, catalog } });
         return;
       }

@@ -44,7 +44,7 @@ const join = (parts: (string | null | false)[]): string =>
  */
 export function modelMismatch(asked: string | null, answered: readonly string[]): boolean {
   if (!asked || answered.length === 0) return false;
-  const family = /^(?:claude-)?(opus|sonnet|haiku)(?![a-z])/.exec(asked.toLowerCase())?.[1];
+  const family = /^(?:claude-)?(fable|opus|sonnet|haiku)(?![a-z])/.exec(asked.toLowerCase())?.[1];
   if (!family) return false;
   return !answered.some((model) => model.toLowerCase().includes(family));
 }
