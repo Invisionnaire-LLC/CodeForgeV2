@@ -66,6 +66,7 @@ import { ensureScratchProject } from "./scratch.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
+import { skillsPlugin } from "./skills.ts";
 import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
@@ -109,6 +110,11 @@ export interface ServerOptions {
    * (decision 280). The command line turns it on; tests leave it off.
    */
   localMcp?: boolean;
+  /**
+   * Give Claude sessions the skills set up on this machine (decision 343). The command line turns
+   * it on; tests leave it off.
+   */
+  skills?: boolean;
   /**
    * Fetch the MCP module's logos from the servers' sites (decision 327). The command line turns
    * it on; tests leave it off, so they make no request.
@@ -231,6 +237,16 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
                 },
                 logger,
               }),
+          }
+        : {}),
+      ...(options.skills
+        ? {
+            skillsPlugin: () =>
+              skillsPlugin(
+                path.join(homedir(), ".claude"),
+                path.join(options.dataDir, "skills-plugin"),
+                logger,
+              ),
           }
         : {}),
       accountEnv,

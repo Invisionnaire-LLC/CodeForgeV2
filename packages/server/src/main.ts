@@ -94,6 +94,7 @@ async function serve(config: ServerConfig): Promise<number> {
       mcpIcons: process.env.CODEFORGE_PROVIDERS !== "replay",
       // The MCP servers set up here for Claude (decision 280), never in replay-only runs.
       localMcp: process.env.CODEFORGE_PROVIDERS !== "replay",
+      skills: process.env.CODEFORGE_PROVIDERS !== "replay",
       // Tests that must never touch the machine's provider CLIs (not even passive checks).
       ...(process.env.CODEFORGE_PROVIDERS === "replay"
         ? { clis: { claude: null, codex: null } }

@@ -3495,3 +3495,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        CLI's own "default" row is not listed as a model.
      - An account with its own list (decision 292) keeps it. The bundled names show only until the
        CLI has answered once.
+
+343. **Claude threads have the skills set up on this machine.** Asked by the user on 2026-12-15:
+     skills in the Claude desktop app did not show in CodeForge.
+     - They are the user's own (`~/.claude/skills`) and those Claude syncs from each claude.ai
+       account (`~/.claude/skills/synced/<account>`). Every Claude account gets all of them: the
+       user sees skills as independent of the account, so there is no list or switch per account.
+       The user's own wins a shared name, then the newer of two accounts' copies.
+     - `settingSources: []` stays, because loading the user's settings would bring hooks and
+       permission rules too. The server instead keeps a plugin of links in
+       `<data>/skills-plugin` (`server/src/skills.ts`) and passes it to the session. It is brought
+       up to date when a session opens, so a new skill shows from the next session.
+     - The CLI names them `skills:<name>`. Some lean on tools only the desktop app has.
+     - Left out: a repository's own `.claude/skills`, which is not the user's content, and the
+       skills of Claude Code's plugins.

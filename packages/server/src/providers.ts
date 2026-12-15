@@ -588,6 +588,8 @@ export interface RegistryDeps {
    * (decision 280). Left out, Claude accounts list none: tests and replay-only runs.
    */
   localMcp?: () => LocalMcpEntry[];
+  /** The plugin of this machine's skills, for every Claude account (decision 343). */
+  skillsPlugin?: () => string | null;
   /** Set once the engine exists (it needs `lookup` first). */
   engine?: Engine;
   /** Variables set on each account (decision 292); none when left out. */
@@ -838,6 +840,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
               localMcp.report(instance.id, threadId, list),
           }
         : {}),
+      ...(deps.skillsPlugin ? { skillsPlugin: deps.skillsPlugin } : {}),
       carryConversation: async (id) => {
         await carryConversation({
           target: homeOf("claude", instance.homeDir),

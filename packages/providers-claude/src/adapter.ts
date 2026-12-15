@@ -92,6 +92,8 @@ export interface ClaudeHost {
    * session opens (decision 280). They hold secrets: they go to the CLI and nowhere else.
    */
   localMcp?(threadId: ThreadId): Record<string, LocalMcpConfig>;
+  /** A plugin folder holding this machine's skills, read when each session opens (decision 343). */
+  skillsPlugin?(): string | null;
   /** Receives the state of the local servers a thread's session runs, by name. */
   reportLocalMcp?(list: { name: string; status: ConnectorStatus }[], threadId: ThreadId): void;
   /** Receives fixture entries when recording is on. */
@@ -371,6 +373,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
       const startSettings = connectorSettings(appliedOff);
       // The local MCP servers this session starts with; the account may change them while it runs.
       const startLocal = host.localMcp?.(threadId) ?? {};
+      const skills = host.skillsPlugin?.() ?? null;
       let appliedLocal: Record<string, LocalMcpConfig> = startLocal;
       /** Servers added while the session runs, which the SDK replaces as a set. */
       const addedLocal: Record<string, LocalMcpConfig> = {};
@@ -453,6 +456,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           // Never load the user's or project's settings implicitly (05); M5 lets an account opt in.
           settingSources: [],
           ...(Object.keys(startSettings).length > 0 ? { settings: startSettings } : {}),
+          ...(skills ? { plugins: [{ type: "local" as const, path: skills }] } : {}),
           // The account's local servers ask before their tools run, like any other (decision 280).
           ...(Object.keys(mcpServers).length > 0 ? { mcpServers } : {}),
           // CodeForge's own tools act on this thread only, so they run without asking (M8).

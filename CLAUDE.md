@@ -72,6 +72,9 @@ The package layout and commands are in `README.md`.
   Code's plugins that are on and each project's own (`.mcp.json`; decision 311), which only that
   project's threads use; they are off until turned on (`instance.setLocalMcp`), and their
   configurations never leave the server.
+- Claude sessions get the skills in `~/.claude/skills`, with those synced from claude.ai accounts,
+  through a plugin of links in the data folder (`server/src/skills.ts`, decision 343); the user's
+  settings stay out.
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
   text it injects is budgeted at 1.5 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small

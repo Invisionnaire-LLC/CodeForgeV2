@@ -606,6 +606,40 @@ describe("a gateway account's default model (decision 292)", () => {
   });
 });
 
+describe("this machine's skills (decision 343)", () => {
+  it.each([
+    ["/data/skills-plugin", [{ type: "local", path: "/data/skills-plugin" }]],
+    [null, undefined],
+  ])("a session with the skills folder %s", async (folder, plugins) => {
+    let options: Parameters<Query>[0]["options"];
+    const never = new Promise<never>(() => {});
+    const adapter = createClaudeAdapter({
+      executablePath: "/bin/claude",
+      env: {},
+      spawn: () => {
+        throw new Error("the fake SDK starts no process");
+      },
+      killTree: async () => {},
+      logger: noopLogger,
+      readAttachment: async () => "",
+      query: ((args: Parameters<Query>[0]) => {
+        options = args.options;
+        return { [Symbol.asyncIterator]: () => ({ next: () => never }) };
+      }) as unknown as Query,
+      skillsPlugin: () => folder,
+    });
+    await adapter.openSession({
+      sessionId: "ses_1" as never,
+      threadId: "thr_1" as never,
+      cwd: "/work/app",
+      runtimeMode: "supervised",
+    });
+    expect(options?.plugins).toEqual(plugins);
+    // The user's settings, hooks and permissions still stay out (05).
+    expect(options?.settingSources).toEqual([]);
+  });
+});
+
 describe("the CLI's own model list (decision 342)", () => {
   const host = (supportedModels: () => Promise<unknown>) => {
     const seen: { signal?: AbortSignal | undefined } = {};
