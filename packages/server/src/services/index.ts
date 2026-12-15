@@ -309,9 +309,13 @@ export function createServices(deps: ServicesDeps): Services {
     "files.image": async (p): Promise<FilesImageResult> => {
       const { threadId, path } = parse(FilesImageParams, p);
       if (!deps.replyImages) throw new ServiceError("not_found", "Images are not served here.");
+      // A missing or deleted thread is refused here, before any copy is looked for.
+      const { cwd } = placeOf(store, threadId);
       try {
-        return { url: await deps.replyImages.link(placeOf(store, threadId).cwd, path) };
+        return { url: await deps.replyImages.link(cwd, path) };
       } catch (error) {
+        const code = error instanceof PathError ? error.code : null;
+        if (code !== "path_not_found" && code !== "path_outside_project") throw error;
         // Elsewhere or gone, but this thread's agent looked at it or made it: the copy kept then
         // stands in (decision 329). The file itself is still not read.
         const kept = deps.agentImages?.keptFrom(threadId, path);

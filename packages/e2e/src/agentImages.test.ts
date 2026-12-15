@@ -164,5 +164,9 @@ describe.skipIf(process.platform === "win32")("images Codex reports (decision 32
       client.call("files.image", { threadId, path: path.join(root, "other.png") }),
     ).rejects.toThrow();
     h.release();
+
+    // With the thread deleted, its copies answer to its id no more.
+    expect((await client.command("thread.delete", { threadId })).status).toBe("accepted");
+    await expect(client.call("files.image", { threadId, path: shot })).rejects.toThrow();
   });
 });

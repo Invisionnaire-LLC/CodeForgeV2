@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { createFakeClock, noopLogger } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createAgentImages } from "./agentImages.ts";
+import { createAgentImages, fileNamed } from "./agentImages.ts";
 
 const DAY = 24 * 60 * 60_000;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
@@ -28,6 +28,10 @@ afterEach(async () => {
 function setup() {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE items (thread_id TEXT, sequence INTEGER, kind TEXT, payload TEXT)");
+  db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, deleted_at INTEGER)");
+  db.exec("INSERT INTO threads VALUES ('thr_1', NULL), ('thr_2', NULL)");
+  const remove = (id: string) =>
+    db.prepare("UPDATE threads SET deleted_at = 1 WHERE id = ?").run(id);
   const clock = createFakeClock(Date.now());
   const images = createAgentImages({ db, dataDir: dir, clock, logger: noopLogger });
   let sequence = 0;
@@ -39,7 +43,7 @@ function setup() {
       JSON.stringify(payload),
     );
   };
-  return { images, clock, show };
+  return { images, clock, show, remove };
 }
 const stored = () => readdir(path.join(dir, "images")).catch(() => []);
 
@@ -138,6 +142,38 @@ describe("images an agent looked at, made or got from a tool (decision 329)", ()
     expect(images.keptFrom("thr_1", pathToFileURL(file).href)).toBe(b);
     expect(images.keptFrom("thr_1", path.join(shots, "other.png"))).toBeNull();
     expect(images.keptFrom("thr_2", file)).toBeNull();
+  });
+
+  it("gives nothing of a deleted thread, and sweeps its copies", async () => {
+    const { images, show, remove } = setup();
+    const file = path.join(shots, "view.png");
+    const image = images.keep({ base64: PNG.toString("base64") }) ?? "";
+    show("thr_1", { images: [{ image, path: file }] });
+    const old = new Date(Date.now() - 2 * DAY);
+    await utimes(path.join(dir, "images", image), old, old);
+    expect(await images.sweep()).toBe(0);
+    remove("thr_1");
+    expect(images.keptFrom("thr_1", file)).toBeNull();
+    expect(await images.sweep()).toBe(1);
+  });
+
+  it("never reaches another computer for a Windows path: only drives and WSL", () => {
+    const named = (file: string) => fileNamed(file, "win32");
+    expect(named("C:\\shots\\a.png")).toBe("C:\\shots\\a.png");
+    expect(named("file:///C:/shots/a.png")).toBe("C:\\shots\\a.png");
+    expect(named("\\\\wsl.localhost\\Ubuntu\\a.png")).toBe("\\\\wsl.localhost\\Ubuntu\\a.png");
+    for (const file of [
+      "\\\\host\\share\\a.png",
+      "//host/share/a.png",
+      "file://host/share/a.png",
+      "\\\\wsl.localhost.evil.com\\share\\a.png",
+      "\\\\wsl.localhost@80\\share\\a.png",
+      "\\\\?\\UNC\\host\\share\\a.png",
+      "\\\\.\\pipe\\a.png",
+      "\\shots\\a.png",
+    ]) {
+      expect(named(file), file).toBeNull();
+    }
   });
 
   it("sweeps copies no item lists after a day", async () => {

@@ -36,17 +36,28 @@ const TYPE: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(EXTENSION).map(([type, ext]) => [ext, type]),
 );
 
-/** The absolute path a path or a `file:` URL names, or null. */
-function fileNamed(named: string): string | null {
+/**
+ * The absolute path a path or a `file:` URL names, or null. On Windows only one on a drive or in
+ * WSL: opening a network path signs this user in to whatever host an agent named.
+ */
+export function fileNamed(
+  named: string,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  const windows = platform === "win32";
+  const api = windows ? path.win32 : path.posix;
   let file = named;
   if (/^file:/i.test(named)) {
     try {
-      file = fileURLToPath(named);
+      file = fileURLToPath(named, { windows });
     } catch {
       return null;
     }
   }
-  return path.isAbsolute(file) && !file.includes("\0") ? path.normalize(file) : null;
+  if (!api.isAbsolute(file) || file.includes("\0")) return null;
+  const full = api.normalize(file);
+  if (windows && !/^([a-z]:\\|\\\\wsl(\$|\.localhost)\\)/i.test(full)) return null;
+  return full;
 }
 
 /** A regular file's bytes, up to the limit. Opened without waiting, so a pipe cannot hold it. */
@@ -72,7 +83,7 @@ export interface AgentImages {
   /** A short-lived address for an `<img>`; null when it is not kept. */
   signedUrl(image: string): string | null;
   serve(image: string, query: URLSearchParams, res: ServerResponse): Promise<boolean>;
-  /** Maintenance: copies no item lists, a day after they were last reported. */
+  /** Maintenance: copies no thread still lists, a day after they were last reported. */
   sweep(): Promise<number>;
 }
 
@@ -141,8 +152,9 @@ export function createAgentImages(deps: {
       if (!file) return null;
       const rows = deps.db
         .prepare(
-          `SELECT payload FROM items WHERE thread_id = ? AND kind = 'tool-call'
-           AND payload LIKE '%"images":%' ORDER BY sequence DESC`,
+          `SELECT i.payload FROM items i JOIN threads t ON t.id = i.thread_id
+           WHERE i.thread_id = ? AND t.deleted_at IS NULL AND i.kind = 'tool-call'
+           AND i.payload LIKE '%"images":%' ORDER BY i.sequence DESC`,
         )
         .all(threadId);
       for (const row of rows) {
@@ -191,7 +203,9 @@ export function createAgentImages(deps: {
       const shown = new Set<string>();
       const rows = deps.db
         .prepare(
-          `SELECT payload FROM items WHERE kind = 'tool-call' AND payload LIKE '%"images":%'`,
+          `SELECT i.payload FROM items i JOIN threads t ON t.id = i.thread_id
+           WHERE t.deleted_at IS NULL AND i.kind = 'tool-call'
+           AND i.payload LIKE '%"images":%'`,
         )
         .iterate();
       for (const row of rows) for (const kept of listed(row.payload)) shown.add(kept.image);
