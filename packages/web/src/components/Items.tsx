@@ -481,7 +481,11 @@ function Subagent(props: { store: Store; item: ItemView }) {
           {str(p.label)}
         </span>
         {str(p.agentType) && <Badge>{str(p.agentType)}</Badge>}
-        <StatusBadge item={item} />
+        {item.status === "stopped" && p.leftRunning === true ? (
+          <Badge>{t("subagents.left")}</Badge>
+        ) : (
+          <StatusBadge item={item} />
+        )}
         {children.length > 0 && (
           <Button
             type="button"

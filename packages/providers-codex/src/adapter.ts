@@ -450,7 +450,11 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
       void rpc.closed.then(finishExit);
 
       rpc.onNotification((method, params) => {
-        if (typeof params.threadId === "string" && params.threadId !== threadId) return;
+        if (typeof params.threadId === "string" && params.threadId !== threadId) {
+          // A subagent's own thread, or one this session knows nothing of.
+          emit(translator.agentNotification(params.threadId, method, params));
+          return;
+        }
         if (method === "serverRequest/resolved") {
           const key = String(params.requestId);
           const ask = asks.get(key);

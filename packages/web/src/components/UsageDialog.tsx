@@ -35,6 +35,8 @@ import { Window } from "./Window.tsx";
 export { UsageGlance } from "./UsageGlance.tsx";
 // And the MCP module (decision 275).
 export { McpInUse, McpPanel } from "./workspace/McpPanel.tsx";
+// And the Sub-agents module (decision 333).
+export { SubagentsPanel, SubagentsRunning } from "./workspace/SubagentsPanel.tsx";
 // Loaded by the board from this chunk too, so the To-do module adds no file (decision 262).
 export { TodoPanel } from "./workspace/TodoPanel.tsx";
 

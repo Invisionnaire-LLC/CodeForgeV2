@@ -38,7 +38,7 @@ feed: follow the agent live, as it works.
   await codeforge.read("items" | "runs" | "asks")
   An item is { id, runId, kind, status, startedAt, endedAt, parentItemId, payload }. status: running, done, failed, stopped. parentItemId is the subagent it belongs to. Kinds and payloads:
     command { command, description, output, exitCode (when known) }   file-change { changes: [{ path, kind, preview }] }
-    tool-call { name, summary }   web-search { query }   web-fetch { url }   subagent { label, agentType }
+    tool-call { name, summary }   web-search { query }   web-fetch { url }   subagent { label, agentType, model, prompt, inputTokens, cachedTokens, outputTokens, toolUses, background, leftRunning, result, error } (all but label only when known)
     todo-list { entries: [{ text, state }] }   assistant-text { text }   reasoning-summary { text }
     usage { inputTokens, outputTokens, costUsd }   plan, compaction, notice, page, unknown
   Strings in payloads are cut to 8 KB. A run is { id, status, startedAt, endedAt, failure }; status: queued, starting, running, waiting, completed, failed, interrupted. An ask is { id, runId, kind, prompt, detail: { toolName, command, path, preview }, options: [{ id, label, tone }], status }; kind: approval, question; status: open, answered, declined, withdrawn, dismissed.

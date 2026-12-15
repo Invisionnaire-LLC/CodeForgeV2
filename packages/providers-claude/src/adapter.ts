@@ -26,6 +26,7 @@ import {
 import type { Logger } from "@codeforge/shared";
 import { connectorSettings, connectorsFrom, watchConnectors } from "./connectors.ts";
 import {
+  type AgentTokens,
   allowedUnasked,
   createTranslator,
   type PermissionRequest,
@@ -74,6 +75,11 @@ export interface ClaudeHost {
    * the conversation cost before.
    */
   restoredCost?(nativeSessionId: string): Promise<number | null>;
+  /**
+   * What a subagent spent, from the transcript the CLI names when it ends; `last` is its last
+   * request's input and output together, which a whole transcript ends with (decision 333).
+   */
+  agentTokens?(transcript: string, last?: number): Promise<AgentTokens | null>;
   /** The account's connectors turned off, read when a session opens (decision 272). */
   connectorsOff?(): ConnectorsOff;
   /** Receives the claude.ai connectors a session lists, by name and state only. */
@@ -510,6 +516,11 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         try {
           for await (const message of session) {
             record({ t: "msg", m: message });
+            const ended = host.agentTokens ? translator.endedAgent(message) : null;
+            if (ended) {
+              const spent = await host.agentTokens?.(ended.transcript, ended.last);
+              translator.agentSpent(ended.id, spent ?? null);
+            }
             emit(translator.message(message));
             if (message.type === "result") connectors.afterTurn();
           }

@@ -433,7 +433,12 @@ function createReplaySession(
               nativeRef: agentRef,
               kind: "subagent",
               status: "running",
-              payload: { label: "Find where the tests live", agentType: "explore" },
+              payload: {
+                label: "Find where the tests live",
+                agentType: "explore",
+                prompt: "Find where this project keeps its tests.",
+                model: "replay",
+              },
             }),
           () =>
             emit({
@@ -467,7 +472,13 @@ function createReplaySession(
               ...ref,
               nativeRef: agentRef,
               status: "done",
-              payload: { result: "Tests are in *.test.ts files beside the code." },
+              payload: {
+                result: "Tests are in *.test.ts files beside the code.",
+                inputTokens: 18_200,
+                cachedTokens: 15_000,
+                outputTokens: 640,
+                toolUses: 1,
+              },
             }),
         );
       }

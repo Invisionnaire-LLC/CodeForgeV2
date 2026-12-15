@@ -57,6 +57,7 @@ import { byModelName, gatewayHost, readGatewayModels } from "./gatewayModels.ts"
 import { createLocalMcpState } from "./mcp/localMcpState.ts";
 import type { LocalMcpEntry } from "./mcp/localServers.ts";
 import type { ProcessHost } from "./processes.ts";
+import { agentTokens } from "./usage/agentTokens.ts";
 
 /** How an ACP account starts its agent: the registry's command, or the account's own (M8). */
 export function acpLaunch(
@@ -833,6 +834,7 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
       readAttachment: async (file) => (await readFile(file)).toString("base64"),
       conversationExists: (id) => claudeConversationExists(homeOf("claude", instance.homeDir), id),
       restoredCost: (id) => claudeRestoredCost(homeOf("claude", instance.homeDir), id),
+      agentTokens,
       // Read when each session opens, so a session started after a switch has it (decision 272).
       connectorsOff: () => read.instance(instance.id)?.connectorsOff ?? { all: false, names: [] },
       reportConnectors: (connectors) =>

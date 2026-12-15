@@ -107,5 +107,9 @@ The package layout and commands are in `README.md`.
   payload lists the copies (`keptImages` in the contracts), and `web/src/components/AgentImages.tsx`
   draws them. `e2e/src/fixtures/fake-codex.mjs` is a stand-in `codex app-server` for tests and
   hand checks.
+- The Sub-agents module (decision 333) draws the thread's `subagent` items: the adapters keep each
+  one's tokens, model and state in its payload. Claude's exact totals come from the transcript the
+  CLI names when one ends (`server/src/usage/agentTokens.ts`); Codex's come from the subagent's own
+  thread on the same connection (`agentNotification` in `providers-codex/src/translate.ts`).
 - Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
   and wake runs, hand walks of S31, S35, S40 and S50.

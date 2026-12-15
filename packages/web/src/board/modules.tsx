@@ -8,6 +8,7 @@ import type {
 } from "@codeforge/contracts";
 import { isModuleKind } from "@codeforge/contracts";
 import {
+  Bot,
   Box,
   Calendar,
   ChartColumn,
@@ -68,6 +69,13 @@ const McpPanel = lazy(() =>
 );
 const McpInUse = lazy(() =>
   import("../components/UsageDialog.tsx").then((m) => ({ default: m.McpInUse })),
+);
+
+const SubagentsPanel = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.SubagentsPanel })),
+);
+const SubagentsRunning = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.SubagentsRunning })),
 );
 
 /** What every module gets from the thread page it sits on. */
@@ -194,6 +202,22 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     head: (ctx) => (
       <Suspense fallback={null}>
         <McpInUse ui={ctx.ui} instance={ctx.instance} />
+      </Suspense>
+    ),
+  },
+  // The agents the thread's agent started: what each does, its tokens and its end (decision 333).
+  subagents: {
+    titleKey: "module.subagents",
+    icon: Bot,
+    needsWorktree: false,
+    render: (ctx) => (
+      <Suspense fallback={null}>
+        <SubagentsPanel ui={ctx.ui} instance={ctx.instance} />
+      </Suspense>
+    ),
+    head: (ctx) => (
+      <Suspense fallback={null}>
+        <SubagentsRunning ui={ctx.ui} />
       </Suspense>
     ),
   },

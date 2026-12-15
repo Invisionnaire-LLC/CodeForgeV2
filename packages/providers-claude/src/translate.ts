@@ -76,6 +76,30 @@ export interface TranslatorOptions {
   restoredCostUsd?: number;
 }
 
+/** Input counts every token sent, the cached ones too; `cached` is the share read from cache. */
+export interface AgentTokens {
+  input: number;
+  cached: number;
+  output: number;
+}
+
+/** A subagent of the turn under way. */
+interface Agent {
+  /** Its requests by message id: one message arrives once per content block. */
+  calls: Map<string, AgentTokens>;
+  toolUses: number;
+  model: string | undefined;
+  /** The CLI's latest running figure, until the request it speaks of has arrived. */
+  progress: { total: number; toolUses: number } | null;
+  /** What its transcript says it spent, once it ended. */
+  exact: AgentTokens | null;
+  /** The call that started it has returned; it ends with a notification of its own. */
+  background: boolean;
+}
+
+/** A task or a report of a subagent's: whole in most cases, never a whole transcript. */
+const AGENT_TEXT = 4000;
+
 export interface Translator {
   /** A user message was sent: events now belong to this turn. */
   beginTurn(turn: TurnRef): void;
@@ -87,6 +111,13 @@ export interface Translator {
   exit(reason: string): AdapterEvent[];
   /** Who the CLI says is signed in, for the run details of debug mode (decision 213). */
   setAccount(info: unknown): void;
+  /**
+   * A message saying one of the turn's subagents ended: where its transcript is, and its last
+   * request's input and output together. The translator reads no files, so the adapter does and
+   * gives the totals to `agentSpent` before this message (decision 333).
+   */
+  endedAgent(message: unknown): { id: string; transcript: string; last?: number } | null;
+  agentSpent(id: string, tokens: AgentTokens | null): void;
   readonly nativeSessionId: string | null;
   readonly activeTurn: TurnRef | null;
 }
@@ -155,6 +186,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
   const blocks = new Map<number, OpenBlock>();
   const streamedMessages = new Set<string>();
   const tools = new Map<string, ToolItem>();
+  const agents = new Map<string, Agent>();
+  /** Background subagents, and theirs, that outlived their turn: their later work is not shown. */
+  const left = new Set<string>();
   let fallbackCounter = 0;
   const fallbackRef = (prefix: string) => `${prefix}-${++fallbackCounter}`;
 
@@ -252,7 +286,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
       case "Agent":
         return {
           kind: "subagent",
-          payload: { label: str(input.description) ?? name, agentType: str(input.subagent_type) },
+          payload: {
+            label: str(input.description) ?? name,
+            agentType: str(input.subagent_type),
+            prompt: str(input.prompt)?.slice(0, AGENT_TEXT),
+          },
         };
       default: {
         const summary =
@@ -282,6 +320,80 @@ export function createTranslator(options: TranslatorOptions): Translator {
       return { code: "auth_required", message: text || "Sign in again." };
     }
     return { code: "provider_error", message: text || "The agent reported an error." };
+  }
+
+  /** What a subagent has spent so far, as a patch for its item. */
+  function agentSpend(agent: Agent): ItemPayload {
+    const sum = { input: 0, cached: 0, output: 0 };
+    for (const call of agent.calls.values()) {
+      sum.input += call.input;
+      sum.cached += call.cached;
+      sum.output += call.output;
+    }
+    // A transcript with less than what was seen here is not all written yet.
+    const spent = agent.exact && agent.exact.input >= sum.input ? agent.exact : sum;
+    return {
+      inputTokens: spent.input,
+      cachedTokens: spent.cached,
+      outputTokens: spent.output,
+      toolUses: agent.toolUses,
+      ...(agent.model ? { model: agent.model } : {}),
+    };
+  }
+
+  /**
+   * A subagent's messages carry a placeholder for their output. The CLI's running figure is its
+   * latest request's input and output together, so the difference is that request's output, near
+   * enough until the transcript gives the exact one. It may speak of a request whose message has
+   * not arrived: the tool count tells.
+   */
+  function estimateOutput(agent: Agent) {
+    const call = [...agent.calls.values()].at(-1);
+    if (!call || !agent.progress || agent.toolUses < agent.progress.toolUses) return false;
+    const output = agent.progress.total - call.input;
+    agent.progress = null;
+    if (output <= call.output) return false;
+    call.output = output;
+    return true;
+  }
+
+  function onTask(message: Json, ref: TurnRef): AdapterEvent[] {
+    const id = str(message.tool_use_id);
+    const agent = id ? agents.get(id) : undefined;
+    if (!id || !agent) return [];
+    const usage = isObject(message.usage) ? message.usage : {};
+    const update = (status: "running" | "done" | "failed" | "stopped", payload: ItemPayload) => ({
+      type: "item-updated" as const,
+      ...ref,
+      nativeRef: id,
+      status,
+      payload,
+    });
+    if (message.subtype === "task_progress") {
+      const total = numberOf(usage.total_tokens);
+      if (total === undefined) return [];
+      agent.progress = { total, toolUses: numberOf(usage.tool_uses) ?? 0 };
+      return estimateOutput(agent) ? [update("running", agentSpend(agent))] : [];
+    }
+    if (message.subtype !== "task_notification") return [];
+    const last = numberOf(usage.total_tokens);
+    if (last !== undefined) {
+      agent.progress = { total: last, toolUses: numberOf(usage.tool_uses) ?? 0 };
+      estimateOutput(agent);
+    }
+    agent.toolUses = Math.max(agent.toolUses, numberOf(usage.tool_uses) ?? 0);
+    // One in the foreground ends with its call's result, which follows.
+    if (!agent.background) return [update("running", agentSpend(agent))];
+    agents.delete(id);
+    const status =
+      message.status === "completed" ? "done" : message.status === "failed" ? "failed" : "stopped";
+    const summary = str(message.summary)?.slice(0, AGENT_TEXT);
+    return [
+      update(status, {
+        ...agentSpend(agent),
+        ...(summary ? (status === "failed" ? { error: summary } : { result: summary }) : {}),
+      }),
+    ];
   }
 
   function onStreamEvent(event: Json, out: AdapterEvent[], ref: TurnRef) {
@@ -364,6 +476,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
     if (model && model !== "<synthetic>") (parent ? subagentModels : answeredBy).add(model);
     if (!parent && isObject(body.usage)) serviceTier = str(body.usage.service_tier) ?? serviceTier;
     const content = Array.isArray(body.content) ? body.content.filter(isObject) : [];
+    const agent = parent ? agents.get(parent) : undefined;
+    if (agent) {
+      const usage = isObject(body.usage) ? body.usage : {};
+      const cached = numberOf(usage.cache_read_input_tokens) ?? 0;
+      agent.calls.set(id, {
+        input:
+          (numberOf(usage.input_tokens) ?? 0) +
+          cached +
+          (numberOf(usage.cache_creation_input_tokens) ?? 0),
+        cached,
+        output: Math.max(numberOf(usage.output_tokens) ?? 0, agent.calls.get(id)?.output ?? 0),
+      });
+      if (model && model !== "<synthetic>") agent.model = model;
+    }
     content.forEach((block, n) => {
       if (block.type === "text" || block.type === "thinking") {
         const kind: ItemKind = block.type === "text" ? "assistant-text" : "reasoning-summary";
@@ -387,6 +513,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
         if (!toolUseId || tools.has(toolUseId)) return;
         const item = toolItem(str(block.name) ?? "tool", isObject(block.input) ? block.input : {});
         tools.set(toolUseId, item);
+        if (item.kind === "subagent") {
+          agents.set(toolUseId, {
+            calls: new Map(),
+            toolUses: 0,
+            model: undefined,
+            progress: null,
+            exact: null,
+            background: false,
+          });
+        }
+        if (agent) agent.toolUses += 1;
         out.push({
           type: "item-updated",
           ...ref,
@@ -398,11 +535,27 @@ export function createTranslator(options: TranslatorOptions): Translator {
         });
       }
     });
+    if (parent && agent) {
+      estimateOutput(agent);
+      out.push({
+        type: "item-updated",
+        ...ref,
+        nativeRef: parent,
+        status: "running",
+        payload: agentSpend(agent),
+      });
+    }
   }
 
   function onUser(message: Json, out: AdapterEvent[], ref: TurnRef) {
     const body = isObject(message.message) ? message.message : {};
     const content = Array.isArray(body.content) ? body.content.filter(isObject) : [];
+    // The CLI's own record of the result, which belongs to the message's one tool call.
+    const record =
+      content.filter((b) => b.type === "tool_result").length === 1 &&
+      isObject(message.tool_use_result)
+        ? message.tool_use_result
+        : {};
     for (const block of content) {
       if (block.type !== "tool_result") continue;
       const toolUseId = str(block.tool_use_id);
@@ -410,6 +563,33 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (!toolUseId || !tool) continue;
       const failed = block.is_error === true;
       const text = toolResultText(block.content);
+      const agent = agents.get(toolUseId);
+      if (agent && !failed && record.status === "async_launched") {
+        // Launched, not finished: it works on beside the turn (decision 333).
+        agent.background = true;
+        agent.model ??= str(record.resolvedModel);
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: toolUseId,
+          status: "running",
+          payload: { background: true, ...(agent.model ? { model: agent.model } : {}) },
+        });
+        continue;
+      }
+      if (agent) {
+        agents.delete(toolUseId);
+        // Its own words, without what the CLI adds around them for the main agent.
+        const said = (toolResultText(record.content) || text).slice(0, AGENT_TEXT);
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: toolUseId,
+          status: failed ? "failed" : "done",
+          payload: failed ? { error: said } : { result: said },
+        });
+        continue;
+      }
       const patch: ItemPayload =
         tool.kind === "command"
           ? { output: capOutput(text) }
@@ -481,6 +661,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
         contextWindow: windows.length > 0 ? Math.max(...windows) : null,
       });
     }
+    for (const [id, agent] of agents) {
+      if (!agent.background) continue;
+      left.add(id);
+      // After a stop the run's end settles it, as it does every open item.
+      if (interrupted) continue;
+      out.push({
+        type: "item-updated",
+        ...ref,
+        nativeRef: id,
+        status: "stopped",
+        payload: { leftRunning: true },
+      });
+    }
+    agents.clear();
     const failed = message.subtype !== "success" || message.is_error === true;
     if (failed) {
       const errors = Array.isArray(message.errors) ? message.errors.map(String) : [];
@@ -530,6 +724,18 @@ export function createTranslator(options: TranslatorOptions): Translator {
         tokenSource: str(info.tokenSource),
         apiProvider: str(info.apiProvider),
       });
+    },
+    endedAgent(raw) {
+      if (!isObject(raw) || raw.subtype !== "task_notification") return null;
+      const id = str(raw.tool_use_id);
+      const transcript = str(raw.output_file);
+      if (!id || !transcript || !agents.has(id)) return null;
+      const last = isObject(raw.usage) ? numberOf(raw.usage.total_tokens) : undefined;
+      return { id, transcript, ...(last === undefined ? {} : { last }) };
+    },
+    agentSpent(id, tokens) {
+      const agent = agents.get(id);
+      if (agent) agent.exact = tokens;
     },
     markInterrupted() {
       interrupted = true;
@@ -599,6 +805,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const ref = turn;
       if (!ref) return [];
       if (raw.type === "system") {
+        if (str(raw.subtype)?.startsWith("task_")) return onTask(raw, ref);
         if (raw.subtype !== "status") return [];
         if (raw.status === "compacting") {
           // The CLI is summarizing its conversation, which can take minutes and streams nothing.
@@ -634,6 +841,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
         // A subagent's own work, nested under the call that ran it. It never ends the turn, moves
         // the rollback point or counts toward the context meter (05 rule 14). Its partial
         // streams are skipped: the full messages follow.
+        if (left.has(parent)) {
+          const body = isObject(raw.message) ? raw.message : {};
+          for (const block of Array.isArray(body.content) ? body.content.filter(isObject) : []) {
+            if (block.type === "tool_use" && str(block.id)) left.add(String(block.id));
+          }
+          return [];
+        }
         const nested: AdapterEvent[] = [];
         if (raw.type === "assistant") onAssistant(raw, nested, ref, parent);
         else if (raw.type === "user") onUser(raw, nested, ref);

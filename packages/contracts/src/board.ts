@@ -20,6 +20,7 @@ export const MODULE_KINDS = [
   "projects",
   "todo",
   "mcp",
+  "subagents",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
 /** A core module's kind or a custom module's (`custom:<id>`, decision 319). */
@@ -55,6 +56,8 @@ export const MODULE_SPECS: Readonly<Record<ModuleKind, ModuleSpec>> = {
   todo: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
   // The thread's MCP servers, their state and the calls to them (decision 275).
   mcp: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
+  // The thread's subagents, what each is doing and its tokens (decision 333).
+  subagents: { min: { w: 2, h: 2 }, size: { w: 3, h: 6 }, repeatable: false },
 };
 
 export function isModuleKind(kind: string): kind is ModuleKind {

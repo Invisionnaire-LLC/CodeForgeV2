@@ -255,6 +255,7 @@ describe("subagents", () => {
     expect(nested).toMatchObject([
       { type: "item-updated", kind: "assistant-text", parentNativeRef: "task_1" },
       { type: "item-updated", nativeRef: "grep_1", kind: "tool-call", parentNativeRef: "task_1" },
+      { type: "item-updated", nativeRef: "task_1", status: "running", payload: { toolUses: 1 } },
     ]);
     expect(
       t.message({
@@ -275,6 +276,171 @@ describe("subagents", () => {
     });
     expect(end.find((e) => e.type === "usage-updated")).toMatchObject({ contextUsed: 110 });
     expect(end.at(-1)).toMatchObject({ phase: "ended" });
+  });
+});
+
+describe("a subagent's tokens and state (decision 333)", () => {
+  const ref = { runId: "run_1" as RunId, attempt: 1 };
+  type Update = { nativeRef: string; status: string; payload?: Record<string, unknown> };
+  const spawn = (id: string, background = false) => ({
+    type: "assistant",
+    uuid: `u-${id}`,
+    message: {
+      id: `m-${id}`,
+      content: [
+        {
+          type: "tool_use",
+          id,
+          name: "Agent",
+          input: {
+            description: "Read file a",
+            prompt: "Read a.txt and say its words.",
+            subagent_type: "Explore",
+            run_in_background: background,
+          },
+        },
+      ],
+      usage: {},
+    },
+    parent_tool_use_id: null,
+  });
+  // The output on a subagent's message is the CLI's placeholder, never the real count.
+  const step = (parent: string, n: number, input: number, cached: number) => ({
+    type: "assistant",
+    uuid: `s-${parent}-${n}`,
+    message: {
+      id: `s-${parent}-${n}`,
+      model: "claude-haiku-4-5",
+      content: [{ type: "tool_use", id: `${parent}-t${n}`, name: "Read", input: {} }],
+      usage: { input_tokens: input, cache_read_input_tokens: cached, output_tokens: 2 },
+    },
+    parent_tool_use_id: parent,
+  });
+  const progress = (id: string, total: number, uses: number) => ({
+    type: "system",
+    subtype: "task_progress",
+    tool_use_id: id,
+    usage: { total_tokens: total, tool_uses: uses, duration_ms: 1 },
+  });
+  const ended = (id: string, status = "completed") => ({
+    type: "system",
+    subtype: "task_notification",
+    tool_use_id: id,
+    status,
+    output_file: `/tasks/${id}.output`,
+    summary: "alpha beta",
+    usage: { total_tokens: 1, tool_uses: 2, duration_ms: 1 },
+  });
+  const launched = (id: string) => ({
+    type: "user",
+    uuid: `r-${id}`,
+    message: { content: [{ type: "tool_result", tool_use_id: id, content: "Async agent…" }] },
+    parent_tool_use_id: null,
+    tool_use_result: { status: "async_launched", resolvedModel: "claude-haiku-4-5" },
+  });
+  const result = { type: "result", subtype: "success", usage: {} };
+  const last = (events: unknown[], id: string) =>
+    (events as Update[]).filter((e) => e.nativeRef === id).at(-1);
+
+  it("adds up its requests and estimates the output the CLI does not say yet", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    expect(last(t.message(spawn("a1")), "a1")?.payload).toMatchObject({
+      label: "Read file a",
+      agentType: "Explore",
+      prompt: "Read a.txt and say its words.",
+    });
+    // Progress for a request may come before its message or after it.
+    expect(t.message(progress("a1", 1250, 1))).toEqual([]);
+    expect(last(t.message(step("a1", 1, 1000, 0)), "a1")).toMatchObject({
+      status: "running",
+      payload: {
+        inputTokens: 1000,
+        cachedTokens: 0,
+        outputTokens: 250,
+        toolUses: 1,
+        model: "claude-haiku-4-5",
+      },
+    });
+    t.message(step("a1", 2, 500, 1000));
+    expect(last(t.message(progress("a1", 1600, 2)), "a1")?.payload).toMatchObject({
+      inputTokens: 2500,
+      cachedTokens: 1000,
+      outputTokens: 350,
+      toolUses: 2,
+    });
+  });
+
+  it("takes the exact totals from its transcript once it ends", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("a1"));
+    t.message(step("a1", 1, 1000, 0));
+    expect(t.endedAgent(ended("a1"))).toEqual({
+      id: "a1",
+      transcript: "/tasks/a1.output",
+      last: 1,
+    });
+    // A background command's end names its output, which is no transcript.
+    expect(t.endedAgent(ended("other"))).toBeNull();
+    t.agentSpent("a1", { input: 2000, cached: 900, output: 77 });
+    expect(last(t.message(ended("a1")), "a1")).toMatchObject({
+      status: "running",
+      payload: { inputTokens: 2000, cachedTokens: 900, outputTokens: 77 },
+    });
+    const done = t.message({
+      type: "user",
+      uuid: "r1",
+      message: {
+        content: [{ type: "tool_result", tool_use_id: "a1", content: "[hand-back] alpha beta" }],
+      },
+      parent_tool_use_id: null,
+      tool_use_result: { status: "completed", content: [{ type: "text", text: "alpha beta" }] },
+    });
+    expect(last(done, "a1")).toMatchObject({ status: "done", payload: { result: "alpha beta" } });
+  });
+
+  it("keeps its own count when the transcript is missing requests it saw", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("a1"));
+    t.message(step("a1", 1, 1000, 0));
+    t.agentSpent("a1", { input: 10, cached: 0, output: 1 });
+    expect(last(t.message(ended("a1")), "a1")?.payload).toMatchObject({ inputTokens: 1000 });
+  });
+
+  it("a background subagent runs until the CLI says it ended, not until it is launched", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("b1", true));
+    expect(last(t.message(launched("b1")), "b1")).toMatchObject({
+      status: "running",
+      payload: { background: true, model: "claude-haiku-4-5" },
+    });
+    expect(last(t.message(ended("b1")), "b1")).toMatchObject({
+      status: "done",
+      payload: { result: "alpha beta" },
+    });
+    t.message(spawn("b2", true));
+    t.message(launched("b2"));
+    expect(last(t.message(ended("b2", "failed")), "b2")).toMatchObject({
+      status: "failed",
+      payload: { error: "alpha beta" },
+    });
+  });
+
+  it("says a background subagent was left running when the turn ends first", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("b1", true));
+    t.message(launched("b1"));
+    const end = t.message(result);
+    expect(last(end, "b1")).toMatchObject({ status: "stopped", payload: { leftRunning: true } });
+    expect(end.at(-1)).toMatchObject({ phase: "ended" });
+    // Its later work is not the next turn's, nor is that of a subagent it starts.
+    t.beginTurn({ ...ref, runId: "run_2" as RunId });
+    expect(t.message(step("b1", 1, 10, 0))).toEqual([]);
+    expect(t.message(step("b1-t1", 1, 10, 0))).toEqual([]);
   });
 });
 

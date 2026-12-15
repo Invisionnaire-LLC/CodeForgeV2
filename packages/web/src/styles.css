@@ -561,7 +561,7 @@ h2 {
 }
 /* The MCP module (decision 275): a server's row in use, and for a few seconds after (decision
    277), takes a tint from the left, the accent bar and a light crossing it; a busy server's dot
-   pings. The rows are utilities; `mcp-live`, `mcp-after` and `mcp-busy` mark these states. */
+   pings. The Sub-agents module's running rows wear the same (decision 333). The rows are utilities; `mcp-live`, `mcp-after` and `mcp-busy` mark these states. */
 .mcp-live::after,
 .mcp-after::after {
   content: "";

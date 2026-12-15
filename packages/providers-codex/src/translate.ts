@@ -142,9 +142,6 @@ function describe(item: Json): { kind: ItemKind; payload: Json } | null {
       return { kind: "plan", payload: { text: str(item.text) } };
     case "contextCompaction":
       return { kind: "compaction", payload: {} };
-    case "collabAgentToolCall":
-    case "subAgentActivity":
-      return { kind: "subagent", payload: { label: str(item.prompt) || str(item.agentPath) } };
     case "imageView":
       return { kind: "tool-call", payload: { name: "View image", summary: str(item.path) } };
     case "imageGeneration":
@@ -161,6 +158,69 @@ function describe(item: Json): { kind: ItemKind; payload: Json } | null {
       return null;
   }
 }
+
+interface Tokens {
+  input: number;
+  cached: number;
+  output: number;
+}
+
+/**
+ * A subagent: a Codex thread of its own, whose notifications come on the same connection. It may
+ * be given more work after it finished, which shows as another item, since an ended item is final.
+ */
+interface Agent {
+  label: string;
+  prompt: string;
+  model: string;
+  /** The subagent that started this one; null for the main agent's. */
+  parent: string | null;
+  /** Its item while it works, else null. */
+  nativeRef: string | null;
+  runs: number;
+  /** Its thread's running totals, and what they were when this run of it began. */
+  total: Tokens;
+  base: Tokens | null;
+  tools: Set<string>;
+  /** The last thing it said: its report once it ends. */
+  said: string;
+}
+
+const NONE: Tokens = { input: 0, cached: 0, output: 0 };
+
+/** A task or a report of a subagent's: whole in most cases. */
+const AGENT_TEXT = 4000;
+
+function tokensOf(value: unknown): Tokens {
+  const usage = isObject(value) ? value : {};
+  return {
+    input: Number(usage.inputTokens ?? 0),
+    cached: Number(usage.cachedInputTokens ?? 0),
+    output: Number(usage.outputTokens ?? 0),
+  };
+}
+
+const less = (a: Tokens, b: Tokens): Tokens => ({
+  input: Math.max(0, a.input - b.input),
+  cached: Math.max(0, a.cached - b.cached),
+  output: Math.max(0, a.output - b.output),
+});
+
+/** "/root/read_file" is the agent "Read file"; an agent named only by its task takes its first line. */
+function agentLabel(path: string, prompt: string): string {
+  const name = path.split("/").at(-1)?.replace(/[_-]+/g, " ").trim() ?? "";
+  if (name) return name.charAt(0).toUpperCase() + name.slice(1);
+  return prompt.trim().split("\n")[0]?.slice(0, 120) ?? "";
+}
+
+/** How an agent a collab call names stands, when that ends it. */
+const AGENT_END: Record<string, ItemStatus> = {
+  completed: "done",
+  errored: "failed",
+  interrupted: "stopped",
+  shutdown: "stopped",
+  notFound: "stopped",
+};
 
 /** The most images one item shows: a tool may return any number. */
 const MOST_IMAGES = 12;
@@ -213,6 +273,8 @@ export interface CodexTranslator {
   beginTurn(ref: TurnRef): void;
   /** Maps one notification for this session's thread to normalized events. */
   notification(method: string, params: Json): AdapterEvent[];
+  /** Maps one notification of another thread: a subagent's work, nested under its item. */
+  agentNotification(threadId: string, method: string, params: Json): AdapterEvent[];
   /** The diff of a file change, for its approval card. */
   fileChangePreview(itemId: string): string | undefined;
   /** The turn ends without a completion (process exit or a failed turn/start). */
@@ -237,7 +299,136 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
   let usageAtStart: { input: number; output: number } | null = null;
   let usageNow: { input: number; output: number } | null = null;
 
+  const agents = new Map<string, Agent>();
+
+  const agentItem = (
+    ref: TurnRef,
+    agent: Agent,
+    status: ItemStatus,
+    payload: Json = {},
+  ): AdapterEvent[] => {
+    if (!agent.nativeRef) return [];
+    const spent = less(agent.total, agent.base ?? agent.total);
+    return [
+      {
+        type: "item-updated",
+        ...ref,
+        nativeRef: agent.nativeRef,
+        status,
+        payload: {
+          inputTokens: spent.input,
+          cachedTokens: spent.cached,
+          outputTokens: spent.output,
+          toolUses: agent.tools.size,
+          ...payload,
+        },
+      },
+    ];
+  };
+
+  const openAgent = (ref: TurnRef, threadId: string, agent: Agent): AdapterEvent[] => {
+    if (agent.nativeRef) return [];
+    agent.runs += 1;
+    agent.nativeRef = `agent:${threadId}:${agent.runs}`;
+    agent.base = agent.runs > 1 ? agent.total : null;
+    agent.tools.clear();
+    agent.said = "";
+    const parent = agent.parent ? agents.get(agent.parent)?.nativeRef : null;
+    return [
+      {
+        type: "item-updated",
+        ...ref,
+        nativeRef: agent.nativeRef,
+        kind: "subagent",
+        status: "running",
+        payload: {
+          label: agent.label,
+          ...(agent.prompt ? { prompt: agent.prompt.slice(0, AGENT_TEXT) } : {}),
+          ...(agent.model ? { model: agent.model } : {}),
+        },
+        ...(parent ? { parentNativeRef: parent } : {}),
+      },
+    ];
+  };
+
+  const closeAgent = (ref: TurnRef, agent: Agent, status: ItemStatus, message = "") => {
+    const said = (message || agent.said).slice(0, AGENT_TEXT);
+    const out = agentItem(
+      ref,
+      agent,
+      status,
+      said ? (status === "failed" ? { error: said } : { result: said }) : {},
+    );
+    agent.nativeRef = null;
+    return out;
+  };
+
+  /**
+   * The items that speak of subagents, or null for any other. Each agent has one row of its own,
+   * so a call that waits for, lists or messages agents adds none.
+   */
+  const agentActivity = (
+    ref: TurnRef,
+    item: Json,
+    completed: boolean,
+    parent: string | null,
+  ): AdapterEvent[] | null => {
+    const start = (threadId: string, path: string) => {
+      if (!threadId || agents.has(threadId)) return [];
+      const prompt = str(item.prompt);
+      const agent: Agent = {
+        label: agentLabel(path, prompt),
+        prompt,
+        model: str(item.model),
+        parent,
+        nativeRef: null,
+        runs: 0,
+        total: NONE,
+        base: null,
+        tools: new Set(),
+        said: "",
+      };
+      agents.set(threadId, agent);
+      return openAgent(ref, threadId, agent);
+    };
+    if (item.type === "subAgentActivity") {
+      const threadId = str(item.agentThreadId);
+      if (item.kind === "started") return start(threadId, str(item.agentPath));
+      const agent = agents.get(threadId);
+      if (!agent) return [];
+      if (item.kind === "completed") return closeAgent(ref, agent, "done");
+      return item.kind === "interrupted" ? closeAgent(ref, agent, "stopped") : [];
+    }
+    if (item.type !== "collabAgentToolCall") return null;
+    const out: AdapterEvent[] = [];
+    if (item.tool === "spawnAgent") {
+      const spawned = Array.isArray(item.receiverThreadIds) ? item.receiverThreadIds.map(str) : [];
+      for (const threadId of spawned) out.push(...start(threadId, ""));
+      if (completed && item.status === "failed" && spawned.length === 0) {
+        out.push({
+          type: "item-updated",
+          ...ref,
+          nativeRef: str(item.id),
+          kind: "subagent",
+          status: "failed",
+          payload: { label: agentLabel("", str(item.prompt)) },
+        });
+      }
+    }
+    for (const [threadId, state] of Object.entries(
+      isObject(item.agentsStates) ? item.agentsStates : {},
+    )) {
+      const agent = agents.get(threadId);
+      const end = isObject(state) ? AGENT_END[str(state.status)] : undefined;
+      if (agent && end && isObject(state))
+        out.push(...closeAgent(ref, agent, end, str(state.message)));
+    }
+    return out;
+  };
+
   const endTurn = (out: AdapterEvent[]) => {
+    // What a subagent does after the turn belongs to no run.
+    for (const agent of agents.values()) agent.nativeRef = null;
     turn = null;
     codexTurnId = null;
     failure = null;
@@ -286,6 +477,56 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
       const ref = turn;
       if (!ref) return [];
       return endTurn([{ type: "turn-updated", phase: "failed", ...ref, failure: f }]);
+    },
+    agentNotification(threadId, method, params) {
+      const ref = turn;
+      const agent = agents.get(threadId);
+      if (!agent) return [];
+      if (method === "thread/tokenUsage/updated") {
+        const usage = isObject(params.tokenUsage) ? params.tokenUsage : {};
+        agent.total = tokensOf(usage.total);
+        // A thread forked from its parent's starts at the parent's totals: the first request tells.
+        agent.base ??= less(agent.total, tokensOf(usage.last));
+        return ref ? agentItem(ref, agent, "running") : [];
+      }
+      if (!ref) return [];
+      if (method === "turn/started") return openAgent(ref, threadId, agent);
+      if (method === "turn/completed") {
+        const t = isObject(params.turn) ? params.turn : {};
+        if (t.status === "failed") {
+          return closeAgent(ref, agent, "failed", classifyError(t.error, null).message);
+        }
+        return closeAgent(ref, agent, t.status === "interrupted" ? "stopped" : "done");
+      }
+      if (method !== "item/started" && method !== "item/completed") return [];
+      const item = isObject(params.item) ? params.item : null;
+      if (!agent.nativeRef || !item || typeof item.id !== "string") return [];
+      const completed = method === "item/completed";
+      const activity = agentActivity(ref, item, completed, threadId);
+      if (activity) return activity;
+      const described = describe(item);
+      if (!described) return [];
+      const words = described.kind === "assistant-text" || described.kind === "reasoning-summary";
+      // Its words are not streamed: they show once they are whole.
+      if (words && (!completed || !described.payload.text)) return [];
+      if (described.kind === "assistant-text") agent.said = str(described.payload.text);
+      const nativeRef = `${threadId}:${item.id}`;
+      const out: AdapterEvent[] = [];
+      if (!words && described.kind !== "compaction" && !agent.tools.has(nativeRef)) {
+        agent.tools.add(nativeRef);
+        out.push(...agentItem(ref, agent, "running"));
+      }
+      const images = completed ? imagesOf(item, keepImage) : [];
+      out.push({
+        type: "item-updated",
+        ...ref,
+        nativeRef,
+        kind: described.kind,
+        status: itemStatus(item, completed),
+        payload: { ...described.payload, ...(images.length > 0 ? { images } : {}) },
+        parentNativeRef: agent.nativeRef,
+      });
+      return out;
     },
     notification(method, params) {
       if (method === "account/rateLimits/updated") {
@@ -343,6 +584,8 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         case "item/completed": {
           const item = isObject(params.item) ? params.item : null;
           if (!item || typeof item.id !== "string") return [];
+          const activity = agentActivity(ref, item, method === "item/completed", null);
+          if (activity) return activity;
           const described = describe(item);
           if (!described) return [];
           const completed = method === "item/completed";
@@ -411,6 +654,9 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
           const usage = usageItem(ref, duration);
           const out: AdapterEvent[] = usage ? [usage] : [];
           if (status === "completed") {
+            for (const agent of agents.values()) {
+              out.push(...agentItem(ref, agent, "stopped", { leftRunning: true }));
+            }
             out.push({ type: "turn-updated", phase: "ended", ...ref, ...turnRef });
           } else if (status === "interrupted") {
             out.push({

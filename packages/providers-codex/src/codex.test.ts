@@ -105,6 +105,149 @@ describe("a mode chosen while a turn runs (decision 221)", () => {
   });
 });
 
+describe("subagents (decision 333)", () => {
+  const CHILD = "child-1";
+  type Update = { nativeRef: string; status: string; payload?: Record<string, unknown> };
+  const last = (events: unknown[], prefix = `agent:${CHILD}`) =>
+    (events as Update[]).filter((e) => e.nativeRef?.startsWith(prefix)).at(-1);
+  const activity = (kind: string, id = `act-${kind}`) => ({
+    turnId: "tu1",
+    item: {
+      type: "subAgentActivity",
+      id,
+      kind,
+      model: kind === "started" ? "gpt-6" : null,
+      agentThreadId: CHILD,
+      agentPath: "/root/read_file",
+    },
+  });
+  const spent = (input: number, output: number, lastInput = input, lastOutput = output) => ({
+    tokenUsage: {
+      total: { inputTokens: input, cachedInputTokens: 10, outputTokens: output },
+      last: { inputTokens: lastInput, cachedInputTokens: 10, outputTokens: lastOutput },
+    },
+  });
+  const begin = () => {
+    const t = createCodexTranslator();
+    t.beginTurn(ref);
+    t.notification("turn/started", { turn: { id: "tu1" } });
+    return t;
+  };
+  const says = (text: string) => ({ item: { type: "agentMessage", id: "m1", text } });
+  const runs = (status: string) => ({
+    item: { type: "commandExecution", id: "c1", command: "cat a.txt", status },
+  });
+
+  it("shows one that started, works in its own thread and reports", () => {
+    const t = begin();
+    expect(t.notification("item/started", activity("started"))).toMatchObject([
+      {
+        kind: "subagent",
+        status: "running",
+        nativeRef: `agent:${CHILD}:1`,
+        payload: { label: "Read file", model: "gpt-6" },
+      },
+    ]);
+    // Being started is all that item says: its end does not end the subagent.
+    expect(t.notification("item/completed", activity("started"))).toEqual([]);
+    expect(t.agentNotification(CHILD, "turn/started", {})).toEqual([]);
+    const work = [
+      ...t.agentNotification(CHILD, "item/started", runs("inProgress")),
+      ...t.agentNotification(CHILD, "item/completed", runs("completed")),
+    ];
+    expect(last(work, `${CHILD}:c1`)).toMatchObject({
+      kind: "command",
+      status: "done",
+      parentNativeRef: `agent:${CHILD}:1`,
+    });
+    expect(last(work)?.payload).toMatchObject({ toolUses: 1 });
+    expect(
+      last(t.agentNotification(CHILD, "thread/tokenUsage/updated", spent(100, 5)))?.payload,
+    ).toMatchObject({ inputTokens: 100, cachedTokens: 10, outputTokens: 5 });
+    t.agentNotification(CHILD, "item/completed", says("alpha beta"));
+    expect(last(t.notification("item/started", activity("completed")))).toMatchObject({
+      status: "done",
+      payload: { result: "alpha beta", inputTokens: 100 },
+    });
+    // The child's own turn ends right after; its row has ended already.
+    expect(t.agentNotification(CHILD, "turn/completed", { turn: { status: "completed" } })).toEqual(
+      [],
+    );
+  });
+
+  it("given more work, it gets another row with only that run's tokens", () => {
+    const t = begin();
+    t.notification("item/started", activity("started"));
+    t.agentNotification(CHILD, "thread/tokenUsage/updated", spent(100, 5));
+    t.agentNotification(CHILD, "turn/completed", { turn: { status: "completed" } });
+    expect(last(t.agentNotification(CHILD, "turn/started", {}))).toMatchObject({
+      nativeRef: `agent:${CHILD}:2`,
+      status: "running",
+    });
+    expect(
+      last(t.agentNotification(CHILD, "thread/tokenUsage/updated", spent(250, 9, 150, 4)))?.payload,
+    ).toMatchObject({ inputTokens: 150, outputTokens: 4 });
+  });
+
+  it("leaves out what a forked thread took over from its parent", () => {
+    const t = begin();
+    t.notification("item/started", activity("started"));
+    expect(
+      last(t.agentNotification(CHILD, "thread/tokenUsage/updated", spent(5100, 305, 100, 5)))
+        ?.payload,
+    ).toMatchObject({ inputTokens: 100, outputTokens: 5 });
+  });
+
+  it("adds no rows for waiting on, listing or messaging subagents", () => {
+    const t = begin();
+    for (const tool of ["wait", "listAgents", "sendMessage"]) {
+      const item = { type: "collabAgentToolCall", id: tool, tool, status: "completed" };
+      expect(t.notification("item/completed", { turnId: "tu1", item })).toEqual([]);
+    }
+  });
+
+  it("reads the older form, where the call itself names the threads and their states", () => {
+    const t = begin();
+    const item = {
+      type: "collabAgentToolCall",
+      id: "s1",
+      tool: "spawnAgent",
+      status: "completed",
+      prompt: "Read a.txt\nand report",
+      receiverThreadIds: [CHILD],
+      agentsStates: { [CHILD]: { status: "running", message: null } },
+    };
+    expect(last(t.notification("item/completed", { turnId: "tu1", item }))).toMatchObject({
+      status: "running",
+      payload: { label: "Read a.txt", prompt: "Read a.txt\nand report" },
+    });
+    const wait = {
+      ...item,
+      id: "w1",
+      tool: "wait",
+      agentsStates: { [CHILD]: { status: "errored", message: "No room" } },
+    };
+    expect(last(t.notification("item/completed", { turnId: "tu1", item: wait }))).toMatchObject({
+      status: "failed",
+      payload: { error: "No room" },
+    });
+  });
+
+  it("says one was left running when the turn ends first, and shows no work after", () => {
+    const t = begin();
+    t.notification("item/started", activity("started"));
+    const end = t.notification("turn/completed", { turn: { id: "tu1", status: "completed" } });
+    expect(last(end)).toMatchObject({ status: "stopped", payload: { leftRunning: true } });
+    expect(end.at(-1)).toMatchObject({ phase: "ended" });
+    t.beginTurn({ ...ref, runId: "run_2" as never });
+    expect(t.agentNotification(CHILD, "item/started", runs("inProgress"))).toEqual([]);
+  });
+
+  it("knows nothing of other threads", () => {
+    expect(begin().agentNotification("other", "item/started", runs("inProgress"))).toEqual([]);
+  });
+});
+
 describe("translator", () => {
   it("maps a turn: items, deltas, command output, usage and the end with its turn id", () => {
     const t = createCodexTranslator();

@@ -3347,3 +3347,36 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        and a thread moved to the account. The order: the thread's speed, the account's, then
        Codex's config; each only where the model offers it.
      - The thread's picker says which applies: "Default (Standard), from this account".
+
+333. **A Sub-agents module on the board.** Asked by the user on 2026-12-15: what a thread's
+     sub-agents are doing, their tokens in and out and their state. The user picked "A, rows" from
+     four drawings (rows, cards, a timeline, a table).
+     - **The module** (`subagents`, `web/src/components/workspace/SubagentsPanel.tsx`, its rules
+       in `subagents.ts`) has a row per subagent item: its state, its name, a running timer, what
+       it is doing now, tokens in and out, tool calls, type and model. Those at work come first;
+       a row opens on its task, its last six steps and its result or error. "In" counts cached
+       tokens, with the split as a tooltip. It rides in the Usage chunk (decision 262).
+     - **The data sits on the subagent item's payload**, which the thread already keeps:
+       `inputTokens`, `cachedTokens`, `outputTokens`, `toolUses`, `model`, `prompt`,
+       `background`, `leftRunning`. No new table, event or request. Items from before have none.
+     - **Claude's tokens.** A subagent's messages carry a placeholder as their output (2 to 6
+       tokens, checked live with CLI 2.1.347), and its last message may not be sent at all. While
+       it runs, its output is estimated from the CLI's `task_progress` figure (the latest
+       request's input and output together). When it ends, the exact totals are read from the
+       transcript the CLI names in `task_notification` (`server/src/usage/agentTokens.ts`, up to
+       32 MB, each request once). Its last request is written a moment after that message, so
+       it is read again, for at most 0.6 s, until it ends with the request the message counts;
+       the session's later messages wait meanwhile. A transcript with less than was seen is
+       not used.
+     - **Background subagents no longer show as done when they are launched.** The call's result
+       comes at once (`async_launched`); the item now stays open until `task_notification`.
+     - **One still running when the turn ends** closes as stopped with `leftRunning`, and reads
+       "Left running in the background". Its later work is dropped instead of landing in the next
+       turn. Following it needs `pendingBackgroundWork` and wake runs, still set aside.
+     - **Codex's subagents** are threads of their own whose notifications come on the same
+       connection (checked live with CLI 0.177.4); the adapter dropped them. They now nest under
+       one item per agent, with their own token totals. Calls that only wait for, list or message
+       agents add no row. An agent given more work after it ended gets another row with that run's
+       tokens, since an ended item is final.
+     - Still open: a Codex subagent's approval requests are refused, as before, because they come
+       from a thread other than the session's own.
