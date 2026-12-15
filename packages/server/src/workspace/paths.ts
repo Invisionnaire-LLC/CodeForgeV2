@@ -29,6 +29,17 @@ export function isInside(
   return rel === "" || (!rel.startsWith("..") && !p.isAbsolute(rel));
 }
 
+/**
+ * Whether opening this normalized absolute path stays on this computer. On Windows a network path
+ * signs the user in to the host it names, so only a drive or WSL counts; elsewhere every path does.
+ */
+export function isOnThisComputer(
+  absolute: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return platform !== "win32" || /^([a-z]:\\|\\\\wsl(\$|\.localhost)\\)/i.test(absolute);
+}
+
 /** A client path in slash form, relative to the root (what the wire carries). */
 export function toWire(root: string, absolute: string, platform = process.platform): string {
   return pathApi(platform).relative(root, absolute).split(pathApi(platform).sep).join("/");

@@ -3298,7 +3298,8 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        could not be kept is named by its path, as are those from before this decision.
      - A client asks for copies by name (`image.urls`, scope `read`) and gets signed
        ten-minute addresses; it can never ask for a file. Copies no thread still lists (a
-       deleted one's too) go after a day. On Windows a network path is not opened, WSL's aside.
+       deleted one's too) go after a day. On Windows a network path is not opened, WSL's aside. The same
+       now holds for an image a reply names, unless the thread's own folder is on that share.
      - **An image a reply names** (decision 237) falls back to the copy this thread's agent
        reported for that same path, so one in Downloads or another project shows if the agent
        looked at it or made it. Otherwise the folder rule stands.

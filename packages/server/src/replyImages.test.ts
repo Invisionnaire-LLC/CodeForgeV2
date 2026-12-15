@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createFakeClock } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createReplyImages, imageTypeOf } from "./replyImages.ts";
+import { createReplyImages, imagePath, imageTypeOf } from "./replyImages.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
@@ -99,6 +99,27 @@ describe("images a reply names are shown from the thread's folder (decision 237)
     await expect(store.link(project, "https://example.com/a.png")).rejects.toMatchObject({
       code: "path_not_found",
     });
+  });
+
+  it("never reaches another computer for a Windows path, unless the project is there", () => {
+    const named = (requested: string, cwd = "C:\\work") =>
+      imagePath(cwd, requested, ["C:\\Temp"], "win32");
+    expect(named("shots/a.png")).toBe("C:\\work\\shots\\a.png");
+    expect(named("D:\\a.png")).toBe("D:\\a.png");
+    expect(named("file:///C:/work/a.png")).toBe("C:\\work\\a.png");
+    for (const network of [
+      "\\\\host\\share\\a.png",
+      "//host/share/a.png",
+      "file://host/share/a.png",
+      "\\\\?\\UNC\\host\\share\\a.png",
+      "\\\\.\\pipe\\a.png",
+    ]) {
+      expect(() => named(network), network).toThrow(/outside the project/);
+    }
+    // A project on a share, or in WSL, still shows its own images, and no other share's.
+    expect(named("a.png", "\\\\nas\\code\\app")).toBe("\\\\nas\\code\\app\\a.png");
+    expect(named("a.png", "\\\\wsl$\\Ubuntu\\app")).toBe("\\\\wsl$\\Ubuntu\\app\\a.png");
+    expect(() => named("\\\\host\\share\\a.png", "\\\\nas\\code\\app")).toThrow(/outside/);
   });
 
   it("opens nothing for an unknown link, an expired one, or a file that stopped being an image", async () => {

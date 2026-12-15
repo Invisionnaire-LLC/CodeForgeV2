@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Clock } from "@codeforge/shared";
-import { isInside, PathError } from "./workspace/paths.ts";
+import { isInside, isOnThisComputer, PathError } from "./workspace/paths.ts";
 
 const LINK_TTL_MS = 10 * 60_000;
 const LARGEST = 20 * 1024 * 1024;
@@ -33,6 +33,42 @@ async function typeOfFile(file: string): Promise<string | null> {
   } finally {
     await handle.close();
   }
+}
+
+const missing = () => new PathError("path_not_found", "That image does not exist.");
+const outside = () => new PathError("path_outside_project", "That image is outside the project.");
+
+/**
+ * The absolute path a reply's image address names, before anything is opened. A reply is drawn
+ * without a click, so a network path is refused here unless it lies in the thread's own folder
+ * or a temporary one.
+ */
+export function imagePath(
+  cwd: string,
+  requested: string,
+  tempDirs: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (requested.includes("\0")) throw missing();
+  const windows = platform === "win32";
+  let named = requested;
+  if (/^file:/i.test(named)) {
+    try {
+      named = fileURLToPath(named, { windows });
+    } catch {
+      throw missing();
+    }
+  } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(named)) {
+    throw missing();
+  }
+  const full = (windows ? path.win32 : path.posix).resolve(cwd, named);
+  if (
+    !isOnThisComputer(full, platform) &&
+    ![cwd, ...tempDirs].some((dir) => isInside(dir, full, platform))
+  ) {
+    throw outside();
+  }
+  return full;
 }
 
 interface Link {
@@ -66,7 +102,6 @@ export function createReplyImages(deps: {
   const links = new Map<string, Link>();
   const tokens = new Map<string, string>();
 
-  const missing = () => new PathError("path_not_found", "That image does not exist.");
   const forget = (token: string) => {
     const link = links.get(token);
     if (link && tokens.get(link.path) === token) tokens.delete(link.path);
@@ -81,25 +116,14 @@ export function createReplyImages(deps: {
 
   return {
     async link(cwd, requested) {
-      if (requested.includes("\0")) throw missing();
-      let named = requested;
-      if (/^file:/i.test(named)) {
-        try {
-          named = fileURLToPath(named);
-        } catch {
-          throw missing();
-        }
-      } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(named)) {
-        throw missing();
-      }
-      const real = await realpath(path.resolve(cwd, named)).catch(() => {
+      const real = await realpath(imagePath(cwd, requested, tempDirs)).catch(() => {
         throw missing();
       });
       const roots = await Promise.all(
         [cwd, ...tempDirs].map((dir) => realpath(dir).catch(() => null)),
       );
       if (!roots.some((dir) => dir !== null && isInside(dir, real))) {
-        throw new PathError("path_outside_project", "That image is outside the project.");
+        throw outside();
       }
       const info = await stat(real).catch(() => null);
       if (!info?.isFile()) throw missing();

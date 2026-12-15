@@ -21,6 +21,7 @@ import { KeptImageName, keptImages } from "@codeforge/contracts";
 import type { KeepImage } from "@codeforge/core";
 import type { Clock, Logger } from "@codeforge/shared";
 import { imageTypeOf } from "./replyImages.ts";
+import { isOnThisComputer } from "./workspace/paths.ts";
 
 const URL_TTL_MS = 10 * 60_000;
 const UNUSED_TTL_MS = 24 * 60 * 60_000;
@@ -56,8 +57,7 @@ export function fileNamed(
   }
   if (!api.isAbsolute(file) || file.includes("\0")) return null;
   const full = api.normalize(file);
-  if (windows && !/^([a-z]:\\|\\\\wsl(\$|\.localhost)\\)/i.test(full)) return null;
-  return full;
+  return isOnThisComputer(full, platform) ? full : null;
 }
 
 /** A regular file's bytes, up to the limit. Opened without waiting, so a pipe cannot hold it. */
