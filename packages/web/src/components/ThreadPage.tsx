@@ -72,6 +72,7 @@ import { copyText } from "./copyText.ts";
 import { readDraft, writeDraft } from "./drafts.ts";
 import { FileLinks } from "./FileChip.tsx";
 import type { FileTarget } from "./fileLinks.ts";
+import { followsBottom } from "./followBottom.ts";
 import { ItemBlock, WorkSteps } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
 import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
@@ -608,6 +609,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const lastTop = useRef(0);
   const [showJump, setShowJump] = useState(false);
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -624,7 +626,8 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    pinned.current = followsBottom(pinned.current, lastTop.current, el);
+    lastTop.current = el.scrollTop;
     if (pinned.current) setShowJump(false);
   };
   const jump = () => {

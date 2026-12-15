@@ -3306,3 +3306,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Images viewed in a row share one step, open until folded; a generated image is drawn
        larger, a tool's own under its row. A click shows one over the page.
      - Codex only for now: Claude's and ACP agents' tool images are not carried yet.
+
+330. **The thread stops following its newest output only when the reader scrolls up.** Found while
+     showing decision 329: images that loaded between the view's own scroll to the end and its
+     event made the thread think the reader had left, and it stayed partway with the jump
+     button showing. Being away from the end no longer counts by itself; moving up does
+     (`web/src/components/followBottom.ts`).
