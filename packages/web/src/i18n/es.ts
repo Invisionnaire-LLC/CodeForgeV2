@@ -120,6 +120,7 @@ export const es: Record<MessageKey, string> = {
   "ask.withdrawn": "Retirado por el agente",
   "ask.dismissed": "Cerrado al terminar la ejecución",
   "ask.tool": "Herramienta: {tool}",
+  "ask.byAgent": "Subagente: {agent}",
 
   "composer.steer": "Guiar",
   "composer.steerHint": "Enviar al turno en curso (Ctrl+Enter)",

@@ -470,6 +470,8 @@ export const AskDetail = z.object({
   path: z.optional(z.string()),
   /** Text diff or file content preview, already bounded in size. */
   preview: z.optional(z.string()),
+  /** The subagent that asks, by its name; absent when the main agent does (decision 334). */
+  agent: z.optional(z.string()),
 });
 export type AskDetail = z.infer<typeof AskDetail>;
 

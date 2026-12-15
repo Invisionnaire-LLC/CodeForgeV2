@@ -449,12 +449,26 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
       };
       void rpc.closed.then(finishExit);
 
-      rpc.onNotification((method, params) => {
-        if (typeof params.threadId === "string" && params.threadId !== threadId) {
-          // A subagent's own thread, or one this session knows nothing of.
-          emit(translator.agentNotification(params.threadId, method, params));
-          return;
+      /** The thread a message names when it is not this session's own: a subagent's, or unknown. */
+      const otherThread = (params: Record<string, unknown>) =>
+        typeof params.threadId === "string" && params.threadId !== threadId
+          ? params.threadId
+          : undefined;
+
+      /**
+       * Codex withdraws the main agent's asks as its turn ends. A subagent works in a turn of its
+       * own, so what it still asks is refused here: nobody can answer it any more.
+       */
+      const refuseAgentAsks = () => {
+        for (const [key, ask] of asks) {
+          if (!otherThread(ask.params)) continue;
+          asks.delete(key);
+          rpc.respondError(ask.id, -32603, "The turn ended before this was answered.");
         }
+      };
+
+      rpc.onNotification((method, params) => {
+        // Whichever thread asked: request ids are the connection's.
         if (method === "serverRequest/resolved") {
           const key = String(params.requestId);
           const ask = asks.get(key);
@@ -465,13 +479,22 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
           }
           return;
         }
-        emit(translator.notification(method, params));
+        const other = otherThread(params);
+        emit(
+          other
+            ? translator.agentNotification(other, method, params)
+            : translator.notification(method, params),
+        );
+        if (!translator.activeTurn) refuseAgentAsks();
       });
 
       rpc.onRequest((id, method, params) => {
         const ref = translator.activeTurn;
-        if ((typeof params.threadId === "string" && params.threadId !== threadId) || !ref) {
-          // Not ours, or no turn to attach it to: refuse so the agent is never left waiting.
+        const other = otherThread(params);
+        const agent = other ? translator.agentAtWork(other) : null;
+        if ((other && !agent) || !ref) {
+          // Neither ours nor a subagent's, or no turn to attach it to: refuse so the agent is
+          // never left waiting.
           rpc.respondError(id, -32603, "No active CodeForge turn for this request.");
           return;
         }
@@ -504,7 +527,7 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
             break;
           }
           case "item/fileChange/requestApproval": {
-            const preview = translator.fileChangePreview(String(params.itemId));
+            const preview = translator.fileChangePreview(String(params.itemId), other);
             ask = {
               nativeRef,
               kind: "approval",
@@ -575,7 +598,8 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
             return;
         }
         asks.set(nativeRef, { id, method, params });
-        emit([{ type: "ask-opened", ...ref, ...ask }]);
+        const detail = agent?.label ? { ...ask.detail, agent: agent.label } : ask.detail;
+        emit([{ type: "ask-opened", ...ref, ...ask, detail }]);
       });
 
       const session: ProviderSession = {

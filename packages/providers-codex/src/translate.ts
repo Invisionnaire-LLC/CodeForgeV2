@@ -275,8 +275,10 @@ export interface CodexTranslator {
   notification(method: string, params: Json): AdapterEvent[];
   /** Maps one notification of another thread: a subagent's work, nested under its item. */
   agentNotification(threadId: string, method: string, params: Json): AdapterEvent[];
-  /** The diff of a file change, for its approval card. */
-  fileChangePreview(itemId: string): string | undefined;
+  /** A subagent at work in the turn, by its thread; null for a thread that is none. */
+  agentAtWork(threadId: string): { label: string } | null;
+  /** The diff of a file change, for its approval card; a subagent's by its thread too. */
+  fileChangePreview(itemId: string, agentThreadId?: string): string | undefined;
   /** The turn ends without a completion (process exit or a failed turn/start). */
   fail(failure: TurnFailure): AdapterEvent[];
   readonly activeTurn: TurnRef | null;
@@ -472,7 +474,12 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
     setCodexTurnId(id) {
       codexTurnId = id;
     },
-    fileChangePreview: (itemId) => diffs.get(itemId),
+    agentAtWork(threadId) {
+      const agent = agents.get(threadId);
+      return turn && agent?.nativeRef ? { label: agent.label } : null;
+    },
+    fileChangePreview: (itemId, agentThreadId) =>
+      diffs.get(agentThreadId ? `${agentThreadId}:${itemId}` : itemId),
     fail(f) {
       const ref = turn;
       if (!ref) return [];
@@ -511,6 +518,10 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
       if (words && (!completed || !described.payload.text)) return [];
       if (described.kind === "assistant-text") agent.said = str(described.payload.text);
       const nativeRef = `${threadId}:${item.id}`;
+      if (described.kind === "file-change") {
+        const changes = described.payload.changes as { preview: string }[];
+        diffs.set(nativeRef, changes.map((c) => c.preview).join("\n"));
+      }
       const out: AdapterEvent[] = [];
       if (!words && described.kind !== "compaction" && !agent.tools.has(nativeRef)) {
         agent.tools.add(nativeRef);

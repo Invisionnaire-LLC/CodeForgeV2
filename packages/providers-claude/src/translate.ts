@@ -133,6 +133,8 @@ interface OpenBlock {
 interface ToolItem {
   kind: ItemKind;
   payload: ItemPayload;
+  /** The subagent call it was made under, by its ref. */
+  parent?: string | undefined;
 }
 
 const numberOf = (value: unknown): number | undefined =>
@@ -512,7 +514,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         const toolUseId = str(block.id);
         if (!toolUseId || tools.has(toolUseId)) return;
         const item = toolItem(str(block.name) ?? "tool", isObject(block.input) ? block.input : {});
-        tools.set(toolUseId, item);
+        tools.set(toolUseId, { ...item, parent });
         if (item.kind === "subagent") {
           agents.set(toolUseId, {
             calls: new Map(),
@@ -899,6 +901,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const nativeRef = request.toolUseID ?? request.requestId ?? fallbackRef("permission");
       const ref = turn;
       if (!ref) return { nativeRef, events: [] };
+      // A subagent's ask says whose it is (decision 334).
+      const parent = tools.get(nativeRef)?.parent;
+      const label = parent ? str(tools.get(parent)?.payload.label) : undefined;
+      const asker = label ? { agent: label } : {};
       if (request.toolName === "AskUserQuestion") {
         const questions: AskQuestion[] = (
           Array.isArray(request.input.questions) ? request.input.questions.filter(isObject) : []
@@ -921,7 +927,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
               nativeRef,
               kind: "question",
               prompt: "The agent has a question.",
-              detail: { toolName: request.toolName },
+              detail: { toolName: request.toolName, ...asker },
               options: [],
               questions,
             },
@@ -936,6 +942,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         ...(str(input.command) ? { command: str(input.command) } : {}),
         ...(isObject(change) && str(change.path) ? { path: str(change.path) } : {}),
         ...(isObject(change) && str(change.preview) ? { preview: str(change.preview) } : {}),
+        ...asker,
       };
       const options: AskOption[] = [
         { id: "allow", label: "Allow", tone: "approve" },

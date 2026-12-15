@@ -1,4 +1,4 @@
-import type { ReportedImage } from "@codeforge/core";
+import type { AdapterEvent, ReportedImage } from "@codeforge/core";
 import { createRpc, noopLogger, type RpcChild, RpcClosed } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
 import { type CodexHost, createCodexAdapter, probeCodex } from "./adapter.ts";
@@ -399,6 +399,113 @@ describe("translator", () => {
     const capped = capOutput("😀".repeat(30_000), 1000);
     expect(capped.includes("�")).toBe(false);
     expect(capped).toContain("omitted");
+  });
+});
+
+describe("a subagent's approvals (decision 334)", () => {
+  const CHILD = "child-1";
+
+  /** A session in a turn, with its process's side of the wire and what the app hears. */
+  async function working() {
+    const replies: Record<string, unknown>[] = [];
+    const events: AdapterEvent[] = [];
+    let push: (message: unknown) => void = () => {};
+    const results: Record<string, unknown> = {
+      "config/read": { config: {} },
+      "thread/start": { thread: { id: "t" } },
+      "turn/start": { turn: { id: "tu1" } },
+    };
+    const session = await createCodexAdapter({
+      executablePath: "codex",
+      env: {},
+      clientVersion: "0",
+      logger: noopLogger,
+      killTree: async () => {},
+      spawn: () => {
+        const f = fakeChild();
+        push = (message) => f.push(`${JSON.stringify(message)}\n`);
+        return {
+          ...f.child,
+          write: (text) => {
+            const message = JSON.parse(text);
+            if (message.method === undefined) replies.push(message);
+            else if (message.id !== undefined) {
+              const result = results[message.method] ?? {};
+              queueMicrotask(() => push({ id: message.id, result }));
+            }
+            return true;
+          },
+          end: () => f.exit("ended"),
+        };
+      },
+    }).openSession({ sessionId: "s", cwd: "/w", runtimeMode: "supervised" } as never);
+    session.onEvent((event) => events.push(event));
+    await session.startTurn({ ...ref, text: "hi" } as never);
+    const note = (method: string, params: Record<string, unknown>) => push({ method, params });
+    note("item/started", {
+      threadId: "t",
+      item: {
+        type: "subAgentActivity",
+        id: "a1",
+        kind: "started",
+        agentThreadId: CHILD,
+        agentPath: "/root/touch_file",
+      },
+    });
+    const asks = (id: number, method = "item/commandExecution/requestApproval", more = {}) =>
+      push({ id, method, params: { threadId: CHILD, command: "touch a", ...more } });
+    const heard = (type: string) => events.filter((e) => e.type === type);
+    return { session, replies, note, asks, heard };
+  }
+
+  it("shows in the thread under the subagent's name, and the answer reaches it", async () => {
+    const { session, replies, asks, heard } = await working();
+    asks(0);
+    expect(heard("ask-opened")).toMatchObject([
+      {
+        nativeRef: "0",
+        kind: "approval",
+        detail: { toolName: "Shell", command: "touch a", agent: "Touch file" },
+      },
+    ]);
+    expect(replies).toEqual([]);
+    await session.respond("0", { optionId: "accept" });
+    expect(replies).toEqual([{ id: 0, result: { decision: "accept" } }]);
+  });
+
+  it("shows the diff of the file change it asks about", async () => {
+    const { note, asks, heard } = await working();
+    const changes = [{ path: "a.ts", kind: { type: "update" }, diff: "+x" }];
+    note("item/started", {
+      threadId: CHILD,
+      item: { type: "fileChange", id: "f1", changes, status: "inProgress" },
+    });
+    asks(1, "item/fileChange/requestApproval", { itemId: "f1" });
+    expect(heard("ask-opened")).toMatchObject([{ detail: { preview: "+x" } }]);
+  });
+
+  it("is withdrawn when Codex takes it back", async () => {
+    const { note, asks, heard } = await working();
+    asks(0);
+    note("serverRequest/resolved", { threadId: CHILD, requestId: 0 });
+    expect(heard("ask-resolved")).toMatchObject([{ nativeRef: "0", resolution: "withdrawn" }]);
+  });
+
+  it("is refused once the turn ended, so the subagent is not left waiting", async () => {
+    const { replies, note, asks, heard } = await working();
+    asks(0);
+    note("turn/completed", { threadId: "t", turn: { id: "tu1", status: "interrupted" } });
+    expect(replies).toMatchObject([{ id: 0, error: { code: -32603 } }]);
+    asks(1);
+    expect(replies).toMatchObject([{ id: 0 }, { id: 1, error: { code: -32603 } }]);
+    expect(heard("ask-opened")).toHaveLength(1);
+  });
+
+  it("is refused from a thread that is no subagent of this one", async () => {
+    const { replies, asks, heard } = await working();
+    asks(0, undefined, { threadId: "stranger" });
+    expect(replies).toMatchObject([{ id: 0, error: { code: -32603 } }]);
+    expect(heard("ask-opened")).toEqual([]);
   });
 });
 

@@ -3378,5 +3378,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        one item per agent, with their own token totals. Calls that only wait for, list or message
        agents add no row. An agent given more work after it ended gets another row with that run's
        tokens, since an ended item is final.
-     - Still open: a Codex subagent's approval requests are refused, as before, because they come
-       from a thread other than the session's own.
+     - A Codex subagent's approval requests were refused, as they come from a thread other than the
+       session's own; decision 334 shows them.
+
+334. **A Codex sub-agent's approvals show in the thread.** Asked by the user on 2026-12-15, after
+     decision 333 found them refused unseen: the adapter took only requests that named the
+     session's own thread, and a subagent's name the subagent's (checked live, CLI 0.177.4).
+     - A request from a subagent at work in the turn opens an ask in the thread like the main
+       agent's (03: routed back to that subagent), answered, withdrawn and granted by the mode the
+       same way. One from any other thread is still refused.
+     - When the turn ends, a subagent's unanswered requests are refused: it works in a turn of its
+       own, so Codex does not withdraw them, and it would wait for good.
+     - The card names the subagent (`detail.agent`), Claude's too, which decision 109 left open.

@@ -1,5 +1,5 @@
 import type { AskAnswer, AskView } from "@codeforge/contracts";
-import { CircleHelp, ShieldAlert } from "lucide-react";
+import { Bot, CircleHelp, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { CodeFrame } from "~/components/ui/code.tsx";
@@ -82,6 +82,12 @@ function OpenAsk(props: { ask: AskView }) {
           )}
           {ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
         </span>
+        {ask.detail.agent && (
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Bot size={13} className="flex-none" aria-hidden="true" />
+            <span className="truncate">{t("ask.byAgent", { agent: ask.detail.agent })}</span>
+          </span>
+        )}
         {/* A question's own text follows; the provider's prompt for one only says there is one. */}
         {ask.kind !== "question" && <span className="font-semibold">{ask.prompt}</span>}
       </header>

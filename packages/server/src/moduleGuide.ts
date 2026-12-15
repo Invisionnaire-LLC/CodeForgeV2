@@ -41,7 +41,7 @@ feed: follow the agent live, as it works.
     tool-call { name, summary }   web-search { query }   web-fetch { url }   subagent { label, agentType, model, prompt, inputTokens, cachedTokens, outputTokens, toolUses, background, leftRunning, result, error } (all but label only when known)
     todo-list { entries: [{ text, state }] }   assistant-text { text }   reasoning-summary { text }
     usage { inputTokens, outputTokens, costUsd }   plan, compaction, notice, page, unknown
-  Strings in payloads are cut to 8 KB. A run is { id, status, startedAt, endedAt, failure }; status: queued, starting, running, waiting, completed, failed, interrupted. An ask is { id, runId, kind, prompt, detail: { toolName, command, path, preview }, options: [{ id, label, tone }], status }; kind: approval, question; status: open, answered, declined, withdrawn, dismissed.
+  Strings in payloads are cut to 8 KB. A run is { id, status, startedAt, endedAt, failure }; status: queued, starting, running, waiting, completed, failed, interrupted. An ask is { id, runId, kind, prompt, detail: { toolName, command, path, preview, agent (the subagent asking) }, options: [{ id, label, tone }], status }; kind: approval, question; status: open, answered, declined, withdrawn, dismissed.
 
 act: do things in the thread, as the user would.
   await codeforge.send("text")        // sends a message to the agent (queued if it is busy)

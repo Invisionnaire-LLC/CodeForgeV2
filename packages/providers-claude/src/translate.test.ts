@@ -429,6 +429,18 @@ describe("a subagent's tokens and state (decision 333)", () => {
     });
   });
 
+  it("names the subagent whose tool call asks for approval, and no one for the main agent's", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("a1"));
+    t.message(step("a1", 1, 10, 0));
+    const asked = (toolUseID: string, toolName = "Write") =>
+      t.permission({ toolName, input: {}, toolUseID }).events[0];
+    expect(asked("a1-t1")).toMatchObject({ detail: { agent: "Read file a" } });
+    expect(asked("a1-t1", "AskUserQuestion")).toMatchObject({ detail: { agent: "Read file a" } });
+    expect(asked("a1")).not.toHaveProperty("detail.agent");
+  });
+
   it("says a background subagent was left running when the turn ends first", () => {
     const t = createTranslator({ cwd: "/workspace" });
     t.beginTurn(ref);

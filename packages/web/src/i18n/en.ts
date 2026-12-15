@@ -115,6 +115,7 @@ export const en = {
   "ask.withdrawn": "Withdrawn by the agent",
   "ask.dismissed": "Closed when the run ended",
   "ask.tool": "Tool: {tool}",
+  "ask.byAgent": "Sub-agent: {agent}",
 
   "composer.steer": "Steer",
   "composer.steerHint": "Send into the running turn (Ctrl+Enter)",
