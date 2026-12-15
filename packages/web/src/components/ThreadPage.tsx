@@ -31,7 +31,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
   memo,
-  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -87,7 +86,7 @@ import { retryAccount } from "./retryAccount.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
-import { ThreadSettingsBar } from "./ThreadSettings.tsx";
+import { useThreadSettings } from "./ThreadSettings.tsx";
 import {
   deleteThread,
   moveThreadItems,
@@ -770,20 +769,20 @@ function QueueBar(props: { thread: Thread; waiting: number }) {
 }
 
 function Composer(props: {
-  threadId: ThreadId;
+  thread: Thread;
   busy: boolean;
   activeRun: RunView | null;
   canSteer: boolean;
   accepts: { images: boolean; files: boolean };
   draft: string;
   setDraft(text: string): void;
-  /** The thread's account, model and mode pickers, in the row under the text. */
-  settings: ReactNode;
 }) {
   const client = useClient();
   const { activeRun, draft: text, setDraft: setText } = props;
+  const settings = useThreadSettings(props.thread, props.busy);
+  const threadId = props.thread.id;
   const steerable = props.canSteer && activeRun !== null && activeRun.stopRequestedAt === null;
-  const files = useAttachmentDraft(props.threadId, props.accepts);
+  const files = useAttachmentDraft(threadId, props.accepts);
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const canSend = (text.trim().length > 0 || files.readyIds.length > 0) && !files.uploading;
@@ -795,7 +794,7 @@ function Composer(props: {
     setText("");
     const ids = files.readyIds;
     files.clear();
-    void client.sendMessage(props.threadId, message, ids);
+    void client.sendMessage(threadId, message, ids);
   };
 
   const steer = () => {
@@ -805,7 +804,7 @@ function Composer(props: {
     const attachmentIds = files.readyIds;
     files.clear();
     void client.command("run.steer", {
-      threadId: props.threadId,
+      threadId,
       runId: activeRun.id,
       text: message,
       attachmentIds: [...attachmentIds],
@@ -814,7 +813,7 @@ function Composer(props: {
 
   const stop = () => {
     if (!activeRun) return;
-    void client.command("run.interrupt", { threadId: props.threadId, runId: activeRun.id });
+    void client.command("run.interrupt", { threadId, runId: activeRun.id });
   };
   const input = useRef<HTMLTextAreaElement>(null);
   useAction("run.stop", stop, { enabled: activeRun !== null });
@@ -827,7 +826,7 @@ function Composer(props: {
   const [active, setActive] = useState(0);
   const found = mentionAt(text, caret);
   const mention = found && found.start !== dismissed ? found : null;
-  const mentionFiles = useMentionFiles(props.threadId, mention ? mention.query : null);
+  const mentionFiles = useMentionFiles(threadId, mention ? mention.query : null);
   const mentionOpen = mention !== null && mentionFiles.length > 0;
   const chosen = Math.min(active, mentionFiles.length - 1);
   // The caret a pick or the palette's command asks for, placed once the new text is drawn.
@@ -906,7 +905,7 @@ function Composer(props: {
     >
       <div
         className={cn(
-          "relative flex flex-col rounded-[16px] border border-border bg-popover p-1 [transition:border-color_120ms] focus-within:border-[color-mix(in_srgb,var(--text-muted)_60%,var(--card-border))]",
+          "@container relative flex flex-col rounded-[16px] border border-border bg-popover focus-within:border-muted-foreground",
           dragging && "outline-2 outline-offset-2 outline-dashed outline-primary",
         )}
       >
@@ -918,7 +917,8 @@ function Composer(props: {
             onHover={setActive}
           />
         )}
-        <AttachmentChips className="mx-2 mt-1.5 mb-0" items={files.items} onRemove={files.remove} />
+        {settings?.header}
+        <AttachmentChips className="px-4 mt-2.5 mb-0" items={files.items} onRemove={files.remove} />
         <textarea
           ref={input}
           onPaste={(e) => {
@@ -927,7 +927,7 @@ function Composer(props: {
               void files.add([...e.clipboardData.files]);
             }
           }}
-          className="block w-full resize-none pt-2.5 pr-3 pb-1.5 pl-3 border-0 outline-none bg-transparent text-foreground [font:inherit] placeholder:text-muted-foreground"
+          className="block w-full resize-none px-4 pt-3 pb-1.5 border-0 outline-none bg-transparent text-foreground [font:inherit] placeholder:text-muted-foreground"
           aria-label={t("composer.label")}
           placeholder={t("composer.placeholder")}
           value={text}
@@ -947,7 +947,7 @@ function Composer(props: {
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
         />
-        <div className="flex items-center gap-0.5 px-1 pt-0.5 pb-1">
+        <div className="flex items-center gap-1 px-2.5 pt-0.5 pb-2">
           {(props.accepts.images || props.accepts.files) && (
             <>
               <input
@@ -964,7 +964,7 @@ function Composer(props: {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="composer-attach"
+                className="composer-attach size-7.5 bg-secondary text-foreground"
                 aria-label={t("attach.add")}
                 title={t("attach.add")}
                 onClick={() => picker.current?.click()}
@@ -973,28 +973,27 @@ function Composer(props: {
               </Button>
             </>
           )}
-          <div className="flex-1 min-w-0 flex items-center gap-0.5 overflow-hidden">
-            {props.settings}
-          </div>
-          <span className="flex items-center gap-1.5 flex-none pt-0 pr-0 pb-0 pl-1.5">
+          {settings?.access}
+          <span className="ml-auto flex items-center gap-1.5 flex-none">
             {steerable && (
               <Button
                 type="button"
                 variant="quiet"
                 size="sm"
-                className="inline-flex items-center gap-1.5"
+                className="inline-flex items-center gap-1.5 bg-secondary px-2 h-7"
+                aria-label={t("composer.steer")}
                 disabled={!canSend}
                 onClick={steer}
                 title={t("composer.steerHint", { keys: formatShortcut("Mod+Enter") })}
               >
                 <CornerDownRight size={14} aria-hidden="true" />
-                {t("composer.steer")}
+                <span className="hidden @[22rem]:block">{t("composer.steer")}</span>
               </Button>
             )}
             {activeRun && (
               <button
                 type="button"
-                className="inline-flex items-center justify-center flex-none w-7.5 h-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-destructive-surface text-destructive disabled:opacity-50"
+                className="inline-flex items-center justify-center flex-none size-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-destructive-surface text-destructive disabled:opacity-50"
                 onClick={stop}
                 disabled={activeRun.stopRequestedAt !== null}
                 aria-label={
@@ -1009,7 +1008,7 @@ function Composer(props: {
             )}
             <button
               type="submit"
-              className="inline-flex items-center justify-center flex-none w-7.5 h-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-foreground text-card disabled:bg-secondary disabled:text-muted-foreground"
+              className="inline-flex items-center justify-center flex-none size-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-foreground text-card disabled:bg-secondary disabled:text-muted-foreground"
               disabled={!canSend}
               aria-label={props.busy ? t("composer.queue") : t("composer.send")}
               title={props.busy ? t("composer.queue") : t("composer.send")}
@@ -1257,8 +1256,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         <Timeline store={props.store} threadId={props.threadId} />
         <QueueBar thread={thread} waiting={waiting} />
         <Composer
-          settings={<ThreadSettingsBar thread={thread} busy={busy} />}
-          threadId={props.threadId}
+          thread={thread}
           busy={busy}
           activeRun={activeRun}
           canSteer={instance?.capabilities.steer === true}

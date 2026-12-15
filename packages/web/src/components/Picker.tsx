@@ -101,8 +101,10 @@ export function Picker(props: {
   hint?: string | undefined;
   /** Only the icon shows on the button; the name and the choice are its tooltip. */
   iconOnly?: boolean | undefined;
-  /** Plain text until the pointer is on it, as in the composer's row. */
-  quiet?: boolean | undefined;
+  /** Compact triggers can omit the arrow or shorten the displayed default. */
+  hideChevron?: boolean;
+  className?: string;
+  buttonLabel?: string | undefined;
   /** The button's icon, where it is not the chosen option's own. */
   buttonIcon?: ReactNode;
   /** Something to do rather than choose, under a line after the options. */
@@ -148,6 +150,7 @@ export function Picker(props: {
   const actions = props.options.some((o) => o.action);
 
   const shown = current?.label ?? props.value;
+  const name = `${props.label}: ${shown}`;
   return (
     <>
       <button
@@ -158,22 +161,29 @@ export function Picker(props: {
             ? cn(buttonVariants({ variant: "ghost", size: "icon" }), "picker-icon")
             : cn(
                 "inline-flex h-7 min-w-0 max-w-60 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-transparent px-2 text-[12.5px] disabled:cursor-default disabled:opacity-55 hover:not-disabled:bg-accent aria-expanded:bg-accent [&>svg]:flex-none",
-                props.quiet &&
-                  "min-w-[46px] max-w-[210px] flex-[0_1_auto] border-transparent text-muted-foreground hover:not-disabled:text-foreground aria-expanded:text-foreground",
+                props.className,
               )
         }
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${props.label}: ${shown}`}
-        title={props.iconOnly ? `${props.label}: ${shown}` : (props.hint ?? props.label)}
+        aria-label={name}
+        title={
+          props.iconOnly || props.hideChevron
+            ? [name, props.hint].filter(Boolean).join("\n")
+            : (props.hint ?? name)
+        }
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
         {props.buttonIcon ?? current?.icon}
         {!props.iconOnly && (
           <>
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap">{shown}</span>
-            <ChevronDown size={13} className="text-muted-foreground" aria-hidden="true" />
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+              {props.buttonLabel ?? shown}
+            </span>
+            {!props.hideChevron && (
+              <ChevronDown size={13} className="text-muted-foreground" aria-hidden="true" />
+            )}
           </>
         )}
       </button>

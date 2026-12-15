@@ -3411,3 +3411,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Steers carry attachments. Slash commands are queued, never steered (04). Enter still
        queues and Mod+Enter steers; a setting for the default is still open (`TODO.md`).
      - ACP agents still cannot be steered.
+
+337. **The composer has two rows of controls.** The user chose layout E on 2026-12-15.
+     - Account, model, effort and speed sit above the draft. The compact buttons show the
+       effective effort and speed when known. Their menus still distinguish a default from an
+       explicit choice. Account switching stays locked while work is running or queued.
+     - Attachments, agent mode and access stay below the draft with Steer, Stop and Send.
+       The controls adapt to the chat tile's width. In a narrow tile the account logo and
+       Steer icon keep their full accessible names.
