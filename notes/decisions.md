@@ -3608,3 +3608,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        at 34 px. A module dropped where a folded tile has its saved cells takes half of that tile.
        Edit layout still shows every side (decision 194).
      - The total script budget went from 425 to 430 KB: it was at 424.7, and this adds 1.2.
+
+352. **Codex conversations resume by id alone.** Reported by the user on 2026-12-15: a thread left
+     until its idle session closed could not be picked up again, and Retry failed the same way.
+     - `thread/resume` was sent the carried file's `path` (decision 263). Codex 0.177 marks that
+       field experimental and refuses it ("requires experimentalApi capability"), as CodeForge does
+       not ask for the experimental API. Every Codex thread failed once its session had closed.
+     - The carry already puts the file where Codex looks, so the id is enough. Checked live with
+       Codex 0.177.4: a rollout copied into a fresh `CODEX_HOME` resumes by its id. The experimental
+       API stays off, since its fields may change in any release.
+     - A run that fails with the code `internal` now shows its message in the thread, and the server
+       log has the message of every failed job. Both said only that something went wrong.

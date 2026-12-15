@@ -50,10 +50,9 @@ export interface CodexHost {
   logger: Logger;
   /**
    * Copies the conversation's rollout into this account's `CODEX_HOME` when another account of
-   * the provider holds a newer copy, and says where it is (decision 263); null when no folder has
-   * it, so Codex looks it up by id.
+   * the provider holds a newer copy (decision 263). Codex then finds it there by its id.
    */
-  carryConversation?(threadId: string): Promise<string | null>;
+  carryConversation?(threadId: string): Promise<unknown>;
   /** Keeps a copy of an image Codex reports, for the thread to show (decision 329). */
   keepImage?: KeepImage;
   /** CodeForge's version, sent in the handshake. */
@@ -348,13 +347,13 @@ const splitTurnRef = (ref: string) => {
 
 export function createCodexAdapter(host: CodexHost): ProviderAdapter {
   /** A carry that fails leaves the account's own copy, or none, to decide (05 rule 15). */
-  const carry = async (threadId: string) =>
-    (await host.carryConversation?.(threadId).catch((error: unknown) => {
+  const carry = async (threadId: string) => {
+    await host.carryConversation?.(threadId).catch((error: unknown) => {
       host.logger.warn("the conversation could not be carried from another account", {
         error: error instanceof Error ? error.message : String(error),
       });
-      return null;
-    })) ?? null;
+    });
+  };
   return {
     kind: "codex",
     capabilities,
@@ -470,16 +469,16 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         }
         currentTier = tierOf(chosen);
         if (resumeRef) {
-          const rollout = await carry(resumeRef);
+          await carry(resumeRef);
           try {
             const resumed = await rpc.request<{
               thread: { id: string };
               model?: string;
               reasoningEffort?: string | null;
             }>("thread/resume", {
+              // By id alone: Codex refuses `path` without its experimental API (decision 352), and
+              // finds a carried file by its id without having indexed it.
               threadId: resumeRef,
-              // The carried file, read by its path: a copy Codex has not indexed yet.
-              ...(rollout ? { path: rollout } : {}),
               ...base,
               serviceTier: currentTier,
               excludeTurns: true,

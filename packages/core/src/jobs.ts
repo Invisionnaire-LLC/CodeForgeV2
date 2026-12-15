@@ -111,7 +111,12 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
           logger.warn("job will retry", { jobId: job.id, type: job.type, attempt });
         } else {
           store.markFailed(job.id, jobError.message);
-          logger.error("job failed", { jobId: job.id, type: job.type, code: jobError.code });
+          logger.error("job failed", {
+            jobId: job.id,
+            type: job.type,
+            code: jobError.code,
+            error: jobError.message,
+          });
           engine.submit(ids.next("command"), {
             type: "job.failed",
             payload: {

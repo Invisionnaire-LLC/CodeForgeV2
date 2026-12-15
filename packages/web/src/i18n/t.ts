@@ -74,3 +74,10 @@ export function errorText(code: ErrorCode | string): string {
   const key = `error.${code}`;
   return key in en ? t(key as MessageKey) : t("error.generic", { code });
 }
+
+/** Why a run failed. An `internal` code explains nothing, so its own message is shown with it. */
+export function failureText(failure: { code: ErrorCode | string; message: string }): string {
+  return failure.code === "internal" && failure.message
+    ? t("error.internalReason", { reason: failure.message })
+    : errorText(failure.code);
+}

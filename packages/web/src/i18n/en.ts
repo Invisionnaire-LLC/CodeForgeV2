@@ -186,6 +186,7 @@ export const en = {
   "error.account_home_taken":
     "Another account of this provider already uses that folder, so the two would share one sign-in.",
   "error.internal": "Something went wrong.",
+  "error.internalReason": "Something went wrong: {reason}",
   "error.generic": "Something went wrong ({code}).",
 
   "panel.changes": "Changes",

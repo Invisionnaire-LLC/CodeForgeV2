@@ -891,3 +891,58 @@ describe("a folder's CLAUDE.md for Codex (decision 346)", () => {
     expect(await sentConfig("thread/start", failed)).toEqual(tools);
   });
 });
+
+describe("picking a conversation back up (decision 352)", () => {
+  it("carries the file, then resumes by id with no field Codex calls experimental", async () => {
+    const calls: string[] = [];
+    let resume: Record<string, unknown> = {};
+    const session = await createCodexAdapter({
+      executablePath: "codex",
+      env: {},
+      clientVersion: "0",
+      logger: noopLogger,
+      killTree: async () => {},
+      carryConversation: async (id) => {
+        calls.push(`carry ${id}`);
+        return "/home/sessions/rollout-t.jsonl";
+      },
+      spawn: () => {
+        const f = fakeChild();
+        return {
+          ...f.child,
+          write: (text) => {
+            const { id, method, params } = JSON.parse(text);
+            if (id === undefined) return true;
+            let answer: Record<string, unknown> = { result: {} };
+            if (method === "thread/resume") {
+              calls.push(method);
+              resume = params;
+              // What Codex 0.177 answers a client without the experimental API.
+              answer =
+                "path" in params
+                  ? {
+                      error: {
+                        code: -32600,
+                        message: "thread/resume.path requires experimentalApi capability",
+                      },
+                    }
+                  : { result: { thread: { id: "t" } } };
+            }
+            queueMicrotask(() => f.push(`${JSON.stringify({ id, ...answer })}\n`));
+            return true;
+          },
+          end: () => f.exit("ended"),
+        };
+      },
+    }).openSession({
+      sessionId: "s",
+      cwd: "/w",
+      runtimeMode: "supervised",
+      resumeRef: "t",
+    } as never);
+    expect(calls).toEqual(["carry t", "thread/resume"]);
+    expect(resume).toMatchObject({ threadId: "t" });
+    expect(resume).not.toHaveProperty("path");
+    await session.close();
+  });
+});

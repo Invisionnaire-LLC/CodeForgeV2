@@ -64,7 +64,7 @@ import { useYourModules, YourModules } from "../board/YourModules.tsx";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { useAction } from "../commands/registry.ts";
-import { errorText, t } from "../i18n/t.ts";
+import { errorText, failureText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { askText } from "./askText.ts";
@@ -258,7 +258,7 @@ function RunFooter(props: {
         ) : resetAt !== null ? (
           <span>{t("run.limitResets", { time: formatReset(resetAt) })}</span>
         ) : (
-          run.failure && <span>{errorText(run.failure.code)}</span>
+          run.failure && <span>{failureText(run.failure)}</span>
         )}
         {notStarted && props.userText !== null && (
           <Button type="button" variant="link" onClick={() => setDraft(props.userText ?? "")}>

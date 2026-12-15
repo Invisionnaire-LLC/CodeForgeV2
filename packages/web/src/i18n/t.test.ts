@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
 import { resolveLanguage } from "./locale.ts";
-import { errorText, format, setCatalog, t } from "./t.ts";
+import { errorText, failureText, format, setCatalog, t } from "./t.ts";
 
 describe("t", () => {
   it("returns the catalog text", () => {
@@ -63,5 +63,15 @@ describe("languages (M8)", () => {
       setCatalog("en", en);
     }
     expect(t("error.offline")).toBe("Not connected.");
+  });
+});
+
+describe("a failed run's reason (decision 352)", () => {
+  it("shows the message of an internal error, and the code's own text for the others", () => {
+    expect(failureText({ code: "internal", message: "resume refused" })).toBe(
+      "Something went wrong: resume refused",
+    );
+    expect(failureText({ code: "internal", message: "" })).toBe("Something went wrong.");
+    expect(failureText({ code: "cancelled", message: "x" })).toBe("Stopped.");
   });
 });

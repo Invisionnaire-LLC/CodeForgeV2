@@ -192,6 +192,7 @@ export const es: Record<MessageKey, string> = {
   "error.account_home_taken":
     "Otra cuenta de este proveedor ya usa esa carpeta, así que las dos compartirían un mismo inicio de sesión.",
   "error.internal": "Algo salió mal.",
+  "error.internalReason": "Algo salió mal: {reason}",
   "error.generic": "Algo salió mal ({code}).",
 
   "panel.changes": "Cambios",
