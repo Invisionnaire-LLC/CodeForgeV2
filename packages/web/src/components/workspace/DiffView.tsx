@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
 import { NativeSelect, Textarea } from "~/components/ui/input.tsx";
 import { cn } from "~/lib/utils.ts";
+import { TILE_BAR } from "../../board/tile.ts";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -298,7 +299,7 @@ function FileDiff(props: {
   };
   return (
     <div className="diff-file">
-      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
+      <div className={TILE_BAR}>
         <Button
           type="button"
           variant="link"
@@ -323,9 +324,9 @@ function FileDiff(props: {
         )}
       </div>
       {comments.length > 0 && (
-        <div className="flex items-center gap-2.5 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
+        <div className={TILE_BAR}>
           <span className="text-[12px]">{t("diff.commentCount", { count: comments.length })}</span>
-          <Button type="button" size="sm" onClick={send}>
+          <Button type="button" variant="filled" size="sm" onClick={send}>
             {t("diff.commentsSend")}
           </Button>
         </div>
@@ -413,9 +414,10 @@ export function DiffView(props: { ui: WorkspaceUi }) {
   }
   return (
     <div className="diff-view">
-      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
+      <div className={TILE_BAR}>
         <NativeSelect
           size="sm"
+          tone="raised"
           value={targetKey(target)}
           onChange={(e) => select(e.target.value)}
           aria-label={t("panel.changes")}

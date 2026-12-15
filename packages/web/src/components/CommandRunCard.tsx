@@ -22,7 +22,7 @@ export function CommandRunCard(props: { run: CommandRun }) {
       </Badge>
     );
   return (
-    <div className="ml-auto mb-3.5 w-full max-w-[80%] rounded-[14px] bg-message px-3.5 py-2.5">
+    <div className="ml-auto mb-3.5 w-full max-w-[80%] rounded-[16px] bg-message px-4 py-2.5">
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <SquareTerminal size={14} aria-hidden="true" className="text-success" />
         <span>{t("commandRun.label")}</span>

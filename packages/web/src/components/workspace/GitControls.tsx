@@ -211,7 +211,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
   pushRef.current = push;
 
   return (
-    <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border px-2.5 py-1.5">
+    <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border px-3 py-2">
       <BranchMenu
         ui={ui}
         branch={status.branch}
@@ -249,6 +249,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       )}
       <Button
         type="button"
+        variant="filled"
         size="sm"
         disabled={changed === 0 || busy}
         onClick={() => {
@@ -261,6 +262,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       {status.remote && (
         <Button
           type="button"
+          variant="filled"
           size="sm"
           disabled={busy || !canPush(status)}
           onClick={() => void push()}
@@ -271,6 +273,7 @@ export function GitControls(props: { ui: WorkspaceUi }) {
       {status.remote && !pr?.pr && (
         <Button
           type="button"
+          variant="filled"
           size="sm"
           disabled={busy || !canOpenPr}
           title={

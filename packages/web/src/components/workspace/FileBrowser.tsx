@@ -11,6 +11,7 @@ import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { TILE_BAR } from "../../board/tile.ts";
 import { useCan, useClient } from "../../client.tsx";
 import { errorText, formatBytes, t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
@@ -110,7 +111,7 @@ function Preview(props: { ui: WorkspaceUi; path: string; version: number; onBack
   };
   return (
     <div className="file-preview">
-      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
+      <div className={TILE_BAR}>
         <Button
           type="button"
           variant="link"
@@ -169,9 +170,10 @@ export function FileBrowser(props: { ui: WorkspaceUi }) {
   if (file) return <Preview ui={ui} path={file} version={version} onBack={() => setFile(null)} />;
   return (
     <div className="file-browser">
-      <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1 flex-wrap">
+      <div className={`${TILE_BAR} flex-wrap`}>
         <Input
           size="sm"
+          tone="raised"
           type="search"
           placeholder={t("files.search")}
           aria-label={t("files.search")}

@@ -17,7 +17,8 @@ const TRACK = {
   borderRadius: 3,
   background: "var(--hover)",
 } as const;
-const VALUE = { flex: "none", textAlign: "right", fontVariantNumeric: "tabular-nums" } as const;
+/** As wide as its longest text, so the bars end together. */
+const VALUE = { flex: "0 0 60px", textAlign: "right", fontVariantNumeric: "tabular-nums" } as const;
 
 /** Amber at 20% remaining, red at 10% (10); else the accent. */
 const ink = (used: number) =>
@@ -121,7 +122,7 @@ export function UsageGlance(props: { thread: ThreadView; instance: InstanceView 
     : null;
   const limits = currentLimits(props.instance?.limits ?? [], Date.now());
   return (
-    <div data-pad className="px-2.5 py-2" style={LIST}>
+    <div data-pad className="px-3 py-2" style={LIST}>
       {context ? (
         <Bar
           name={t("context.label")}

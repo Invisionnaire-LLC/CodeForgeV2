@@ -3448,3 +3448,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Both are in the palette. Reload and Open in browser are icons now, so the bar fits a row.
      - The panel loads on first use. The total script budget went from 420 to 425 KB (it was
        419.8 before this change); the entry script shrank.
+
+339. **The rest of the thread page follows the message box.** Asked by the user on 2026-12-15,
+     after decision 337.
+     - Fields in a tile are raised like the message box (`Input` and `NativeSelect`
+       `tone="raised"`: focus lightens the border, with no ring), and plain buttons are filled
+       (`Button` `variant="filled"`), which the message box's own buttons now use too.
+     - A module's top row of controls is `TILE_BAR`, and what modules show keeps the title
+       bar's 12px inset.
+     - Messages, approval cards, command cards and the queue bar have the message box's 16px
+       corners. A reply's icons are evenly spaced and end at the text's edge.
+     - The terminal has no tab strip until one is open. MCP rows are smaller, with a plain
+       heading, and the usage bars end together.
+     - Settings and dialogs keep the outlined look.

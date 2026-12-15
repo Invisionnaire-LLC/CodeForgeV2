@@ -234,7 +234,7 @@ function RunFooter(props: {
   }
   if (run.status === "completed") {
     return run.checkpointState === "none" && !props.hasReply ? null : (
-      <div className="flex items-center justify-end gap-2 text-[12px] text-muted-foreground min-h-0">
+      <div className="-mr-1.5 flex items-center justify-end gap-0.5 text-[12px] text-muted-foreground min-h-0">
         {copyReply}
         <RunWorkspace run={run} />
       </div>
@@ -441,7 +441,7 @@ function SteerBubble(props: { message: MessageView }) {
   const state = props.message.steer;
   return (
     <div className="mx-0 mt-1 mb-2.5">
-      <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-transparent ml-auto max-w-[80%] w-[fit-content] mb-0.5 [border:1px_dashed_var(--accent)]">
+      <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-transparent ml-auto max-w-[80%] w-[fit-content] mb-0.5 [border:1px_dashed_var(--accent)]">
         {props.message.text}
       </div>
       <MessageAttachments attachments={props.message.attachments} />
@@ -468,7 +468,7 @@ function UserText(props: { text: string }) {
   const commandRun = useMemo(() => parseCommandRun(props.text), [props.text]);
   if (commandRun) return <CommandRunCard run={commandRun} />;
   return (
-    <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
+    <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
       {props.text}
     </div>
   );
@@ -717,7 +717,7 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         </ImageLinks>
         {pendingSends.map((p) => (
           <article className="mb-6.5" key={p.commandId}>
-            <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5 opacity-70">
+            <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5 opacity-70">
               {p.text}
             </div>
             <div
@@ -753,12 +753,13 @@ function QueueBar(props: { thread: Thread; waiting: number }) {
   if (!props.thread.queuePaused || props.waiting === 0) return null;
   return (
     <div
-      className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[10px] text-[13px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
+      className="flex items-center justify-between gap-2.5 max-w-178 w-[calc(100%_-_48px)] my-0 mx-auto py-1.5 px-3 border border-border rounded-[16px] text-[13px] bg-popover"
       role="status"
     >
       <span>{t("queue.paused", { count: props.waiting })}</span>
       <Button
         type="button"
+        variant="filled"
         size="sm"
         onClick={() => void client.command("run.resumeQueue", { threadId: props.thread.id })}
       >
@@ -962,9 +963,9 @@ function Composer(props: {
               />
               <Button
                 type="button"
-                variant="ghost"
+                variant="filled"
                 size="icon"
-                className="composer-attach size-7.5 bg-secondary text-foreground"
+                className="composer-attach size-7.5"
                 aria-label={t("attach.add")}
                 title={t("attach.add")}
                 onClick={() => picker.current?.click()}
@@ -978,9 +979,9 @@ function Composer(props: {
             {steerable && (
               <Button
                 type="button"
-                variant="quiet"
+                variant="filled"
                 size="sm"
-                className="inline-flex items-center gap-1.5 bg-secondary px-2 h-7"
+                className="inline-flex items-center gap-1.5 px-2 h-7"
                 aria-label={t("composer.steer")}
                 disabled={!canSend}
                 onClick={steer}

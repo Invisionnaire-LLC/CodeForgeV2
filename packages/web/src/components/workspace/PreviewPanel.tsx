@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input } from "~/components/ui/input.tsx";
+import { TILE_BAR } from "../../board/tile.ts";
 import { useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -99,7 +100,7 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
   return (
     <div ref={panel} className="flex flex-col h-full" style={maximized ? MAXIMIZED : undefined}>
       <form
-        className="flex flex-wrap items-center gap-1.5 border-b border-border p-2 [&_:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:min-w-0 [&_:is([data-slot=input],[data-slot=native-select],[data-slot=textarea])]:flex-[1_1_160px]"
+        className={TILE_BAR}
         onSubmit={(e) => {
           e.preventDefault();
           const next = address.trim();
@@ -108,16 +109,18 @@ export function PreviewPanel(props: { ui: WorkspaceUi; url: string | null }) {
       >
         <Input
           size="sm"
+          tone="raised"
+          className="min-w-0 flex-1"
           aria-label={t("preview.address")}
           placeholder={t("preview.placeholder")}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <Button type="submit" size="sm">
+        <Button type="submit" variant="filled" size="sm">
           {t("preview.go")}
         </Button>
         {props.url && (
-          <span className="flex flex-none">
+          <span className="-mr-1.5 flex flex-none">
             <Button
               type="button"
               variant="ghost"

@@ -70,7 +70,7 @@ function OpenAsk(props: { ask: AskView }) {
 
   return (
     <section
-      className="mx-0 my-3 rounded-[14px] border border-border bg-popover px-4 py-3.5 [&_[data-slot=code-frame]]:bg-card"
+      className="mx-0 my-3 rounded-[16px] border border-border bg-popover px-4 py-3.5 [&_[data-slot=code-frame]]:bg-card"
       aria-label={ask.kind === "question" ? t("ask.questionTitle") : t("ask.approvalTitle")}
     >
       <header className="flex flex-col gap-1 mb-1.5">
@@ -154,7 +154,7 @@ function OpenAsk(props: { ask: AskView }) {
             onChange={(e) => setFeedback(e.target.value)}
           />
           <FieldActions>
-            <Button type="button" variant="quiet" onClick={() => setDeclining(false)}>
+            <Button type="button" variant="filled" onClick={() => setDeclining(false)}>
               {t("ask.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={busy}>
@@ -183,7 +183,7 @@ function OpenAsk(props: { ask: AskView }) {
                     ? "primary"
                     : option.tone === "deny"
                       ? "destructive"
-                      : "default"
+                      : "filled"
                 }
                 disabled={busy}
                 title={option.description}
@@ -193,7 +193,7 @@ function OpenAsk(props: { ask: AskView }) {
               </Button>
             ))
           )}
-          <Button type="button" variant="quiet" disabled={busy} onClick={() => setDeclining(true)}>
+          <Button type="button" variant="filled" disabled={busy} onClick={() => setDeclining(true)}>
             {t("ask.decline")}
           </Button>
         </div>

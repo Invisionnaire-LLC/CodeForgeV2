@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { Input, NativeSelect } from "~/components/ui/input.tsx";
 import { cn } from "~/lib/utils.ts";
+import { TILE_BAR } from "../../board/tile.ts";
 import { useCan, useClient } from "../../client.tsx";
 import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
@@ -112,10 +113,11 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   return (
     <div className="flex flex-col">
       {hasItems && (
-        <div className="flex items-center gap-2 py-2 px-2.5 border-b border-border sticky top-0 bg-card z-1">
+        <div className={TILE_BAR}>
           <Input
             ref={searchInput}
             size="sm"
+            tone="raised"
             type="search"
             placeholder={t("todo.search")}
             aria-label={t("todo.search")}
@@ -130,7 +132,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
           />
         </div>
       )}
-      <div className="flex-1 min-h-0 overflow-auto py-1.5 px-2.5 text-[13px]">
+      <div className="flex-1 min-h-0 overflow-auto py-1.5 px-3 text-[13px]">
         {read.error && <FieldError>{errorText(read.error.code)}</FieldError>}
         {problem && <FieldError role="alert">{problem}</FieldError>}
         {list && list.file === null && (
@@ -170,13 +172,11 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
         ))}
       </div>
       {canEdit && list && (
-        <form
-          className="flex gap-1.5 py-2 px-2.5 border-t border-border"
-          onSubmit={(e) => void add(e)}
-        >
+        <form className="flex gap-2 px-3 py-2 border-t border-border" onSubmit={(e) => void add(e)}>
           <Input
             ref={input}
             size="sm"
+            tone="raised"
             placeholder={t("todo.add")}
             aria-label={t("todo.add")}
             maxLength={500}
@@ -186,6 +186,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
           {sections.length > 1 && (
             <NativeSelect
               size="sm"
+              tone="raised"
               className="w-auto max-w-[40%]"
               aria-label={t("todo.addTo")}
               value={Math.min(chosen, sections.length - 1)}
@@ -198,7 +199,7 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
               ))}
             </NativeSelect>
           )}
-          <Button type="submit" size="sm" disabled={adding || !text.trim()}>
+          <Button type="submit" variant="filled" size="sm" disabled={adding || !text.trim()}>
             {t("todo.addButton")}
           </Button>
         </form>

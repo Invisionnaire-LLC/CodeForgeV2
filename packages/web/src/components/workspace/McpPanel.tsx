@@ -214,7 +214,7 @@ function Sparkline(props: { use: McpUse }) {
 
 function Calls(props: { calls: readonly McpCall[]; now: number }) {
   return (
-    <ul className="m-0 list-none border-b border-[color-mix(in_srgb,var(--card-border)_60%,transparent)] pt-1 pr-3 pb-2 pl-16 text-[12px]">
+    <ul className="m-0 list-none border-b border-[color-mix(in_srgb,var(--card-border)_60%,transparent)] pt-1 pr-3 pb-2 pl-14 text-[12px]">
       {props.calls
         .slice(-HISTORY)
         .reverse()
@@ -279,7 +279,7 @@ function Row(props: {
         <button
           type="button"
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent py-2.5 pr-2 pl-3 text-left text-foreground",
+            "flex min-w-0 flex-1 items-center gap-3 border-0 bg-transparent py-2 pr-2 pl-3 text-left text-foreground",
             canOpen ? "cursor-pointer" : "cursor-default",
             off && "opacity-55",
           )}
@@ -287,12 +287,12 @@ function Row(props: {
           onClick={canOpen ? props.onToggle : undefined}
         >
           <span
-            className="relative grid size-10 flex-none place-items-center rounded-[10px] border border-border bg-background text-[14px] font-bold"
+            className="relative grid size-8 flex-none place-items-center rounded-sm border border-border bg-popover text-[13px] font-semibold"
             style={props.icon ? undefined : logoStyle(server)}
             aria-hidden="true"
           >
             {props.icon ? (
-              <img src={props.icon} alt="" className="size-6 rounded-sm object-contain" />
+              <img src={props.icon} alt="" className="size-5 rounded-sm object-contain" />
             ) : (
               initials(label)
             )}
@@ -304,7 +304,7 @@ function Row(props: {
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
               <span className="truncate">{label}</span>
               {server.state === "needs-auth" ? (
                 <Badge className={cn(NAME_CHIP, TINT.warning)}>{t("mcp.chip.needs-auth")}</Badge>
@@ -437,7 +437,7 @@ export function McpPanel(props: {
   ).data?.icons;
   return (
     <div className="@container">
-      <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 border-b border-border px-3 py-2.5 text-[11.5px] text-muted-foreground">
+      <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 border-b border-border px-3 py-2 text-[12px] text-muted-foreground">
         {STATES.filter((state) => summary[state] > 0).map((state) => (
           <span key={state} className="flex min-w-0 items-center gap-1.5">
             <Dot state={state} />
@@ -449,9 +449,9 @@ export function McpPanel(props: {
       {error && <FieldError className="px-3">{error}</FieldError>}
       {mcpGroups(servers, (server) => mcpRowUse(server, project, now)).map((group) => (
         <section key={group.source} className="pb-1">
-          <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+          <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">
             {t(`mcp.group.${group.source}`)}
-            <span className="font-normal tracking-normal normal-case">
+            <span className="font-normal">
               {group.source === "claudeai" && allOff
                 ? t("mcp.group.allOff")
                 : group.source === "agent"

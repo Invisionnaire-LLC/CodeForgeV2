@@ -197,55 +197,58 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
       className="flex h-70 min-h-30 resize-y flex-col overflow-hidden border-t border-border in-[.board-tile]:h-auto in-[.board-tile]:resize-none in-[.board-tile]:border-t-0"
       aria-label={t("panel.terminal")}
     >
-      <div
-        className="flex min-w-0 items-center gap-0.5 py-1 px-2 border-b border-border"
-        role="tablist"
-      >
-        {terminals.map((term) => (
-          <span
-            key={term.id}
-            className={cn(
-              // A long name (the command it ran) is cut on one line; the tooltip has it whole.
-              "inline-flex min-w-0 max-w-48 items-center rounded-sm",
-              term.id === active && "bg-secondary",
-            )}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={term.id === active}
-              className="min-w-0 truncate bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
-              onClick={() => setActive(term.id)}
-              onDoubleClick={() => void rename(term)}
-              title={t("terminal.renameHint", { title: term.title })}
-            >
-              {term.title}
-            </button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="flex-none"
-              aria-label={t("terminal.kill", { title: term.title })}
-              title={t("terminal.kill", { title: term.title })}
-              onClick={() => void kill(term.id)}
-            >
-              <X size={13} aria-hidden="true" />
-            </Button>
-          </span>
-        ))}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="flex-none"
-          aria-label={t("terminal.new")}
-          title={t("terminal.new")}
-          onClick={() => void open()}
+      {/* With none open, the line below is the one way to start one. */}
+      {terminals.length > 0 && (
+        <div
+          className="flex min-w-0 items-center gap-0.5 py-1 px-2 border-b border-border"
+          role="tablist"
         >
-          <Plus size={14} aria-hidden="true" />
-        </Button>
-      </div>
+          {terminals.map((term) => (
+            <span
+              key={term.id}
+              className={cn(
+                // A long name (the command it ran) is cut on one line; the tooltip has it whole.
+                "inline-flex min-w-0 max-w-48 items-center rounded-sm",
+                term.id === active && "bg-secondary",
+              )}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={term.id === active}
+                className="min-w-0 truncate bg-transparent border-0 py-1 px-2.5 rounded-sm cursor-pointer"
+                onClick={() => setActive(term.id)}
+                onDoubleClick={() => void rename(term)}
+                title={t("terminal.renameHint", { title: term.title })}
+              >
+                {term.title}
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="flex-none"
+                aria-label={t("terminal.kill", { title: term.title })}
+                title={t("terminal.kill", { title: term.title })}
+                onClick={() => void kill(term.id)}
+              >
+                <X size={13} aria-hidden="true" />
+              </Button>
+            </span>
+          ))}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="flex-none"
+            aria-label={t("terminal.new")}
+            title={t("terminal.new")}
+            onClick={() => void open()}
+          >
+            <Plus size={14} aria-hidden="true" />
+          </Button>
+        </div>
+      )}
       <div className="flex-1 min-h-0 relative">
         {loaded && terminals.length === 0 && (
           <p className="text-muted-foreground text-[12px] py-2 px-3 m-0">

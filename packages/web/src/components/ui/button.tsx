@@ -17,6 +17,9 @@ const variants = cva(
           "no-underline rounded-sm border border-foreground bg-foreground font-semibold text-card hover:not-disabled:opacity-88 disabled:opacity-50",
         quiet:
           "no-underline rounded-sm border border-transparent bg-card font-medium hover:not-disabled:bg-accent disabled:opacity-50",
+        // The message box's own controls, and those of a tile (decision 339).
+        filled:
+          "no-underline rounded-sm border border-transparent bg-secondary font-medium hover:not-disabled:opacity-88 disabled:opacity-50",
         destructive:
           "no-underline rounded-sm border border-destructive bg-card font-medium text-destructive hover:not-disabled:bg-destructive-surface disabled:opacity-50",
         ghost:

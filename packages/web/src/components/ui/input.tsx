@@ -8,20 +8,36 @@ const fieldVariants = cva(
   {
     variants: {
       size: { default: "px-2.5 py-1.5", sm: "px-2 py-1" },
+      // Raised: the message box's look, for a field in a tile (decision 339).
+      tone: {
+        default: "",
+        raised: "bg-popover outline-none focus:border-muted-foreground",
+      },
     },
-    defaultVariants: { size: "default" },
+    defaultVariants: { size: "default", tone: "default" },
   },
 );
 
-type FieldSize = VariantProps<typeof fieldVariants>;
+type FieldLook = VariantProps<typeof fieldVariants>;
 
-function Input({ className, size, ...props }: Omit<ComponentProps<"input">, "size"> & FieldSize) {
-  return <input data-slot="input" className={cn(fieldVariants({ size }), className)} {...props} />;
+function Input({
+  className,
+  size,
+  tone,
+  ...props
+}: Omit<ComponentProps<"input">, "size"> & FieldLook) {
+  return (
+    <input data-slot="input" className={cn(fieldVariants({ size, tone }), className)} {...props} />
+  );
 }
 
-function Textarea({ className, size, ...props }: ComponentProps<"textarea"> & FieldSize) {
+function Textarea({ className, size, tone, ...props }: ComponentProps<"textarea"> & FieldLook) {
   return (
-    <textarea data-slot="textarea" className={cn(fieldVariants({ size }), className)} {...props} />
+    <textarea
+      data-slot="textarea"
+      className={cn(fieldVariants({ size, tone }), className)}
+      {...props}
+    />
   );
 }
 
@@ -29,12 +45,13 @@ function Textarea({ className, size, ...props }: ComponentProps<"textarea"> & Fi
 function NativeSelect({
   className,
   size,
+  tone,
   ...props
-}: Omit<ComponentProps<"select">, "size"> & FieldSize) {
+}: Omit<ComponentProps<"select">, "size"> & FieldLook) {
   return (
     <select
       data-slot="native-select"
-      className={cn(fieldVariants({ size }), className)}
+      className={cn(fieldVariants({ size, tone }), className)}
       {...props}
     />
   );
