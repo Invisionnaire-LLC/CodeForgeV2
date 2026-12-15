@@ -919,6 +919,12 @@ export const es: Record<MessageKey, string> = {
   "model.isDefault": "predeterminado",
   "model.effort": "Esfuerzo",
   "model.effortDefault": "Predeterminado ({effort})",
+  "model.speed": "Velocidad",
+  "model.speedHint":
+    "Qué tan rápido responde el modelo. Las velocidades más altas pueden gastar más de tu plan. Se aplica desde el próximo mensaje.",
+  "model.speedStandard": "Estándar",
+  "model.speedDefault": "Predeterminado ({speed})",
+  "model.speedDefaultHint": "de tu configuración de Codex",
   "mode.label": "Modo",
   "mode.supervised": "Supervisado",
   "mode.auto-edit": "Edición automática",

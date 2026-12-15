@@ -2,10 +2,22 @@ import {
   continuesConversation,
   type InstanceView,
   type ModelSelection,
+  offersSpeed,
   type RuntimeMode,
+  STANDARD_SPEED,
+  selectedModel,
   type ThreadView,
 } from "@codeforge/contracts";
-import { Cpu, Gauge, type LucideIcon, PencilLine, Shield, ShieldCheck, Zap } from "lucide-react";
+import {
+  Cpu,
+  FastForward,
+  Gauge,
+  type LucideIcon,
+  PencilLine,
+  Shield,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
@@ -24,7 +36,7 @@ const MODE_ICONS: Record<RuntimeMode, LucideIcon> = {
 };
 
 /**
- * Account, model, effort and mode for the thread, driven by what the account declares: modes it
+ * Account, model, effort, speed and mode for the thread, driven by what the account declares: modes it
  * cannot enforce are not offered, and a stored one it no longer offers shows as supervised (S43).
  */
 export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) {
@@ -53,8 +65,19 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
         modelSelection: { ...thread.modelSelection, ...changes },
       }),
     );
-  const setModel = (modelId: string | null, effort: string | null) =>
-    select({ model: modelId, effort });
+  const { speed } = thread.modelSelection;
+  const setModel = (modelId: string | null, effort: string | null) => {
+    const next = selectedModel(instance.catalog, modelId);
+    select({
+      model: modelId,
+      effort,
+      speed: speed && offersSpeed(next, speed) ? speed : null,
+    });
+  };
+  // With no model chosen the account's default runs, and its speed still costs usage.
+  const runsOn = selectedModel(instance.catalog, thread.modelSelection.model);
+  const speeds = runsOn?.speeds ?? [];
+  const ownSpeed = speeds.find((s) => s.id === runsOn?.defaultSpeed);
   const switchTo = (target: InstanceView) => {
     // Say what is lost before moving (S42): another provider means a summarized handoff; an
     // account of the same provider continues the conversation (decision 263).
@@ -71,6 +94,7 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
 
   const modelIcon = <Cpu size={14} aria-hidden="true" />;
   const effortIcon = <Gauge size={14} aria-hidden="true" />;
+  const speedIcon = <FastForward size={14} aria-hidden="true" />;
   const agentIcon = <Shield size={14} aria-hidden="true" />;
   return (
     <>
@@ -123,6 +147,32 @@ export function ThreadSettingsBar(props: { thread: ThreadView; busy: boolean }) 
             ...model.efforts.map((effort) => ({ value: effort, label: effort, icon: effortIcon })),
           ]}
           onChange={(effort) => setModel(model.id, effort || null)}
+        />
+      )}
+      {speeds.length > 0 && (
+        <Picker
+          quiet
+          label={t("model.speed")}
+          hint={t("model.speedHint")}
+          value={speed ?? ""}
+          options={[
+            {
+              value: "",
+              label: t("model.speedDefault", {
+                speed: ownSpeed?.label ?? t("model.speedStandard"),
+              }),
+              hint: t("model.speedDefaultHint"),
+              icon: speedIcon,
+            },
+            { value: STANDARD_SPEED, label: t("model.speedStandard"), icon: speedIcon },
+            ...speeds.map((s) => ({
+              value: s.id,
+              label: s.label,
+              icon: speedIcon,
+              hint: s.description || undefined,
+            })),
+          ]}
+          onChange={(id) => select({ speed: id || null })}
         />
       )}
       {agentModes.length > 0 && (

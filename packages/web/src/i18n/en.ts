@@ -900,6 +900,12 @@ export const en = {
   "model.isDefault": "default",
   "model.effort": "Effort",
   "model.effortDefault": "Default ({effort})",
+  "model.speed": "Speed",
+  "model.speedHint":
+    "How fast the model answers. Faster speeds can use more of your plan. Applies from the next message.",
+  "model.speedStandard": "Standard",
+  "model.speedDefault": "Default ({speed})",
+  "model.speedDefaultHint": "from your Codex settings",
   "mode.label": "Mode",
   "mode.supervised": "Supervised",
   "mode.auto-edit": "Auto-edit",

@@ -3312,3 +3312,27 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      event made the thread think the reader had left, and it stayed partway with the jump
      button showing. Being away from the end no longer counts by itself; moving up does
      (`web/src/components/followBottom.ts`).
+
+331. **A Codex thread shows its speed and lets the user change it.** Asked by the user on
+     2026-12-15: 6.3 Astra has a fast mode and CodeForge showed no sign of it. Their threads were
+     in fact already on Fast, at twice the usage, because `service_tier = "fast"` in Codex's
+     `config.toml` applies to every thread that names no speed.
+     - **The speeds come from Codex** (`model/list`'s `serviceTiers`: Fast, Ultrafast), per model,
+       with its own names and descriptions, so a new one needs no change here. Standard is ours
+       (`STANDARD_SPEED`), offered only where there is another speed; Codex's word for it in a
+       request is `default`. A model with none, and other providers, show no picker.
+     - **The picker sits after Effort** and shows with the account's default model too. Until a
+       speed is chosen it reads "Default (Fast)": what the config gives, read with `config/read`
+       when the account is checked. The same read marks the config's model as the default one,
+       since that is what runs when none is chosen.
+     - The choice is the thread's (`modelSelection.speed`, absent for the default), applies from
+       the next message, and stays through a change of model or account that offers it.
+     - **A resumed thread is always told its speed.** Codex keeps a thread's last speed and brings
+       it back on resume, so a thread would stay on Fast after the user took it out of the
+       config (checked against 0.177.4). The thread-wide `serviceTier` is sent, not
+       `serviceTierForTurn`: Codex writes it to its history, where the Usage window reads speed.
+     - Limits: the picker's "Default" is read for the home folder, so a project's own
+       `.codex/config.toml` may differ, and an edit to the config shows at the next check of the
+       account. If an account's catalog sets a default speed of its own and the config none (no
+       model does today), a resumed thread runs at Standard. There is no default speed for new
+       threads in Settings yet.

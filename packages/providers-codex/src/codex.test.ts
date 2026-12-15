@@ -1,6 +1,7 @@
 import type { ReportedImage } from "@codeforge/core";
 import { createRpc, noopLogger, type RpcChild, RpcClosed } from "@codeforge/shared";
 import { describe, expect, it } from "vitest";
+import { type CodexHost, createCodexAdapter, probeCodex } from "./adapter.ts";
 import { capOutput, classifyError, createCodexTranslator, unaskedAnswer } from "./translate.ts";
 
 const ref = { runId: "run_1" as never, attempt: 1 };
@@ -374,5 +375,118 @@ describe("images Codex reports (decision 329)", () => {
       result: { content: Array.from({ length: 20 }, () => ({ type: "image", data: "iVBORw0K" })) },
     });
     expect(many.payload.images).toHaveLength(12);
+  });
+});
+
+describe("the speed a thread runs at (decision 331)", () => {
+  const FAST = { id: "priority", name: "Fast", description: "2x speed, increased usage" };
+
+  /** A Codex that answers each request at once; `config` is the user's own config.toml. */
+  function scripted(config: { model?: string; service_tier?: string }) {
+    const sent: { method: string; params: Record<string, unknown> }[] = [];
+    const results: Record<string, (params: Record<string, unknown>) => unknown> = {
+      "account/read": () => ({ account: null, requiresOpenaiAuth: false }),
+      "config/read": () => ({ config }),
+      "model/list": () => ({
+        data: [
+          { id: "astra", isDefault: true, serviceTiers: [FAST], defaultServiceTier: null },
+          { id: "plain", isDefault: false },
+        ],
+        nextCursor: null,
+      }),
+      "thread/start": (p) => ({
+        thread: { id: "t" },
+        serviceTier: p.serviceTier ?? (config.service_tier === "fast" ? "priority" : null),
+      }),
+      "thread/resume": () => ({ thread: { id: "t" } }),
+      "turn/start": () => ({ turn: { id: "turn" } }),
+    };
+    const host: CodexHost = {
+      executablePath: "codex",
+      env: {},
+      clientVersion: "0",
+      logger: noopLogger,
+      killTree: async () => {},
+      spawn: () => {
+        const f = fakeChild();
+        return {
+          ...f.child,
+          write: (text) => {
+            const { id, method, params } = JSON.parse(text);
+            if (id === undefined) return true;
+            sent.push({ method, params });
+            const result = results[method]?.(params) ?? {};
+            queueMicrotask(() => f.push(`${JSON.stringify({ id, result })}\n`));
+            return true;
+          },
+          end: () => f.exit("ended"),
+        };
+      },
+    };
+    const tiers = (method: string) =>
+      sent.filter((m) => m.method === method).map((m) => m.params.serviceTier);
+    return { host, tiers };
+  }
+
+  const pick = (speed: string | null) => ({ model: "astra", effort: null, agentMode: null, speed });
+  const open = (host: CodexHost, speed: string | null, resumeRef: string | null = null) =>
+    createCodexAdapter(host).openSession({
+      sessionId: "s" as never,
+      cwd: "/w",
+      runtimeMode: "supervised",
+      resumeRef,
+      modelSelection: pick(speed),
+    } as never);
+
+  it("lists each model's speeds and the one the user's config gives it", async () => {
+    const fast = await probeCodex(scripted({ service_tier: "fast" }).host, "/w");
+    expect(fast.models[0]).toMatchObject({
+      speeds: [{ id: "priority", label: "Fast", description: "2x speed, increased usage" }],
+      defaultSpeed: "priority",
+    });
+    expect(fast.models[1]).not.toHaveProperty("speeds");
+    const unset = await probeCodex(scripted({}).host, "/w");
+    expect(unset.models[0]?.defaultSpeed).toBe("standard");
+  });
+
+  it("marks the config's model as the default, the one that runs with none chosen", async () => {
+    const { models } = await probeCodex(scripted({ model: "plain" }).host, "/w");
+    expect(models.map((m) => m.isDefault)).toEqual([false, true]);
+  });
+
+  it("a new thread follows the config unless a speed is chosen, Standard included", async () => {
+    const own = scripted({ service_tier: "fast" });
+    await open(own.host, null);
+    expect(own.tiers("thread/start")).toEqual([undefined]);
+    const standard = scripted({ service_tier: "fast" });
+    await open(standard.host, "standard");
+    expect(standard.tiers("thread/start")).toEqual(["default"]);
+  });
+
+  it("a resumed thread takes the choice or the config, not the speed Codex kept for it", async () => {
+    const resumed = async (config: { service_tier?: string }, speed: string | null) => {
+      const codex = scripted(config);
+      await open(codex.host, speed, "t");
+      return codex.tiers("thread/resume");
+    };
+    expect(await resumed({ service_tier: "fast" }, null)).toEqual(["priority"]);
+    expect(await resumed({ service_tier: "fast" }, "standard")).toEqual(["default"]);
+    expect(await resumed({}, null)).toEqual(["default"]);
+    expect(await resumed({}, "priority")).toEqual(["priority"]);
+  });
+
+  it("a change goes with the next turn, once, and clearing it returns to the config", async () => {
+    const codex = scripted({ service_tier: "fast" });
+    const session = await open(codex.host, null);
+    const speeds = [null, "standard", "standard", null];
+    for (const [i, speed] of speeds.entries()) {
+      await session.startTurn({
+        runId: ref.runId,
+        attempt: i + 1,
+        text: "hi",
+        modelSelection: pick(speed),
+      } as never);
+    }
+    expect(codex.tiers("turn/start")).toEqual([undefined, "default", undefined, "priority"]);
   });
 });

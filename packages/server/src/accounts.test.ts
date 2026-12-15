@@ -213,6 +213,35 @@ describe("S42 — switch a thread's account", () => {
     expect(lastPrompt(h, threadId)).toContain("first message");
   });
 
+  it("takes only a speed the model offers, and keeps it on an account that has it (decision 331)", async () => {
+    const speeds = [{ id: "priority", label: "Fast", description: "" }];
+    const quick = {
+      ...catalog,
+      models: catalog.models.map((m) => (m.id === "model-a" ? { ...m, speeds } : m)),
+    };
+    const h = await createHarness({
+      catalog: quick,
+      extraInstances: [account(OTHER, { catalog: quick })],
+    });
+    const threadId = await h.thread(await h.project());
+    const set = (model: string | null, speed: string | null) =>
+      h.client({
+        type: "thread.setModel",
+        payload: { threadId, modelSelection: { model, effort: null, speed } },
+      }).status;
+    const speed = () => threadOf(h, threadId).modelSelection.speed;
+    expect(set("model-a", "ultrafast")).toBe("rejected");
+    expect(set("model-b", "standard")).toBe("rejected"); // no other speed, so nothing to choose
+    expect(set("model-a", "priority")).toBe("accepted");
+    expect(speed()).toBe("priority");
+    // With no model named, the account's default model decides.
+    expect(set(null, "standard")).toBe("accepted");
+    h.client({ type: "thread.setInstance", payload: { threadId, instanceId: OTHER } });
+    expect(speed()).toBe("standard");
+    expect(set(null, null)).toBe("accepted");
+    expect(speed()).toBeUndefined();
+  });
+
   it("keeps a model the new account offers, otherwise falls back to its default", async () => {
     const h = await createHarness({
       catalog,

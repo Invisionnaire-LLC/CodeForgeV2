@@ -9,7 +9,9 @@ import {
   type InstanceView,
   localMcpKey,
   type ModelSelection,
+  offersSpeed,
   type RuntimeMode,
+  selectedModel,
   type ThreadView,
   type UsageLimit,
 } from "@codeforge/contracts";
@@ -48,13 +50,17 @@ function carriedSelection(selection: ModelSelection, instance: InstanceView): Mo
   const agentMode = instance.catalog?.agentModes.some((m) => m.id === selection.agentMode)
     ? selection.agentMode
     : null;
-  if (selection.model === null) return { model: null, effort: null, agentMode };
   const model = instance.catalog?.models.find((m) => m.id === selection.model);
-  if (!model) return { model: null, effort: null, agentMode };
+  const runsOn = model ?? selectedModel(instance.catalog, null);
+  // A speed chosen on purpose stays chosen, Standard above all: it is what the user pays.
+  const speed =
+    selection.speed && offersSpeed(runsOn, selection.speed) ? { speed: selection.speed } : {};
+  if (!model) return { model: null, effort: null, agentMode, ...speed };
   return {
     model: model.id,
     effort: selection.effort && model.efforts.includes(selection.effort) ? selection.effort : null,
     agentMode,
+    ...speed,
   };
 }
 
@@ -89,7 +95,7 @@ export function decideThreadSetModel(
   const thread = read.thread(payload.threadId);
   if (!thread) return reject("not_found", "No such thread.");
   const instance = read.instance(thread.instanceId);
-  const { model, effort, agentMode } = payload.modelSelection;
+  const { model, effort, agentMode, speed } = payload.modelSelection;
   // "Default" is a label, never a model id (05 rule 6).
   if (model !== null && model.toLowerCase() === "default") {
     return reject("model_unknown", "Choose a model, or clear the choice for the default.");
@@ -101,6 +107,9 @@ export function decideThreadSetModel(
   if (effort !== null && known && !known.efforts.includes(effort)) {
     return reject("model_unknown", "That model does not offer this effort level.");
   }
+  if (speed && !offersSpeed(selectedModel(instance?.catalog, model), speed)) {
+    return reject("model_unknown", "That model does not offer this speed.");
+  }
   // An agent's modes are its own: only one it offers is passed on (05 rule 3).
   if (agentMode !== null && !instance?.catalog?.agentModes.some((m) => m.id === agentMode)) {
     return reject("model_unknown", "This agent does not offer that mode.");
@@ -109,10 +118,13 @@ export function decideThreadSetModel(
     [
       threadEvent(thread, {
         type: "thread.modelChanged",
-        payload: { threadId: thread.id, modelSelection: { model, effort, agentMode } },
+        payload: {
+          threadId: thread.id,
+          modelSelection: { model, effort, agentMode, ...(speed ? { speed } : {}) },
+        },
       }),
     ],
-    // Only the agent's mode is taken mid-run; a model or effort waits for the next turn.
+    // Only the agent's mode is taken mid-run; a model, effort or speed waits for the next turn.
     agentMode !== thread.modelSelection.agentMode ? modeApplyJobs(thread, read, ctx) : [],
   );
 }

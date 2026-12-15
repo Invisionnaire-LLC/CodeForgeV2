@@ -13,4 +13,5 @@ export * from "./modules.ts";
 export * from "./protocol.ts";
 export * from "./services.ts";
 export * from "./settings.ts";
+export * from "./speeds.ts";
 export * from "./streams.ts";

@@ -194,6 +194,11 @@ export const ModelSelection = z.object({
   effort: z._default(z.nullable(z.string().check(z.minLength(1))), null),
   /** An agent's own session mode (ACP), passed on as offered; null keeps the agent's default. */
   agentMode: z._default(z.nullable(z.string().check(z.minLength(1))), null),
+  /**
+   * How fast the model answers: one of its `speeds`, or `STANDARD_SPEED`. Absent follows the
+   * account's own setting (decision 331).
+   */
+  speed: z.optional(z.nullable(z.string().check(z.minLength(1)))),
 });
 export type ModelSelection = z.infer<typeof ModelSelection>;
 
@@ -492,6 +497,14 @@ export const AskView = z.object({
 });
 export type AskView = z.infer<typeof AskView>;
 
+/** A speed above standard a model can run at, named and described by the provider. */
+export const ModelSpeed = z.object({
+  id: z.string().check(z.minLength(1)),
+  label: z.string(),
+  description: z._default(z.string(), ""),
+});
+export type ModelSpeed = z.infer<typeof ModelSpeed>;
+
 /** A model as a provider offers it; `id` is passed to the provider unchanged. */
 export const CatalogModel = z.object({
   id: z.string().check(z.minLength(1)),
@@ -500,6 +513,10 @@ export const CatalogModel = z.object({
   /** Reasoning effort levels the model accepts; empty when it has none to choose. */
   efforts: z._default(z.array(z.string()), []),
   defaultEffort: z._default(z.nullable(z.string()), null),
+  /** The speeds above standard it can run at (decision 331); absent when it has none. */
+  speeds: z.optional(z.array(ModelSpeed)),
+  /** The speed it runs at when none is chosen, by the account's own setting. */
+  defaultSpeed: z.optional(z.string()),
 });
 export type CatalogModel = z.infer<typeof CatalogModel>;
 
