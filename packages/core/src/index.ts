@@ -71,6 +71,7 @@ export {
   cleanTitle,
   commitPrompt,
   createThreadTitleHandler,
+  retitlePrompt,
   titlePrompt,
 } from "./sideCalls.ts";
 export { createWatchdog, type Watchdog } from "./watchdog.ts";

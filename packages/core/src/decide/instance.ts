@@ -251,6 +251,7 @@ export function decideInstanceAdd(
                 usage: false,
                 attachments: { images: false, files: false },
                 rollbackPastCompaction: false,
+                oneShot: false,
               },
               sortOrder: order,
               limits: [],

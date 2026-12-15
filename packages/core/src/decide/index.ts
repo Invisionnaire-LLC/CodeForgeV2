@@ -34,6 +34,7 @@ import {
   decideProjectCreate,
   decideProjectRelocate,
   decideProjectRemove,
+  decideProjectRename,
   decideProjectSetDefaultInstance,
   decideProjectSetThreadDefaults,
 } from "./project.ts";
@@ -132,6 +133,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideModuleRemove(command.payload, read);
     case "project.create":
       return decideProjectCreate(command.payload, read, ctx);
+    case "project.rename":
+      return decideProjectRename(command.payload, read);
     case "project.remove":
       return decideProjectRemove(command.payload, read, ctx);
     case "thread.create":

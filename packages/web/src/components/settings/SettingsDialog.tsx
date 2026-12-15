@@ -14,6 +14,9 @@ import type { SettingsTarget } from "./settingsDialog.ts";
 import type { SettingsPath } from "./settingsIndex.ts";
 import { ThreadsPage } from "./ThreadsPage.tsx";
 
+// Opened from the sidebar; it is made of the same rows, so it shares this chunk (decision 349).
+export { ProjectSettingsDialog } from "../ProjectSettingsDialog.tsx";
+
 // Settings and Schedules load on demand from this chunk, so they are one file of the desktop
 // package, whose file budget counts the web client's files (decisions 258, 270).
 export { SchedulesPage } from "../SchedulesPage.tsx";

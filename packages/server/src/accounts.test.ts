@@ -52,6 +52,7 @@ const account = (id: InstanceId, overrides: Partial<InstanceView> = {}): Instanc
     usage: true,
     attachments: { images: true, files: true },
     rollbackPastCompaction: false,
+    oneShot: false,
   },
   sortOrder: 5,
   limits: [],

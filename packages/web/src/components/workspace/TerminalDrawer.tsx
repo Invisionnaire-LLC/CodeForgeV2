@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { useClient } from "../../client.tsx";
 import { t } from "../../i18n/t.ts";
+import { askText } from "../askText.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import { findLinks } from "./terminalLinks.ts";
 
@@ -200,7 +201,10 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
   }, [refresh]);
 
   const rename = async (term: TerminalView) => {
-    const title = window.prompt(t("terminal.renamePrompt"), term.title)?.trim();
+    const title = await askText({
+      title: t("terminal.renamePrompt"),
+      value: term.title,
+    });
     if (!title || title === term.title) return;
     await client.call("terminal.rename", { terminalId: term.id, title }).catch(() => {});
     await refresh().catch(() => {});

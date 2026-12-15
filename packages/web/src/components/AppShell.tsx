@@ -19,6 +19,8 @@ import { useAction, useRegistry } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { useApplyTheme } from "../theme/apply.ts";
 import { ThemePicker } from "../theme/ThemePicker.tsx";
+import { AskTextDialog } from "./AskTextDialog.tsx";
+import { useAskText } from "./askText.ts";
 import { SignInScreen } from "./auth/PairPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge } from "./SidebarEdge.tsx";
@@ -213,6 +215,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   // So do Settings, a window over the page you are on (decision 324).
   const settingsAt = useSettingsDialog((s) => s.at);
   const closeSettings = useSettingsDialog((s) => s.close);
+  const asked = useAskText((s) => s.asked);
   // The left side this device hides is this sidebar, and on a thread page the board's too.
   const sidebarHidden = useSides((s) => s.hidden.left);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -293,6 +296,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             <SettingsDialog at={settingsAt} onClose={closeSettings} />
           </Suspense>
         )}
+        {asked && <AskTextDialog question={asked} onAnswer={asked.answer} />}
       </div>
     </WhoAmIProvider>
   );

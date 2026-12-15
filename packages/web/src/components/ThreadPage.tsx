@@ -67,6 +67,7 @@ import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
+import { askText } from "./askText.ts";
 import { ShellRunner } from "./CodeBlock.tsx";
 import { CommandRunCard } from "./CommandRunCard.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -92,6 +93,7 @@ import {
   deleteThread,
   moveThreadItems,
   promoteThread,
+  regenerateTitle,
   renameThread,
   useSettleThread,
 } from "./threadActions.ts";
@@ -339,14 +341,15 @@ function FixPathButton(props: { threadId: Thread["id"] }) {
   const [error, setError] = useState<string | null>(null);
   if (!admin || !project) return null;
   const fix = async () => {
-    const next = window.prompt(
-      t("project.fixPathPrompt", { path: project.rootPath }),
-      project.rootPath,
-    );
-    if (!next?.trim()) return;
+    const next = await askText({
+      title: t("project.fixPath"),
+      label: t("project.fixPathPrompt", { path: project.rootPath }),
+      value: project.rootPath,
+    });
+    if (!next) return;
     const result = await client.command("project.relocate", {
       projectId: project.id,
-      rootPath: next.trim(),
+      rootPath: next,
     });
     setError(result.status === "rejected" ? errorText(result.error.code) : null);
   };
@@ -1199,6 +1202,12 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
   });
   useAction("thread.rename", () => thread && void renameThread(client, thread), {
     enabled: thread !== null && thread !== undefined,
+  });
+  const canRetitle = useShell(
+    (s) => s.instances.find((i) => i.id === thread?.instanceId)?.capabilities.oneShot === true,
+  );
+  useAction("thread.regenerateTitle", () => void regenerateTitle(client, props.threadId), {
+    enabled: canRetitle && thread !== null && thread !== undefined,
   });
   useAction(
     "thread.pin",

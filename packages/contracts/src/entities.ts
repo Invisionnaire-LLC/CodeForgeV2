@@ -561,6 +561,8 @@ export const InstanceCapabilities = z.object({
   }),
   /** A conversation rollback may reach back past a compaction (04, compaction). */
   rollbackPastCompaction: z._default(z.boolean(), false),
+  /** It answers a one-shot question outside a thread, such as for a title (05 rule 20). */
+  oneShot: z._default(z.boolean(), false),
 });
 export type InstanceCapabilities = z.infer<typeof InstanceCapabilities>;
 

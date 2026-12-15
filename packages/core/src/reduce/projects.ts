@@ -2,6 +2,7 @@ import type { Reducer } from "./index.ts";
 
 export const projectReducers: {
   "project.created": Reducer<"project.created">;
+  "project.renamed": Reducer<"project.renamed">;
   "project.removed": Reducer<"project.removed">;
   "project.defaultInstanceChanged": Reducer<"project.defaultInstanceChanged">;
   "project.threadDefaultsChanged": Reducer<"project.threadDefaultsChanged">;
@@ -27,6 +28,9 @@ export const projectReducers: {
   },
   "project.created": ({ project }, { meta, write }) => {
     write.insertProject({ ...project, rootKey: meta.rootKey ?? project.rootPath, removedAt: null });
+  },
+  "project.renamed": ({ projectId, name }, { at, write }) => {
+    write.updateProject(projectId, { name, updatedAt: at });
   },
   "project.removed": ({ projectId, removedAt }, { write }) => {
     write.updateProject(projectId, { removedAt, updatedAt: removedAt });

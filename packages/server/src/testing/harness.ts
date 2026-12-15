@@ -263,6 +263,7 @@ export async function createHarness(options: HarnessOptions = {}) {
               usage: caps.usage ?? false,
               attachments: caps.attachments ?? { images: false, files: false },
               rollbackPastCompaction: caps.rollbackPastCompaction ?? false,
+              oneShot: caps.oneShot ?? false,
             },
             sortOrder: 0,
             connectors: [],

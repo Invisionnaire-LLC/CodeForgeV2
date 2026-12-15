@@ -89,6 +89,18 @@ describe("shell events", () => {
     expect(twice.sequence).toBe(2);
   });
 
+  it("shows a project's new name (decision 349)", () => {
+    const projectId = thread.projectId;
+    const before = {
+      ...emptyShell,
+      projects: { [projectId]: { id: projectId, name: "app" } },
+    } as unknown as typeof emptyShell;
+    const next = applyShellEvents(before, [
+      env(1, "project.renamed", { projectId, name: "Atlas" }),
+    ]);
+    expect(next.projects[projectId]?.name).toBe("Atlas");
+  });
+
   it("skips event types from a newer server instead of failing", () => {
     const next = applyShellEvents(emptyShell, [env(1, "thread.teleported", { anything: true })]);
     expect(next.sequence).toBe(1);

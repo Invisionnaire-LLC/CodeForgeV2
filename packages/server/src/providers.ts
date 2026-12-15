@@ -446,6 +446,7 @@ const NO_CAPABILITIES: InstanceView["capabilities"] = {
   usage: false,
   attachments: { images: false, files: false },
   rollbackPastCompaction: false,
+  oneShot: false,
 };
 
 const capabilityView = (c: Capabilities): InstanceView["capabilities"] => ({
@@ -457,6 +458,7 @@ const capabilityView = (c: Capabilities): InstanceView["capabilities"] => ({
   usage: c.usage ?? false,
   attachments: c.attachments ?? { images: false, files: false },
   rollbackPastCompaction: c.rollbackPastCompaction ?? false,
+  oneShot: c.oneShot ?? false,
 });
 
 /**

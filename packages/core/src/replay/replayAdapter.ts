@@ -46,6 +46,7 @@ const defaultCapabilities: Capabilities = {
   usage: true,
   attachments: { images: true, files: true },
   rollbackPastCompaction: true,
+  oneShot: true,
 };
 
 /** A pretend context window: roughly four characters per token. */
@@ -207,8 +208,10 @@ export function createReplayAdapter(options: ReplayOptions): ProviderAdapter {
         const end = prompt.indexOf(`\n</${tag}>`, start);
         return start < 0 || end < 0 ? "" : prompt.slice(start + tag.length + 3, end);
       };
-      if (prompt.includes("<message>")) {
-        const words = between("message")
+      const conversation = between("conversation");
+      if (conversation || prompt.includes("<message>")) {
+        // A new title for a thread comes from the last thing its user said.
+        const words = (conversation.split("User: ").at(-1) || between("message"))
           .replace(/[^\p{L}\p{N}\s]/gu, " ")
           .split(/\s+/)
           .filter(Boolean);

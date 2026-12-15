@@ -1,8 +1,16 @@
-import type { CodeForgeClient } from "@codeforge/client-runtime";
-import type { ProjectId, ProjectView, ThreadView } from "@codeforge/contracts";
+import { type CodeForgeClient, ServiceCallError } from "@codeforge/client-runtime";
+import type {
+  CommandResult,
+  ProjectId,
+  ProjectView,
+  ThreadId,
+  ThreadView,
+} from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { create } from "zustand";
 import { useClient } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
+import { askText } from "./askText.ts";
 import type { ContextMenuItem } from "./ContextMenu.tsx";
 import { afterSettle, splitSettled } from "./sidebarThreads.ts";
 
@@ -32,12 +40,51 @@ export function useSettleThread(): (thread: ThreadView) => void {
   };
 }
 
+/** Says why the server refused a command, if it did. */
+function alertRejected(result: CommandResult): void {
+  if (result.status === "rejected") window.alert(errorText(result.error.code));
+}
+
 /** Asks for a new name and renames the thread. */
 export async function renameThread(client: CodeForgeClient, thread: ThreadView): Promise<void> {
-  const title = window.prompt(t("thread.renamePrompt"), thread.title)?.trim();
+  const title = await askText({
+    title: t("action.rename"),
+    label: t("thread.renamePrompt"),
+    value: thread.title,
+  });
   if (!title || title === thread.title) return;
   const result = await client.command("thread.rename", { threadId: thread.id, title });
-  if (result.status === "rejected") window.alert(errorText(result.error.code));
+  alertRejected(result);
+}
+
+/** The threads whose new title is being written, so their rows can show it. */
+export const useRetitling = create<{ ids: ReadonlySet<string> }>(() => ({ ids: new Set() }));
+
+/** Has the thread's agent name it again from what was said in it (decision 349). */
+export async function regenerateTitle(client: CodeForgeClient, threadId: ThreadId): Promise<void> {
+  if (useRetitling.getState().ids.has(threadId)) return;
+  useRetitling.setState(({ ids }) => ({ ids: new Set(ids).add(threadId) }));
+  try {
+    await client.call("thread.regenerateTitle", { threadId });
+  } catch (e) {
+    window.alert(e instanceof ServiceCallError ? `${errorText(e.code)} ${e.message}` : String(e));
+  } finally {
+    useRetitling.setState(({ ids }) => ({
+      ids: new Set([...ids].filter((id) => id !== threadId)),
+    }));
+  }
+}
+
+/** Asks for a new name and renames the project; its folder keeps its own (decision 349). */
+export async function renameProject(client: CodeForgeClient, project: ProjectView): Promise<void> {
+  const name = await askText({
+    title: t("action.renameProject"),
+    label: t("project.renamePrompt"),
+    value: project.name,
+  });
+  if (!name || name === project.name) return;
+  const result = await client.command("project.rename", { projectId: project.id, name });
+  alertRejected(result);
 }
 
 /**
@@ -45,10 +92,14 @@ export async function renameThread(client: CodeForgeClient, thread: ThreadView):
  * thread unless another name is typed. Its folder becomes the project's.
  */
 export async function promoteThread(client: CodeForgeClient, thread: ThreadView): Promise<void> {
-  const name = window.prompt(t("thread.promotePrompt"), thread.title)?.trim();
+  const name = await askText({
+    title: t("thread.promote"),
+    label: t("thread.promotePrompt"),
+    value: thread.title,
+  });
   if (!name) return;
   const result = await client.command("thread.promote", { threadId: thread.id, name });
-  if (result.status === "rejected") window.alert(errorText(result.error.code));
+  alertRejected(result);
 }
 
 /**
@@ -67,7 +118,7 @@ async function moveThread(
     projectId,
     removeFolder,
   });
-  if (result.status === "rejected") window.alert(errorText(result.error.code));
+  alertRejected(result);
 }
 
 /** The projects a thread without a project can move to, as menu items under one heading. */

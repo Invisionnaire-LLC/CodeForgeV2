@@ -643,6 +643,9 @@ export const OpenInEditorParams = z.object({
   line: z.optional(z.int().check(z.positive())),
 });
 
+/** Names a thread again from what was said in it (decision 349). */
+export const RegenerateTitleParams = z.object({ threadId: ThreadId });
+
 export const SuggestCommitMessageParams = z.object({ threadId: ThreadId });
 export const SuggestedCommitMessage = z.object({
   message: z.string(),
@@ -763,6 +766,7 @@ export const serviceScopes = {
   "image.urls": "read",
   "settings.get": "read",
   "settings.set": "admin",
+  "thread.regenerateTitle": "run",
   "git.suggestCommitMessage": "run",
   "files.openInEditor": "files-write",
   "projectAction.run": "terminal",

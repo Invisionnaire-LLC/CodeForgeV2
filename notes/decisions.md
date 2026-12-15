@@ -3556,3 +3556,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Images the agent looked at, and tools that returned images, stay out of the fold.
      - The frame for an agent's page is fetched the first time one is shown, as the entry script was
        at its ceiling (280 KB).
+
+349. **Projects can be renamed, and an agent can give a thread a new title.** Asked by the user on
+     2026-12-15, with T3 Code's "Regenerate title" as the model.
+     - A project's menu has "Rename project…"; a right-click on its row now opens that menu too.
+       Only the name in CodeForge changes, never the folder. It needs the same access as renaming
+       a thread. "No project" keeps its name.
+     - A thread's menu has "Generate new title". The thread's own account is asked, in one call
+       outside the conversation, with the first message and the latest ones (about 10,000
+       characters). It replaces a name the user gave, as they asked for it, and works with "Name
+       threads with the agent" off. A name given while it is being written stays.
+     - Only Claude accounts can answer such a call so far (`oneShot` in an account's
+       capabilities). On other accounts the item is off and says why: the conversation is not sent
+       to another provider instead.
+     - The desktop app has no `window.prompt` (Electron throws), so renaming a thread or a
+       terminal, making a thread a project and fixing a project's path did nothing there. They now
+       ask in a window of the app's own (`askText`).

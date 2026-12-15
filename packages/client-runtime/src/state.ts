@@ -212,6 +212,19 @@ export function applyShellEvents(state: ShellState, events: readonly EventEnvelo
         }
         break;
       }
+      case "project.renamed": {
+        const project = next.projects[event.payload.projectId];
+        if (project) {
+          next = {
+            ...next,
+            projects: {
+              ...next.projects,
+              [project.id]: { ...project, name: event.payload.name },
+            },
+          };
+        }
+        break;
+      }
       case "project.defaultInstanceChanged": {
         const project = next.projects[event.payload.projectId];
         if (project) {

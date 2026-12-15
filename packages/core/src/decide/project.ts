@@ -151,6 +151,26 @@ export function decideProjectRelocate(
   ]);
 }
 
+export function decideProjectRename(
+  payload: CommandPayload<"project.rename">,
+  read: ReadModel,
+): Decision {
+  const project = read.project(payload.projectId);
+  if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
+  // It shows in the reader's language, not by its stored name.
+  if (project.scratch) return reject("validation_failed", "No project cannot be renamed.");
+  if (project.name === payload.name) return accept([]);
+  return accept([
+    {
+      event: {
+        type: "project.renamed",
+        payload: { projectId: project.id, name: payload.name },
+      },
+      projectId: project.id,
+    },
+  ]);
+}
+
 export function decideProjectRemove(
   payload: CommandPayload<"project.remove">,
   read: ReadModel,

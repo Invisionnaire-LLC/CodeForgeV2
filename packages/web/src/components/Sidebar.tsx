@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Sparkles,
   SquarePen,
   Trash2,
   UsersRound,
@@ -42,7 +43,6 @@ import { ContextMenu, type ContextMenuItem } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
 import { defaultAccount } from "./newThreadAccount.ts";
 import { Picker } from "./Picker.tsx";
-import { ProjectSettingsDialog } from "./ProjectSettingsDialog.tsx";
 import { newThreadLabel, projectLabel } from "./projectLabel.ts";
 import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
@@ -51,7 +51,10 @@ import {
   deleteThread,
   moveThreadItems,
   promoteThread,
+  regenerateTitle,
+  renameProject,
   renameThread,
+  useRetitling,
   useSettleThread,
 } from "./threadActions.ts";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
@@ -65,6 +68,11 @@ const AccountDialog = lazy(() =>
 // "Add Claude account" brings the sign-in terminal with it, so it too loads on demand.
 const AddClaudeAccount = lazy(() =>
   import("./settings/AddClaudeAccount.tsx").then((m) => ({ default: m.AddClaudeAccount })),
+);
+
+// A project's settings come with the Settings window, whose rows they share (decision 349).
+const ProjectSettingsDialog = lazy(() =>
+  import("./settings/SettingsDialog.tsx").then((m) => ({ default: m.ProjectSettingsDialog })),
 );
 
 const NEW_THREAD_KEY = "codeforge.newThreadAccount";
@@ -231,6 +239,11 @@ function ThreadRow(props: {
   const closeMenu = useCallback(() => setMenuAt(null), []);
   const unread = isUnread(thread) && !props.active;
   const settled = thread.settledAt !== null;
+  const retitling = useRetitling((s) => s.ids.has(thread.id));
+  // Only some agents answer a question outside the thread (decision 349).
+  const canRetitle = useShell(
+    (s) => s.instances.find((i) => i.id === thread.instanceId)?.capabilities.oneShot === true,
+  );
   // A light runs round the row while the agent works (decision 322).
   const running = thread.status === "running";
   const pin = () =>
@@ -266,6 +279,14 @@ function ThreadRow(props: {
       icon: <Pencil size={14} />,
       separated: true,
       run: () => void renameThread(client, thread),
+    },
+    {
+      id: "regenerate-title",
+      label: t("thread.regenerateTitle"),
+      icon: <Sparkles size={14} />,
+      disabled: !canRetitle || retitling,
+      ...(canRetitle ? {} : { detail: t("thread.regenerateTitleUnsupported") }),
+      run: () => void regenerateTitle(client, thread.id),
     },
     {
       id: "copy-title",
@@ -382,6 +403,7 @@ function ThreadRow(props: {
             "min-w-0 flex-1 truncate",
             settled && "text-muted-foreground",
             unread && "font-bold",
+            retitling && "animate-pulse",
           )}
         >
           {thread.title}
@@ -544,7 +566,11 @@ function ProjectGroup(props: {
 
   const instances = useShell((s) => s.instances);
   // The project's menu floats under its button, over the threads (decision 306).
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const [menuAt, setMenuAt] = useState<{
+    x: number;
+    y: number;
+    align: "start" | "end";
+  } | null>(null);
   const closeMenu = useCallback(() => setMenuAt(null), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The project's own setting, else the server's (decision 246).
@@ -571,6 +597,10 @@ function ProjectGroup(props: {
 
   useAction("thread.new", () => void newThread(null), { enabled: props.current });
   useAction("thread.newNoProject", () => void newThread(null), { enabled: project.scratch });
+  const canRun = useCan("run");
+  useAction("project.rename", () => void renameProject(client, project), {
+    enabled: props.current && canRun && !project.scratch,
+  });
   useAction("project.settings", () => setSettingsOpen(true), {
     enabled: props.current && admin,
   });
@@ -603,6 +633,14 @@ function ProjectGroup(props: {
         icon: <FolderOpen size={14} />,
         run: () => void newThread(null, "project"),
       });
+    // "No project" is the server's own: it keeps its name, and stays.
+    if (canRun && !project.scratch)
+      own.push({
+        id: "rename",
+        label: t("project.rename"),
+        icon: <Pencil size={14} />,
+        run: () => void renameProject(client, project),
+      });
     if (admin)
       own.push({
         id: "settings",
@@ -610,7 +648,6 @@ function ProjectGroup(props: {
         icon: <Settings size={14} />,
         run: () => setSettingsOpen(true),
       });
-    // "No project" is the server's own: it stays.
     if (admin && !project.scratch)
       own.push({
         id: "remove",
@@ -660,7 +697,19 @@ function ProjectGroup(props: {
 
   return (
     <section className={projectGroupClass(false)} aria-label={projectLabel(project)}>
-      <div className="flex items-center justify-between gap-0.5 min-h-7">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the same menu is on the More button */}
+      <div
+        className="flex items-center justify-between gap-0.5 min-h-7"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const box = e.currentTarget.getBoundingClientRect();
+          setMenuAt({
+            x: e.clientX || box.left + 24,
+            y: e.clientY || box.bottom,
+            align: "start",
+          });
+        }}
+      >
         <button
           type="button"
           className="py-0 px-1.5 font-medium text-[13px] text-foreground overflow-hidden text-ellipsis whitespace-nowrap flex items-center gap-1.5 min-w-0 flex-1 h-7 border-0 rounded-sm bg-transparent [font-family:inherit] text-left cursor-pointer hover:text-foreground"
@@ -714,7 +763,7 @@ function ProjectGroup(props: {
             onClick={(e) => {
               if (menuAt) return setMenuAt(null);
               const box = e.currentTarget.getBoundingClientRect();
-              setMenuAt({ x: box.right, y: box.bottom + 4 });
+              setMenuAt({ x: box.right, y: box.bottom + 4, align: "end" });
             }}
             aria-haspopup="menu"
             aria-expanded={menuAt !== null}
@@ -728,14 +777,16 @@ function ProjectGroup(props: {
       {menuAt && (
         <ContextMenu
           at={menuAt}
-          align="end"
+          align={menuAt.align}
           label={t("sidebar.projectMenu", { project: projectLabel(project) })}
           onClose={closeMenu}
           items={projectMenuItems()}
         />
       )}
       {settingsOpen && (
-        <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
+        <Suspense fallback={null}>
+          <ProjectSettingsDialog project={project} onClose={() => setSettingsOpen(false)} />
+        </Suspense>
       )}
       {props.collapsed ? null : props.threads.length === 0 ? (
         <p className="text-muted-foreground text-[12px] m-0 pt-0.5 pr-2 pb-1.5 pl-6.5">

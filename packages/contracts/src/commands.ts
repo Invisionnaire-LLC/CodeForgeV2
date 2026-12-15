@@ -43,6 +43,11 @@ export const ProjectCreate = command(
   }),
 );
 export const ProjectRemove = command("project.remove", z.object({ projectId: ProjectId }));
+/** The name is CodeForge's own: the project's folder keeps its name (decision 349). */
+export const ProjectRename = command(
+  "project.rename",
+  z.object({ projectId: ProjectId, name: Title }),
+);
 /** The project's folder moved: point the project at its new place (S03 "fix path"). */
 export const ProjectRelocate = command(
   "project.relocate",
@@ -419,6 +424,7 @@ export const CheckpointRestoreFiles = command(
 export const ClientCommand = z.discriminatedUnion("type", [
   ProjectCreate,
   ProjectRemove,
+  ProjectRename,
   ProjectRelocate,
   ThreadCreate,
   ThreadRename,
@@ -483,6 +489,8 @@ export type CommandInput<T extends ClientCommandType> = Extract<
 export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "project.create": "admin",
   "project.remove": "admin",
+  // Its name in the list, as for a thread.
+  "project.rename": "run",
   "project.relocate": "admin",
   "thread.create": "run",
   "thread.rename": "run",

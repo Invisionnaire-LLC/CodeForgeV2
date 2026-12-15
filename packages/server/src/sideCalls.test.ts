@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import type { ThreadId } from "@codeforge/contracts";
-import { cleanCommitMessage, cleanTitle } from "@codeforge/core";
+import { cleanCommitMessage, cleanTitle, retitlePrompt } from "@codeforge/core";
 import { describe, expect, it } from "vitest";
 import { migrate } from "./db/migrations.ts";
 import { createSettings } from "./settings.ts";
@@ -51,6 +51,58 @@ describe("thread titles (S10, 05 rule 20)", () => {
     expect(cleanTitle('Title: "Fix the login flow."\nextra')).toBe("Fix the login flow");
     expect(cleanTitle("   \n")).toBeNull();
     expect(cleanCommitMessage("```\nFix login\n\nBody\n```")).toBe("Fix login\n\nBody");
+  });
+});
+
+describe("a new title on request (decision 349)", () => {
+  it("names the thread from the whole conversation, over a name the user gave it", async () => {
+    const h = await createHarness({ titleGeneration: false });
+    const threadId = await h.thread(await h.project());
+    const services = h.services();
+    await expect(services.call("thread.regenerateTitle", { threadId })).rejects.toMatchObject({
+      code: "validation_failed",
+    });
+    h.send(threadId, "fix the login bug");
+    await h.settle();
+    h.send(threadId, "move on to the billing page");
+    await h.settle();
+    h.client({ type: "thread.rename", payload: { threadId, title: "Old name" } });
+    await services.call("thread.regenerateTitle", { threadId });
+    expect(titleOf(h, threadId)).toMatch(/^Move On To The Billing Page/);
+  });
+
+  it("keeps a name given while the agent was thinking", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "fix the login bug");
+    await h.settle();
+    const asked = h.services().call("thread.regenerateTitle", { threadId });
+    h.client({ type: "thread.rename", payload: { threadId, title: "Mine" } });
+    await asked;
+    expect(titleOf(h, threadId)).toBe("Mine");
+  });
+
+  it("keeps the first message and the latest ones of a long thread, in order and bounded", () => {
+    const history = Array.from({ length: 200 }, (_, i) => ({
+      role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
+      text: `m${i}. ${"x".repeat(900)}`,
+    }));
+    const prompt = retitlePrompt("Old", history);
+    expect(prompt.length).toBeLessThan(12_000);
+    expect(prompt.indexOf("m0.")).toBeGreaterThan(0);
+    expect(prompt.indexOf("m198.")).toBeGreaterThan(prompt.indexOf("m0."));
+    expect(prompt).toContain("Assistant: m199.");
+    expect(prompt).not.toContain("m50.");
+  });
+});
+
+describe("project names (decision 349)", () => {
+  it("renames a project and leaves its folder alone", async () => {
+    const h = await createHarness();
+    const projectId = await h.project();
+    const before = h.engine.read.project(projectId)?.rootPath;
+    h.client({ type: "project.rename", payload: { projectId, name: "Atlas" } });
+    expect(h.engine.read.project(projectId)).toMatchObject({ name: "Atlas", rootPath: before });
   });
 });
 

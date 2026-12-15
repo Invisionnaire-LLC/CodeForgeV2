@@ -98,6 +98,8 @@ export interface Capabilities {
   attachments?: { images: boolean; files: boolean };
   /** A conversation rollback may reach back past a compaction (04, compaction). */
   rollbackPastCompaction?: boolean;
+  /** Has `sideCall`. */
+  oneShot?: boolean;
 }
 
 /**

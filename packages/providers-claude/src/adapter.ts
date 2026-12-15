@@ -121,6 +121,7 @@ const capabilities: Capabilities = {
   attachments: { images: true, files: true },
   // A fork keeps the whole transcript, compacted parts included, so it can start before one.
   rollbackPastCompaction: true,
+  oneShot: true,
 };
 
 /** CodeForge modes map one-to-one onto modes the CLI enforces itself (05 rule 2). */

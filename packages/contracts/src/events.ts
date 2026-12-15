@@ -68,6 +68,7 @@ const RunEnded = z.object({
 /** Domain events: past-tense facts. Each has exactly one reducer on the server. */
 export const DomainEvent = z.discriminatedUnion("type", [
   event("project.created", z.object({ project: ProjectView })),
+  event("project.renamed", z.object({ projectId: ProjectId, name: z.string() })),
   event("project.removed", z.object({ projectId: ProjectId, removedAt: EpochMs })),
   /** `handoffThreadIds`: threads whose next turn starts a new conversation (05 rule 16). */
   event(

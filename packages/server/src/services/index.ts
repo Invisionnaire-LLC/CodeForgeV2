@@ -46,6 +46,7 @@ import {
   ProjectActionRunParams,
   ProjectParams,
   ProposeHomeParams,
+  RegenerateTitleParams,
   RuntimeMode,
   type ServiceMethod,
   SetScopesParams,
@@ -103,6 +104,7 @@ import type { HostCli } from "./gitHosts.ts";
 import { createGitService, placeOf } from "./gitService.ts";
 import { cleanTerminalOutput } from "./terminalOutput.ts";
 import type { TerminalManager } from "./terminals.ts";
+import { regenerateTitle } from "./titles.ts";
 import { addTodo, readTodo, setTodoDone } from "./todo.ts";
 import { readUsage, type UsageSources } from "./usage.ts";
 
@@ -458,6 +460,8 @@ export function createServices(deps: ServicesDeps): Services {
       return gitService.patch(threadId, target, path);
     },
     "checkpoint.preview": (p) => gitService.preview(parse(CheckpointPreviewParams, p)),
+    "thread.regenerateTitle": (p) =>
+      regenerateTitle(deps, parse(RegenerateTitleParams, p).threadId),
     "git.suggestCommitMessage": (p) =>
       gitService.suggestCommitMessage(parse(SuggestCommitMessageParams, p).threadId),
     "settings.get": () => needSettings().get(),

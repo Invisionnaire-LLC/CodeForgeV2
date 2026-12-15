@@ -64,6 +64,8 @@ describe("threads without a project (decision 313)", () => {
     const own = await h.project();
     expect(h.store.read.project(own)?.scratch).toBe(false);
     const projectId = await scratchProject(h);
+    const renamed = h.client({ type: "project.rename", payload: { projectId, name: "Mine" } });
+    expect(renamed).toMatchObject({ status: "rejected", error: { code: "validation_failed" } });
     const removed = h.client({ type: "project.remove", payload: { projectId } });
     expect(removed.status).toBe("rejected");
     const moved = h.submit({
