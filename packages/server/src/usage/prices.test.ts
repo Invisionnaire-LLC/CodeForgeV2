@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPriceSource, PRICES_URL } from "./prices.ts";
 
 const DAY = 86_400_000;
@@ -47,6 +47,21 @@ describe("model prices (decision 229)", () => {
     writeFileSync(file, document(3));
     expect((await source.table()).get("m")?.input).toBe(3);
     expect(state.calls).toEqual([]);
+  });
+
+  it("can show saved prices while a slow daily update finishes", async () => {
+    let finish!: (value: Response) => void;
+    const response = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const { file, state, source } = setup(() => response);
+    writeFileSync(file, document(3));
+    state.now += 2 * DAY;
+    expect((await source.table()).get("m")?.input).toBe(3);
+    expect((await source.table()).get("m")?.input).toBe(3);
+    finish(answer(document(9)));
+    await vi.waitFor(async () => expect((await source.table()).get("m")?.input).toBe(9));
+    expect(state.calls).toEqual([PRICES_URL]);
   });
 
   it("keeps an old copy when the fetch fails, and waits before trying again", async () => {

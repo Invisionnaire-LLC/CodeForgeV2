@@ -1,4 +1,5 @@
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { parseRateTable, type RateTable } from "./pricing.ts";
 
 /** LiteLLM's public table of model prices (decision 229). */
@@ -9,7 +10,9 @@ const DAY = 86_400_000;
 /** After a fetch that failed, how long before the next try. */
 const RETRY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
-/** The table is under 2 MB; anything far larger is not it. */
+/** With a usable copy, let a slow daily update finish in the background. */
+const REFRESH_WAIT_MS = 250;
+/** Reject an unexpectedly large price table. */
 const MAX_BYTES = 16 * 1024 * 1024;
 
 export interface PriceSource {
@@ -36,7 +39,8 @@ export function createPriceSource(options: {
   const fromDisk = async (): Promise<{ table: RateTable; at: number } | null> => {
     try {
       const [text, info] = await Promise.all([readFile(options.file, "utf8"), stat(options.file)]);
-      return { table: parseRateTable(JSON.parse(text)), at: info.mtimeMs };
+      const table = parseRateTable(JSON.parse(text));
+      return table.size ? { table, at: info.mtimeMs } : null;
     } catch {
       return null;
     }
@@ -55,17 +59,22 @@ export function createPriceSource(options: {
     return table;
   };
 
+  const refresh = async (now: number) => {
+    triedAt = now;
+    try {
+      held = { table: await fromNetwork(), at: now };
+    } catch (error) {
+      options.onError?.(error);
+    }
+  };
+
   const load = async (): Promise<RateTable> => {
     const now = options.now();
     held ??= await fromDisk();
     if (held && now - held.at < DAY) return held.table;
     if (now - triedAt >= RETRY_MS) {
-      triedAt = now;
-      try {
-        held = { table: await fromNetwork(), at: now };
-      } catch (error) {
-        options.onError?.(error);
-      }
+      if (!held) await refresh(now);
+      else await Promise.race([refresh(now), delay(REFRESH_WAIT_MS, undefined, { ref: false })]);
     }
     return held?.table ?? new Map();
   };

@@ -1,4 +1,13 @@
-import { appendFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -85,6 +94,77 @@ describe("reading the CLIs' session histories (decision 229)", () => {
     expect((await history.read([source], now)).map((r) => r.output)).toEqual([5]);
     appendFileSync(file, "\n");
     expect((await history.read([source], now)).map((r) => r.output).sort()).toEqual([6, 9]);
+  });
+
+  it("reuses unchanged figures after restart and midnight, with the current cutoff and owner", async () => {
+    const { dir, write } = home();
+    const source = { kind: "claude" as const, home: dir, account: "first" };
+    const cache = path.join(dir, "cache");
+    const oldest = Math.floor(now / DAY) * DAY - HISTORY_DAYS * DAY;
+    const contents = (output: number) =>
+      lines(
+        message("old", 1, oldest),
+        message("new", output),
+        '{"type":"user","text":"private prompt"}',
+      );
+    const file = write("projects/app/live.jsonl", contents(5));
+    expect(await createUsageHistory(cache).read([source], now)).toHaveLength(2);
+    const name = readdirSync(cache)[0] ?? "";
+    expect(readFileSync(path.join(cache, name), "utf8")).not.toContain("private prompt");
+
+    // Same metadata but different bytes prove the next process used the saved figures.
+    write("projects/app/live.jsonl", contents(9));
+    const restarted = createUsageHistory(cache);
+    expect(await restarted.read([{ ...source, account: "second" }], now + DAY)).toEqual([
+      expect.objectContaining({ account: "second", output: 5 }),
+    ]);
+    appendFileSync(file, lines(message("another", 7)));
+    expect((await restarted.read([source], now + DAY)).map((r) => r.output)).toEqual([9, 7]);
+    expect(readdirSync(cache)).toHaveLength(1);
+    expect(readdirSync(cache)).not.toContain(name);
+    unlinkSync(file);
+    expect(await restarted.read([source], now + DAY)).toEqual([]);
+    expect(readdirSync(cache)).toEqual([]);
+  });
+
+  it("recovers from invalid cache entries and an unavailable cache directory", async () => {
+    const { dir, write } = home();
+    const source = { kind: "claude" as const, home: dir };
+    const cache = path.join(dir, "cache");
+    const file = write("projects/a.jsonl", lines(message("m", 3)));
+    const expected = await createUsageHistory(cache).read([source], now);
+    writeFileSync(path.join(cache, readdirSync(cache)[0] ?? ""), '{"since":0,"records":[{}]}');
+    expect(await createUsageHistory(cache).read([source], now)).toEqual(expected);
+    expect(await createUsageHistory(file).read([source], now)).toEqual(expected);
+  });
+
+  it("keeps Codex context and usage around large compactions and tool results", async () => {
+    const { dir, write } = home();
+    const line = (type: string, payload: unknown) =>
+      JSON.stringify({ timestamp: iso(now), ordinal: 1, type, payload });
+    const big = "x".repeat(2 << 20);
+    const used = { input_tokens: 12, output_tokens: 8 };
+    write(
+      "sessions/a.jsonl",
+      lines(
+        line("session_meta", { id: "s" }),
+        line("turn_context", { model: "m" }),
+        line("compacted", { replacement_history: [{ type: "turn_context", content: big }] }),
+        line("event_msg", {
+          type: "thread_settings_applied",
+          thread_settings: { service_tier: "fast" },
+        }),
+        line("event_msg", { type: "item_completed", item: { type: "token_count", text: big } }),
+        line("event_msg", { type: "token_count", info: { last_token_usage: used } }),
+        line("response_item", { type: "custom_tool_call_output", output: big }),
+        line("token_usage_record", { response_id: "r", usage: used }),
+      ),
+    );
+    const records = await createUsageHistory().read([{ kind: "codex", home: dir }], now);
+    expect(records.map((r) => [r.key, r.model, r.speed, r.input])).toEqual([
+      [null, "m", "fast", 12],
+      ["codex:r", "m", "fast", 12],
+    ]);
   });
 
   it("reads a Codex rollout in order, across lines longer than one read", async () => {

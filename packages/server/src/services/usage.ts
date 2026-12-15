@@ -256,12 +256,15 @@ export async function readUsage(
     }
   }
   const { since } = usageSince(options.now, options.days, options.tzOffsetMinutes);
-  const history = sources ? await sources.history.read([...homes.values()], options.now) : [];
+  const [history, table] = await Promise.all([
+    sources?.history.read([...homes.values()], options.now) ?? [],
+    sources?.prices.table() ?? new Map(),
+  ]);
   const records = [
     ...byRun(history, store.usageRuns?.(since) ?? [], options.now),
     ...ownRecords(store.usageRows(since), (id) =>
       inHistory.has(id) ? null : (kinds.get(id) ?? ""),
     ),
   ];
-  return summarizeUsage(records, sources ? await sources.prices.table() : new Map(), options);
+  return summarizeUsage(records, table, options);
 }

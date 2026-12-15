@@ -3391,6 +3391,22 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        own, so Codex does not withdraw them, and it would wait for good.
      - The card names the subagent (`detail.agent`), Claude's too, which decision 109 left open.
 
+335. **Usage reuses parsed requests across server restarts.** On a 5.7 GB history, 6.85 s of
+     the original 6.92 s request went to reading transcripts. The in-memory cache from decision
+     229 was lost on restart and invalidated every day.
+     - The reader skips known Codex compactions, messages and tool results by their headers
+       before buffering large lines. Other layouts go through the usual marker checks. Context,
+       tier changes and token snapshots still reach the parser in order.
+     - The server keeps parsed token records and their request, session and model identifiers
+       in its private `usage-cache` directory. Each filename is a hash of the parser version,
+       provider, path, size and modification time. The cache omits message bodies. A changed
+       transcript is read again, obsolete entries are pruned, and a missing or corrupt cache
+       falls back to the original files. Each read applies the current cutoff before merging
+       duplicates and resolves account ownership and prices again.
+     - Prices load alongside history. When there is a usable table and its daily refresh takes
+       over 250 ms, the current request can use saved rates while the refresh finishes. The
+       first download still waits for prices or the existing timeout.
+
 336. **Steering works on Claude and Codex, and from the queue.** Asked by the user on 2026-12-15.
      Replaces "steering stays off" in decisions 51 and 85: both providers' read confirmation was
      checked live (Claude Code 2.1.347, Codex 0.177.4), and both agents changed course mid-turn.

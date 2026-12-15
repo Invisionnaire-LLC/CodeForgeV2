@@ -438,7 +438,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       openEditor: createEditorOpener(process.env),
       adapterFor: providers.adapterFor,
       usage: {
-        history: createUsageHistory(),
+        history: createUsageHistory(path.join(options.dataDir, "usage-cache")),
         prices: createPriceSource({
           file: path.join(options.dataDir, "model-prices.json"),
           now: () => clock.now(),
