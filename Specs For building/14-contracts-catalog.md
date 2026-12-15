@@ -68,6 +68,7 @@ Scope column refers to 08. Every command can also be rejected with `validation_f
 | run.cancelQueued | run | runId | run_not_queued |
 | run.resumeQueue | run | threadId | (no-op if the queue is not paused) |
 | run.steer | run | threadId, runId, text, attachmentIds[] | capability_unsupported, run_not_active |
+| run.steerQueued | run | runId | run_not_queued, capability_unsupported, run_not_active |
 | run.interrupt | run | threadId, runId, force? (kill the process tree; offered only after a stop went unacknowledged) | run_not_active (already terminal: returns accepted with no events, not an error) |
 | run.retry | run | runId | run_not_retryable (only failed or interrupted latest run), thread_busy |
 | ask.respond | run | askId, either optionId (native id passed through), answers (one per question), or decline with optional feedback text | ask_not_open (answering an answered ask with the same answer is accepted, not an error), ceiling_exceeded |
@@ -148,7 +149,7 @@ One reducer per event. "Projection effect" says what the reducer changes.
 | thread.archived / .unarchived / .pinned / .unpinned / .read / .deleted | | threads flags |
 | thread.statusChanged | status | threads.status (derived value, persisted) |
 | run.queued | runId, ordinal, author, messageId? (absent for wake runs) | runs row, messages row |
-| run.dequeued | runId | delete run and its message |
+| run.dequeued | runId, steered? | delete run and its message |
 | thread.queuePaused / .queueResumed | reason (user stop, recovery) | threads.queuePaused |
 | run.started | runId, attemptId, sessionId | runs.status starting → running |
 | run.waiting / run.resumed | reason (ask, checkpoint) | runs.status |

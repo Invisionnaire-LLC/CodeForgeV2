@@ -5,6 +5,7 @@ import {
   type DiffTarget,
   type FilesImageResult,
   type ItemView,
+  isSlashCommand,
   type MessageView,
   parseCommandRun,
   type RunView,
@@ -61,6 +62,7 @@ import { useSideActions } from "../board/useSideActions.ts";
 import { useSides } from "../board/useSides.ts";
 import { useYourModules, YourModules } from "../board/YourModules.tsx";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
+import { formatShortcut } from "../commands/keys.ts";
 import { useAction } from "../commands/registry.ts";
 import { errorText, t } from "../i18n/t.ts";
 import { AskCard } from "./AskCard.tsx";
@@ -276,6 +278,7 @@ function RunFooter(props: {
         role="status"
       >
         <Badge>{run.recoveries > 0 ? t("run.recovering") : t("run.queued")}</Badge>
+        {run.attempt === 0 && <SteerQueued store={props.store} run={run} text={props.userText} />}
         {run.attempt === 0 && (
           <Button
             type="button"
@@ -296,6 +299,32 @@ function RunFooter(props: {
     >
       <RunActivity store={props.store} run={run} working={props.working} />
     </div>
+  );
+}
+
+/** Sends a queued message into the running turn, where the thread's agent can take it. */
+function SteerQueued(props: { store: Store; run: RunView; text: string | null }) {
+  const client = useClient();
+  const { run } = props;
+  const instanceId = useStore(props.store, (s) => s.thread?.instanceId);
+  const canSteer = useShell(
+    (s) => s.instances.find((i) => i.id === instanceId)?.capabilities.steer === true,
+  );
+  const running = useStore(props.store, (s) =>
+    Object.values(s.runs).some((r) => ACTIVE.has(r.status) && r.stopRequestedAt === null),
+  );
+  const next = useStore(
+    props.store,
+    (s) => !Object.values(s.runs).some((r) => r.status === "queued" && r.createdAt < run.createdAt),
+  );
+  const offered = canSteer && running && props.text !== null && !isSlashCommand(props.text);
+  const steer = () => void client.command("run.steerQueued", { runId: run.id });
+  useAction("run.steerQueued", steer, { enabled: offered && next });
+  if (!offered) return null;
+  return (
+    <Button type="button" variant="link" title={t("run.steerQueuedHint")} onClick={steer}>
+      {t("run.steerQueued")}
+    </Button>
   );
 }
 
@@ -416,6 +445,7 @@ function SteerBubble(props: { message: MessageView }) {
       <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-3.5 rounded-[18px] bg-transparent ml-auto max-w-[80%] w-[fit-content] mb-0.5 [border:1px_dashed_var(--accent)]">
         {props.message.text}
       </div>
+      <MessageAttachments attachments={props.message.attachments} />
       {state && (
         <p className="m-0 text-right text-[12px] text-muted-foreground">{t(`steer.${state}`)}</p>
       )}
@@ -769,13 +799,16 @@ function Composer(props: {
   };
 
   const steer = () => {
-    const message = text.trim();
-    if (!message || !activeRun) return;
+    if (!canSend || !activeRun) return;
+    const message = text.trim() || t("attach.defaultText");
     setText("");
+    const attachmentIds = files.readyIds;
+    files.clear();
     void client.command("run.steer", {
       threadId: props.threadId,
       runId: activeRun.id,
       text: message,
+      attachmentIds: [...attachmentIds],
     });
   };
 
@@ -950,9 +983,9 @@ function Composer(props: {
                 variant="quiet"
                 size="sm"
                 className="inline-flex items-center gap-1.5"
-                disabled={!text.trim()}
+                disabled={!canSend}
                 onClick={steer}
-                title={t("composer.steerHint")}
+                title={t("composer.steerHint", { keys: formatShortcut("Mod+Enter") })}
               >
                 <CornerDownRight size={14} aria-hidden="true" />
                 {t("composer.steer")}

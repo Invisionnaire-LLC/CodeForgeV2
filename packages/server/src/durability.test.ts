@@ -301,7 +301,7 @@ describe("S12 — steer", () => {
     const runId = h.store.read.lastRun(threadId)?.id as RunId;
     const steer = h.client({
       type: "run.steer",
-      payload: { threadId, runId, text: "also add tests" },
+      payload: { threadId, runId, text: "also add tests", attachmentIds: [] },
     });
     const messageId = (steer.status === "accepted" ? steer.createdIds[0] : "") as never;
     expect(h.store.read.message(messageId)?.steer).toBe("pending");
@@ -321,7 +321,7 @@ describe("S12 — steer", () => {
     expect(h.store.read.run(runId)?.status).toBe("running");
     const steer = h.client({
       type: "run.steer",
-      payload: { threadId, runId, text: "one more thing" },
+      payload: { threadId, runId, text: "one more thing", attachmentIds: [] },
     });
     const messageId = (steer.status === "accepted" ? steer.createdIds[0] : "") as never;
     h.send(threadId, "sent after the steer");
@@ -345,6 +345,60 @@ describe("S12 — steer", () => {
     expect(startOf(requeued?.id)).toBeLessThan(startOf(later?.id));
   });
 
+  it("takes a queued message into the running turn, and its text stays out of the composer", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/slow");
+    await streaming(h, threadId);
+    const runId = h.store.read.lastRun(threadId)?.id as RunId;
+    const queued = h.send(threadId, "before you continue");
+    h.send(threadId, "and later this");
+    const queuedId = (queued.status === "accepted" ? queued.createdIds[0] : "") as RunId;
+    const messageId = h.store.read.run(queuedId)?.userMessageId as never;
+    const before = h.events.length;
+    expect(h.client({ type: "run.steerQueued", payload: { runId: queuedId } }).status).toBe(
+      "accepted",
+    );
+    const dequeued = h.events.slice(before).find((e) => e.type === "run.dequeued");
+    expect(dequeued?.payload).toMatchObject({ steered: true });
+    expect(h.store.read.run(queuedId)).toBeNull();
+    expect(h.store.read.message(messageId)).toMatchObject({
+      runId,
+      steer: "pending",
+      text: "before you continue",
+    });
+    await h.settle();
+    expect(h.store.read.message(messageId)?.steer).toBe("delivered");
+    // The other queued message still waited its turn.
+    expect(runsOf(h, threadId).map((r) => r.status)).toEqual(["completed", "completed"]);
+  });
+
+  it("a slash command, a started run and a stopping run are not steered", async () => {
+    const h = await createHarness();
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/slow");
+    await streaming(h, threadId);
+    const runId = h.store.read.lastRun(threadId)?.id as RunId;
+    const steerQueued = (id: RunId) =>
+      h.client({ type: "run.steerQueued", payload: { runId: id } });
+    expect(steerQueued(runId)).toMatchObject({ error: { code: "run_not_queued" } });
+    h.client({
+      type: "run.steer",
+      payload: { threadId, runId, text: "/compact", attachmentIds: [] },
+    });
+    const command = h.store.read.lastRun(threadId);
+    expect(command?.status).toBe("queued");
+    expect(steerQueued(command?.id as RunId)).toMatchObject({
+      error: { code: "capability_unsupported" },
+    });
+    const plain = h.send(threadId, "plain");
+    h.client({ type: "run.interrupt", payload: { threadId, runId, force: false } });
+    expect(
+      steerQueued((plain.status === "accepted" ? plain.createdIds[0] : "") as RunId),
+    ).toMatchObject({ error: { code: "run_not_active" } });
+    await h.settle();
+  });
+
   it("is refused on a provider that cannot steer", async () => {
     const h = await createHarness({
       adapter: (scheduler) => {
@@ -355,7 +409,9 @@ describe("S12 — steer", () => {
     const threadId = await h.thread(await h.project());
     const sent = h.send(threadId, "hi");
     const runId = (sent.status === "accepted" ? sent.createdIds[0] : "") as RunId;
-    expect(h.client({ type: "run.steer", payload: { threadId, runId, text: "x" } })).toMatchObject({
+    expect(
+      h.client({ type: "run.steer", payload: { threadId, runId, text: "x", attachmentIds: [] } }),
+    ).toMatchObject({
       error: { code: "capability_unsupported" },
     });
   });

@@ -1,4 +1,13 @@
-import type { AskId, AttachmentRef, CommandPayload, RunView } from "@codeforge/contracts";
+import type {
+  AskId,
+  AttachmentId,
+  AttachmentRef,
+  CommandPayload,
+  InstanceId,
+  MessageView,
+  RunView,
+} from "@codeforge/contracts";
+import { isSlashCommand } from "@codeforge/contracts";
 import type { AdapterEvent, TurnFailure } from "../adapter.ts";
 import {
   accept,
@@ -104,6 +113,32 @@ export function decideConversationLost(
   ]);
 }
 
+/** A message's attachments: uploaded first, each used once, of a kind the account takes (S18). */
+function takeAttachments(
+  ids: readonly AttachmentId[],
+  instanceId: InstanceId,
+  read: ReadModel,
+): { attachments: AttachmentRef[] } | ReturnType<typeof reject> {
+  const accepts = read.instance(instanceId)?.capabilities.attachments ?? {
+    images: false,
+    files: false,
+  };
+  const attachments: AttachmentRef[] = [];
+  for (const id of new Set(ids)) {
+    const a = read.attachment(id);
+    if (!a || a.messageId !== null)
+      return reject("not_found", "An attachment is missing; add it again.");
+    if (a.kind === "image" ? !accepts.images : !accepts.files) {
+      return reject(
+        "attachment_type_unsupported",
+        a.kind === "image" ? "This account cannot take images." : "This account cannot take files.",
+      );
+    }
+    attachments.push({ id: a.id, name: a.name, mime: a.mime, size: a.size, kind: a.kind });
+  }
+  return { attachments };
+}
+
 export function decideRunSend(
   payload: CommandPayload<"run.send">,
   read: ReadModel,
@@ -119,24 +154,9 @@ export function decideRunSend(
   if (!instance?.enabled || !instance.available) {
     return reject("instance_disabled", "This thread's provider is not available.");
   }
-  // Attachments: uploaded first, each used by one message, of a kind the account can take (S18).
-  const accepts = read.instance(thread.instanceId)?.capabilities.attachments ?? {
-    images: false,
-    files: false,
-  };
-  const attachments: AttachmentRef[] = [];
-  for (const id of new Set(payload.attachmentIds)) {
-    const a = read.attachment(id);
-    if (!a || a.messageId !== null)
-      return reject("not_found", "An attachment is missing; add it again.");
-    if (a.kind === "image" ? !accepts.images : !accepts.files) {
-      return reject(
-        "attachment_type_unsupported",
-        a.kind === "image" ? "This account cannot take images." : "This account cannot take files.",
-      );
-    }
-    attachments.push({ id: a.id, name: a.name, mime: a.mime, size: a.size, kind: a.kind });
-  }
+  const files = takeAttachments(payload.attachmentIds, thread.instanceId, read);
+  if ("kind" in files) return files;
+  const { attachments } = files;
 
   const runId = ctx.newId("run");
   const messageId = ctx.newId("message");
@@ -311,48 +331,99 @@ export function decideRunSteer(
   if (!ctx.instances.get(thread.instanceId)?.steer) {
     return reject("capability_unsupported", "This provider cannot take messages mid-turn.");
   }
-  if (!ACTIVE_RUN.has(run.status) || run.stopRequestedAt !== null) {
+  if (!ACTIVE_RUN.has(run.status) || run.stopRequestedAt !== null || isSlashCommand(payload.text)) {
     return decideRunSend(
-      { threadId: run.threadId, text: payload.text, attachmentIds: [] },
+      { threadId: run.threadId, text: payload.text, attachmentIds: payload.attachmentIds },
       read,
       ctx,
     );
   }
+  const files = takeAttachments(payload.attachmentIds, thread.instanceId, read);
+  if ("kind" in files) return files;
   const messageId = ctx.newId("message");
+  const steer = steerInto(run, { id: messageId, text: payload.text, ...files }, ctx);
+  return accept([steer.event], [steer.job], [messageId]);
+}
+
+/** The message as a pending steer of the active run, and the job that delivers it. */
+function steerInto(
+  run: RunView,
+  message: Pick<MessageView, "id" | "text" | "attachments">,
+  ctx: DecideContext,
+): { event: NewEvent; job: NewJob } {
+  const { id, text, attachments } = message;
+  const scope = { threadId: run.threadId, runId: run.id };
+  return {
+    event: {
+      event: {
+        type: "message.steered",
+        payload: {
+          ...scope,
+          message: {
+            id,
+            ...scope,
+            role: "user",
+            text,
+            steer: "pending",
+            attachments,
+            createdAt: ctx.now,
+          },
+          state: "pending",
+        },
+      },
+      ...scope,
+    },
+    job: {
+      id: ctx.newId("job"),
+      type: "turn-steer",
+      threadId: run.threadId,
+      payload: { runId: run.id, messageId: id },
+    },
+  };
+}
+
+/** A queued message leaves the queue and goes into the running turn, as a steer would. */
+export function decideRunSteerQueued(
+  payload: CommandPayload<"run.steerQueued">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const queued = read.run(payload.runId);
+  if (!queued) return reject("not_found", "No such run.");
+  const message = queued.userMessageId ? read.message(queued.userMessageId) : null;
+  if (queued.status !== "queued" || queued.attempt > 0 || !message) {
+    return reject("run_not_queued", "That message already started.");
+  }
+  const thread = read.thread(queued.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (!ctx.instances.get(thread.instanceId)?.steer || isSlashCommand(message.text)) {
+    return reject("capability_unsupported", "This message cannot be sent mid-turn.");
+  }
+  const active = read.activeRun(thread.id);
+  if (!active || active.stopRequestedAt !== null) {
+    return reject("run_not_active", "Nothing is running to steer.");
+  }
+  const steer = steerInto(active, message, ctx);
   return accept(
     [
       {
         event: {
-          type: "message.steered",
+          type: "run.dequeued",
           payload: {
-            threadId: run.threadId,
-            runId: run.id,
-            message: {
-              id: messageId,
-              threadId: run.threadId,
-              runId: run.id,
-              role: "user",
-              text: payload.text,
-              steer: "pending",
-              attachments: [],
-              createdAt: ctx.now,
-            },
-            state: "pending",
+            runId: queued.id,
+            threadId: thread.id,
+            messageId: message.id,
+            text: message.text,
+            steered: true,
           },
         },
-        threadId: run.threadId,
-        runId: run.id,
+        threadId: thread.id,
+        runId: queued.id,
       },
+      steer.event,
     ],
-    [
-      {
-        id: ctx.newId("job"),
-        type: "turn-steer",
-        threadId: run.threadId,
-        payload: { runId: run.id, messageId },
-      },
-    ],
-    [messageId],
+    [steer.job],
+    [message.id],
   );
 }
 

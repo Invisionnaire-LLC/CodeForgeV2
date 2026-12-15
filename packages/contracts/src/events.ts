@@ -259,7 +259,10 @@ export const DomainEvent = z.discriminatedUnion("type", [
   ),
   event("thread.queueResumed", z.object({ threadId: ThreadId })),
   event("run.queued", z.object({ run: RunView, message: z.nullable(MessageView) })),
-  /** A queued run was cancelled before it started; its text goes back to the composer. */
+  /**
+   * A queued run left the queue before it started. Cancelled, its text goes back to the composer;
+   * `steered`, its message goes on into the running turn (`message.steered` follows).
+   */
   event(
     "run.dequeued",
     z.object({
@@ -267,6 +270,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
       threadId: ThreadId,
       messageId: z.nullable(MessageId),
       text: z.string(),
+      steered: z.optional(z.boolean()),
     }),
   ),
   event("run.retried", z.object({ runId: RunId, threadId: ThreadId })),

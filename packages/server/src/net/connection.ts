@@ -67,6 +67,7 @@ export interface Connection {
 const CEILING_COMMANDS = new Set([
   "run.send",
   "run.steer",
+  "run.steerQueued",
   "run.retry",
   "run.resumeQueue",
   "ask.respond",

@@ -13,6 +13,7 @@ import {
   type KeepImage,
   type ProviderAdapter,
   type ProviderSession,
+  type TurnAttachment,
   type TurnRef,
   withFileList,
 } from "@codeforge/core";
@@ -92,8 +93,8 @@ const POLICY: Record<
 
 const capabilities: Capabilities = {
   resume: true,
-  // `turn/steer` exists, but the agent reading the message is not confirmed live yet (05 rule 1).
-  steer: false,
+  // Codex shows the message among the turn's items once it has it (decision 336).
+  steer: true,
   // `thread/fork` through a given turn: an absolute rollback of the conversation.
   rollback: "conversation",
   runtimeModes: ["supervised", "auto-edit", "full-access"],
@@ -102,6 +103,24 @@ const capabilities: Capabilities = {
   // Images as `localImage`; other files by their path in the data directory.
   attachments: { images: true, files: true },
 };
+
+/** A message as Codex takes it: its text with the files' paths, then its images by path. */
+const userInput = (
+  text: string,
+  attachments: readonly TurnAttachment[] = [],
+): [{ type: "text"; text: string; text_elements: [] }, ...{ type: string; path: string }[]] => [
+  {
+    type: "text",
+    text: withFileList(
+      text,
+      attachments.filter((a) => a.kind === "file"),
+    ),
+    text_elements: [],
+  },
+  ...attachments
+    .filter((a) => a.kind === "image")
+    .map((a) => ({ type: "localImage", path: a.path })),
+];
 
 const HANDSHAKE_TIMEOUT_MS = 30_000;
 
@@ -620,22 +639,9 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
           const selection = input.modelSelection;
           const tier = selection ? tierOf(selection.speed) : currentTier;
           try {
-            const attached = input.attachments ?? [];
             const response = await rpc.request<{ turn: { id: string } }>("turn/start", {
               threadId,
-              input: [
-                {
-                  type: "text",
-                  text: withFileList(
-                    input.text,
-                    attached.filter((a) => a.kind === "file"),
-                  ),
-                  text_elements: [],
-                },
-                ...attached
-                  .filter((a) => a.kind === "image")
-                  .map((a) => ({ type: "localImage", path: a.path })),
-              ],
+              input: userInput(input.text, input.attachments),
               ...(selection?.model ? { model: selection.model } : {}),
               ...(selection?.effort ? { effort: selection.effort } : {}),
               ...(tier !== currentTier ? { serviceTier: tier } : {}),
@@ -719,8 +725,27 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
               return;
           }
         },
-        async steer() {
-          throw new Error("Codex steering is not enabled in CodeForge yet.");
+        async steer(turn, { messageId, text, attachments }) {
+          const active = translator.activeTurn;
+          const turnId = translator.codexTurnId;
+          if (active?.runId !== turn.runId || active.attempt !== turn.attempt || !turnId) {
+            throw new Error("The turn has ended.");
+          }
+          const input = userInput(text, attachments);
+          translator.expectSteer(messageId, input[0].text);
+          try {
+            // Refused when the turn has ended or cannot be steered (a review, a compaction): the
+            // message stays pending and is queued when the turn ends.
+            await rpc.request("turn/steer", {
+              threadId,
+              expectedTurnId: turnId,
+              clientUserMessageId: messageId,
+              input,
+            });
+          } catch (error) {
+            translator.forgetSteer(messageId);
+            throw error;
+          }
         },
         async kill() {
           interruptWanted = true;

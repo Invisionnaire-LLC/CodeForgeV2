@@ -740,3 +740,40 @@ describe("the speed a thread runs at (decision 331)", () => {
     expect(codex.tiers("turn/start")).toEqual([undefined, "default", undefined, "priority"]);
   });
 });
+
+describe("a message steered into a Codex turn (decision 336)", () => {
+  const echo = (clientId: string | null, text: string) => ({
+    item: { type: "userMessage", id: "u", clientId, content: [{ type: "text", text }] },
+  });
+  const inTurn = () => {
+    const t = createCodexTranslator();
+    t.beginTurn(ref);
+    t.setCodexTurnId("tu1");
+    return t;
+  };
+
+  it("is read once, when Codex shows it among the turn's items", () => {
+    const t = inTurn();
+    expect(t.notification("item/started", echo(null, "the first message"))).toEqual([]);
+    t.expectSteer("msg_1", "wait");
+    expect(t.notification("item/started", echo("msg_1", "wait"))).toMatchObject([
+      { type: "steer-updated", messageId: "msg_1", state: "delivered" },
+    ]);
+    expect(t.notification("item/completed", echo("msg_1", "wait"))).toEqual([]);
+  });
+
+  it("is known by its text from a Codex that drops our id", () => {
+    const t = inTurn();
+    t.expectSteer("msg_1", "wait");
+    expect(t.notification("item/started", echo(null, "wait"))).toMatchObject([
+      { messageId: "msg_1" },
+    ]);
+  });
+
+  it("a refused one is forgotten", () => {
+    const t = inTurn();
+    t.expectSteer("msg_1", "wait");
+    t.forgetSteer("msg_1");
+    expect(t.notification("item/started", echo("msg_1", "wait"))).toEqual([]);
+  });
+});

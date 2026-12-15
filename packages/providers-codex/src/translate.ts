@@ -284,6 +284,9 @@ export interface CodexTranslator {
   readonly activeTurn: TurnRef | null;
   readonly codexTurnId: string | null;
   setCodexTurnId(id: string): void;
+  /** A message was sent into the turn: its echo among the turn's items says Codex has it. */
+  expectSteer(messageId: string, text: string): void;
+  forgetSteer(messageId: string): void;
 }
 
 /**
@@ -298,10 +301,23 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
   let resetAt: number | null = null;
   const items = new Map<string, OpenItem>();
   const diffs = new Map<string, string>();
+  /** Messages sent into the turn that Codex has not shown yet, with their text. */
+  const steers = new Map<string, string>();
   let usageAtStart: { input: number; output: number } | null = null;
   let usageNow: { input: number; output: number } | null = null;
 
   const agents = new Map<string, Agent>();
+
+  /** The echo of a message steered in, by our id, or by its text from a Codex that drops ids. */
+  const steerRead = (ref: TurnRef, item: Json): AdapterEvent[] => {
+    const content = Array.isArray(item.content) ? item.content.filter(isObject) : [];
+    const said = str(content.find((c) => c.type === "text")?.text);
+    const messageId = item.clientId
+      ? str(item.clientId)
+      : [...steers].find(([, text]) => text === said)?.[0];
+    if (!messageId || !steers.delete(messageId)) return [];
+    return [{ type: "steer-updated", ...ref, messageId, state: "delivered" }];
+  };
 
   const agentItem = (
     ref: TurnRef,
@@ -463,6 +479,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
       codexTurnId = null;
       failure = null;
       items.clear();
+      steers.clear();
       usageAtStart = usageNow;
     },
     get activeTurn() {
@@ -473,6 +490,12 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
     },
     setCodexTurnId(id) {
       codexTurnId = id;
+    },
+    expectSteer(messageId, text) {
+      steers.set(messageId, text);
+    },
+    forgetSteer(messageId) {
+      steers.delete(messageId);
     },
     agentAtWork(threadId) {
       const agent = agents.get(threadId);
@@ -595,6 +618,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         case "item/completed": {
           const item = isObject(params.item) ? params.item : null;
           if (!item || typeof item.id !== "string") return [];
+          if (item.type === "userMessage") return steerRead(ref, item);
           const activity = agentActivity(ref, item, method === "item/completed", null);
           if (activity) return activity;
           const described = describe(item);

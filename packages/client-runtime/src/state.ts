@@ -727,10 +727,10 @@ export function applyThreadEvents(
           ...next,
           runs,
           messages,
-          returnedText: [
-            ...next.returnedText,
-            { runId: event.payload.runId, text: event.payload.text },
-          ],
+          // A steered message went into the running turn, so the composer does not take it back.
+          returnedText: event.payload.steered
+            ? next.returnedText
+            : [...next.returnedText, { runId: event.payload.runId, text: event.payload.text }],
         };
         break;
       }

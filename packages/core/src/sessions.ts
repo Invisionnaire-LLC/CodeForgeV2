@@ -2,6 +2,7 @@ import {
   type AskId,
   type InstanceId,
   type MessageId,
+  type MessageView,
   type ModelSelection,
   type RunId,
   type RuntimeMode,
@@ -9,7 +10,7 @@ import {
   type ThreadId,
 } from "@codeforge/contracts";
 import type { IdGenerator, Logger, Scheduler } from "@codeforge/shared";
-import type { ProviderAdapter, ProviderSession, ToolServer } from "./adapter.ts";
+import type { ProviderAdapter, ProviderSession, ToolServer, TurnAttachment } from "./adapter.ts";
 import type { BatchCommitter } from "./batchCommitter.ts";
 import { threadDirectory } from "./decide/checkpoint.ts";
 import { effectiveMode } from "./decide/instance.ts";
@@ -306,12 +307,7 @@ export function createTurnStartHandler(deps: TurnJobDeps): JobHandler<"turn-star
           ? handoffText(history, text, undefined, "lost")
           : text,
       ...(continuation ? { continuation: true } : {}),
-      attachments: continuation
-        ? []
-        : (message?.attachments ?? []).flatMap((ref) => {
-            const a = engine.read.attachment(ref.id);
-            return a ? [{ name: a.name, mime: a.mime, kind: a.kind, path: a.path }] : [];
-          }),
+      attachments: continuation ? [] : attachmentsOf(engine, message),
       modelSelection,
       runtimeMode,
     });
@@ -323,6 +319,13 @@ export function createTurnStartHandler(deps: TurnJobDeps): JobHandler<"turn-star
     }
   };
 }
+
+/** A message's files as an adapter takes them: with their paths in the data directory. */
+const attachmentsOf = (engine: Engine, message: MessageView | null): TurnAttachment[] =>
+  (message?.attachments ?? []).flatMap((ref) => {
+    const a = engine.read.attachment(ref.id);
+    return a ? [{ name: a.name, mime: a.mime, kind: a.kind, path: a.path }] : [];
+  });
 
 /** Resolves once the run has left `starting`, or after `ms`. */
 function whenStarted(deps: TurnJobDeps, runId: RunId, ms: number): Promise<void> {
@@ -387,7 +390,10 @@ export function createTurnSteerHandler(deps: TurnJobDeps): JobHandler<"turn-stee
     const thread = deps.engine.read.thread(run.threadId);
     const session = thread ? deps.sessions.get(thread.instanceId, thread.id) : null;
     if (!session) throw new JobError("process_lost", "The agent is not running.");
-    await session.steer({ runId, attempt: run.attempt }, { messageId, text: message.text });
+    await session.steer(
+      { runId, attempt: run.attempt },
+      { messageId, text: message.text, attachments: attachmentsOf(deps.engine, message) },
+    );
   };
 }
 

@@ -379,8 +379,13 @@ export const RunSteer = command(
     threadId: ThreadId,
     runId: RunId,
     text: z.string().check(z.trim(), z.minLength(1), z.maxLength(100_000)),
+    attachmentIds: z._default(z.array(AttachmentId), []),
   }),
 );
+/** A slash command starts a turn of its own, so it is queued and never steered (04). */
+export const isSlashCommand = (text: string) => /^\/[\w:-]+(\s|$)/.test(text.trim());
+/** A queued message goes into the running turn instead of waiting for it to end. */
+export const RunSteerQueued = command("run.steerQueued", z.object({ runId: RunId }));
 /** `instanceId` moves the idle thread to another account first, as `thread.setInstance` does. */
 export const RunRetry = command(
   "run.retry",
@@ -455,6 +460,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   RunCancelQueued,
   RunResumeQueue,
   RunSteer,
+  RunSteerQueued,
   RunRetry,
   RunRetryAtReset,
   RunCancelRetryAtReset,
@@ -525,6 +531,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "run.cancelQueued": "run",
   "run.resumeQueue": "run",
   "run.steer": "run",
+  "run.steerQueued": "run",
   "run.retry": "run",
   "run.retryAtReset": "run",
   "run.cancelRetryAtReset": "run",

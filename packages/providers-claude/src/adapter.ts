@@ -20,11 +20,13 @@ import {
   type LocalMcpConfig,
   type ProviderAdapter,
   type ProviderSession,
+  type TurnAttachment,
   type TurnRef,
   withFileList,
 } from "@codeforge/core";
 import type { Logger } from "@codeforge/shared";
 import { connectorSettings, connectorsFrom, watchConnectors } from "./connectors.ts";
+import { createSteering } from "./steering.ts";
 import {
   type AgentTokens,
   allowedUnasked,
@@ -103,8 +105,8 @@ export interface ClaudeHost {
 const capabilities: Capabilities = {
   // Resume continues the CLI's own conversation by its session id.
   resume: true,
-  // Mid-turn input works in the SDK, but read-confirmation is not verified live yet (05 rule 1).
-  steer: false,
+  // The CLI says when a message sent mid-turn is taken up (`command_lifecycle`, decision 336).
+  steer: true,
   // A rollback forks the CLI's transcript at the kept turn's last entry (forkSession).
   rollback: "conversation",
   runtimeModes: ["supervised", "auto-edit", "full-access"],
@@ -328,6 +330,40 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         for (const event of events) for (const listener of listeners) listener(event);
       };
 
+      const steering = createSteering({
+        translator,
+        emit,
+        send: (uuid, content) =>
+          input.push({
+            type: "user",
+            uuid,
+            message: { role: "user", content },
+            parent_tool_use_id: null,
+          } as SDKUserMessage),
+      });
+      /** A message's content: its text with the files' paths, then its images inline. */
+      const contentOf = async (text: string, attachments: readonly TurnAttachment[]) => {
+        const body = withFileList(
+          text,
+          attachments.filter((a) => a.kind === "file"),
+        );
+        const images = attachments.filter((a) => a.kind === "image");
+        if (images.length === 0) return body;
+        return [
+          { type: "text", text: body },
+          ...(await Promise.all(
+            images.map(async (img) => ({
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: img.mime,
+                data: await host.readAttachment(img.path),
+              },
+            })),
+          )),
+        ];
+      };
+
       const withdrawPending = () => {
         for (const [nativeRef, p] of pending) {
           if (p.ref) emit([{ type: "ask-resolved", ...p.ref, nativeRef, resolution: "withdrawn" }]);
@@ -516,12 +552,13 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         try {
           for await (const message of session) {
             record({ t: "msg", m: message });
+            if (steering.lifecycle(message)) continue;
             const ended = host.agentTokens ? translator.endedAgent(message) : null;
             if (ended) {
               const spent = await host.agentTokens?.(ended.transcript, ended.last);
               translator.agentSpent(ended.id, spent ?? null);
             }
-            emit(translator.message(message));
+            emit(steering.hold(message, translator.message(message)));
             if (message.type === "result") connectors.afterTurn();
           }
         } catch (error) {
@@ -532,6 +569,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         record({ t: "exit", reason });
         forget();
         withdrawPending();
+        steering.exit();
         emit(translator.exit(reason));
         for (const listener of exitListeners) listener(reason);
         exitListeners.clear();
@@ -579,29 +617,10 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
             }
           }
           if (mode) await setMode(mode);
+          const content = await contentOf(text, attachments);
+          steering.beginTurn();
           translator.beginTurn({ runId, attempt });
           record({ t: "turn", text });
-          const images = attachments.filter((a) => a.kind === "image");
-          const body = withFileList(
-            text,
-            attachments.filter((a) => a.kind === "file"),
-          );
-          const content =
-            images.length === 0
-              ? body
-              : [
-                  { type: "text", text: body },
-                  ...(await Promise.all(
-                    images.map(async (img) => ({
-                      type: "image",
-                      source: {
-                        type: "base64",
-                        media_type: img.mime,
-                        data: await host.readAttachment(img.path),
-                      },
-                    })),
-                  )),
-                ];
           input.push({
             type: "user",
             message: { role: "user", content },
@@ -612,7 +631,24 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           translator.markInterrupted();
           record({ t: "interrupt" });
           withdrawPending();
-          await session.interrupt();
+          // Steers the agent has not read are withdrawn too: the core queues them again. The SDK
+          // takes the option (`interrupt_cancel_queued_v1`) but does not type it yet.
+          const unread = steering.stop();
+          const interrupt = session.interrupt.bind(session) as (options?: {
+            cancelQueued: boolean;
+          }) => ReturnType<typeof session.interrupt>;
+          if (unread.length === 0) {
+            await interrupt();
+            return;
+          }
+          const receipt = await interrupt({ cancelQueued: true });
+          if (!receipt || unread.some((uuid) => receipt.still_queued.includes(uuid))) {
+            // A CLI that cannot withdraw them would run them after the Stop: end it instead. The
+            // next turn resumes the conversation in a new process.
+            host.logger.warn("claude kept a steered message after a stop; ending the process");
+            if (childPid !== null) await host.killTree(childPid);
+            abort.abort();
+          }
         },
         async respond(nativeRef, answer) {
           const p = pending.get(nativeRef);
@@ -621,8 +657,8 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
           record({ t: "answer", ref: nativeRef, a: answer });
           p.resolve(permissionResult(answer, p.request));
         },
-        async steer() {
-          throw new Error("steering is not supported by this adapter");
+        async steer(turn, { messageId, text, attachments = [] }) {
+          steering.add(turn, messageId, await contentOf(text, attachments));
         },
         async kill() {
           forget();

@@ -88,7 +88,7 @@ export function shortcutFromEvent(
 export function formatShortcut(text: string, mac = isMac()): string {
   const s = parseShortcut(text);
   if (!s) return text;
-  const key = s.key === "escape" ? "Esc" : s.key.length === 1 ? s.key.toUpperCase() : s.key;
+  const key = s.key === "escape" ? "Esc" : s.key[0]?.toUpperCase() + s.key.slice(1);
   if (mac) return `${s.mod ? "⌘" : ""}${s.alt ? "⌥" : ""}${s.shift ? "⇧" : ""}${key}`;
   return [s.mod && "Ctrl", s.alt && "Alt", s.shift && "Shift", key].filter(Boolean).join("+");
 }

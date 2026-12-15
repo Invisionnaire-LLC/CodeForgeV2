@@ -103,6 +103,11 @@ const AGENT_TEXT = 4000;
 export interface Translator {
   /** A user message was sent: events now belong to this turn. */
   beginTurn(turn: TurnRef): void;
+  /**
+   * The turn goes on after its result: the CLI took up a message steered in too late for the
+   * turn it was sent into (decision 336).
+   */
+  continueTurn(turn: TurnRef): void;
   /** The user asked to stop; the turn's error result is then a cancellation. */
   markInterrupted(): void;
   message(message: unknown): AdapterEvent[];
@@ -716,6 +721,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
       answeredBy.clear();
       subagentModels.clear();
       serviceTier = null;
+    },
+    continueTurn(next) {
+      turn = next;
     },
     setAccount(info) {
       if (!isObject(info)) return;

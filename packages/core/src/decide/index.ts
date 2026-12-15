@@ -64,6 +64,7 @@ import {
   decideRunNoResponse,
   decideRunSend,
   decideRunSteer,
+  decideRunSteerQueued,
 } from "./run.ts";
 import {
   decideScheduleCreate,
@@ -199,6 +200,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideRunInterrupt(command.payload, read, ctx);
     case "run.steer":
       return decideRunSteer(command.payload, read, ctx);
+    case "run.steerQueued":
+      return decideRunSteerQueued(command.payload, read, ctx);
     case "run.cancelQueued":
       return decideCancelQueued(command.payload, read);
     case "run.resumeQueue":

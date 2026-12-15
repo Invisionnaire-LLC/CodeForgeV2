@@ -3390,3 +3390,24 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - When the turn ends, a subagent's unanswered requests are refused: it works in a turn of its
        own, so Codex does not withdraw them, and it would wait for good.
      - The card names the subagent (`detail.agent`), Claude's too, which decision 109 left open.
+
+336. **Steering works on Claude and Codex, and from the queue.** Asked by the user on 2026-12-15.
+     Replaces "steering stays off" in decisions 51 and 85: both providers' read confirmation was
+     checked live (Claude Code 2.1.347, Codex 0.177.4), and both agents changed course mid-turn.
+     - **Claude:** the message goes to the CLI under a uuid, and `command_lifecycle: started` says
+       the agent has it, after the tool call under way. A CLI without `msg_lifecycle_v1` refuses
+       the steer, which is then queued when the turn ends.
+     - **Too late for the turn,** the CLI runs the message by itself right after the result, with
+       no moment to take it back. Queueing it again would run it twice, so the turn's end is held
+       and the same run goes on (`providers-claude/src/steering.ts`).
+     - **Stop** withdraws unread steers (`cancel_queued`), and the core queues them. A CLI that
+       keeps one is ended, so it cannot run after the Stop.
+     - **Codex:** `turn/steer` with our message id, read when that id shows in a `userMessage`
+       item. A refusal (a review, a compaction) leaves it to be queued.
+     - **`run.steerQueued`** takes a queued message into the running turn ("Steer now" beside
+       Cancel, and in the palette). It is dated when steered, so it shows where the turn was, and
+       one that is queued again goes by that date. `run.dequeued` has `steered`, so the text does
+       not return to the composer.
+     - Steers carry attachments. Slash commands are queued, never steered (04). Enter still
+       queues and Mod+Enter steers; a setting for the default is still open (`TODO.md`).
+     - ACP agents still cannot be steered.

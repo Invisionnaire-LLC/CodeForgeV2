@@ -45,8 +45,10 @@ export const runReducers: {
     write.updateRun(runId, { status: "queued", recoveries });
   },
   "message.steered": ({ message, state }, { write }) => {
-    if (state === "pending") write.insertMessage(message);
-    else write.updateMessage(message.id, { runId: message.runId, steer: message.steer });
+    if (state === "pending") {
+      write.insertMessage(message);
+      for (const a of message.attachments) write.linkAttachment(a.id, message.id);
+    } else write.updateMessage(message.id, { runId: message.runId, steer: message.steer });
   },
   "run.queued": ({ run, message }, { write }) => {
     write.insertRun(run);
