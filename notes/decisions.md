@@ -3419,3 +3419,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Attachments, agent mode and access stay below the draft with Steer, Stop and Send.
        The controls adapt to the chat tile's width. In a narrow tile the account logo and
        Steer icon keep their full accessible names.
+
+338. **The preview can be maximized and closed.** Asked by the user on 2026-12-15.
+     - **Maximize** fills the window under the top bar, which keeps the Mac window's buttons and
+       its dragging. Escape or the same button puts it back. Escape pressed inside the page goes
+       to the page, so the button always shows.
+     - The panel goes on the browser's top layer (decision 304) instead of being moved in the
+       document, as a moved frame loads its page again. Checked in Chrome: one load through
+       maximize and restore, with the typed text and the scroll kept.
+     - **Close** clears the thread's preview address, so it closes on every device (decision 155).
+       The Preview tab stays; Edit layout removes it.
+     - Both are in the palette. Reload and Open in browser are icons now, so the bar fits a row.
+     - The panel loads on first use. The total script budget went from 420 to 425 KB (it was
+       419.8 before this change); the entry script shrank.

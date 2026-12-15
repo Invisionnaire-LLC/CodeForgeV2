@@ -197,6 +197,9 @@ export const es: Record<MessageKey, string> = {
   "preview.go": "Abrir",
   "preview.reload": "Recargar",
   "preview.openBrowser": "Abrir en el navegador",
+  "preview.maximize": "Maximizar la vista previa",
+  "preview.restore": "Restaurar la vista previa",
+  "preview.close": "Cerrar la vista previa",
   "preview.frameTitle": "Vista previa",
   "preview.empty":
     "Escribe una dirección para ver una página aquí, o define la URL de vista previa de una acción del proyecto. Los agentes también pueden abrir una.",
@@ -603,6 +606,7 @@ export const es: Record<MessageKey, string> = {
   "action.openDiff": "Abrir los cambios",
   "action.openFiles": "Abrir los archivos",
   "action.openPreview": "Abrir la vista previa",
+  "action.maximizePreview": "Maximizar o restaurar la vista previa",
   "action.searchThreads": "Buscar hilos",
   "action.previousThread": "Hilo anterior",
   "action.nextThread": "Hilo siguiente",

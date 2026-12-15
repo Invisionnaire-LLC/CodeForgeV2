@@ -38,11 +38,14 @@ import type { WorkspaceUi } from "../components/workspace/context.tsx";
 import { DiffView } from "../components/workspace/DiffView.tsx";
 import { FileBrowser } from "../components/workspace/FileBrowser.tsx";
 import { GitControls } from "../components/workspace/GitControls.tsx";
-import { PreviewPanel } from "../components/workspace/PreviewPanel.tsx";
 import { ProjectActionsMenu } from "../components/workspace/ProjectActions.tsx";
 import type { MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 import { customModuleOf } from "./customModules.ts";
+
+const PreviewPanel = lazy(() =>
+  import("../components/workspace/PreviewPanel.tsx").then((m) => ({ default: m.PreviewPanel })),
+);
 
 const TerminalDrawer = lazy(() =>
   import("../components/workspace/TerminalDrawer.tsx").then((m) => ({
@@ -150,7 +153,11 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     titleKey: "module.preview",
     icon: Globe,
     needsWorktree: true,
-    render: (ctx) => <PreviewPanel ui={ctx.ui} url={ctx.thread.previewUrl} />,
+    render: (ctx) => (
+      <Suspense fallback={null}>
+        <PreviewPanel ui={ctx.ui} url={ctx.thread.previewUrl} />
+      </Suspense>
+    ),
   },
   // The past day's spend, the thread's context and its account's limits (decision 252).
   usage: {

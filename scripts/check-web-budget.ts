@@ -11,8 +11,9 @@ import { gzipSync } from "node:zlib";
 const BUDGET = {
   entryJs: 280 * 1024,
   // Raised from 400 KB when the gateway-accounts Settings had used it up and a reply's tables and
-  // file links took it past (decision 303).
-  totalJs: 420 * 1024,
+  // file links took it past (decision 303), and from 420 KB when the preview's controls did
+  // (decision 338).
+  totalJs: 425 * 1024,
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,

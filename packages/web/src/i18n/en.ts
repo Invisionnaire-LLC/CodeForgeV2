@@ -192,6 +192,9 @@ export const en = {
   "preview.go": "Open",
   "preview.reload": "Reload",
   "preview.openBrowser": "Open in browser",
+  "preview.maximize": "Maximize preview",
+  "preview.restore": "Restore preview",
+  "preview.close": "Close preview",
   "preview.frameTitle": "Preview",
   "preview.empty":
     "Type an address to preview a page here, or set a project action's preview URL. Agents can open one too.",
@@ -590,6 +593,7 @@ export const en = {
   "action.openDiff": "Open changes",
   "action.openFiles": "Open files",
   "action.openPreview": "Open preview",
+  "action.maximizePreview": "Maximize or restore the preview",
   "action.searchThreads": "Search threads",
   "action.previousThread": "Previous thread",
   "action.nextThread": "Next thread",
