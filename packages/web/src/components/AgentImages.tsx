@@ -47,7 +47,7 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
           type="button"
           className={cn(
             "max-w-full cursor-pointer overflow-hidden rounded-[8px] border border-border bg-card p-0",
-            props.large ? "min-h-12" : "h-24 min-w-24",
+            props.large ? "min-h-12" : "h-18 min-w-18",
           )}
           title={image.path}
           aria-label={t("item.imageOpen", { name: nameOf(image) })}
@@ -60,7 +60,7 @@ export function AgentImages(props: { images: readonly KeptImage[]; large?: boole
               loading="lazy"
               className={cn(
                 "block",
-                props.large ? "max-h-80 max-w-full" : "h-full max-w-48 [object-fit:cover]",
+                props.large ? "max-h-45 max-w-full" : "h-full max-w-32 [object-fit:cover]",
               )}
               onError={again}
             />
