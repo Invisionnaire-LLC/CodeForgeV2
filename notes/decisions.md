@@ -3473,3 +3473,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        that starts one.
      - `useThreadStore` no longer hands out the last thread's store for one render after a change
        of thread: that drew the old message box, which took the focus and was then replaced.
+
+341. **Every image in a thread opens larger inside the app.** Asked by the user on 2026-12-15.
+     - A sent message's image was a link to a new tab, which the Mac app hands to the browser. It
+       now opens in the viewer agents' images already had (decision 329), and so do the message
+       box's attachments and the local images in replies. Esc, or a click anywhere, closes it.
+     - An image that is a link's content still follows the link, and remote images stay links
+       (decision 237).
+     - A sent image whose address has expired asks for a new one, at most three times.

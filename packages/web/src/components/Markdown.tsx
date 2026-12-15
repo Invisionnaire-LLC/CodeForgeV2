@@ -6,7 +6,7 @@ import { CodeBlock } from "./CodeBlock.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { FileChip } from "./FileChip.tsx";
 import { codeFileTarget, fileTarget } from "./fileLinks.ts";
-import { ReplyImage } from "./ReplyImage.tsx";
+import { InLink, ReplyImage } from "./ReplyImage.tsx";
 import { ReplyTable } from "./ReplyTable.tsx";
 import { splitBlocks } from "./streamText.ts";
 
@@ -27,7 +27,8 @@ function fenced(node: Pre["node"]): { language: string; text: string } | null {
 
 // Agent output is untrusted: links leave the app in a new tab without opener access. A link to
 // a file opens it in the editor instead (decision 303).
-const link: Components["a"] = ({ href, children }) => {
+const link: Components["a"] = ({ href, children: content }) => {
+  const children = <InLink value={true}>{content}</InLink>;
   const file = href ? fileTarget(href) : null;
   if (file) return <FileChip target={file}>{children}</FileChip>;
   return (

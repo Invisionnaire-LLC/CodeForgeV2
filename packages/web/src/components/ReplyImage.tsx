@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { t } from "../i18n/t.ts";
+import { ImageViewer } from "./ImageViewer.tsx";
 import { imageSource } from "./imageSource.ts";
 
 /**
@@ -7,9 +9,14 @@ import { imageSource } from "./imageSource.ts";
  */
 export const ImageLinks = createContext<((path: string) => Promise<string>) | null>(null);
 
+/** Whether the image is a link's own content: a click then follows the link. */
+export const InLink = createContext(false);
+
 function LocalImage(props: { path: string; alt: string }) {
   const link = useContext(ImageLinks);
+  const linked = useContext(InLink);
   const [url, setUrl] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     setUrl(null);
     if (!link) return;
@@ -27,7 +34,7 @@ function LocalImage(props: { path: string; alt: string }) {
   }, [link, props.path]);
   if (url === null)
     return <span className="text-muted-foreground italic">{props.alt || props.path}</span>;
-  return (
+  const image = (
     <img
       className="block max-w-full max-h-120 border border-border rounded-sm"
       src={url}
@@ -35,6 +42,21 @@ function LocalImage(props: { path: string; alt: string }) {
       loading="lazy"
       onError={() => setUrl(null)}
     />
+  );
+  if (linked) return image;
+  const name = props.alt || props.path;
+  return (
+    <>
+      <button
+        type="button"
+        className="block max-w-full cursor-zoom-in border-0 bg-transparent p-0"
+        aria-label={t("item.imageOpen", { name })}
+        onClick={() => setShown(true)}
+      >
+        {image}
+      </button>
+      {shown && <ImageViewer src={url} name={name} onClose={() => setShown(false)} />}
+    </>
   );
 }
 
