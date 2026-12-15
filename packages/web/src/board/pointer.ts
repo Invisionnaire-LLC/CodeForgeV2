@@ -18,12 +18,36 @@ interface Box {
   height: number;
 }
 
+/** The board's padding and the gap between its tracks, as `.board` in styles.css has them. */
+export const BOARD_GAP_PX = 6;
+/** A folded tile's row, as `--board-bar` in styles.css has it. */
+const BAR_PX = 34;
+
+/**
+ * Where the grid's lines are, from the start of the board: line k runs down the middle of the gap
+ * before track k, and the last one after the last track. `bars` marks the rows drawn at a title
+ * bar's height (decision 244); the others share the rest.
+ */
+export function gridLines(size: number, cells: number, bars: readonly boolean[] = []): number[] {
+  const fixed = bars.filter(Boolean).length;
+  const rest = size - BOARD_GAP_PX * (cells + 1) - fixed * BAR_PX;
+  const share = fixed < cells ? Math.max(0, rest / (cells - fixed)) : 0;
+  const lines = [BOARD_GAP_PX / 2];
+  for (let track = 0; track < cells; track++) {
+    lines.push((lines[track] ?? 0) + (bars[track] ? BAR_PX : share) + BOARD_GAP_PX);
+  }
+  return lines;
+}
+
 /** The grid cell under a pointer, clamped to the board (decision 182). */
-export function cellAt(point: Point, rect: Box): Point {
-  const clamp = (value: number, cells: number) => Math.max(0, Math.min(cells - 1, value));
+export function cellAt(point: Point, rect: Box, bars: readonly boolean[] = []): Point {
+  const track = (offset: number, lines: readonly number[]) => {
+    const next = lines.findIndex((line) => line > offset);
+    return next < 0 ? lines.length - 2 : Math.max(0, next - 1);
+  };
   return {
-    x: clamp(Math.floor(((point.x - rect.left) / rect.width) * BOARD_COLUMNS), BOARD_COLUMNS),
-    y: clamp(Math.floor(((point.y - rect.top) / rect.height) * BOARD_ROWS), BOARD_ROWS),
+    x: track(point.x - rect.left, gridLines(rect.width, BOARD_COLUMNS)),
+    y: track(point.y - rect.top, gridLines(rect.height, BOARD_ROWS, bars)),
   };
 }
 
@@ -56,27 +80,28 @@ export function zoneAt(point: Point, rect: Box): SnapZone | null {
   return null;
 }
 
-/** The board's padding and the gap between its tracks, as `.board` in styles.css has them. */
-const BOARD_GAP_PX = 6;
-
 /**
  * The border between rows or columns a pointer is on, for a drop in between the tiles there
  * (decision 250): the gap and a little way into the tiles on each side, a quarter of a track (8
  * to 16 px). Nearer a row line or a column line, whichever is closer. Null away from one and on
  * the board's own edges, which dock.
  */
-export function seamAt(point: Point, rect: Box): Seam | null {
-  const nearest = (offset: number, size: number, cells: number) => {
-    // From one track's start to the next; line k runs down the middle of the gap before track k.
-    const pitch = (size - BOARD_GAP_PX) / cells;
-    const line = Math.round((offset - BOARD_GAP_PX / 2) / pitch);
-    const distance = Math.abs(offset - BOARD_GAP_PX / 2 - line * pitch);
-    const reach = BOARD_GAP_PX / 2 + Math.max(8, Math.min(16, (pitch - BOARD_GAP_PX) / 4));
-    return line > 0 && line < cells && distance <= reach ? { line, distance } : null;
+export function seamAt(point: Point, rect: Box, bars: readonly boolean[] = []): Seam | null {
+  const nearest = (offset: number, lines: readonly number[]) => {
+    let best: { line: number; distance: number } | null = null;
+    for (let line = 1; line < lines.length - 1; line++) {
+      const at = lines[line] ?? 0;
+      const distance = Math.abs(offset - at);
+      // The track on the pointer's side of the line.
+      const size = Math.abs((lines[offset < at ? line - 1 : line + 1] ?? at) - at) - BOARD_GAP_PX;
+      const reach = BOARD_GAP_PX / 2 + Math.max(8, Math.min(16, size / 4));
+      if (distance <= reach && (!best || distance < best.distance)) best = { line, distance };
+    }
+    return best;
   };
-  const rows = nearest(point.y - rect.top, rect.height, BOARD_ROWS);
-  const columns = nearest(point.x - rect.left, rect.width, BOARD_COLUMNS);
-  const cell = cellAt(point, rect);
+  const rows = nearest(point.y - rect.top, gridLines(rect.height, BOARD_ROWS, bars));
+  const columns = nearest(point.x - rect.left, gridLines(rect.width, BOARD_COLUMNS));
+  const cell = cellAt(point, rect, bars);
   if (rows && (!columns || rows.distance <= columns.distance)) {
     return { axis: "rows", line: rows.line, at: cell.x };
   }

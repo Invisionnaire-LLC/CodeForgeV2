@@ -85,3 +85,14 @@ describe("seamAt", () => {
     expect(seamAt({ x: 103, y: 175 }, rect)).toBeNull();
   });
 });
+
+describe("with folded rows", () => {
+  // The first row is a 34 px bar; the other eleven share the rest of the 600 px.
+  const bars = [true];
+  it("finds cells and lines where the rows are drawn", () => {
+    expect(cellAt({ x: 350, y: 50 + 42 }, rect, bars).y).toBe(0);
+    expect(cellAt({ x: 350, y: 50 + 45 }, rect, bars).y).toBe(1);
+    expect(cellAt({ x: 350, y: 649 }, rect, bars).y).toBe(11);
+    expect(seamAt({ x: 350, y: 50 + 43 }, rect, bars)).toEqual({ axis: "rows", line: 1, at: 2 });
+  });
+});

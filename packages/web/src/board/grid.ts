@@ -133,19 +133,6 @@ export function moveTile(board: Board, tileId: string, to: Cell): Board | null {
   return checked(replaceTile(board, tileId, { ...tile, ...to }));
 }
 
-/**
- * A new width and height from the tile's top-left corner, clamped to its minimum and the board's
- * edge; null if a neighbour cannot give way (`reshapeTile`).
- */
-export function resizeTile(board: Board, tileId: string, size: Size): Board | null {
-  const tile = tileById(board, tileId);
-  if (!tile) return null;
-  const min = tileMinimum(tile);
-  const w = Math.min(Math.max(size.w, min.w), BOARD_COLUMNS - tile.x);
-  const h = Math.min(Math.max(size.h, min.h), BOARD_ROWS - tile.y);
-  return reshapeTile(board, tileId, { x: tile.x, y: tile.y, w, h });
-}
-
 /** The side or corner of a tile a resize holds, as compass points (decision 198). */
 export type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
@@ -160,16 +147,20 @@ export interface GapHandle {
  * tile's sides and corners that are not on the board's own edge. Two tiles share a gap, so the
  * shorter sides come first and a longer one lies over them: a press in the gap beside a tall
  * tile moves the whole border, with every tile along it. Corners come last, over the sides' ends.
+ * A side that cannot move, as one between folded tiles, has no handle (decision 351).
  */
-export function gapHandles(tiles: readonly (Rect & { id: string })[]): GapHandle[] {
+export function gapHandles(
+  tiles: readonly (Rect & { id: string })[],
+  moves: (tileId: string, side: "n" | "e" | "s" | "w") => boolean = () => true,
+): GapHandle[] {
   const sides: (GapHandle & { cells: number })[] = [];
   const corners: GapHandle[] = [];
   for (const tile of tiles) {
     const free = {
-      n: tile.y > 0,
-      e: tile.x + tile.w < BOARD_COLUMNS,
-      s: tile.y + tile.h < BOARD_ROWS,
-      w: tile.x > 0,
+      n: tile.y > 0 && moves(tile.id, "n"),
+      e: tile.x + tile.w < BOARD_COLUMNS && moves(tile.id, "e"),
+      s: tile.y + tile.h < BOARD_ROWS && moves(tile.id, "s"),
+      w: tile.x > 0 && moves(tile.id, "w"),
     };
     for (const side of ["n", "e", "s", "w"] as const) {
       if (!free[side]) continue;
@@ -188,28 +179,10 @@ export function gapHandles(tiles: readonly (Rect & { id: string })[]): GapHandle
 }
 
 /**
- * The tile's box with the edges a handle holds moved to the cell under the pointer: never smaller
- * than its modules need, never past the board's edge. The other edges stay where they are.
- */
-export function stretched(tile: BoardTile, handle: ResizeHandle, to: Cell): Rect {
-  const min = tileMinimum(tile);
-  const within = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-  let left = tile.x;
-  let top = tile.y;
-  let right = tile.x + tile.w;
-  let bottom = tile.y + tile.h;
-  if (handle.includes("e")) right = within(to.x + 1, left + min.w, BOARD_COLUMNS);
-  if (handle.includes("w")) left = within(to.x, 0, right - min.w);
-  if (handle.includes("s")) bottom = within(to.y + 1, top + min.h, BOARD_ROWS);
-  if (handle.includes("n")) top = within(to.y, 0, bottom - min.h);
-  return { x: left, y: top, w: right - left, h: bottom - top };
-}
-
-/**
  * The tile with a new box (decisions 198, 199). Its edges are borders it shares with its
  * neighbours: a tile it grows over gives way, keeping what is left of it on its own side, and
- * the tiles across an edge that pulls back follow it. Null when a neighbour would end up smaller
- * than its modules need.
+ * the tiles across an edge that pulls back follow it. A neighbour already at its smallest is
+ * pushed along instead (`pushed`, decision 351). Null when there is no room for that either.
  */
 export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | null {
   const tile = tileById(board, tileId);
@@ -225,7 +198,7 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
       continue;
     }
     const kept = yielded(other, tile, rect);
-    if (!kept) return null;
+    if (!kept) return pushed(board, tile, rect);
     rest.push({ ...other, ...kept });
     gaveWay.push(other);
   }
@@ -249,6 +222,63 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
   if (rect.y + rect.h < tile.y + tile.h) ways.push("north");
   if (ways.length > 0) follow(rest, stillEmpty([tile]), cellsOf([rect, ...rest]), ways);
   const placed = new Map(rest.map((other) => [other.id, other]));
+  placed.set(tile.id, { ...tile, ...rect });
+  return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+}
+
+/**
+ * One side of a tile moved out over neighbours that cannot all give way in place (decision 351):
+ * each keeps its smallest size and moves on, pushing the next one the same way, until one has room
+ * to spare. Null when the last would leave the board, or when more than one side moved.
+ */
+function pushed(board: Board, tile: BoardTile, rect: Rect): Board | null {
+  const ways: Way[] = [];
+  if (rect.x + rect.w > tile.x + tile.w) ways.push("east");
+  if (rect.x < tile.x) ways.push("west");
+  if (rect.y + rect.h > tile.y + tile.h) ways.push("south");
+  if (rect.y < tile.y) ways.push("north");
+  const way = ways[0];
+  if (!way || ways.length > 1) return null;
+  const rest = board.tiles.filter((other) => other.id !== tile.id).map((other) => ({ ...other }));
+  const movers: Rect[] = [rect];
+  for (let by = movers.pop(); by; by = movers.pop()) {
+    for (const other of rest) {
+      if (other === by || !overlaps(other, by)) continue;
+      const min = tileMinimum(other);
+      const right = other.x + other.w;
+      const bottom = other.y + other.h;
+      if (way === "east") {
+        other.x = by.x + by.w;
+        other.w = Math.max(right - other.x, min.w);
+      } else if (way === "west") {
+        other.x = Math.min(other.x, by.x - min.w);
+        other.w = by.x - other.x;
+      } else if (way === "south") {
+        other.y = by.y + by.h;
+        other.h = Math.max(bottom - other.y, min.h);
+      } else {
+        other.y = Math.min(other.y, by.y - min.h);
+        other.h = by.y - other.y;
+      }
+      if (other.x < 0 || other.y < 0) return null;
+      if (other.x + other.w > BOARD_COLUMNS || other.y + other.h > BOARD_ROWS) return null;
+      movers.push(other);
+    }
+  }
+  // What they gave up beyond the tile's new box goes to whoever lies along it.
+  const placed = new Map(rest.map((other) => [other.id, other]));
+  const open = cellsOf(
+    board.tiles.filter((was) => {
+      const now = placed.get(was.id);
+      return now && (now.x !== was.x || now.y !== was.y || now.w !== was.w || now.h !== was.h);
+    }),
+  );
+  for (const taken of [rect, ...rest]) {
+    cellsIn(taken, (cell) => {
+      open[cell] = false;
+    });
+  }
+  growInto(rest, open);
   placed.set(tile.id, { ...tile, ...rect });
   return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
 }
@@ -528,9 +558,15 @@ export function combine(board: Board, tileId: string, intoTileId: string): Board
 /**
  * The one tile a drop at `rect` lands on, when the dragged tile can trade places with it; null
  * when the drop covers no tile, several, or one the swap would leave too small (decision 188).
+ * `drawn` is the board as shown, where folded tiles are bars (decision 351).
  */
-export function swapTarget(board: Board, tileId: string, rect: Rect): string | null {
-  const others = board.tiles.filter((tile) => tile.id !== tileId && overlaps(tile, rect));
+export function swapTarget(
+  board: Board,
+  tileId: string,
+  rect: Rect,
+  drawn: Board = board,
+): string | null {
+  const others = drawn.tiles.filter((tile) => tile.id !== tileId && overlaps(tile, rect));
   const other = others.length === 1 ? others[0] : undefined;
   return other && swapTiles(board, tileId, other.id) ? other.id : null;
 }
@@ -870,6 +906,32 @@ export interface Seam {
   axis: "rows" | "columns";
   line: number;
   at: number;
+}
+
+/**
+ * A border of the board as drawn, as the saved board has it (decision 351): the one between the
+ * same two tiles. Null when no two tiles meet there, or they do not on the saved board.
+ */
+export function savedSeam(board: Board, drawn: Board, seam: Seam): Seam | null {
+  if (drawn === board) return seam;
+  const rows = seam.axis === "rows";
+  const span = (tile: Rect, across: boolean) =>
+    across ? [tile.y, tile.y + tile.h] : [tile.x, tile.x + tile.w];
+  const along = drawn.tiles.filter((tile) => {
+    const [from = 0, to = 0] = span(tile, !rows);
+    return from <= seam.at && seam.at < to;
+  });
+  const before = along.find((tile) => span(tile, rows)[1] === seam.line);
+  const after = along.find((tile) => span(tile, rows)[0] === seam.line);
+  const a = before && tileById(board, before.id);
+  const b = after && tileById(board, after.id);
+  if (!a || !b) return null;
+  const [line = 0] = span(b, rows);
+  if (span(a, rows)[1] !== line) return null;
+  const [aFrom = 0, aTo = 0] = span(a, !rows);
+  const [bFrom = 0, bTo = 0] = span(b, !rows);
+  const at = Math.max(aFrom, bFrom);
+  return at < Math.min(aTo, bTo) ? { axis: seam.axis, line, at } : null;
 }
 
 /** The tile moved in between the tiles on each side of a border (decision 250). */

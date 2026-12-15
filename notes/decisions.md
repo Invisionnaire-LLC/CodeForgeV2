@@ -3590,3 +3590,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        it, else the model's own. It is read when the account is checked, like the speed.
      - Codex keeps the last effort it was sent, through a resume too. So going back to the default
        sends the default's level, and a resumed thread on the default is put back on it.
+
+351. **The board resizes with tiles folded and sides hidden, and Edit layout keeps folded tiles
+     folded.** Asked by the user on 2026-12-15: modules often could not be resized, and Arrange
+     opened every collapsed one. This replaces those limits of decisions 218 and 244.
+     - The gap handles went away whenever a tile was folded or a side hidden, since the tiles drawn
+       are not where the saved board has them. Now a drag tries each edge of the saved board at
+       each line, draws each result, and takes the one that puts the edge held nearest the pointer
+       (`web/src/board/resize.ts`). On a tie the tile's own edge wins, then the smallest change.
+       Folds stay per device, and the saved board is still a normal board.
+     - A neighbour at its smallest used to block the drag. It is now pushed along, with the ones
+       behind it, until one has room to spare (`pushed` in `grid.ts`).
+     - A drag past the limit used to be refused, and nothing changed. It now goes as far as it can.
+     - A side that cannot move, such as one between two folded bars at the top, has no handle.
+       A handle is 10 px wide to catch, over a gap of 6 px.
+     - In Edit layout the pointer, the borders and the preview go by the rows as drawn, with bars
+       at 34 px. A module dropped where a folded tile has its saved cells takes half of that tile.
+       Edit layout still shows every side (decision 194).
+     - The total script budget went from 425 to 430 KB: it was at 424.7, and this adds 1.2.
