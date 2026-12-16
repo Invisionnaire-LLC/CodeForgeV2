@@ -72,6 +72,14 @@ describe("the thread's subagents (decision 333)", () => {
     expect(subagentTotals(list)).toEqual({ input: 110, cached: 80, output: 6 });
   });
 
+  it("knows how full its context is only with both figures", () => {
+    const list = subagents([
+      item("subagent", "done", { contextUsed: 50_000, contextWindow: 200_000 }),
+      item("subagent", "done", { contextUsed: 50_000 }),
+    ]);
+    expect(list.map((a) => a.contextPct)).toEqual([null, 25]);
+  });
+
   it("keeps its tool steps and leaves out its words", () => {
     const agent = item("subagent", "done", {});
     const [row] = subagents([

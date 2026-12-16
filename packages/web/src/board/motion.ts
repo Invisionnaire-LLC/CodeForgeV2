@@ -12,7 +12,7 @@ const APPEAR_MS = 160;
 /** Quick to start, gentle to stop. */
 const EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
-const reducedMotion = () =>
+export const reducedMotion = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

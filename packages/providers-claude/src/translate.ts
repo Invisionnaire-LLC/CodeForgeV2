@@ -188,6 +188,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
   let serviceTier: string | null = null;
   const answeredBy = new Set<string>();
   const subagentModels = new Set<string>();
+  /** Each model's context window, as the CLI reported it when an earlier turn ended. */
+  const windowOf = new Map<string, number>();
   /** The account's usage windows by type, as the CLI last reported each (05 rule 17). */
   const windows = new Map<string, UsageLimit>();
   const blocks = new Map<number, OpenBlock>();
@@ -339,11 +341,15 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     // A transcript with less than what was seen here is not all written yet.
     const spent = agent.exact && agent.exact.input >= sum.input ? agent.exact : sum;
+    const latest = [...agent.calls.values()].at(-1);
+    const window = agent.model ? windowOf.get(agent.model) : undefined;
     return {
       inputTokens: spent.input,
       cachedTokens: spent.cached,
       outputTokens: spent.output,
       toolUses: agent.toolUses,
+      ...(latest ? { contextUsed: latest.input + latest.output } : {}),
+      ...(window ? { contextWindow: window } : {}),
       ...(agent.model ? { model: agent.model } : {}),
     };
   }
@@ -654,6 +660,14 @@ export function createTranslator(options: TranslatorOptions): Translator {
       },
     });
     // The window size comes from the CLI's own report, never a table (05 rule 18).
+    for (const [id, usage] of Object.entries(
+      isObject(message.modelUsage) ? message.modelUsage : {},
+    )) {
+      const window = isObject(usage) ? numberOf(usage.contextWindow) : undefined;
+      // A model run with the long window is listed as "<id>[1m]"; its messages name it without.
+      const model = id.replace(/\[.*\]$/, "");
+      if (window) windowOf.set(model, Math.max(window, windowOf.get(model) ?? 0));
+    }
     const windows = isObject(message.modelUsage)
       ? Object.values(message.modelUsage)
           .filter(isObject)
@@ -678,7 +692,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         ...ref,
         nativeRef: id,
         status: "stopped",
-        payload: { leftRunning: true },
+        payload: { ...agentSpend(agent), leftRunning: true },
       });
     }
     agents.clear();

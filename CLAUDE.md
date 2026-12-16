@@ -114,5 +114,7 @@ The package layout and commands are in `README.md`.
   one's tokens, model and state in its payload. Claude's exact totals come from the transcript the
   CLI names when one ends (`server/src/usage/agentTokens.ts`); Codex's come from the subagent's own
   thread on the same connection (`agentNotification` in `providers-codex/src/translate.ts`).
+  Each row shows its Pixeling (decision 356), drawn by `web/src/pixelings/`, a port of the
+  Pixelings Core project's renderer.
 - Set aside, listed in `TODO.md`: theme install from GitHub, auto-update, `pendingBackgroundWork`
   and wake runs, hand walks of S31, S35, S40 and S50.

@@ -12,8 +12,9 @@ const BUDGET = {
   entryJs: 280 * 1024,
   // Raised from 400 KB when the gateway-accounts Settings had used it up and a reply's tables and
   // file links took it past (decision 303), from 420 KB when the preview's controls did
-  // (decision 338), and from 425 KB when resizing with folded tiles did (decision 351).
-  totalJs: 430 * 1024,
+  // (decision 338), from 425 KB when resizing with folded tiles did (decision 351), and from
+  // 430 KB for the sub-agents' Pixelings, 7 KB of sprites and scenes (decision 356).
+  totalJs: 440 * 1024,
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,

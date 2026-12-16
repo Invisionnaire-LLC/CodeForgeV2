@@ -1,10 +1,14 @@
 import type { InstanceView, ItemView } from "@codeforge/contracts";
-import { ArrowDown, ArrowUp, Check, CircleDashed, Minus, X } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { Wrench } from "lucide-react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { cn } from "~/lib/utils.ts";
+import { reducedMotion } from "../../board/motion.ts";
 import { compactCount, t } from "../../i18n/t.ts";
+import { logoOf, ProviderIcon } from "../../icons/ProviderIcon.tsx";
+import { drawPixeling, lookFor } from "../../pixelings/draw.ts";
+import { SIZE } from "../../pixelings/scenes.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import {
   modelName,
@@ -42,24 +46,98 @@ function duration(ms: number): string {
   return `${unit(Math.floor(minutes / 60), "hour")} ${unit(minutes % 60, "minute")}`;
 }
 
-function Mark(props: { state: Subagent["state"] }) {
-  const size = { size: 13, className: "flex-none", "aria-hidden": true } as const;
-  switch (props.state) {
-    case "running":
-      return (
-        <span className="grid size-[13px] flex-none place-items-center" aria-hidden="true">
-          <span className="mcp-busy size-[7px] rounded-full bg-primary" />
-        </span>
-      );
-    case "done":
-      return <Check {...size} className="flex-none text-success" />;
-    case "failed":
-      return <X {...size} className="flex-none text-destructive" />;
-    case "left":
-      return <CircleDashed {...size} className="flex-none text-muted-foreground" />;
-    default:
-      return <Minus {...size} className="flex-none text-muted-foreground" />;
-  }
+/** What the Pixeling does for each state: still once its agent has ended. */
+const DOING = {
+  running: "typing",
+  left: "waiting",
+  done: "still",
+  failed: "still",
+  stopped: "still",
+} as const;
+
+/** A frame about eight times a second: his typing, his dots and his scene step no faster. */
+const FRAME_MS = 120;
+
+/** The subagent as a Pixeling (decision 356), drawn only while it is in view. */
+function Portrait(props: { agent: Subagent; codex: boolean }) {
+  const { id, state, contextPct } = props.agent;
+  const { codex } = props;
+  const ref = useRef<HTMLCanvasElement>(null);
+  const word = t(`subagents.state.${state}`);
+  useEffect(() => {
+    const canvas = ref.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const look = lookFor(id, codex);
+    const doing = DOING[state];
+    const image = context.createImageData(SIZE, SIZE);
+    const draw = (now: number) => {
+      const rgb = drawPixeling(look, { doing, word, contextPct }, now);
+      for (let i = 0; i < SIZE * SIZE; i++) {
+        image.data.set(rgb.subarray(i * 3, i * 3 + 3), i * 4);
+        image.data[i * 4 + 3] = 255;
+      }
+      context.putImageData(image, 0, 0);
+    };
+    draw(Date.now());
+    if (doing === "still" || reducedMotion()) return;
+    let seen = true;
+    const watcher = new IntersectionObserver((entries) => {
+      seen = entries.at(-1)?.isIntersecting ?? true;
+    });
+    watcher.observe(canvas);
+    const timer = setInterval(() => {
+      if (seen && !document.hidden) draw(Date.now());
+    }, FRAME_MS);
+    return () => {
+      clearInterval(timer);
+      watcher.disconnect();
+    };
+  }, [id, codex, state, word, contextPct]);
+  return (
+    <canvas
+      ref={ref}
+      width={SIZE}
+      height={SIZE}
+      role="img"
+      aria-label={word}
+      className={cn(
+        "box-content size-[72px] flex-none border [image-rendering:pixelated]",
+        state === "failed" ? "border-destructive" : "border-foreground",
+      )}
+    />
+  );
+}
+
+/** A figure with its sign in a ring before it. */
+function Stat(props: { sign: ReactNode; title?: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap" title={props.title}>
+      <span
+        className="grid size-4 flex-none place-items-center rounded-full border border-current text-foreground"
+        aria-hidden="true"
+      >
+        {props.sign}
+      </span>
+      {props.children}
+    </span>
+  );
+}
+
+/** A solid arrow, up or turned down. */
+function Arrow(props: { down?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 10 10"
+      width={10}
+      height={10}
+      fill="currentColor"
+      className={props.down ? "rotate-180" : undefined}
+      aria-hidden="true"
+    >
+      <path d="M5 .5 8.2 5H5.8v4.5H4.2V5H1.8z" />
+    </svg>
+  );
 }
 
 function Step(props: { step: SubagentStep }) {
@@ -91,7 +169,9 @@ function Details(props: { agent: Subagent; id: string }) {
       {nothing && <p className="m-0 text-muted-foreground">{t("subagents.noDetails")}</p>}
       {agent.prompt && (
         <div>
-          <h4 className={heading}>{t("subagents.task")}</h4>
+          <h4 className={heading}>
+            {[t("subagents.task"), agent.type].filter(Boolean).join(" · ")}
+          </h4>
           <p className={block}>{agent.prompt}</p>
         </div>
       )}
@@ -137,93 +217,78 @@ function Details(props: { agent: Subagent; id: string }) {
 
 function Row(props: {
   agent: Subagent;
-  model: string;
+  instance: InstanceView | undefined;
   now: number;
   open: boolean;
   onToggle(): void;
 }) {
-  const { agent, now } = props;
+  const { agent, instance, now } = props;
   const details = useId();
   const running = agent.state === "running";
-  // One that was left running has no end of its own: its turn's is not shown as its time.
-  const time = agent.state === "left" ? null : duration((agent.endedAt ?? now) - agent.startedAt);
   const tokens = agent.tokens;
-  const about = [agent.type, props.model].filter(Boolean).join(" · ");
+  const model = modelName(agent.model, instance?.catalog);
+  const took = duration((agent.endedAt ?? now) - agent.startedAt);
   return (
     <li className="border-border not-first:border-t">
       <button
         type="button"
-        className={cn(
-          "relative block w-full cursor-pointer border-0 bg-transparent px-3 py-2 text-left text-[12px] leading-[1.5] text-foreground hover:bg-accent",
-          running && "mcp-live",
-        )}
+        className="flex w-full cursor-pointer items-stretch gap-3 border-0 bg-transparent px-3 py-2 text-left text-[12px] leading-[1.5] text-foreground hover:bg-accent"
         aria-expanded={props.open}
         aria-controls={props.open ? details : undefined}
         onClick={props.onToggle}
       >
-        <span className="flex min-w-0 items-center gap-2">
-          <Mark state={agent.state} />
-          <span className={cn("truncate text-[13px]", running && "font-semibold")}>
-            {agent.label || t("item.subagent")}
+        <Portrait agent={agent} codex={logoOf(instance?.kind ?? "") === "codex"} />
+        <span className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 @[22rem]:flex-nowrap">
+            <span className="truncate text-[14px]" title={agent.label}>
+              {agent.label || t("item.subagent")}
+            </span>
+            <span
+              className={cn(
+                "flex-none whitespace-nowrap tabular-nums @[22rem]:ml-auto",
+                running ? "text-primary" : "text-muted-foreground",
+              )}
+              title={agent.state === "left" ? t("subagents.left") : undefined}
+            >
+              {/* One left running has no end of its own: its turn's is not shown as its time. */}
+              {agent.state === "left" ? t("subagents.background") : took}
+            </span>
           </span>
-          <span
-            className={cn(
-              "ml-auto flex-none whitespace-nowrap tabular-nums",
-              running
-                ? "text-primary"
-                : agent.state === "failed"
-                  ? "text-destructive"
-                  : "text-muted-foreground",
-            )}
-          >
-            {[
-              agent.state === "failed"
-                ? t("item.failed")
-                : agent.state === "stopped"
-                  ? t("run.interrupted")
-                  : null,
-              time,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </span>
-        {agent.now && (
-          <span className="flex min-w-0 items-baseline gap-1.5 pl-[21px] text-primary">
-            <Step step={agent.now} />
-          </span>
-        )}
-        {agent.state === "left" && (
-          <span className="block pl-[21px] text-muted-foreground">{t("subagents.left")}</span>
-        )}
-        {(tokens || agent.toolUses > 0 || about) && (
-          <span className="flex min-w-0 flex-wrap items-center gap-x-3 pl-[21px] text-muted-foreground tabular-nums">
+          {agent.now && (
+            <span className="flex min-w-0 items-baseline gap-1.5 text-primary">
+              <Step step={agent.now} />
+            </span>
+          )}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 text-muted-foreground tabular-nums">
             {tokens && (
               <>
-                <span
-                  className="inline-flex items-center gap-0.5 whitespace-nowrap"
+                <Stat
+                  sign={<Arrow />}
                   title={t("subagents.inputSplit", {
                     fresh: compactCount(Math.max(0, tokens.input - tokens.cached)),
                     cached: compactCount(tokens.cached),
                   })}
                 >
-                  <ArrowDown size={11} aria-hidden="true" />
                   {t("subagents.input", { count: compactCount(tokens.input) })}
-                </span>
-                <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                  <ArrowUp size={11} aria-hidden="true" />
+                </Stat>
+                <Stat sign={<Arrow down />}>
                   {t("subagents.output", { count: compactCount(tokens.output) })}
-                </span>
+                </Stat>
               </>
             )}
             {agent.toolUses > 0 && (
-              <span className="whitespace-nowrap">
+              <Stat sign={<Wrench size={9} fill="currentColor" />}>
                 {t("subagents.tools", { count: agent.toolUses })}
+              </Stat>
+            )}
+            {model && (
+              <span className="inline-flex min-w-0 items-center gap-1 @[22rem]:ml-auto">
+                {instance && <ProviderIcon kind={instance.kind} logo={instance.logo} size={13} />}
+                <span className="truncate">{model}</span>
               </span>
             )}
-            {about && <span className="min-w-0 truncate @[22rem]:ml-auto">{about}</span>}
           </span>
-        )}
+        </span>
       </button>
       {props.open && <Details agent={agent} id={details} />}
     </li>
@@ -258,9 +323,9 @@ export function SubagentsRunning(props: { ui: WorkspaceUi }) {
 }
 
 /**
- * The Sub-agents module (decision 333): every subagent of the thread as a row, with what it is
- * doing, how long it took, its tokens in and out, its tool calls and its model. A row opens on
- * its task, its latest steps and its result.
+ * The Sub-agents module (decisions 333, 356): every subagent of the thread as a row with its
+ * Pixeling, what it is doing, how long it took, its tokens in and out, its tool calls and its
+ * model. A row opens on its task, its latest steps and its result.
  */
 export function SubagentsPanel(props: { ui: WorkspaceUi; instance: InstanceView | undefined }) {
   const agents = useSubagents(props.ui);
@@ -290,7 +355,7 @@ export function SubagentsPanel(props: { ui: WorkspaceUi; instance: InstanceView 
           <Row
             key={agent.id}
             agent={agent}
-            model={modelName(agent.model, props.instance?.catalog)}
+            instance={props.instance}
             now={clock}
             open={open === agent.id}
             onToggle={() => setOpen(open === agent.id ? null : agent.id)}

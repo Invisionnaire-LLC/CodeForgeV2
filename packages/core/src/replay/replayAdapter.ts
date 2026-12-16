@@ -479,6 +479,8 @@ function createReplaySession(
                 result: "Tests are in *.test.ts files beside the code.",
                 inputTokens: 18_200,
                 cachedTokens: 15_000,
+                contextUsed: 18_600,
+                contextWindow: 200_000,
                 outputTokens: 640,
                 toolUses: 1,
               },

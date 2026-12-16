@@ -3664,3 +3664,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - A fork's file holds only what is new and points into the original's (`history_base`), and
        Codex refuses it without that file. So moving a thread to another account now carries the
        originals too (`carryCodex`); before, a thread that had been rolled back could not move.
+
+356. **The Sub-agents module shows each sub-agent as a Pixeling.** Asked by the user on 2026-12-15,
+     with a picture of the row they want: the character at the left, the name and state on top,
+     tokens, tools and model below. It replaces the rows of decision 333; what a row opens on stays.
+     - **The drawing is Pixelings' own** (`web/src/pixelings/`), ported to TypeScript from
+       `host/deck` of Pixelings Core: Clawd or, on a Codex account, one of the Codex dots, with the
+       hats, accessories, colours and fifteen scenes. 400 frames compared with the original's were
+       the same to the pixel. Left out: Grok bots, fire, flashes and the other keys. Pixelings is
+       GPL-3.0 and Invisionnaire's own, as CodeForge is; each file names where it comes from.
+     - **A look comes from the item's id alone**, so it is the same after a reload and on every
+       client, and nothing is stored. Two may share a hat.
+     - Working, he types at his laptop; left running in the background, he waits; done, failed and
+       stopped, he is still with his eyes shut, and a failed one has a red frame. The words under
+       him are in the catalogs, in letters the pixel font has. He is drawn about eight times a
+       second, only while in view, and stands still with reduced motion.
+     - **The bar over his hat is how full his context is**, from two new fields on the item's
+       payload, `contextUsed` and `contextWindow`. Codex gives both as it works. Claude's CLI
+       reports a model's window only when a turn ends, so sub-agents that end in a session's first
+       turn have no bar: it is left out, never guessed.
+     - In is the arrow up and out the arrow down, as in the picture. The sub-agent's type moved
+       into the row's details. The sweep over running rows is gone.
+     - The app's script budget went from 430 to 440 KB.

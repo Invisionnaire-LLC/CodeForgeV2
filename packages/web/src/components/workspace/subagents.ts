@@ -31,6 +31,8 @@ export interface Subagent {
   /** Null until it reported any, and for one from before they were kept (decision 333). */
   tokens: { input: number; cached: number; output: number } | null;
   toolUses: number;
+  /** How full its context is, in percent; null until both its size and its use are known. */
+  contextPct: number | null;
   now: SubagentStep | null;
   /** Its own steps, oldest first. */
   steps: SubagentStep[];
@@ -110,6 +112,10 @@ export function subagents(items: readonly ItemView[]): Subagent[] {
         endedAt: item.endedAt,
         tokens: input > 0 || output > 0 ? { input, cached: num(p.cachedTokens), output } : null,
         toolUses: num(p.toolUses),
+        contextPct:
+          num(p.contextWindow) > 0 && num(p.contextUsed) > 0
+            ? Math.min(100, (num(p.contextUsed) / num(p.contextWindow)) * 100)
+            : null,
         now:
           state !== "running"
             ? null

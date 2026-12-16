@@ -181,6 +181,8 @@ interface Agent {
   /** Its thread's running totals, and what they were when this run of it began. */
   total: Tokens;
   base: Tokens | null;
+  /** What its latest request held, and the most it may hold. */
+  context: { contextUsed?: number; contextWindow?: number };
   tools: Set<string>;
   /** The last thing it said: its report once it ends. */
   said: string;
@@ -338,6 +340,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
           cachedTokens: spent.cached,
           outputTokens: spent.output,
           toolUses: agent.tools.size,
+          ...agent.context,
           ...payload,
         },
       },
@@ -403,6 +406,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         runs: 0,
         total: NONE,
         base: null,
+        context: {},
         tools: new Set(),
         said: "",
       };
@@ -517,6 +521,12 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         agent.total = tokensOf(usage.total);
         // A thread forked from its parent's starts at the parent's totals: the first request tells.
         agent.base ??= less(agent.total, tokensOf(usage.last));
+        const used = isObject(usage.last) ? Number(usage.last.totalTokens ?? 0) : 0;
+        const window = Number(usage.modelContextWindow ?? 0);
+        agent.context = {
+          ...(used > 0 ? { contextUsed: used } : {}),
+          ...(window > 0 ? { contextWindow: window } : {}),
+        };
         return ref ? agentItem(ref, agent, "running") : [];
       }
       if (!ref) return [];

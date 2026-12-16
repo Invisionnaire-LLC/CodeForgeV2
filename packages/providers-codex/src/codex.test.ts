@@ -189,6 +189,19 @@ describe("subagents (decision 333)", () => {
     ).toMatchObject({ inputTokens: 150, outputTokens: 4 });
   });
 
+  it("says how full a subagent's context is", () => {
+    const t = begin();
+    t.notification("item/started", activity("started"));
+    const tokenUsage = {
+      total: { inputTokens: 900, outputTokens: 40 },
+      last: { inputTokens: 400, outputTokens: 20, totalTokens: 420 },
+      modelContextWindow: 258_400,
+    };
+    expect(
+      last(t.agentNotification(CHILD, "thread/tokenUsage/updated", { tokenUsage }))?.payload,
+    ).toMatchObject({ contextUsed: 420, contextWindow: 258_400 });
+  });
+
   it("leaves out what a forked thread took over from its parent", () => {
     const t = begin();
     t.notification("item/started", activity("started"));

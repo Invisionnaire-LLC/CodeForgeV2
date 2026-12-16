@@ -441,6 +441,26 @@ describe("a subagent's tokens and state (decision 333)", () => {
     expect(asked("a1")).not.toHaveProperty("detail.agent");
   });
 
+  it("says how full its context is, once a turn's end told its model's window", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("b1", true));
+    t.message(launched("b1"));
+    const early = last(t.message(step("b1", 1, 1000, 500)), "b1")?.payload;
+    expect(early).toMatchObject({ contextUsed: expect.any(Number) });
+    expect(early).not.toHaveProperty("contextWindow");
+    const modelUsage = { "claude-haiku-4-5[1m]": { contextWindow: 1_000_000 } };
+    expect(last(t.message({ ...result, modelUsage }), "b1")?.payload).toMatchObject({
+      leftRunning: true,
+      contextWindow: 1_000_000,
+    });
+    t.beginTurn(ref);
+    t.message(spawn("a1"));
+    expect(last(t.message(step("a1", 1, 1000, 0)), "a1")?.payload).toMatchObject({
+      contextWindow: 1_000_000,
+    });
+  });
+
   it("says a background subagent was left running when the turn ends first", () => {
     const t = createTranslator({ cwd: "/workspace" });
     t.beginTurn(ref);
