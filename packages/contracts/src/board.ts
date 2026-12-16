@@ -103,7 +103,11 @@ export const Board = z.object({
 });
 export type Board = z.infer<typeof Board>;
 
-/** The first rule a board breaks, in English for logs and rejections; null when it is fine. */
+/**
+ * The first rule a board breaks, in English for logs and rejections; null when it is fine. A tile
+ * may be lower than its modules need: a device that shows it folded gives its rows to others, and
+ * the web client makes room for it again when it opens (decision 354).
+ */
 export function boardProblem(board: Board, specOf: SpecOf = coreSpecOf): string | null {
   for (const tile of board.tiles) {
     if (tile.x + tile.w > BOARD_COLUMNS || tile.y + tile.h > BOARD_ROWS) {
@@ -135,7 +139,7 @@ export function boardProblem(board: Board, specOf: SpecOf = coreSpecOf): string 
   }
   for (const tile of board.tiles) {
     const min = tileMinimum(tile, specOf);
-    if (tile.w < min.w || tile.h < min.h) return `Tile ${tile.id} is smaller than its modules.`;
+    if (tile.w < min.w) return `Tile ${tile.id} is narrower than its modules.`;
     if (tile.active >= tile.modules.length) return `Tile ${tile.id} shows a tab it does not have.`;
   }
   const taken: boolean[] = new Array(BOARD_COLUMNS * BOARD_ROWS).fill(false);

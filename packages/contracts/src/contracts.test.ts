@@ -142,6 +142,11 @@ describe("board", () => {
     for (const board of bad) expect(boardProblem(board)).not.toBeNull();
   });
 
+  it("lets a tile be lower than its modules need, as a folded one is (decision 354)", () => {
+    const chat = tile("a", ["chat"], 0, 0, 6, 12);
+    expect(boardProblem(withTiles(chat, tile("b", ["changes"], 6, 0, 6, 1)))).toBeNull();
+  });
+
   it("projects without a board parse with the default", () => {
     const project = ProjectView.parse({
       id: `prj_${uuid}`,

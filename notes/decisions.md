@@ -3624,3 +3624,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      only through a Hide item in its menu, and the desktop app's own menu had none. It now has Hide,
      Hide Others and Show All, on macOS only. The tray, links and notifications show a hidden app
      again before focusing its window.
+
+354. **Folded tiles hold one row, resizing shows live, and a drag in a column reorders it.** Reported
+     by the user on 2026-12-15: modules still could not be moved and resized well after decision
+     351. On the reported board (a full column of five, three folded) one border had three places
+     to go.
+     - A folded tile kept its modules' minimum rows on the saved board, so three bars held 6 of 12
+       rows. It now needs one. `boardProblem` no longer refuses a low tile, only a narrow one; the
+       web client keeps open tiles at their minimum (`checked` in `grid.ts`), and a tile saved as
+       low as a bar takes the rows it needs where it is open (`withRoom`). That is worked out when
+       drawing, so opening and folding a module save nothing.
+     - Edits start from the sizes drawn (`asDrawn` in `folds.ts`): an open tile keeps the rows it
+       was shown with when it moves. The cost: once the board is edited, a folded tile may open at
+       its smallest size, not the one it had.
+     - Tiles pushed along could pass each other. They now keep their order (`pushed`).
+     - A resize draws the board as it goes, in place of the dashed preview.
+     - In Edit layout, a tile dragged over another in its own column goes over or under it, by the
+       half the pointer is on, and all keep their heights (`column.ts`). Before, the same drag
+       swapped, slid, squeezed or joined from one few pixels to the next. Tabs are made from the
+       middle of a header. The column's top and bottom are its first and last places, so docking
+       at the top or bottom is done from another column. Moving still needs Edit layout (218).
+     - The entry script was at its 280 KB ceiling, so Edit layout's bar (`ArrangeBar.tsx`), the
+       double-click's `AddMenu` and the Your modules list load on demand from the Usage chunk, as
+       the To-do module does (decision 262).

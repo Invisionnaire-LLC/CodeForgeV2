@@ -4,8 +4,10 @@ import { GripVertical, X } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
+  lazy,
   type PointerEvent,
   type MouseEvent as ReactMouseEvent,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -16,9 +18,9 @@ import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
-import { AddMenu } from "./AddMenu.tsx";
+import { columnDrop } from "./column.ts";
 import { specOf } from "./customModules.ts";
-import { foldable, foldBoard, useFolds } from "./folds.ts";
+import { asDrawn, foldable, foldBoard, useFolds } from "./folds.ts";
 import {
   combine,
   dropModule,
@@ -39,6 +41,7 @@ import {
   snapTile,
   swapTarget,
   swapTiles,
+  withRoom,
 } from "./grid.ts";
 import { ModuleBody, type ModuleContext, ModuleHead, ModuleIcon, moduleTitle } from "./modules.tsx";
 import { tileNode, useGlide } from "./motion.ts";
@@ -55,6 +58,11 @@ import {
 import { resizer } from "./resize.ts";
 import { type Side, showBoard } from "./sides.ts";
 import { TILE_HEAD, TILE_TITLE } from "./tile.ts";
+
+// Shown on a double-click, from the Usage chunk so it adds no file (decision 354).
+const AddMenu = lazy(() =>
+  import("../components/UsageDialog.tsx").then((m) => ({ default: m.AddMenu })),
+);
 
 /** Below this board width the tiles stack in one column and the board scrolls (decisions 182, 186). */
 const STACK_BELOW = 640;
@@ -156,7 +164,7 @@ export function Board(props: {
   adder: { current: StartAdding | null };
   onNarrow(narrow: boolean): void;
 }) {
-  const { board, change } = props;
+  const { board: saved, change } = props;
   const element = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(element, props.onNarrow);
   const arranging = props.arranging && !narrow;
@@ -190,12 +198,20 @@ export function Board(props: {
   const folded = useFolds((s) => s.folded);
   const toggleFold = useFolds((s) => s.toggle);
   const isFolded = (tile: BoardTile) => foldable(tile) && folded.includes(tile.id);
+  // A tile saved as low as a bar gets the rows it needs where it is open (decision 354). Edits
+  // start from that board, at the sizes drawn; nothing is saved until there is one.
+  const board = useMemo(
+    () => (narrow ? saved : asDrawn(withRoom(saved, folded), folded)),
+    [narrow, saved, folded],
+  );
   const { left, bottom, right } = props.hidden;
   const draw = useMemo(() => {
     const sided = (b: BoardData) => (arranging ? b : showBoard(b, { left, bottom, right }));
     return (b: BoardData) => (narrow ? { board: sided(b), rows: [] } : foldBoard(sided(b), folded));
   }, [arranging, narrow, left, bottom, right, folded]);
-  const drawn = useMemo(() => draw(board), [draw, board]);
+  // A resize shows as it goes (decision 354).
+  const sized = drag?.drag.mode === "resize" ? drag.next : null;
+  const drawn = useMemo(() => draw(sized ?? board), [draw, sized, board]);
   const shown = drawn.board;
   bars.current = drawn.rows;
   const rowSizes = drawn.rows.some(Boolean)
@@ -205,7 +221,7 @@ export function Board(props: {
   // Outside Edit layout the gaps around a tile resize it (decision 218), also with a side hidden
   // or a tile folded (decision 351).
   const sizing = props.editable && !narrow && !arranging;
-  const sizer = useMemo(() => resizer(board, draw), [board, draw]);
+  const sizer = useMemo(() => resizer(board, draw, folded), [board, draw, folded]);
   const gaps = useMemo(
     () => (sizing ? gapHandles(shown.tiles, sizer.moves) : []),
     [sizing, shown, sizer],
@@ -222,7 +238,7 @@ export function Board(props: {
       setSaid(t("board.noRoom"));
       return;
     }
-    change(next);
+    change(asDrawn(next, folded));
     if (then) setSaid(then(next));
   };
 
@@ -383,8 +399,8 @@ export function Board(props: {
       }
     } else if (d.mode === "move") {
       const tile = shown.tiles.find((x) => x.id === d.tileId);
-      const saved = board.tiles.find((x) => x.id === d.tileId);
-      if (!tile || !saved) return;
+      const kept = board.tiles.find((x) => x.id === d.tileId);
+      if (!tile || !kept) return;
       // The tile itself follows the pointer; the ghost shows where it will land. Moved here, not
       // through state, so a drag does not redraw the board on every pointer event.
       const root = element.current;
@@ -415,18 +431,37 @@ export function Board(props: {
       // the top or bottom at full width.
       const edge = zone(e);
       if (edge !== home) home = null;
-      if (edge && edge !== home) {
+      const border = seam(e);
+      const joins = () =>
+        tile.modules.some((m) => m.kind === "chat") ? null : headUnder(e, tile.id);
+      // In its own column it goes over or under the tile the pointer is on (decision 354), and
+      // joins one only from the middle of its header, off the borders.
+      const column =
+        root && border?.axis !== "columns"
+          ? columnDrop(
+              board,
+              drawn,
+              tile.id,
+              { x: e.clientX, y: e.clientY },
+              root.getBoundingClientRect(),
+            )
+          : null;
+      if (column) {
+        into = column.between ? null : joins();
+        const joined = into ? combine(board, tile.id, into) : null;
+        if (!joined) into = null;
+        next = joined ?? column.board;
+      } else if (edge && edge !== home) {
         next = snapTile(board, tile.id, edge);
       } else {
         // On a border between two tiles, it goes in between them and they make room.
-        const border = seam(e);
         next = border && insertTile(board, tile.id, border);
-        if (!next && !tile.modules.some((m) => m.kind === "chat")) into = headUnder(e, tile.id);
+        if (!next) into = joins();
         if (into) {
           next = combine(board, tile.id, into);
         } else if (!next) {
           // The same way over on the saved board, where a folded tile may be in another row.
-          const along = { x: saved.x + over.x - tile.x, y: saved.y + over.y - tile.y };
+          const along = { x: kept.x + over.x - tile.x, y: kept.y + over.y - tile.y };
           if (fits(shown, over, tile.id)) {
             next = moveTile(board, tile.id, over) ?? moveTile(board, tile.id, along);
           }
@@ -445,7 +480,6 @@ export function Board(props: {
       // The side or corner held follows the pointer as far as the neighbours can make room.
       const to = { x: e.clientX - box.left, y: e.clientY - box.top };
       next = sizer.resize(d.tileId, d.handle, to, box);
-      ghost = landing(next, d.tileId);
     }
     const state = { ...drag, moved: true, ghost, into, home, next };
     if (JSON.stringify(state) !== JSON.stringify(drag)) setDrag(state);
@@ -474,7 +508,7 @@ export function Board(props: {
     }
     // Nothing to place: a press that never became a drag, or one let go off the board. A module
     // whose drag was taken away is not added either.
-    if (!drag.moved || !ghost || next === board) return;
+    if (!drag.moved || next === board || (!ghost && d.mode !== "resize")) return;
     if (d.mode === "add" && e.type === "pointercancel") return;
     const id = d.mode === "add" ? d.ids.tile : d.tileId;
     apply(next, (b) => (into ? t("board.joined") : placed(b, id)));
@@ -582,7 +616,7 @@ export function Board(props: {
           arranging={arranging}
           folded={isFolded(tile)}
           onFold={arranging || !foldable(tile) ? null : () => toggleFold(tile.id)}
-          onTab={(index) => change(setActive(board, tile.id, index))}
+          onTab={(index) => change(setActive(saved, tile.id, index))}
           onRemove={(moduleId) => apply(removeModule(board, moduleId))}
           onMoveStart={(e) => {
             const at = cell(e);
@@ -648,13 +682,15 @@ export function Board(props: {
         </div>
       )}
       {adding && (
-        <AddMenu
-          board={board}
-          at={adding.at}
-          problem={adding.problem}
-          onPick={addHere}
-          onClose={() => setAdding(null)}
-        />
+        <Suspense fallback={null}>
+          <AddMenu
+            board={board}
+            at={adding.at}
+            problem={adding.problem}
+            onPick={addHere}
+            onClose={() => setAdding(null)}
+          />
+        </Suspense>
       )}
       <div className="sr-only" aria-live="polite">
         {said}

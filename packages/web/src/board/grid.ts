@@ -35,7 +35,26 @@ const tileMinimum = (tile: Pick<BoardTile, "modules">) => tileMinimumWith(tile, 
 const UNKNOWN: ModuleSpec = { min: { w: 1, h: 1 }, size: { w: 1, h: 1 }, repeatable: false };
 const specFor = (kind: string): ModuleSpec => specOf(kind) ?? UNKNOWN;
 
-const checked = (board: Board): Board | null => (boardProblem(board) ? null : board);
+/**
+ * The smallest a tile on the board may become: its modules' minimum, but a folded one needs only
+ * its title bar's row, and one that is lower already, folded here or elsewhere, may stay so
+ * (decision 354).
+ */
+const lowest = (tile: BoardTile, folded: readonly string[] = []): Size => {
+  const min = tileMinimum(tile);
+  return { w: min.w, h: folded.includes(tile.id) ? 1 : Math.min(min.h, tile.h) };
+};
+
+/** The edited board, or null when it breaks a rule or leaves a tile of `from` lower than it may be. */
+function checked(from: Board, next: Board, folded: readonly string[] = []): Board | null {
+  if (boardProblem(next)) return null;
+  const roomy = next.tiles.every((tile) => {
+    const was = tileById(from, tile.id);
+    const min = tileMinimum(tile).h;
+    return tile.h >= (folded.includes(tile.id) ? 1 : Math.min(min, was?.h ?? min));
+  });
+  return roomy ? next : null;
+}
 
 /** Modules that joined another: a saved one becomes that one (decision 252). */
 const JOINED: Readonly<Record<string, ModuleKind>> = { context: "usage" };
@@ -130,7 +149,7 @@ const holdsChat = (tile: BoardTile) => tile.modules.some((m) => m.kind === "chat
 export function moveTile(board: Board, tileId: string, to: Cell): Board | null {
   const tile = tileById(board, tileId);
   if (!tile || !fits(board, { ...tile, ...to }, tileId)) return null;
-  return checked(replaceTile(board, tileId, { ...tile, ...to }));
+  return checked(board, replaceTile(board, tileId, { ...tile, ...to }));
 }
 
 /** The side or corner of a tile a resize holds, as compass points (decision 198). */
@@ -182,9 +201,15 @@ export function gapHandles(
  * The tile with a new box (decisions 198, 199). Its edges are borders it shares with its
  * neighbours: a tile it grows over gives way, keeping what is left of it on its own side, and
  * the tiles across an edge that pulls back follow it. A neighbour already at its smallest is
- * pushed along instead (`pushed`, decision 351). Null when there is no room for that either.
+ * pushed along instead (`pushed`, decision 351). Null when there is no room for that either. Tiles
+ * in `folded` need only their title bar's row (decision 354).
  */
-export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | null {
+export function reshapeTile(
+  board: Board,
+  tileId: string,
+  rect: Rect,
+  folded: readonly string[] = [],
+): Board | null {
   const tile = tileById(board, tileId);
   if (!tile) return null;
   if (rect.x < 0 || rect.y < 0) return null;
@@ -197,8 +222,8 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
       rest.push({ ...other });
       continue;
     }
-    const kept = yielded(other, tile, rect);
-    if (!kept) return pushed(board, tile, rect);
+    const kept = yielded(other, tile, rect, lowest(other, folded));
+    if (!kept) return pushed(board, tile, rect, folded);
     rest.push({ ...other, ...kept });
     gaveWay.push(other);
   }
@@ -223,15 +248,22 @@ export function reshapeTile(board: Board, tileId: string, rect: Rect): Board | n
   if (ways.length > 0) follow(rest, stillEmpty([tile]), cellsOf([rect, ...rest]), ways);
   const placed = new Map(rest.map((other) => [other.id, other]));
   placed.set(tile.id, { ...tile, ...rect });
-  return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+  const tiles = board.tiles.flatMap((t) => placed.get(t.id) ?? []);
+  return checked(board, { ...board, tiles }, folded);
 }
 
 /**
  * One side of a tile moved out over neighbours that cannot all give way in place (decision 351):
  * each keeps its smallest size and moves on, pushing the next one the same way, until one has room
- * to spare. Null when the last would leave the board, or when more than one side moved.
+ * to spare. They keep their order: none passes another. Null when the last would leave the board,
+ * or when more than one side moved.
  */
-function pushed(board: Board, tile: BoardTile, rect: Rect): Board | null {
+function pushed(
+  board: Board,
+  tile: BoardTile,
+  rect: Rect,
+  folded: readonly string[],
+): Board | null {
   const ways: Way[] = [];
   if (rect.x + rect.w > tile.x + tile.w) ways.push("east");
   if (rect.x < tile.x) ways.push("west");
@@ -240,30 +272,37 @@ function pushed(board: Board, tile: BoardTile, rect: Rect): Board | null {
   const way = ways[0];
   if (!way || ways.length > 1) return null;
   const rest = board.tiles.filter((other) => other.id !== tile.id).map((other) => ({ ...other }));
-  const movers: Rect[] = [rect];
-  for (let by = movers.pop(); by; by = movers.pop()) {
-    for (const other of rest) {
-      if (other === by || !overlaps(other, by)) continue;
-      const min = tileMinimum(other);
-      const right = other.x + other.w;
-      const bottom = other.y + other.h;
-      if (way === "east") {
-        other.x = by.x + by.w;
-        other.w = Math.max(right - other.x, min.w);
-      } else if (way === "west") {
-        other.x = Math.min(other.x, by.x - min.w);
-        other.w = by.x - other.x;
-      } else if (way === "south") {
-        other.y = by.y + by.h;
-        other.h = Math.max(bottom - other.y, min.h);
-      } else {
-        other.y = Math.min(other.y, by.y - min.h);
-        other.h = by.y - other.y;
-      }
-      if (other.x < 0 || other.y < 0) return null;
-      if (other.x + other.w > BOARD_COLUMNS || other.y + other.h > BOARD_ROWS) return null;
-      movers.push(other);
+  // Measured along the way the side went: how far each tile starts and ends from the far edge
+  // behind it, so all four ways are the same sum.
+  const across = way === "east" || way === "west";
+  const back = way === "west" || way === "north";
+  const size = across ? BOARD_COLUMNS : BOARD_ROWS;
+  const span = (box: Rect): [number, number] => {
+    const start = across ? box.x : box.y;
+    const end = start + (across ? box.w : box.h);
+    return back ? [size - end, size - start] : [start, end];
+  };
+  const beside = (a: Rect, b: Rect) =>
+    across ? a.y < b.y + b.h && b.y < a.y + a.h : a.x < b.x + b.w && b.x < a.x + a.w;
+  const ahead = rest
+    .filter((other) => span(other)[0] >= span(tile)[1])
+    .sort((a, b) => span(a)[0] - span(b)[0]);
+  // Nearest first: each starts where the ones before it end, at its smallest if it must.
+  const settled: Rect[] = [rect];
+  for (const other of ahead) {
+    const [start, end] = span(other);
+    const from = Math.max(start, ...settled.filter((s) => beside(s, other)).map((s) => span(s)[1]));
+    const min = lowest(other, folded);
+    const to = Math.max(end, from + (across ? min.w : min.h));
+    if (to > size) return null;
+    if (across) {
+      other.x = back ? size - to : from;
+      other.w = to - from;
+    } else {
+      other.y = back ? size - to : from;
+      other.h = to - from;
     }
+    settled.push(other);
   }
   // What they gave up beyond the tile's new box goes to whoever lies along it.
   const placed = new Map(rest.map((other) => [other.id, other]));
@@ -280,7 +319,29 @@ function pushed(board: Board, tile: BoardTile, rect: Rect): Board | null {
   }
   growInto(rest, open);
   placed.set(tile.id, { ...tile, ...rect });
-  return checked({ ...board, tiles: board.tiles.flatMap((t) => placed.get(t.id) ?? []) });
+  const tiles = board.tiles.flatMap((t) => placed.get(t.id) ?? []);
+  return checked(board, { ...board, tiles }, folded);
+}
+
+/**
+ * The board with room for every open tile (decision 354). One saved lower than its modules need,
+ * while it was folded here or on another device, takes rows from the tiles under it, then from
+ * those over it; with none to spare it stays as low as it is. Folded tiles need only their bar.
+ */
+export function withRoom(board: Board, folded: readonly string[]): Board {
+  let next = board;
+  for (const { id } of readingOrder(board)) {
+    for (let tile = tileById(next, id); tile && !folded.includes(id); tile = tileById(next, id)) {
+      if (tile.h >= tileMinimum(tile).h) break;
+      const { x, y, w, h } = tile;
+      const grown =
+        reshapeTile(next, id, { x, y, w, h: h + 1 }, folded) ??
+        reshapeTile(next, id, { x, y: y - 1, w, h: h + 1 }, folded);
+      if (!grown) break;
+      next = grown;
+    }
+  }
+  return next;
 }
 
 type Way = "east" | "west" | "south" | "north";
@@ -342,8 +403,7 @@ function follow(
  * What a neighbour keeps when `tile` grows to `rect` over it: the part on the side it was already
  * on, the larger one when it was past a corner. Null when that is smaller than its modules need.
  */
-function yielded(other: BoardTile, tile: BoardTile, rect: Rect): Rect | null {
-  const min = tileMinimum(other);
+function yielded(other: BoardTile, tile: BoardTile, rect: Rect, min: Size): Rect | null {
   const right = other.x + other.w;
   const bottom = other.y + other.h;
   const kept: Rect[] = [];
@@ -388,7 +448,7 @@ export function addModule(
         modules: [{ id: ids.module, kind }],
         active: 0,
       };
-      return checked({ ...board, tiles: [...board.tiles, tile] });
+      return checked(board, { ...board, tiles: [...board.tiles, tile] });
     }
   }
   const last = (tile: BoardTile) =>
@@ -422,7 +482,7 @@ function splitTile(
   if (!host || !addable(board, kind)) return null;
   const across = side === "left" || side === "right";
   const need = specFor(kind).min;
-  const keep = tileMinimum(host);
+  const keep = lowest(host);
   const length = across ? host.w : host.h;
   const least = across ? need.w : need.h;
   const most = length - (across ? keep.w : keep.h);
@@ -440,7 +500,7 @@ function splitTile(
         { ...fresh, x: host.x, y: first ? host.y : host.y + rest, w: host.w, h: part },
         { ...host, y: first ? host.y + part : host.y, h: rest },
       ];
-  return checked({ ...board, tiles: [...replaceTile(board, host.id, kept).tiles, made] });
+  return checked(board, { ...board, tiles: [...replaceTile(board, host.id, kept).tiles, made] });
 }
 
 /** A tile holds at most this many tabs (`BoardTile` in the contracts). */
@@ -457,8 +517,8 @@ function joinModule(
   if (!host || holdsChat(host) || !addable(board, kind)) return null;
   if (host.modules.length >= MAX_TABS) return null;
   const modules = [...host.modules, { id: ids.module, kind }];
-  const grown = growToMinimum(board, { ...host, modules, active: modules.length - 1 });
-  return grown ? checked(replaceTile(board, host.id, grown)) : null;
+  const grown = growToMinimum(board, host, { ...host, modules, active: modules.length - 1 });
+  return grown ? checked(board, replaceTile(board, host.id, grown)) : null;
 }
 
 /**
@@ -526,13 +586,17 @@ export function addModuleAt(
   }
   if (!best) return null;
   const tile: BoardTile = { id: ids.tile, ...best, modules: [{ id: ids.module, kind }], active: 0 };
-  return checked({ ...board, tiles: [...board.tiles, tile] });
+  return checked(board, { ...board, tiles: [...board.tiles, tile] });
 }
 
-/** A tile grown in place to fit its modules' minimum, or null when there is no room. */
-function growToMinimum(board: Board, tile: BoardTile): BoardTile | null {
+/**
+ * A tile grown in place to fit the modules it has now, or null when there is no room. One that was
+ * lower than its own modules need is a folded bar, and keeps its height.
+ */
+function growToMinimum(board: Board, was: BoardTile, tile: BoardTile): BoardTile | null {
   const min = tileMinimum(tile);
-  const next = { ...tile, w: Math.max(tile.w, min.w), h: Math.max(tile.h, min.h) };
+  const h = was.h < tileMinimum(was).h ? tile.h : Math.max(tile.h, min.h);
+  const next = { ...tile, w: Math.max(tile.w, min.w), h };
   return fits(board, next, tile.id) ? next : null;
 }
 
@@ -540,9 +604,9 @@ export function removeModule(board: Board, moduleId: string): Board | null {
   const tile = tileWithModule(board, moduleId);
   if (!tile || holdsChat(tile)) return null;
   const modules = tile.modules.filter((m) => m.id !== moduleId);
-  if (modules.length === 0) return checked(replaceTile(board, tile.id, null));
+  if (modules.length === 0) return checked(board, replaceTile(board, tile.id, null));
   const active = Math.min(tile.active, modules.length - 1);
-  return checked(replaceTile(board, tile.id, { ...tile, modules, active }));
+  return checked(board, replaceTile(board, tile.id, { ...tile, modules, active }));
 }
 
 /** The modules of one tile become tabs of another, which grows if they need more room. */
@@ -551,8 +615,9 @@ export function combine(board: Board, tileId: string, intoTileId: string): Board
   const into = tileById(board, intoTileId);
   if (!from || !into || from === into || holdsChat(from) || holdsChat(into)) return null;
   const without = replaceTile(board, from.id, null);
-  const grown = growToMinimum(without, { ...into, modules: [...into.modules, ...from.modules] });
-  return grown ? checked(replaceTile(without, into.id, grown)) : null;
+  const modules = [...into.modules, ...from.modules];
+  const grown = growToMinimum(without, into, { ...into, modules });
+  return grown ? checked(board, replaceTile(without, into.id, grown)) : null;
 }
 
 /**
@@ -581,7 +646,7 @@ export function swapTiles(board: Board, tileId: string, otherId: string): Board 
     ...other,
     ...spot(tile),
   });
-  return checked(swapped);
+  return checked(board, swapped);
 }
 
 /**
@@ -614,7 +679,7 @@ export function slideTile(board: Board, tileId: string, to: Cell): Board | null 
     else if (dx !== 0) tiles.push({ ...other, x: other.x - Math.sign(dx) * tile.w });
     else tiles.push({ ...other, y: other.y - Math.sign(dy) * tile.h });
   }
-  return checked({ ...board, tiles });
+  return checked(board, { ...board, tiles });
 }
 
 /**
@@ -642,6 +707,28 @@ export function slideTarget(board: Board, tileId: string, toward: Cell): Cell | 
     }
   }
   return best;
+}
+
+/**
+ * A drag up or down the tile's own column (decision 354): the board with the tile over or under
+ * `target`, the others moving up or down by its height and every tile keeping its size. The same
+ * board when it is there already. Null when the two are not in one column, or a tile between them
+ * reaches outside it.
+ */
+export function reorderTile(
+  board: Board,
+  tileId: string,
+  target: string,
+  side: "over" | "under",
+): Board | null {
+  const tile = tileById(board, tileId);
+  const other = tileById(board, target);
+  if (!tile || !other || tile === other || other.x !== tile.x || other.w !== tile.w) return null;
+  const line = side === "over" ? other.y : other.y + other.h;
+  const y = line > tile.y ? line - tile.h : line;
+  // Beside it already: only the cells between them, if any, would change.
+  if (side === "under" ? tile.y === line : tile.y + tile.h === line) return board;
+  return slideTile(board, tileId, { x: tile.x, y });
 }
 
 const cellsIn = (rect: Rect, visit: (cell: number) => void) => {
@@ -720,7 +807,7 @@ export type SnapZone =
   | "top-right"
   | "bottom-right";
 
-type Minimum = (tile: Pick<BoardTile, "modules">) => Size;
+type Minimum = (tile: BoardTile) => Size;
 
 const turnedTile = (tile: BoardTile): BoardTile => ({
   ...tile,
@@ -746,16 +833,18 @@ export function snapTile(board: Board, tileId: string, zone: SnapZone): Board | 
 
 /** `tile` docked at `zone`: a tile of the board, or a new one that joins it (decision 228). */
 function snapped(board: Board, tile: BoardTile, zone: SnapZone): Board | null {
-  if (zone !== "top" && zone !== "bottom") return dock(board, tile, zone, tileMinimum, checked);
+  if (zone !== "top" && zone !== "bottom") {
+    return dock(board, tile, zone, lowest, (next) => checked(board, next));
+  }
   // The top and bottom are the sides of the board turned over: its rows become columns. That
   // works because the grid is square.
   const minimum: Minimum = (tile) => {
-    const min = tileMinimum(tile);
+    const min = lowest(turnedTile(tile));
     return { w: min.h, h: min.w };
   };
   const side = zone === "top" ? "left" : "right";
   const docked = dock(turned(board), turnedTile(tile), side, minimum, (next) =>
-    boardProblem(turned(next)) ? null : next,
+    checked(board, turned(next)) ? next : null,
   );
   return docked && turned(docked);
 }
@@ -942,14 +1031,16 @@ export function insertTile(board: Board, tileId: string, seam: Seam): Board | nu
 
 /** `tile` in between the tiles at a border: a tile of the board, or a new one that joins it. */
 function inserted(board: Board, tile: BoardTile, seam: Seam): Board | null {
-  if (seam.axis === "rows") return wedge(board, tile, seam.line, seam.at, tileMinimum, checked);
+  if (seam.axis === "rows") {
+    return wedge(board, tile, seam.line, seam.at, lowest, (next) => checked(board, next));
+  }
   // Between columns is between rows with the board turned over, as docking at the top does.
   const minimum: Minimum = (tile) => {
-    const min = tileMinimum(tile);
+    const min = lowest(turnedTile(tile));
     return { w: min.h, h: min.w };
   };
   const wedged = wedge(turned(board), turnedTile(tile), seam.line, seam.at, minimum, (next) =>
-    boardProblem(turned(next)) ? null : next,
+    checked(board, turned(next)) ? next : null,
   );
   return wedged && turned(wedged);
 }

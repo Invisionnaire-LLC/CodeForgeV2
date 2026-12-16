@@ -137,3 +137,25 @@ export function foldBoard(board: Board, folded: readonly string[]): Folded {
   }
   return { board: { ...board, tiles }, rows };
 }
+
+/**
+ * The board with the sizes it is drawn at, for edits to start from (decision 354): a folded tile
+ * has its bar's row, and its neighbours own the rows they were only shown with, so they keep them
+ * when they move. Rows under a bar that nobody took stay the bar's.
+ */
+export function asDrawn(board: Board, folded: readonly string[]): Board {
+  const drawn = foldBoard(board, folded).board;
+  if (drawn === board) return board;
+  const tiles = drawn.tiles.map((tile) => ({ ...tile }));
+  for (const tile of tiles) {
+    if (!folded.includes(tile.id) || !foldable(tile)) continue;
+    const had = board.tiles.find((t) => t.id === tile.id)?.h ?? 1;
+    const free = (y: number) =>
+      y < BOARD_ROWS &&
+      tiles.every(
+        (t) => y < t.y || y >= t.y + t.h || t.x >= tile.x + tile.w || tile.x >= t.x + t.w,
+      );
+    while (tile.h < had && free(tile.y + tile.h)) tile.h += 1;
+  }
+  return { ...board, tiles };
+}

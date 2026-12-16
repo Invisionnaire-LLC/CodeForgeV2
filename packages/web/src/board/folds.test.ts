@@ -1,6 +1,6 @@
 import { type Board, type BoardTile, boardProblem } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { foldBoard } from "./folds.ts";
+import { asDrawn, foldBoard } from "./folds.ts";
 
 function tile(kinds: string, [x, y, w, h]: readonly [number, number, number, number]): BoardTile {
   const modules = kinds.split(",").map((kind) => ({ id: `m_${kind}`, kind }));
@@ -42,7 +42,20 @@ describe("folded tiles", () => {
       terminal: [6, 9, 6, 3],
     });
     expect(barRows(rows)).toEqual([0]);
-    expect(boardProblem(board)).toBe("Tile t_todo is smaller than its modules.");
+    expect(boardProblem(board)).toBeNull();
+  });
+
+  it("gives the board at the sizes drawn, which draws the same", () => {
+    for (const folded of [["t_todo"], ["t_commands", "t_terminal"], ["t_todo", "t_terminal"]]) {
+      const drawn = foldBoard(STACK, folded);
+      const sized = asDrawn(STACK, folded);
+      expect(sized).toEqual(drawn.board);
+      expect(foldBoard(sized, folded)).toEqual(drawn);
+    }
+    // With a whole column folded, the rows nobody took stay with its last bar, for when it opens.
+    const all = asDrawn(STACK, ["t_todo", "t_commands", "t_terminal"]);
+    expect(places(all)).toMatchObject({ commands: [6, 1, 6, 1], terminal: [6, 2, 6, 3] });
+    expect(asDrawn(STACK, [])).toBe(STACK);
   });
 
   it("folds the middle of a stack: the tile below takes its rows", () => {

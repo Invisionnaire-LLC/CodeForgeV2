@@ -30,8 +30,10 @@ import {
   createContext,
   type FormEvent,
   type KeyboardEvent,
+  lazy,
   memo,
   type RefObject,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -48,7 +50,7 @@ import { Button } from "~/components/ui/button.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { PageTitle } from "~/components/ui/page-header.tsx";
 import { cn } from "~/lib/utils.ts";
-import { ArrangeBar, applyLayout } from "../board/Arrange.tsx";
+import { applyLayout } from "../board/Arrange.tsx";
 import { Board } from "../board/Board.tsx";
 import { useFolds } from "../board/folds.ts";
 import { addModule, newId, setActive } from "../board/grid.ts";
@@ -60,7 +62,7 @@ import { useArranging } from "../board/useArranging.ts";
 import { useBoard } from "../board/useBoard.ts";
 import { useSideActions } from "../board/useSideActions.ts";
 import { useSides } from "../board/useSides.ts";
-import { useYourModules, YourModules } from "../board/YourModules.tsx";
+import { useYourModules } from "../board/useYourModules.ts";
 import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { useAction } from "../commands/registry.ts";
@@ -108,6 +110,13 @@ import {
 } from "./workspace/context.tsx";
 import { HooksDialog } from "./workspace/GitControls.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
+
+// Opened now and then, from the Usage chunk so they add no file (decision 354).
+const ArrangeBar = lazy(() => import("./UsageDialog.tsx").then((m) => ({ default: m.ArrangeBar })));
+
+const YourModules = lazy(() =>
+  import("./UsageDialog.tsx").then((m) => ({ default: m.YourModules })),
+);
 
 type Store = StoreApi<ThreadState>;
 
@@ -1189,6 +1198,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     enabled: canArrange,
   });
   useAction("board.reset", () => applyLayout("reset", changeBoard), { enabled: canArrange });
+  const listingModules = useYourModules((s) => s.open);
   useAction("board.yourModules", () => useYourModules.getState().set(true));
   const hiddenSides = useSides((s) => s.hidden);
   // Without the projects module the app's own sidebar is on the left, and hides with that side.
@@ -1330,14 +1340,20 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
               })}
             </div>
           )}
-          <YourModules />
+          {listingModules && (
+            <Suspense fallback={null}>
+              <YourModules />
+            </Suspense>
+          )}
           {arranging && canArrange && (
-            <ArrangeBar
-              board={board}
-              change={changeBoard}
-              onDrag={(kind, pointer) => adder.current?.(kind, pointer)}
-              onDone={stopArranging}
-            />
+            <Suspense fallback={null}>
+              <ArrangeBar
+                board={board}
+                change={changeBoard}
+                onDrag={(kind, pointer) => adder.current?.(kind, pointer)}
+                onDone={stopArranging}
+              />
+            </Suspense>
           )}
           {boardFailed && (
             <div

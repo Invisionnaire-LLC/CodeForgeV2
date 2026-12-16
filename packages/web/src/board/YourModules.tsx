@@ -1,7 +1,6 @@
 import type { CustomModuleView, ModulePower } from "@codeforge/contracts";
 import { customKind, hasPower } from "@codeforge/contracts";
 import { useId, useState } from "react";
-import { create } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
@@ -10,22 +9,15 @@ import { Switch } from "~/components/ui/switch.tsx";
 import { useCan, useClient, useShell } from "../client.tsx";
 import { errorText, t } from "../i18n/t.ts";
 import { ModuleIcon } from "./modules.tsx";
-
-/** Whether the list of modules made in CodeForge is open, from Arrange or the palette. */
-export const useYourModules = create<{ open: boolean; set(open: boolean): void }>((set) => ({
-  open: false,
-  set: (open) => set({ open }),
-}));
+import { useYourModules } from "./useYourModules.ts";
 
 /**
  * The modules agents made in CodeForge (decision 319): rename one, or delete it, which takes it
  * off the board on every device and drops what it kept. Agents make and change them.
  */
 export function YourModules() {
-  const open = useYourModules((s) => s.open);
   const close = useYourModules((s) => s.set);
   const modules = useShell((s) => s.modules);
-  if (!open) return null;
   return (
     <Dialog onClose={() => close(false)}>
       <DialogTitle>{t("module.yoursTitle")}</DialogTitle>

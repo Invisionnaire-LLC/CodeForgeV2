@@ -7,7 +7,8 @@ import { gridLines } from "./pointer.ts";
  * Resizing the board as it is drawn (decision 351). With a tile folded or a side hidden, the tiles
  * drawn are not where the saved board has them, so an edge on the screen has no edge of its own to
  * move there. Instead every single edge of the saved board is tried at every line, each result is
- * drawn, and the one that puts the edge held nearest the pointer wins.
+ * drawn, and the one that puts the edge held nearest the pointer wins. Folded tiles give up all
+ * their rows but one, which is what they show (decision 354).
  */
 
 type Side = "n" | "e" | "s" | "w";
@@ -81,7 +82,7 @@ function distance(a: Board, b: Board): number | null {
 const covered = (board: Board) => board.tiles.reduce((sum, tile) => sum + tile.w * tile.h, 0);
 
 /** Works out each board's outcomes once, so keep one resizer for as long as the board is drawn. */
-export function resizer(board: Board, draw: Draw): Resizer {
+export function resizer(board: Board, draw: Draw, folded: readonly string[] = []): Resizer {
   const known: Record<Axis, Map<Board, Outcome[]>> = { columns: new Map(), rows: new Map() };
 
   const outcomes = (from: Board, axis: Axis): Outcome[] => {
@@ -95,7 +96,7 @@ export function resizer(board: Board, draw: Draw): Resizer {
         for (let line = 0; line <= lines; line++) {
           if (line === lineOf(tile, side)) continue;
           const box = withSide(tile, side, line);
-          const next = box && reshapeTile(from, tile.id, box);
+          const next = box && reshapeTile(from, tile.id, box, folded);
           if (!next) continue;
           const drawn = draw(next);
           // A tile that changed sides would appear or go while a side is hidden.

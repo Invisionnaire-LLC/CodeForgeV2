@@ -7,7 +7,7 @@ import {
 } from "~/components/ui/dropdown-menu.tsx";
 import { FieldError } from "~/components/ui/field.tsx";
 import { t } from "../i18n/t.ts";
-import { useAddable } from "./Arrange.tsx";
+import { useAddable } from "./ArrangeBar.tsx";
 import { ModuleIcon, moduleTitle } from "./modules.tsx";
 
 /**

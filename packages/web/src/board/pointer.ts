@@ -1,7 +1,7 @@
 import { BOARD_COLUMNS, BOARD_ROWS, type BoardKind } from "@codeforge/contracts";
 import type { Seam, SnapZone, SplitSide } from "./grid.ts";
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -11,7 +11,7 @@ export type StartAdding = (
   pointer: { pointerId: number; clientX: number; clientY: number },
 ) => void;
 
-interface Box {
+export interface Box {
   left: number;
   top: number;
   width: number;
@@ -56,6 +56,12 @@ export const DRAG_SLOP_PX = 4;
 
 /** How far inside the top edge the top zone reaches: tile headers, where a drop joins tabs, start just below. */
 const TOP_REACH_PX = 12;
+
+/** Right at a side of the board, where a tile docks even from its own column (decision 354). */
+export function nearSide(point: Point, rect: Box): boolean {
+  const x = point.x - rect.left;
+  return Math.min(x, rect.width - x) < TOP_REACH_PX;
+}
 
 /**
  * The snap zone under a pointer (decisions 195, 196). A strip along the board's left and right
