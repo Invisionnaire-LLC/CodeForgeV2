@@ -185,6 +185,8 @@ export const en = {
   "error.account_name_taken": "Another account of this provider already has that name.",
   "error.account_home_taken":
     "Another account of this provider already uses that folder, so the two would share one sign-in.",
+  "error.conversation_in_use":
+    "This conversation is open in another app, such as the Codex or ChatGPT app, which holds it even when idle. Quit that app, then retry.",
   "error.internal": "Something went wrong.",
   "error.internalReason": "Something went wrong: {reason}",
   "error.generic": "Something went wrong ({code}).",

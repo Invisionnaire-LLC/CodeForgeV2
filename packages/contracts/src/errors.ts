@@ -67,6 +67,7 @@ export const errorCodes = [
   "internal",
   "account_name_taken",
   "account_home_taken",
+  "conversation_in_use",
 ] as const;
 
 export const ErrorCode = z.enum(errorCodes);

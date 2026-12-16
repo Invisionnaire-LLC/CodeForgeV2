@@ -191,6 +191,8 @@ export const es: Record<MessageKey, string> = {
   "error.account_name_taken": "Otra cuenta de este proveedor ya tiene ese nombre.",
   "error.account_home_taken":
     "Otra cuenta de este proveedor ya usa esa carpeta, así que las dos compartirían un mismo inicio de sesión.",
+  "error.conversation_in_use":
+    "Esta conversación está abierta en otra aplicación, como la de Codex o ChatGPT, que la retiene aunque esté inactiva. Cierra esa aplicación por completo y reinténtalo.",
   "error.internal": "Algo salió mal.",
   "error.internalReason": "Algo salió mal: {reason}",
   "error.generic": "Algo salió mal ({code}).",

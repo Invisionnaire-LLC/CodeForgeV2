@@ -10,6 +10,7 @@ import {
 import {
   type AdapterEvent,
   type Capabilities,
+  JobError,
   type KeepImage,
   type ProviderAdapter,
   type ProviderSession,
@@ -487,6 +488,11 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
             runningModel = resumed.model ?? runningModel;
             heldEffort = resumed.reasoningEffort ?? null;
           } catch (error) {
+            // One program at a time may hold a Codex conversation, and the Codex app keeps the ones
+            // it has loaded, idle or not (decision 355). Never a fresh start: it is all still there.
+            if (error instanceof RpcError && /active writer/i.test(error.message)) {
+              throw new JobError("conversation_in_use", error.message);
+            }
             // A conversation that no longer exists starts fresh; a transient failure keeps the ref
             // (05 rule 15): only "not found" style errors fall through.
             if (

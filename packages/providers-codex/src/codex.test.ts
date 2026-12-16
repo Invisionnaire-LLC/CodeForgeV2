@@ -945,4 +945,41 @@ describe("picking a conversation back up (decision 352)", () => {
     expect(resume).not.toHaveProperty("path");
     await session.close();
   });
+
+  it("says when another program holds the conversation, and does not start over (decision 355)", async () => {
+    const calls: string[] = [];
+    const opening = createCodexAdapter({
+      executablePath: "codex",
+      env: {},
+      clientVersion: "0",
+      logger: noopLogger,
+      killTree: async () => {},
+      spawn: () => {
+        const f = fakeChild();
+        return {
+          ...f.child,
+          write: (text) => {
+            const { id, method } = JSON.parse(text);
+            if (id === undefined) return true;
+            calls.push(method);
+            const answer =
+              method === "thread/resume"
+                ? { error: { code: -32600, message: "thread t already has an active writer" } }
+                : { result: {} };
+            queueMicrotask(() => f.push(`${JSON.stringify({ id, ...answer })}\n`));
+            return true;
+          },
+          end: () => f.exit("ended"),
+        };
+      },
+    }).openSession({
+      sessionId: "s",
+      cwd: "/w",
+      runtimeMode: "supervised",
+      resumeRef: "t",
+    } as never);
+    await expect(opening).rejects.toMatchObject({ code: "conversation_in_use" });
+    expect(calls).toContain("thread/resume");
+    expect(calls).not.toContain("thread/start");
+  });
 });

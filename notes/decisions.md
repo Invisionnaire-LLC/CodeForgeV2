@@ -3647,3 +3647,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The entry script was at its 280 KB ceiling, so Edit layout's bar (`ArrangeBar.tsx`), the
        double-click's `AddMenu` and the Your modules list load on demand from the Usage chunk, as
        the To-do module does (decision 262).
+
+355. **A Codex conversation held by another app says so.** Reported by the user on 2026-12-15: a
+     thread failed with "already has an active writer" on every retry, also after a restart. Codex
+     lets one program at a time write to a conversation (`~/.codex/thread-writer-locks`), and the
+     ChatGPT app's Codex had this one loaded, idle, nine seconds after CodeForge closed its idle
+     session. The run now fails with the new code `conversation_in_use`, which says to quit that
+     app and retry. CodeForge does not touch the lock, start a fresh conversation or retry by
+     itself. An account with a Codex folder of its own is not affected.
