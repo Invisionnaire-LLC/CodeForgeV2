@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rename, stat } from "node:fs/promises";
+import { cp, mkdir, open, readdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -102,4 +102,48 @@ export function codexLocate(id: string): Locate {
     const found = entries.find((entry) => entry.endsWith(suffix));
     return found ? path.join(root, found) : null;
   };
+}
+
+/** The conversation a Codex rollout goes on from, and how much of its file; null when none. */
+async function codexBase(file: string): Promise<{ id: string; bytes: number } | null> {
+  const handle = await open(file);
+  try {
+    // The first line describes the conversation.
+    for await (const line of handle.readLines({ autoClose: false })) {
+      const base = JSON.parse(line)?.payload?.history_base;
+      return typeof base?.thread_id === "string"
+        ? { id: base.thread_id, bytes: Number(base.end_byte_offset) || 0 }
+        : null;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Carries a Codex conversation with the ones it was forked from (decision 355): a fork's file
+ * holds only what came after and points into the original's, so Codex refuses it alone. An
+ * original already there with the part the fork needs is left as it is.
+ */
+export async function carryCodex(input: {
+  target: string;
+  homes: readonly string[];
+  id: string;
+}): Promise<string | null> {
+  const { target, homes } = input;
+  const carried = await carryConversation({ target, homes, locate: codexLocate(input.id) });
+  const seen = new Set([input.id]);
+  for (let file = carried; file; ) {
+    const base = await codexBase(file);
+    if (!base || seen.has(base.id)) break;
+    seen.add(base.id);
+    const locate = codexLocate(base.id);
+    const local = await locate(target);
+    const enough = local !== null && (await stat(local)).size >= base.bytes;
+    file = enough ? local : await carryConversation({ target, homes, locate });
+  }
+  return carried;
 }

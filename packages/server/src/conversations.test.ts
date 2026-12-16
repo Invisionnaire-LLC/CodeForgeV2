@@ -9,7 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
+import {
+  carryCodex,
+  carryConversation,
+  claudeCompanion,
+  claudeLocate,
+  codexLocate,
+} from "./conversations.ts";
 
 const ID = "0b9e4c1a-1111-4222-8333-444455556666";
 
@@ -81,5 +87,32 @@ describe("carrying a conversation between accounts (decision 263)", () => {
       path.join(b, "sessions", "2026", "12", "09", `rollout-2026-12-09T10-00-00-${ID}.jsonl`),
     );
     expect(await codexLocate("not-there")(b)).toBeNull();
+  });
+
+  it("carries a forked Codex rollout with every one it goes on from (decision 355)", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "cf-carry-"));
+    const [a, b] = [path.join(root, ".codex"), path.join(root, ".codex-work")];
+    const rollout = (home: string, id: string, base?: string, more = "") => {
+      const day = path.join(home, "sessions", "2026", "12", "15");
+      mkdirSync(day, { recursive: true });
+      const history_base = base && { thread_id: base, end_byte_offset: 40 };
+      const meta = JSON.stringify({ type: "session_meta", payload: { id, history_base } });
+      writeFileSync(path.join(day, `rollout-x-${id}.jsonl`), `${meta}\n${more}`);
+    };
+    rollout(a, "first", undefined, "turn 1\n");
+    rollout(a, "second", "first");
+    rollout(a, "third", "second");
+
+    await carryCodex({ target: b, homes: [a, b], id: "third" });
+    for (const id of ["first", "second", "third"]) {
+      expect(await codexLocate(id)(b)).not.toBeNull();
+    }
+
+    // One already there with the part needed stays as it is.
+    const kept = (await codexLocate("first")(b)) as string;
+    writeFileSync(kept, "x".repeat(50));
+    utimesSync(kept, 1, 1);
+    await carryCodex({ target: b, homes: [a, b], id: "third" });
+    expect(readFileSync(kept, "utf8")).toBe("x".repeat(50));
   });
 });

@@ -946,40 +946,68 @@ describe("picking a conversation back up (decision 352)", () => {
     await session.close();
   });
 
-  it("says when another program holds the conversation, and does not start over (decision 355)", async () => {
-    const calls: string[] = [];
-    const opening = createCodexAdapter({
-      executablePath: "codex",
-      env: {},
-      clientVersion: "0",
-      logger: noopLogger,
-      killTree: async () => {},
-      spawn: () => {
-        const f = fakeChild();
-        return {
-          ...f.child,
-          write: (text) => {
-            const { id, method } = JSON.parse(text);
-            if (id === undefined) return true;
-            calls.push(method);
-            const answer =
-              method === "thread/resume"
-                ? { error: { code: -32600, message: "thread t already has an active writer" } }
-                : { result: {} };
-            queueMicrotask(() => f.push(`${JSON.stringify({ id, ...answer })}\n`));
-            return true;
-          },
-          end: () => f.exit("ended"),
-        };
-      },
-    }).openSession({
-      sessionId: "s",
+  it("goes on in a fork when another program holds the conversation (decision 355)", async () => {
+    const open = (forks: boolean) => {
+      const calls: { method: string; params: Record<string, unknown> }[] = [];
+      const session = createCodexAdapter({
+        executablePath: "codex",
+        env: {},
+        clientVersion: "0",
+        logger: noopLogger,
+        killTree: async () => {},
+        spawn: () => {
+          const f = fakeChild();
+          return {
+            ...f.child,
+            write: (text) => {
+              const { id, method, params } = JSON.parse(text);
+              if (id === undefined) return true;
+              calls.push({ method, params });
+              const refuse = (message: string) => ({ error: { code: -32600, message } });
+              let answer: Record<string, unknown> = { result: {} };
+              if (method === "thread/resume")
+                answer = refuse("thread t already has an active writer");
+              if (method === "thread/fork") {
+                answer = forks ? { result: { thread: { id: "copy" } } } : refuse("no");
+              }
+              if (method === "turn/start") answer = { result: { turn: { id: "turn" } } };
+              queueMicrotask(() => f.push(`${JSON.stringify({ id, ...answer })}\n`));
+              return true;
+            },
+            end: () => f.exit("ended"),
+          };
+        },
+      }).openSession({
+        sessionId: "s",
+        cwd: "/w",
+        runtimeMode: "supervised",
+        resumeRef: "t",
+      } as never);
+      return { session, calls, methods: () => calls.map((c) => c.method) };
+    };
+
+    const held = open(true);
+    const session = await held.session;
+    expect(session.resumeLost).toBe(false);
+    expect(held.calls.find((c) => c.method === "thread/fork")?.params).toMatchObject({
+      threadId: "t",
       cwd: "/w",
-      runtimeMode: "supervised",
-      resumeRef: "t",
-    } as never);
-    await expect(opening).rejects.toMatchObject({ code: "conversation_in_use" });
-    expect(calls).toContain("thread/resume");
-    expect(calls).not.toContain("thread/start");
+      excludeTurns: true,
+    });
+    const events: unknown[] = [];
+    session.onEvent((event) => events.push(event));
+    await session.startTurn({ runId: "r", attempt: 1, text: "go on", attachments: [] } as never);
+    // The turn is the copy's, and the thread remembers the copy from here on.
+    expect(held.calls.at(-1)).toMatchObject({ method: "turn/start", params: { threadId: "copy" } });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "session-updated", nativeSessionId: "copy" }),
+    );
+    await session.close();
+
+    // Never a fresh conversation: when it cannot be forked either, the run says why.
+    const stuck = open(false);
+    await expect(stuck.session).rejects.toMatchObject({ code: "conversation_in_use" });
+    expect(stuck.methods()).not.toContain("thread/start");
+    expect(held.methods()).not.toContain("thread/start");
   });
 });

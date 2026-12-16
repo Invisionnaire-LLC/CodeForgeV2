@@ -472,27 +472,41 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
         if (resumeRef) {
           await carry(resumeRef);
           try {
-            const resumed = await rpc.request<{
-              thread: { id: string };
-              model?: string;
-              reasoningEffort?: string | null;
-            }>("thread/resume", {
-              // By id alone: Codex refuses `path` without its experimental API (decision 352), and
-              // finds a carried file by its id without having indexed it.
-              threadId: resumeRef,
-              ...base,
-              serviceTier: currentTier,
-              excludeTurns: true,
+            const open = (method: "thread/resume" | "thread/fork") =>
+              rpc.request<{
+                thread: { id: string };
+                model?: string;
+                reasoningEffort?: string | null;
+              }>(method, {
+                // By id alone: Codex refuses `path` without its experimental API (decision 352),
+                // and finds a carried file by its id without having indexed it.
+                threadId: resumeRef,
+                ...base,
+                serviceTier: currentTier,
+                excludeTurns: true,
+              });
+            const resumed = await open("thread/resume").catch(async (error: unknown) => {
+              if (!(error instanceof RpcError) || !/active writer/i.test(error.message))
+                throw error;
+              // One program at a time may write to a Codex conversation, and the Codex app keeps
+              // the ones it has loaded, idle or not. The thread goes on in a fork, which has the
+              // whole history and leaves the original to that app (decision 355).
+              const fork = await open("thread/fork").catch((reason: unknown) => {
+                host.logger.warn("a conversation open in another app could not be forked", {
+                  error: reason instanceof Error ? reason.message : String(reason),
+                });
+                throw new JobError("conversation_in_use", error.message);
+              });
+              host.logger.info("codex conversation is open in another app; going on in a fork", {
+                from: resumeRef,
+                to: fork.thread.id,
+              });
+              return fork;
             });
             threadId = resumed.thread.id;
             runningModel = resumed.model ?? runningModel;
             heldEffort = resumed.reasoningEffort ?? null;
           } catch (error) {
-            // One program at a time may hold a Codex conversation, and the Codex app keeps the ones
-            // it has loaded, idle or not (decision 355). Never a fresh start: it is all still there.
-            if (error instanceof RpcError && /active writer/i.test(error.message)) {
-              throw new JobError("conversation_in_use", error.message);
-            }
             // A conversation that no longer exists starts fresh; a transient failure keeps the ref
             // (05 rule 15): only "not found" style errors fall through.
             if (

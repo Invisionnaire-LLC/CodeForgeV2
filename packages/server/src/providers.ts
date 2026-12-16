@@ -54,7 +54,7 @@ import {
 import type { IdGenerator, Logger, RpcChild } from "@codeforge/shared";
 import type { AccountEnv } from "./accountEnv.ts";
 import { bundledCatalog } from "./catalog.ts";
-import { carryConversation, claudeCompanion, claudeLocate, codexLocate } from "./conversations.ts";
+import { carryCodex, carryConversation, claudeCompanion, claudeLocate } from "./conversations.ts";
 import { byModelName, gatewayHost, readGatewayModels } from "./gatewayModels.ts";
 import { createLocalMcpState } from "./mcp/localMcpState.ts";
 import type { LocalMcpEntry } from "./mcp/localServers.ts";
@@ -690,12 +690,8 @@ export function createProviderRegistry(deps: RegistryDeps): ProviderRegistry & {
     return {
       executablePath: cli.path,
       env,
-      carryConversation: (threadId) =>
-        carryConversation({
-          target: homeOf("codex", homeDir),
-          homes: homesOf("codex"),
-          locate: codexLocate(threadId),
-        }),
+      carryConversation: (id) =>
+        carryCodex({ target: homeOf("codex", homeDir), homes: homesOf("codex"), id }),
       ...(deps.keepImage ? { keepImage: deps.keepImage } : {}),
       clientVersion: deps.appVersion,
       logger: logger.child({ provider: "codex" }),

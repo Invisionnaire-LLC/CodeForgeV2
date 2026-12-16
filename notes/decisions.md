@@ -3648,10 +3648,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        double-click's `AddMenu` and the Your modules list load on demand from the Usage chunk, as
        the To-do module does (decision 262).
 
-355. **A Codex conversation held by another app says so.** Reported by the user on 2026-12-15: a
-     thread failed with "already has an active writer" on every retry, also after a restart. Codex
-     lets one program at a time write to a conversation (`~/.codex/thread-writer-locks`), and the
-     ChatGPT app's Codex had this one loaded, idle, nine seconds after CodeForge closed its idle
-     session. The run now fails with the new code `conversation_in_use`, which says to quit that
-     app and retry. CodeForge does not touch the lock, start a fresh conversation or retry by
-     itself. An account with a Codex folder of its own is not affected.
+355. **A Codex conversation open in another app goes on in a fork.** Reported by the user on
+     2026-12-15: a thread failed with "already has an active writer" on every retry, also after a
+     restart. They want the Codex and ChatGPT apps open beside CodeForge with nothing breaking.
+     - Codex lets one program at a time write to a conversation (`~/.codex/thread-writer-locks`),
+       and the Codex app keeps every one it has loaded, idle or not. It had taken this one nine
+       seconds after CodeForge closed its idle session.
+     - When `thread/resume` is refused for that, the adapter sends `thread/fork` with the same
+       settings, and the thread goes on in the copy. Checked live with Codex 0.177.4: the fork
+       works while another process holds the original, and the next request to the model has the
+       old messages. The original stays the other app's, so turns made there afterwards do not
+       show here. The Codex app lists both.
+     - If the fork fails too, the run fails with the new code `conversation_in_use`, which says to
+       quit that app. Never a fresh conversation.
+     - A fork's file holds only what is new and points into the original's (`history_base`), and
+       Codex refuses it without that file. So moving a thread to another account now carries the
+       originals too (`carryCodex`); before, a thread that had been rolled back could not move.
