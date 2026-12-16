@@ -51,6 +51,7 @@ import { FieldError } from "~/components/ui/field.tsx";
 import { PageTitle } from "~/components/ui/page-header.tsx";
 import { cn } from "~/lib/utils.ts";
 import { applyLayout } from "../board/Arrange.tsx";
+import { savedVersions, useArtifacts } from "../board/artifacts.ts";
 import { Board } from "../board/Board.tsx";
 import { useFolds } from "../board/folds.ts";
 import { addModule, newId, setActive } from "../board/grid.ts";
@@ -112,6 +113,10 @@ import { HooksDialog } from "./workspace/GitControls.tsx";
 import { RollbackDialog } from "./workspace/RollbackDialog.tsx";
 
 // Opened now and then, from the Usage chunk so they add no file (decision 354).
+// Shares the Usage chunk, as the other late modules do (decision 262).
+const ArtifactView = lazy(() =>
+  import("./UsageDialog.tsx").then((m) => ({ default: m.ArtifactView })),
+);
 const ArrangeBar = lazy(() => import("./UsageDialog.tsx").then((m) => ({ default: m.ArrangeBar })));
 
 const YourModules = lazy(() =>
@@ -1100,6 +1105,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         return;
       }
       setDrawer(null);
+      useArtifacts.getState().close();
       // A module on a side this device hides comes back with its side.
       const side = sideOf(current, tile.id);
       if (side) useSides.getState().show(side);
@@ -1242,6 +1248,32 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     enabled: elsewhere.target !== null && !activeRun,
   });
 
+  // Artifacts open beside the chat and stand in for the board (decision 360), except while the
+  // board is being arranged.
+  const showArtifacts = useArtifacts((s) => s.threadId === props.threadId) && !arranging;
+  const items = useStore(props.store, (s) => s.items);
+  const saved = useMemo(() => savedVersions(items), [items]);
+  const latest = saved.at(-1);
+  useAction("artifact.open", () => latest && useArtifacts.getState().open(props.threadId, latest), {
+    enabled: latest !== undefined,
+  });
+  // One saved while the thread is on screen shows by itself; older ones wait for a click. Pages of
+  // older history come in before what is known, so only what follows it is new.
+  const seenArtifacts = useRef<number | null>(null);
+  useEffect(() => {
+    if (status !== "ready") return;
+    const pages = Object.values(items).filter((item) => item.kind === "page");
+    const before = seenArtifacts.current;
+    seenArtifacts.current = pages.reduce((n, item) => Math.max(n, item.sequence), before ?? -1);
+    if (before === null) return;
+    const fresh = Object.fromEntries(
+      pages.filter((item) => item.sequence > before).map((item) => [item.id, item]),
+    );
+    for (const artifact of savedVersions(fresh)) {
+      useArtifacts.getState().arrived(props.threadId, artifact);
+    }
+  }, [status, items, props.threadId]);
+
   // A cancelled queued message comes back to the composer (S11).
   const seen = useRef(returned.length);
   useEffect(() => {
@@ -1363,17 +1395,23 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             </div>
           )}
           <div className="flex min-h-0 flex-1 overflow-hidden max-[900px]:relative">
-            <Board
-              board={board}
-              change={changeBoard}
-              ctx={moduleContext}
-              flash={flash}
-              arranging={arranging && canArrange}
-              hidden={hiddenSides}
-              editable={canRun}
-              adder={adder}
-              onNarrow={setNarrow}
-            />
+            {showArtifacts ? (
+              <Suspense fallback={null}>
+                <ArtifactView ctx={moduleContext} saved={saved.length} />
+              </Suspense>
+            ) : (
+              <Board
+                board={board}
+                change={changeBoard}
+                ctx={moduleContext}
+                flash={flash}
+                arranging={arranging && canArrange}
+                hidden={hiddenSides}
+                editable={canRun}
+                adder={adder}
+                onNarrow={setNarrow}
+              />
+            )}
             {drawer && (
               <aside
                 className="flex min-h-0 w-95 min-w-60 max-w-1/2 resize-x flex-col overflow-hidden border-l border-border [direction:rtl] *:[direction:ltr] max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:right-0 max-[900px]:z-5 max-[900px]:w-[min(380px,90vw)] max-[900px]:max-w-none max-[900px]:bg-card"

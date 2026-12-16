@@ -19,8 +19,8 @@ const pages = {
   async save(html: string) {
     if (html.trim() === "") throw new Error("The page is empty.");
     saved.push(html);
-    // show_page's tests name the page by a fixed hash; modules need each page's own.
-    const page = html.includes("module")
+    // show_page's tests name the page by a fixed hash; modules and artifacts need each page's own.
+    const page = /module|artifact/.test(html)
       ? createHash("sha256").update(html).digest("hex")
       : "a".repeat(64);
     kept.set(page, html);
@@ -42,6 +42,7 @@ async function setup() {
     modules: () => h.store.read.customModules(),
     module: (id) => h.store.read.customModule(id),
     pages,
+    artifactItems: (id) => h.store.artifactItems(id),
   });
   await tools.listen();
   const threadId = await h.thread(await h.project());
@@ -98,6 +99,8 @@ describe("CodeForge tools for agents (M8)", () => {
       "rename_thread",
       "set_theme",
       "show_page",
+      "save_artifact",
+      "get_artifact",
       "save_module",
       "get_module",
     ]);
@@ -270,8 +273,60 @@ describe("CodeForge tools for agents (M8)", () => {
     );
     // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1.5 KB once
     // the instructions asked for bash-tagged commands (decisions 307, 308); 2 KB for
-    // `save_module` and `get_module` (decision 319), whose guide is sent only when asked for.
-    expect(injected).toBeLessThanOrEqual(2048);
+    // `save_module` and `get_module` (decision 319), whose guide is sent only when asked for;
+    // 3 KB for `save_artifact` and `get_artifact` (decision 360).
+    expect(injected).toBeLessThanOrEqual(3072);
+  });
+
+  it("an agent makes an artifact, reads it back and saves versions of it (decision 360)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const { body } = await post(
+        server.url,
+        rpc(1, "tools/call", { name, arguments: args }),
+        server.headers,
+      );
+      const { result } = body as { result: { isError?: boolean; content: { text: string }[] } };
+      return { error: result.isError === true, text: result.content[0]?.text ?? "" };
+    };
+    const one = { title: " Plan ", format: "markdown", content: "# artifact one" };
+    // It hangs on a turn, as a page does.
+    expect((await call("save_artifact", one)).error).toBe(true);
+    h.send(threadId, "write a plan");
+    expect((await call("get_artifact", {})).text).toBe("No artifacts in this thread yet.");
+    const made = await call("save_artifact", one);
+    const id = made.text.match(/art_[0-9a-f-]+/)?.[0];
+    expect(made).toMatchObject({ error: false, text: expect.stringContaining("version 1") });
+    const again = await call("save_artifact", { ...one, id, content: "# artifact two" });
+    expect(again.text).toContain(`${id}, version 2`);
+    expect((await call("get_artifact", {})).text).toBe(`- ${id} Plan (markdown, version 2)`);
+    expect((await call("get_artifact", { id })).text).toBe("# artifact two");
+    const items = h.store.artifactItems(threadId);
+    expect(items.map((i) => JSON.parse(i.payload))).toMatchObject([
+      { artifact: id, version: 1, format: "markdown", title: "Plan" },
+      { artifact: id, version: 2 },
+    ]);
+
+    // What the agent got wrong is said, and nothing is saved.
+    expect(await call("save_artifact", { ...one, title: " " })).toMatchObject({ error: true });
+    expect(await call("save_artifact", { ...one, format: "docx" })).toMatchObject({ error: true });
+    expect(await call("save_artifact", { ...one, content: "" })).toMatchObject({ error: true });
+    expect(await call("save_artifact", { ...one, id: "art_nope" })).toMatchObject({ error: true });
+    expect(h.store.artifactItems(threadId)).toHaveLength(2);
+
+    // Another thread neither reads nor changes it.
+    const other = await h.thread(await h.project("/work/other"));
+    h.send(other, "hello");
+    const elsewhere = tools.forThread(other);
+    if (!elsewhere) throw new Error("no tool server");
+    const refused = await post(
+      elsewhere.url,
+      rpc(1, "tools/call", { name: "get_artifact", arguments: { id } }),
+      elsewhere.headers,
+    );
+    expect(refused.body).toMatchObject({ result: { isError: true } });
   });
 
   it("an agent saves a board module, and saving it again with its id replaces the page (decision 319)", async () => {

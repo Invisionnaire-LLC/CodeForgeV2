@@ -33,11 +33,12 @@ import { Window } from "./Window.tsx";
 // And Edit layout's bar, the menu of modules to add and the list of your own (decision 354).
 export { AddMenu } from "../board/AddMenu.tsx";
 export { ArrangeBar } from "../board/ArrangeBar.tsx";
+// And the MCP module (decision 275).
+export { ArtifactView } from "../board/ArtifactView.tsx";
 export { YourModules } from "../board/YourModules.tsx";
 // The module's glance rides in this chunk, so the two are one file of the desktop package,
 // whose file budget counts the web client's files (decision 258).
 export { UsageGlance } from "./UsageGlance.tsx";
-// And the MCP module (decision 275).
 export { McpInUse, McpPanel } from "./workspace/McpPanel.tsx";
 // And the Sub-agents module (decision 333).
 export { SubagentsPanel, SubagentsRunning } from "./workspace/SubagentsPanel.tsx";

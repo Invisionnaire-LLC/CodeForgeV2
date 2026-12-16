@@ -76,7 +76,7 @@ The package layout and commands are in `README.md`.
   through a plugin of links in the data folder (`server/src/skills.ts`, decision 343); the user's
   settings stay out.
 - Agents reach CodeForge's tools through a loopback MCP server (`server/src/agentTools.ts`); the
-  text it injects is budgeted at 1.5 KB (`agentTools.test.ts`, `notes/budgets.md`).
+  text it injects is budgeted at 3 KB (`agentTools.test.ts`, `notes/budgets.md`).
 - ACP agents are data in `contracts/src/acp.ts`; `e2e/src/fixtures/fake-acp-agent.mjs` is a small
   ACP agent for tests and hand checks (add an `acp:custom` account: command `node`, argument the
   script's path).
@@ -105,6 +105,10 @@ The package layout and commands are in `README.md`.
   off until the user switches them on in Your modules (`module.setPower`); writes go through
   `files.write`, commands through `terminal.exec` (`server/src/services/exec.ts`), and a network
   page gets a wider content policy from a signed `&net=1` address.
+- Artifacts (decision 360): agents make pages, documents and spreadsheets with `save_artifact`;
+  each version is a `page` item (`contracts/src/artifacts.ts`, `server/src/artifacts.ts`). While one
+  is open, `web/src/board/ArtifactView.tsx` stands in for the board; formulas are worked out in
+  `web/src/board/sheet.ts`.
 - Images Codex looks at, makes or gets from a tool show in the thread (decision 329): the server
   copies each when its item completes (`server/src/agentImages.ts`, `<data>/images`), the item's
   payload lists the copies (`keptImages` in the contracts), and `web/src/components/AgentImages.tsx`

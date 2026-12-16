@@ -1,6 +1,10 @@
 import { homedir } from "node:os";
 import {
   type AccountEnvironment,
+  type ArtifactList,
+  ArtifactListParams,
+  ArtifactReadParams,
+  type ArtifactText,
   AttachmentUrlsParams,
   CheckpointPreviewParams,
   type CommandPayload,
@@ -79,6 +83,7 @@ import { z } from "zod/mini";
 import { type AccountEnv, AccountEnvError } from "../accountEnv.ts";
 import { type ActionRunner, readFileCommands } from "../actions.ts";
 import type { AgentImages } from "../agentImages.ts";
+import { artifactsOf } from "../artifacts.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
@@ -136,7 +141,7 @@ export interface ServicesDeps {
   /** Images a reply names, shown from the thread's folder (decision 237). */
   replyImages?: Pick<ReplyImages, "link">;
   /** Pages agents show in a thread (decision 238). */
-  pages?: Pick<Pages, "signedUrl">;
+  pages?: Pick<Pages, "signedUrl" | "read">;
   settings?: Settings;
   /** Runs project actions in the thread's terminals (07). */
   actions?: ActionRunner;
@@ -362,6 +367,19 @@ export function createServices(deps: ServicesDeps): Services {
       const url = deps.pages?.signedUrl(page, { network });
       if (!url) throw new ServiceError("not_found", "That page is no longer kept.");
       return { url };
+    },
+    "artifact.list": (p): ArtifactList => {
+      const { threadId } = parse(ArtifactListParams, p);
+      return { artifacts: artifactsOf(store.artifactItems(threadId)) };
+    },
+    "artifact.read": async (p): Promise<ArtifactText> => {
+      const { threadId, artifact, version } = parse(ArtifactReadParams, p);
+      const page = artifactsOf(store.artifactItems(threadId))
+        .find((a) => a.id === artifact)
+        ?.versions.find((v) => v.version === version)?.page;
+      const text = page ? await deps.pages?.read(page) : null;
+      if (typeof text !== "string") throw new ServiceError("not_found", "That is no longer kept.");
+      return { text };
     },
     "projectAction.run": (p) => {
       const { threadId, actionId } = parse(ProjectActionRunParams, p);

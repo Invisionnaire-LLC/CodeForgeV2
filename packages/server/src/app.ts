@@ -312,6 +312,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       modules: () => store.read.customModules(),
       module: (id) => store.read.customModule(id),
       pages,
+      artifactItems: (threadId) => store.artifactItems(threadId),
       now: () => clock.now(),
     });
     await agentTools.listen().catch((error) => {

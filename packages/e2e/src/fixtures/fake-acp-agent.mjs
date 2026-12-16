@@ -46,6 +46,55 @@ const MODULE_PAGE = `<style>html,body{height:100%;box-sizing:border-box}</style>
   note.addEventListener("input", () => codeforge.data.set("note", note.value));
 </script>`;
 
+/** One artifact of each kind (decision 360). */
+const ARTIFACTS = {
+  document: {
+    title: "Opening proposal",
+    format: "markdown",
+    content: `# Corner Coffee: opening proposal
+
+Open a small coffee shop with a short menu and online ordering.
+
+## Opening plan
+
+1. Fit out the shop
+2. Train the team
+3. Open to everyone
+
+| Item | Cost |
+| --- | ---: |
+| Equipment | $18,000 |
+| Fit-out | $12,000 |
+`,
+  },
+  sheet: {
+    title: "Budget",
+    format: "csv",
+    content: `=== Corner budget ===
+Item,Quantity,Price,Total
+Espresso machine,1,"$9,500",=B2*C2
+Grinder,2,"$1,200",=B3*C3
+Tables,8,$150,=B4*C4
+Total,,,=SUM(D2:D4)
+=== Months ===
+Month,Income,Costs,Profit
+January,8200,9100,=B2-C2
+February,9400,9000,=B3-C3
+March,11800,9200,=B4-C4
+Average,"=ROUND(AVERAGE(B2:B4),0)","=ROUND(AVERAGE(C2:C4),0)",=SUM(D2:D4)
+`,
+  },
+  website: {
+    title: "Coffee shop",
+    format: "html",
+    content: `<style>body{padding:0;font-family:Georgia,serif;background:#fffaf3;color:#2b211b}
+header{padding:72px 48px;background:#2a1a12;color:#fff3e2}h1{font-size:46px;margin:0 0 8px}
+ul{padding:32px 48px;margin:0}li{display:flex;justify-content:space-between;padding:11px 0}</style>
+<header><h1>Corner Coffee</h1>Fresh coffee, every morning.</header>
+<ul><li>Espresso<b>$3</b></li><li>Flat white<b>$4.50</b></li><li>Cold brew<b>$5</b></li></ul>`,
+  },
+};
+
 /** One MCP call to the session's first tool server, as a real agent's client makes it. */
 async function callTool(sessionId, name, args) {
   const server = toolServers.get(sessionId)?.[0];
@@ -110,6 +159,28 @@ async function prompt({ sessionId, prompt: blocks }) {
     update(sessionId, {
       sessionUpdate: "agent_message_chunk",
       content: { type: "text", text: `mode: ${mode}` },
+    });
+    return { stopReason: "end_turn" };
+  }
+  // "make a document", "make a sheet", "make a website": an artifact, and a new version when the
+  // thread already has one of that title (decision 360).
+  const kind = text.match(/make a (document|sheet|website)/i)?.[1]?.toLowerCase();
+  if (kind) {
+    const { title, format, content } = ARTIFACTS[kind];
+    const list = await callTool(sessionId, "get_artifact", {});
+    const id = list
+      .split("\n")
+      .find((line) => line.includes(` ${title} (`))
+      ?.split(" ")[1];
+    const said = await callTool(sessionId, "save_artifact", {
+      title,
+      format,
+      content: id ? content.replace("Corner", "Harbour") : content,
+      ...(id ? { id } : {}),
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: said },
     });
     return { stopReason: "end_turn" };
   }

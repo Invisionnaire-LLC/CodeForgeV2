@@ -3,6 +3,7 @@ import { Bell, LayoutGrid, Settings } from "lucide-react";
 import { type CSSProperties, lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
+import { useArtifacts } from "../board/artifacts.ts";
 import { boardOf } from "../board/grid.ts";
 import { useArranging } from "../board/useArranging.ts";
 import { useSides } from "../board/useSides.ts";
@@ -222,7 +223,16 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   // On a thread page the board may hold the projects list as a module; then the fixed sidebar
   // steps aside, and comes back if the module is removed (decision 191).
   const savedBoard = useShell((s) => s.board);
+  // An open artifact stands in for the board, so the fixed sidebar is the one on screen
+  // (decision 360). Arranging brings the board back.
+  const arranging = useArranging((s) => s.on);
+  const artifactsHere = useArtifacts(
+    (s) => s.threadId !== null && pathname === `/thread/${s.threadId}`,
+  );
+  const artifacts = artifactsHere && !arranging;
+  const artifactFull = useArtifacts((s) => s.full) && artifacts;
   const docked =
+    !artifacts &&
     pathname.startsWith("/thread/") &&
     boardOf(savedBoard).tiles.some((tile) => tile.modules.some((m) => m.kind === "projects"));
   const setSlot = useTopbarSlot((s) => s.set);
@@ -276,10 +286,11 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
           className={cn(
             "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:light-dark(var(--bg),#000)] narrow:flex-col",
             sidebarHidden && "sidebar-hidden",
+            artifacts && "artifacts-open",
           )}
         >
-          {!docked && <Sidebar />}
-          {!docked && !rail && <SidebarEdge />}
+          {!docked && !artifactFull && <Sidebar />}
+          {!docked && !artifactFull && !rail && <SidebarEdge />}
           <main className="m-1.5 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] has-data-[slot=board]:m-0 has-data-[slot=board]:rounded-none has-data-[slot=board]:bg-transparent has-data-[slot=board]:[box-shadow:none]">
             <Outlet />
           </main>

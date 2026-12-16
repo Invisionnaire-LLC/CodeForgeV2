@@ -18,6 +18,7 @@ export const idPrefixes = {
   attachment: "att",
   command: "cmd",
   module: "mod",
+  artifact: "art",
 } as const;
 
 export type IdKind = keyof typeof idPrefixes;
@@ -48,6 +49,7 @@ export const DeviceId = prefixedId(idPrefixes.device, "DeviceId");
 export const AttachmentId = prefixedId(idPrefixes.attachment, "AttachmentId");
 export const CommandId = prefixedId(idPrefixes.command, "CommandId");
 export const CustomModuleId = prefixedId(idPrefixes.module, "CustomModuleId");
+export const ArtifactId = prefixedId(idPrefixes.artifact, "ArtifactId");
 
 export const idSchemas = {
   project: ProjectId,
@@ -67,6 +69,7 @@ export const idSchemas = {
   attachment: AttachmentId,
   command: CommandId,
   module: CustomModuleId,
+  artifact: ArtifactId,
 } as const satisfies Record<IdKind, z.ZodMiniType>;
 
 export type IdOf<K extends IdKind> = z.infer<(typeof idSchemas)[K]>;
@@ -88,3 +91,4 @@ export type DeviceId = IdOf<"device">;
 export type AttachmentId = IdOf<"attachment">;
 export type CommandId = IdOf<"command">;
 export type CustomModuleId = IdOf<"module">;
+export type ArtifactId = IdOf<"artifact">;

@@ -481,6 +481,8 @@ export interface Store extends EngineDb, JobStore {
   historyPage(threadId: ThreadId, beforeOrdinal: number, limit: number): HistoryPage;
   /** The usage each run reported since `since`, oldest first (decision 227). */
   usageRows(since: number): UsageRow[];
+  /** Every version of a thread's artifacts, oldest first, with whether it was rolled back. */
+  artifactItems(threadId: ThreadId): { payload: string; at: number; rolledBack: boolean }[];
   usageRuns(since: number): UsageRun[];
   /** The project's MCP tool calls, counted by name, most first (decision 276). */
   /** A project's MCP calls by tool name, with each one's last 24 hours up to `now` (decision 327). */
@@ -1339,6 +1341,20 @@ export function createStore(
         );
       }
     },
+    artifactItems: (threadId) =>
+      all(
+        writer,
+        `SELECT i.payload AS payload, i.started_at AS at, r.rolled_back_at AS rolled_back
+           FROM items i JOIN runs r ON r.id = i.run_id
+          WHERE i.thread_id = ? AND i.kind = 'page'
+            AND json_extract(i.payload, '$.artifact') IS NOT NULL
+          ORDER BY i.sequence`,
+        threadId,
+      ).map((row) => ({
+        payload: String(row.payload),
+        at: Number(row.at),
+        rolledBack: row.rolled_back !== null,
+      })),
     usageRows: (since) =>
       all(
         reader,

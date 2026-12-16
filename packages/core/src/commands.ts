@@ -1,4 +1,6 @@
 import type {
+  ArtifactFormat,
+  ArtifactId,
   CheckpointId,
   ClientCommand,
   Connector,
@@ -173,10 +175,21 @@ export type InternalCommand =
         action?: "review-hooks" | "sign-in-gh" | "apply-theme";
       };
     }
-  /** An HTML page an agent shows in the thread (`show_page`); the server stored it as `page`. */
+  /**
+   * An HTML page an agent shows in the thread (`show_page`), or a version of an artifact
+   * (`save_artifact`, decision 360); the server stored its content as `page`.
+   */
   | {
       type: "thread.page";
-      payload: { threadId: ThreadId; page: string; title: string; bytes: number };
+      payload: {
+        threadId: ThreadId;
+        page: string;
+        title: string;
+        bytes: number;
+        artifact?: ArtifactId;
+        version?: number;
+        format?: ArtifactFormat;
+      };
     }
   /** A board module an agent saved (`save_module`, decision 319); the server built the record. */
   | { type: "module.save"; payload: { module: CustomModuleView } };

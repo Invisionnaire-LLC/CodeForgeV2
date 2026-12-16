@@ -15,6 +15,7 @@ import { en, type MessageKey } from "../i18n/en.ts";
 import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../theme/apply.ts";
 import { AgentImages } from "./AgentImages.tsx";
+import { ArtifactCard } from "./ArtifactCard.tsx";
 import { diffLineKinds } from "./diffLine.ts";
 import { Markdown } from "./Markdown.tsx";
 import { type RowIconSlot, rowIcon, toolSlot } from "./rowIcons.ts";
@@ -681,7 +682,9 @@ export const ItemBlock = memo(function ItemBlock(props: { store: Store; item: It
     case "notice":
       return <Notice item={item} />;
     case "page":
-      return (
+      return item.payload.artifact !== undefined ? (
+        <ArtifactCard item={item} />
+      ) : (
         <Suspense fallback={null}>
           <PageFrame item={item} />
         </Suspense>

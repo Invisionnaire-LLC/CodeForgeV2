@@ -717,6 +717,8 @@ export const serviceScopes = {
   "files.write": "files-write",
   "files.image": "read",
   "page.url": "read",
+  "artifact.list": "read",
+  "artifact.read": "read",
   "module.data.get": "read",
   // Like the board: what a module keeps, not what runs.
   "module.data.set": "run",

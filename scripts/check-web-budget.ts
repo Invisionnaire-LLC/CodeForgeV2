@@ -9,12 +9,15 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const BUDGET = {
-  entryJs: 280 * 1024,
+  // Raised from 280 KB, all of it in use, for artifacts: the card, the open tabs and their text
+  // (decision 360). The view itself loads on first use.
+  entryJs: 285 * 1024,
   // Raised from 400 KB when the gateway-accounts Settings had used it up and a reply's tables and
   // file links took it past (decision 303), from 420 KB when the preview's controls did
   // (decision 338), from 425 KB when resizing with folded tiles did (decision 351), and from
-  // 430 KB for the sub-agents' Pixelings, 7 KB of sprites and scenes (decision 356).
-  totalJs: 440 * 1024,
+  // 430 KB for the sub-agents' Pixelings, 7 KB of sprites and scenes (decision 356), and from
+  // 440 KB for artifacts and their spreadsheet formulas, 8 KB (decision 360).
+  totalJs: 450 * 1024,
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,
@@ -24,7 +27,8 @@ const BUDGET = {
   langJs: 24 * 1024,
   // Tailwind's base styles and utilities sit beside the older stylesheet while screens move over
   // to it (decision 283); the older one shrinks as they do.
-  totalCss: 16 * 1024,
+  // Raised from 16 KB, all of it in use, for the artifact view (decision 360).
+  totalCss: 17 * 1024,
 };
 
 const assets = path.resolve(

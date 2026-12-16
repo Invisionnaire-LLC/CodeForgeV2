@@ -8,7 +8,7 @@ import {
   httpTicketSource,
   webSocketTransport,
 } from "@codeforge/client-runtime";
-import type { InstanceId, ProjectId, ThreadId } from "@codeforge/contracts";
+import type { ArtifactList, InstanceId, ProjectId, ThreadId } from "@codeforge/contracts";
 import { type RunningServer, startServer } from "@codeforge/server";
 import { noopLogger, systemClock, systemScheduler } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -264,6 +264,29 @@ describe("generic ACP agents (M8)", () => {
       icon: "notes",
       reads: ["thread"],
     });
+
+    // An artifact is made, then saved again: one artifact with two versions, each of which the
+    // client can read, and no other thread can (decision 360).
+    for (const done of [6, 7]) {
+      expect((await client.sendMessage(threadId, "make a document")).status).toBe("accepted");
+      await waitFor(
+        h.store,
+        (s) => Object.values(s.runs).filter((r) => r.status === "completed").length === done,
+        `run ${done}`,
+      );
+    }
+    const { artifacts } = (await client.call("artifact.list", { threadId })) as ArtifactList;
+    expect(artifacts).toMatchObject([
+      { title: "Opening proposal", format: "markdown", versions: [{ version: 1 }, { version: 2 }] },
+    ]);
+    const read = (version: number, from = threadId) =>
+      client.call("artifact.read", { threadId: from, artifact: artifacts[0]?.id, version });
+    expect(await read(1)).toMatchObject({ text: expect.stringContaining("# Corner Coffee") });
+    expect(await read(2)).toMatchObject({ text: expect.stringContaining("# Harbour Coffee") });
+    await expect(read(3)).rejects.toThrow();
+    const second = await client.command("thread.create", { projectId, instanceId });
+    const otherId = (second.status === "accepted" ? second.createdIds[0] : "") as ThreadId;
+    await expect(read(1, otherId)).rejects.toThrow();
     h.release();
   });
 

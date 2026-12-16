@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  ArtifactFormat,
+  type ArtifactId,
   CustomModuleId,
   CustomModuleView,
   MODULE_DEFAULT_MIN,
@@ -19,6 +21,7 @@ import {
 } from "@codeforge/contracts";
 import type { Engine, ToolServer } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
+import { type ArtifactItem, artifactsOf, nextVersion } from "./artifacts.ts";
 import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
 
@@ -74,8 +77,27 @@ export const TOOLS = [
   {
     name: "show_page",
     description:
-      "Show an HTML page inline in this thread: a chart, diagram, table or demo. One self-contained document; https scripts and styles load, fetch does not. Theme colours are CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent. Sized to its content: no vh units.",
+      "Show a small HTML page inline in this thread: a chart, diagram or demo. One self-contained document; https scripts and styles load, fetch does not. Theme colours are CSS variables: --bg, --card, --card-border, --text, --text-muted, --accent. Sized to its content: no vh units.",
     inputSchema: object({ html: { type: "string" }, title: { type: "string" } }, ["html"]),
+  },
+  {
+    name: "save_artifact",
+    description:
+      "Make a web page, document or spreadsheet the user reads beside the chat and can keep. With id, a new version of it. html: a whole page, as for show_page but full size. csv: cells may be formulas (=SUM(B2:B9)); for several sheets put a line === Name === before each.",
+    inputSchema: object(
+      {
+        title: { type: "string" },
+        format: { enum: ["html", "markdown", "csv"] },
+        content: { type: "string" },
+        id: { type: "string" },
+      },
+      ["title", "format", "content"],
+    ),
+  },
+  {
+    name: "get_artifact",
+    description: "This thread's artifacts; with id, its latest content.",
+    inputSchema: object({ id: { type: "string" } }, []),
   },
   {
     name: "save_module",
@@ -112,6 +134,8 @@ export interface AgentToolsDeps {
   module(id: CustomModuleId): CustomModuleView | null;
   /** Where a page an agent shows, or a module's page, is kept (decisions 238, 319). */
   pages: Pick<Pages, "save" | "read">;
+  /** The versions of the thread's artifacts (decision 360). */
+  artifactItems(threadId: ThreadId): ArtifactItem[];
   now?(): number;
 }
 
@@ -241,6 +265,72 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     };
   };
 
+  /** Stores a page and puts it in the thread's current turn; null when that worked. */
+  const showPage = async (
+    threadId: ThreadId,
+    content: string,
+    title: string,
+    artifact: { artifact?: ArtifactId; version?: number; format?: ArtifactFormat } = {},
+  ): Promise<Outcome | null> => {
+    let saved: Awaited<ReturnType<Pages["save"]>>;
+    try {
+      saved = await deps.pages.save(content);
+    } catch (error) {
+      return refuse(error instanceof Error ? error.message : "That page could not be kept.");
+    }
+    const result = deps.engine.submit(deps.ids.next("command"), {
+      type: "thread.page",
+      payload: { threadId, ...saved, title: title.trim().slice(0, 120), ...artifact },
+    });
+    if (result.status === "rejected") return refuse(result.error.message);
+    // A command that recorded nothing was dropped: the thread has no run to show it in.
+    return result.lastSequence === undefined
+      ? refuse("There is no turn to show the page in.")
+      : null;
+  };
+
+  const saveArtifact = async (
+    threadId: ThreadId,
+    args: Record<string, unknown>,
+  ): Promise<Outcome> => {
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    if (title === "") return refuse("An artifact needs a title.");
+    const format = ArtifactFormat.safeParse(args.format);
+    if (!format.success) return refuse("format is html, markdown or csv.");
+    const items = deps.artifactItems(threadId);
+    const old = artifactsOf(items).find((a) => a.id === args.id);
+    if (args.id !== undefined && !old) {
+      return refuse(`No artifact ${String(args.id)} in this thread. Leave out id to make one.`);
+    }
+    const id = old?.id ?? deps.ids.next("artifact");
+    const version = old ? nextVersion(items, id) : 1;
+    const content = typeof args.content === "string" ? args.content : "";
+    const problem = await showPage(threadId, content, title, {
+      artifact: id,
+      version,
+      format: format.data,
+    });
+    return (
+      problem ?? { text: `Saved ${id}, version ${version}. The user sees it beside the chat.` }
+    );
+  };
+
+  const getArtifact = async (
+    threadId: ThreadId,
+    args: Record<string, unknown>,
+  ): Promise<Outcome> => {
+    const artifacts = artifactsOf(deps.artifactItems(threadId));
+    if (args.id === undefined) {
+      const lines = artifacts.map(
+        (a) => `- ${a.id} ${a.title} (${a.format}, version ${a.versions.at(-1)?.version})`,
+      );
+      return { text: lines.length > 0 ? lines.join("\n") : "No artifacts in this thread yet." };
+    }
+    const page = artifacts.find((a) => a.id === args.id)?.versions.at(-1)?.page;
+    if (!page) return refuse(`No artifact ${String(args.id)} in this thread.`);
+    return { text: (await deps.pages.read(page)) ?? "(no longer kept)" };
+  };
+
   const call = async (
     threadId: ThreadId,
     name: ToolName,
@@ -290,26 +380,13 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         return { text: "Suggested; the user can apply it from the thread." };
       }
       case "show_page": {
-        let saved: Awaited<ReturnType<Pages["save"]>>;
-        try {
-          saved = await deps.pages.save(text("html"));
-        } catch (error) {
-          return {
-            text: error instanceof Error ? error.message : "That page could not be kept.",
-            error: true,
-          };
-        }
-        const result = deps.engine.submit(deps.ids.next("command"), {
-          type: "thread.page",
-          payload: { threadId, ...saved, title: text("title").trim().slice(0, 120) },
-        });
-        if (result.status === "rejected") return { text: result.error.message, error: true };
-        // A command that recorded nothing was dropped: the thread has no run to show it in.
-        if (result.lastSequence === undefined) {
-          return { text: "There is no turn to show the page in.", error: true };
-        }
-        return { text: "The page is shown in the thread." };
+        const problem = await showPage(threadId, text("html"), text("title"));
+        return problem ?? { text: "The page is shown in the thread." };
       }
+      case "save_artifact":
+        return saveArtifact(threadId, args);
+      case "get_artifact":
+        return getArtifact(threadId, args);
       case "save_module":
         return saveModule(threadId, args);
       case "get_module":

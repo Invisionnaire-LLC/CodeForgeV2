@@ -3728,3 +3728,31 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        writing stay inside the thread's folder; on Windows no network path is opened.
      - `:codex-file-citation{path="…"}` is drawn as a chip with the file's name
        (`web/src/components/codexCitations.ts`), except in code.
+
+360. **Artifacts: pages, documents and spreadsheets beside the chat.** Asked by the user on
+     2026-12-16, after Claude desktop's: the sidebar the full height, then the chat, then the
+     artifact in all the space left.
+     - **Made with `save_artifact`**: a title, a format (`html`, `markdown` or `csv`) and the
+       content. With the id of one it is a new version. `get_artifact` lists the thread's, or gives
+       one's latest content, so any agent can go on with one. `show_page` (decision 238) stays for
+       small things inline, and its header opens the page beside the chat too.
+     - **No table of its own.** A version is a `page` item with `artifact`, `version` and `format`
+       on its payload, its content in the page store. `artifact.list` and `artifact.read` gather
+       them per thread (`server/src/artifacts.ts`). A rolled-back turn's versions are left out and
+       their numbers are not given again.
+     - **The layout** (`web/src/board/ArtifactView.tsx`): while one is open the board steps aside,
+       unchanged, and the fixed sidebar shows even where the board holds the projects. Tabs along
+       the top, fill the window, a line to drag, and × to bring the board back, as arranging or
+       asking for a module does. Under 900 px the artifact takes the chat's place. What is open is
+       this client's and is not kept over a reload; the chat's width is.
+     - A new artifact opens by itself in the thread on screen. A later version shows only where the
+       artifact is open, so one the user closed stays closed.
+     - **Documents** are drawn by the replies' Markdown. **Spreadsheets** are CSV, several sheets
+       split by `=== Name ===` lines, with formulas worked out in `web/src/board/sheet.ts`: a parser
+       of our own with 25 functions, never script. Only the rows in view are drawn.
+     - Reading only: a change is asked of the agent. Copy and Download give the source (`.html`,
+       `.md`, `.csv`).
+     - Claude's own artifacts on claude.ai are not used: Claude Code leaves them off in apps built
+       on its SDK. Showing those here is set aside.
+     - The text injected into agents went from 2 KB to 3 KB for the two tools, and the web
+       client's budgets to 285, 450 and 17 KB (`notes/budgets.md`).

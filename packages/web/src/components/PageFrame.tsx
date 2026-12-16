@@ -1,5 +1,8 @@
 import type { ItemView, PageUrlResult } from "@codeforge/contracts";
+import { PanelRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button.tsx";
+import { artifactOf, useArtifacts } from "../board/artifacts.ts";
 import { t } from "../i18n/t.ts";
 import { PAGE_HEIGHT, pageMessage, pagePayload } from "./pageBridge.ts";
 import { usePageTheme } from "./usePageTheme.ts";
@@ -37,11 +40,25 @@ export function PageFrame(props: { item: ItemView }) {
     return () => window.removeEventListener("message", heard);
   }, [url]);
 
+  const artifact = artifactOf(props.item);
+  const open = useArtifacts((s) => s.open);
   const title = named?.title || t("page.untitled");
   return (
     <section className="my-2 mx-0 border border-border rounded-sm bg-card overflow-hidden">
-      <header className="text-[12px] py-1.5 px-3 text-muted-foreground border-b border-border">
-        {title}
+      <header className="flex items-center gap-2 text-[12px] py-1 pr-1.5 pl-3 text-muted-foreground border-b border-border">
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {artifact && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("artifact.openBeside")}
+            title={t("artifact.openBeside")}
+            onClick={() => open(props.item.threadId, artifact)}
+          >
+            <PanelRight size={14} aria-hidden="true" />
+          </Button>
+        )}
       </header>
       {(named === null || error) && (
         <p className="text-muted-foreground text-[12px]">{t("page.gone")}</p>
