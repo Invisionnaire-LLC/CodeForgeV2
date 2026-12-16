@@ -90,7 +90,7 @@ Next, once P0 is done.
 
 ### Chat
 
-- [ ] **Show skills in slash menu.** Lists skills under `/` as well as under `$`.
+- [x] **Show skills in slash menu.** Lists skills under `/` (decision 361; there is no `$` menu).
 - [ ] **Open subagents and side chats in.** The side panel or the main view. Cmd/Ctrl-click or
       middle-click does the other.
 

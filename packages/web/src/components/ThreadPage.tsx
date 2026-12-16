@@ -73,6 +73,7 @@ import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attac
 import { askText } from "./askText.ts";
 import { ShellRunner } from "./CodeBlock.tsx";
 import { CommandRunCard } from "./CommandRunCard.tsx";
+import { COMPLETION_MENU_ID, completionOptionId } from "./CompletionMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { copyText } from "./copyText.ts";
 import { readDraft, writeDraft } from "./drafts.ts";
@@ -81,16 +82,18 @@ import type { FileTarget } from "./fileLinks.ts";
 import { followsBottom } from "./followBottom.ts";
 import { ItemBlock, WorkSteps } from "./Items.tsx";
 import { keepSame } from "./keepSame.ts";
-import { MentionMenu, mentionOptionId, useMentionFiles } from "./MentionMenu.tsx";
-import { insertMention, type MentionFile, mentionAt } from "./mention.ts";
+import { MentionMenu, useMentionFiles } from "./MentionMenu.tsx";
+import { insertMention, mentionAt } from "./mention.ts";
 import { projectLabel } from "./projectLabel.ts";
 import { ImageLinks } from "./ReplyImage.tsx";
 import { RunDebug } from "./RunDebug.tsx";
 import { replyText } from "./replyText.ts";
 import { retryAccount } from "./retryAccount.ts";
 import { runActivity, runBusy } from "./runActivity.ts";
+import { SkillMenu, useSkills } from "./SkillMenu.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { kindLabel } from "./settings/kinds.ts";
+import { insertSkill, slashAt } from "./slash.ts";
 import { useThreadSettings } from "./ThreadSettings.tsx";
 import {
   deleteThread,
@@ -797,6 +800,8 @@ function Composer(props: {
   activeRun: RunView | null;
   canSteer: boolean;
   accepts: { images: boolean; files: boolean };
+  /** The agent runs this machine's skills (decision 343). */
+  hasSkills: boolean;
   draft: string;
   setDraft(text: string): void;
   /** True until the message box has taken focus once for this visit to the thread. */
@@ -856,15 +861,20 @@ function Composer(props: {
   }, [takeFocus]);
 
   // Typing @ and part of a name offers the thread's files; a pick writes the path into the
-  // message, which the agent reads as a pointer to the file (decision 210).
+  // message, which the agent reads as a pointer to the file (decision 210). A / that starts the
+  // message offers the skills the same way (decision 361).
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [active, setActive] = useState(0);
-  const found = mentionAt(text, caret);
-  const mention = found && found.start !== dismissed ? found : null;
+  const open = (word: ReturnType<typeof mentionAt>) =>
+    word && word.start !== dismissed ? word : null;
+  const mention = open(mentionAt(text, caret));
+  const slash = props.hasSkills ? open(slashAt(text, caret)) : null;
   const mentionFiles = useMentionFiles(threadId, mention ? mention.query : null);
-  const mentionOpen = mention !== null && mentionFiles.length > 0;
-  const chosen = Math.min(active, mentionFiles.length - 1);
+  const skills = useSkills(slash ? slash.query : null);
+  // Never both: one word starts with an @, the other with a /.
+  const offered = mention ? mentionFiles.length : slash ? skills.length : 0;
+  const chosen = Math.min(active, offered - 1);
   // The caret a pick or the palette's command asks for, placed once the new text is drawn.
   const nextCaret = useRef<number | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the text has been drawn
@@ -876,9 +886,16 @@ function Composer(props: {
     input.current.setSelectionRange(at, at);
     setCaret(at);
   }, [text]);
-  const pickMention = (file: MentionFile) => {
-    if (!mention) return;
-    const next = insertMention(text, mention, caret, file);
+  const pick = (index: number) => {
+    const file = mentionFiles[index];
+    const skill = skills[index];
+    const next =
+      mention && file
+        ? insertMention(text, mention, caret, file)
+        : slash && skill
+          ? insertSkill(text, slash, caret, skill)
+          : null;
+    if (!next) return;
     nextCaret.current = next.caret;
     setActive(0);
     setText(next.text);
@@ -891,26 +908,49 @@ function Composer(props: {
     nextCaret.current = at + word.length;
     setText(before + word + text.slice(at));
   });
+  useAction(
+    "composer.skill",
+    () => {
+      setDismissed(null);
+      setActive(0);
+      // A skill already begun is chosen again; any other message goes after the new one.
+      const rest = text
+        .trimStart()
+        .replace(/^\/[\w:.-]*(?=\s|$)/, "")
+        .trimStart();
+      const next = rest ? `/ ${rest}` : "/";
+      if (next !== text) {
+        nextCaret.current = 1;
+        setText(next);
+        return;
+      }
+      // The same text is not drawn anew, so the caret is placed here.
+      input.current?.focus();
+      input.current?.setSelectionRange(1, 1);
+      setCaret(1);
+    },
+    { enabled: props.hasSkills },
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mentionOpen && !event.nativeEvent.isComposing) {
+    if (offered > 0 && !event.nativeEvent.isComposing) {
       const move = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (move !== 0) {
         event.preventDefault();
-        setActive((chosen + move + mentionFiles.length) % mentionFiles.length);
+        setActive((chosen + move + offered) % offered);
         return;
       }
-      const file = mentionFiles[chosen];
-      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && file) {
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
         event.preventDefault();
-        pickMention(file);
+        pick(chosen);
         return;
       }
     }
-    if (event.key === "Escape" && mention) {
+    const word = mention ?? slash;
+    if (event.key === "Escape" && word) {
       // Escape closes the list for this word only; it does not stop the run.
       event.preventDefault();
-      setDismissed(mention.start);
+      setDismissed(word.start);
       return;
     }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -945,13 +985,11 @@ function Composer(props: {
           dragging && "outline-2 outline-offset-2 outline-dashed outline-primary",
         )}
       >
-        {mentionOpen && (
-          <MentionMenu
-            files={mentionFiles}
-            active={chosen}
-            onPick={pickMention}
-            onHover={setActive}
-          />
+        {offered > 0 && mention && (
+          <MentionMenu files={mentionFiles} active={chosen} onPick={pick} onHover={setActive} />
+        )}
+        {offered > 0 && slash && (
+          <SkillMenu skills={skills} active={chosen} onPick={pick} onHover={setActive} />
         )}
         {settings?.header}
         <AttachmentChips className="px-4 mt-2.5 mb-0" items={files.items} onRemove={files.remove} />
@@ -969,14 +1007,16 @@ function Composer(props: {
           value={text}
           rows={Math.min(8, Math.max(2, text.split("\n").length))}
           aria-autocomplete="list"
-          aria-controls={mentionOpen ? "mention-menu" : undefined}
-          aria-activedescendant={mentionOpen ? mentionOptionId(chosen) : undefined}
+          aria-controls={offered > 0 ? COMPLETION_MENU_ID : undefined}
+          aria-activedescendant={offered > 0 ? completionOptionId(chosen) : undefined}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
             setActive(0);
             // A word dismissed with Escape stays closed until another one is begun.
-            if (mentionAt(e.target.value, e.target.selectionStart)?.start !== dismissed) {
+            const { value, selectionStart } = e.target;
+            const word = mentionAt(value, selectionStart) ?? slashAt(value, selectionStart);
+            if (word?.start !== dismissed) {
               setDismissed(null);
             }
           }}
@@ -1332,6 +1372,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
           activeRun={activeRun}
           canSteer={instance?.capabilities.steer === true}
           accepts={instance?.capabilities.attachments ?? { images: false, files: false }}
+          hasSkills={instance?.kind === "claude"}
           draft={draft}
           setDraft={setDraft}
           takeFocus={takeFocus}

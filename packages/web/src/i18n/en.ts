@@ -190,6 +190,7 @@ export const en = {
   "composer.queue": "Queue",
   "composer.label": "Message",
   "composer.mentionFiles": "Files to mention",
+  "composer.skills": "Skills",
 
   "error.path_not_found": "That path does not exist.",
   "error.path_not_directory": "That path is a file, not a folder.",
@@ -634,6 +635,7 @@ export const en = {
   "action.jumpThread": "Go to thread {n} in the sidebar",
   "action.focusComposer": "Focus the message box",
   "action.mentionFile": "Mention a file in the message",
+  "action.useSkill": "Use a skill in the message",
   "action.copyReply": "Copy the last reply",
   "action.toggleRunUsage": "Show or hide tokens and cost under replies",
   "action.toggleDebug": "Turn debug details under replies on or off",

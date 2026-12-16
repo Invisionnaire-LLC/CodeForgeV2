@@ -3756,3 +3756,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        on its SDK. Showing those here is set aside.
      - The text injected into agents went from 2 KB to 3 KB for the two tools, and the web
        client's budgets to 285, 450 and 17 KB (`notes/budgets.md`).
+
+361. **A `/` that starts a message lists the skills.** Asked by the user on 2026-12-16, after Claude
+     Code's own menu.
+     - The menu is the one `@` opens for files (decision 210): type to filter, arrows, Enter or Tab
+       to pick, Escape to close. A pick writes `/skills:<name> `, which Claude Code runs as that
+       skill, and what follows is what to do with it. The palette has "Use a skill in the message".
+     - `skills.list` reads the skills' headers from disk (`listSkills` in `server/src/skills.ts`)
+       each time the menu opens, so it works before a thread's first message. A skill added while a
+       session runs is listed at once but runs from the next session (decision 343). Those marked
+       `user-invocable: false` are left out.
+     - Only in threads on a Claude account: the others do not get these skills.
+     - Left out: Claude Code's own commands (`/compact`, `/code-review`), which can still be typed,
+       and the menu's model and permission rows, which the message box already has as buttons.

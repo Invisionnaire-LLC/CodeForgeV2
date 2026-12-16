@@ -210,6 +210,19 @@ export const TodoSetDoneParams = z.object({
   done: z.boolean(),
 });
 
+// Skills
+
+/** A skill of this machine's a message can start with, as `command` (decision 361). */
+export interface SkillEntry {
+  name: string;
+  /** What to type for it: `/skills:pdf`. */
+  command: string;
+  description: string;
+}
+export interface SkillsListResult {
+  skills: SkillEntry[];
+}
+
 // Git
 
 export const ThreadParams = z.object({ threadId: ThreadId });
@@ -723,6 +736,7 @@ export const serviceScopes = {
   // Like the board: what a module keeps, not what runs.
   "module.data.set": "run",
   "files.search": "read",
+  "skills.list": "read",
   "todo.read": "read",
   "mcp.usage": "read",
   "mcp.icons": "read",

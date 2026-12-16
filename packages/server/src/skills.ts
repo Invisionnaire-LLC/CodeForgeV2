@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   statSync,
   symlinkSync,
@@ -9,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import type { SkillEntry } from "@codeforge/contracts";
 import type { Logger } from "@codeforge/shared";
 
 /** The plugin's name, which the CLI puts before each skill's: `skills:pdf`. */
@@ -45,6 +47,47 @@ export function findSkills(claudeDir: string): Map<string, string> {
     if (!found.has(name)) found.set(name, folder);
   }
   return found;
+}
+
+/** The header of a SKILL.md: its top-level keys, folded and quoted values as plain text. */
+export function skillHeader(text: string): Record<string, string> {
+  const header = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  const values: Record<string, string> = {};
+  // A key starts its line; the indented or empty lines under it go on with its value.
+  for (const match of header.matchAll(/^([\w-]+):(.*(?:\r?\n(?:[ \t].*|(?=\r?\n)))*)/gm)) {
+    const value = (match[2] ?? "")
+      .replace(/^\s*[>|][+-]?\d*[ \t]*(?=\r?\n|$)/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const quoted = /^(["'])(.*)\1$/.exec(value);
+    const inner = quoted?.[2] ?? value;
+    values[match[1] ?? ""] =
+      quoted?.[1] === '"'
+        ? inner.replace(/\\(["\\])/g, "$1")
+        : quoted
+          ? inner.replace(/''/g, "'")
+          : value;
+  }
+  return values;
+}
+
+/**
+ * The skills the user can call from the message box, by name (decision 361). One that says it is
+ * for the agent alone (`user-invocable: false`) is left out, as is one that cannot be read.
+ */
+export function listSkills(claudeDir: string): SkillEntry[] {
+  return [...findSkills(claudeDir)]
+    .flatMap(([name, folder]) => {
+      try {
+        const header = skillHeader(readFileSync(path.join(folder, "SKILL.md"), "utf8"));
+        if (header["user-invocable"] === "false") return [];
+        const description = (header.description ?? "").slice(0, 300);
+        return [{ name, command: `/${PLUGIN}:${name}`, description }];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**

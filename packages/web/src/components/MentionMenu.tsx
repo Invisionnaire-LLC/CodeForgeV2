@@ -1,10 +1,9 @@
 import type { FilesListResult, FilesSearchResult, ThreadId } from "@codeforge/contracts";
 import { File, Folder } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { DropdownMenuContent, dropdownMenuItemVariants } from "~/components/ui/dropdown-menu.tsx";
-import { cn } from "~/lib/utils.ts";
+import { useEffect, useState } from "react";
 import { useClient } from "../client.tsx";
 import { t } from "../i18n/t.ts";
+import { CompletionMenu } from "./CompletionMenu.tsx";
 import type { MentionFile } from "./mention.ts";
 
 /**
@@ -55,67 +54,29 @@ export function useMentionFiles(threadId: ThreadId, query: string | null): Menti
   return files;
 }
 
-/** The id of an option, for the text box's `aria-activedescendant`. */
-export const mentionOptionId = (index: number) => `mention-option-${index}`;
-
-/**
- * The list of files over the composer. The text box keeps the focus and the keys; this only
- * shows the choices and takes a click.
- */
+/** The list of files over the composer. */
 export function MentionMenu(props: {
   files: readonly MentionFile[];
   active: number;
-  onPick(file: MentionFile): void;
+  onPick(index: number): void;
   onHover(index: number): void;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  // The option the keys moved to stays in view.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the active option changes
-  useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [props.active]);
   return (
-    <DropdownMenuContent
-      ref={list}
-      id="mention-menu"
-      className="absolute bottom-[calc(100%+6px)] -left-px z-6 m-0 max-h-66 w-[min(440px,100%)] overflow-y-auto"
-      role="listbox"
-      aria-label={t("composer.mentionFiles")}
-    >
-      {props.files.map((file, index) => {
+    <CompletionMenu
+      label={t("composer.mentionFiles")}
+      active={props.active}
+      onPick={props.onPick}
+      onHover={props.onHover}
+      options={props.files.map((file) => {
         const slash = file.path.lastIndexOf("/");
         const Icon = file.dir ? Folder : File;
-        return (
-          <div
-            key={file.path}
-            id={mentionOptionId(index)}
-            role="option"
-            tabIndex={-1}
-            aria-selected={index === props.active}
-            className={cn(
-              dropdownMenuItemVariants(),
-              "flex cursor-pointer items-center gap-2 aria-selected:bg-[color-mix(in_srgb,var(--text)_11%,transparent)] [&>svg]:flex-none [&>svg]:text-muted-foreground",
-            )}
-            // The press must not take the focus from the text box.
-            onPointerDown={(e) => e.preventDefault()}
-            onPointerMove={() => props.onHover(index)}
-            onClick={() => props.onPick(file)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") props.onPick(file);
-            }}
-          >
-            <Icon size={14} aria-hidden="true" />
-            <span className="flex-none max-w-[60%] overflow-hidden text-ellipsis whitespace-nowrap">
-              {file.path.slice(slash + 1)}
-            </span>
-            {slash >= 0 && (
-              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-muted-foreground">
-                {file.path.slice(0, slash)}
-              </span>
-            )}
-          </div>
-        );
+        return {
+          key: file.path,
+          icon: <Icon size={14} aria-hidden="true" />,
+          name: file.path.slice(slash + 1),
+          detail: file.path.slice(0, Math.max(0, slash)),
+        };
       })}
-    </DropdownMenuContent>
+    />
   );
 }

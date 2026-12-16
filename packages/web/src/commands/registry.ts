@@ -35,6 +35,7 @@ export const ACTIONS = {
   "thread.next": { label: "action.nextThread", shortcut: "Mod+]" },
   "composer.focus": { label: "action.focusComposer", shortcut: "Mod+L" },
   "composer.mention": { label: "action.mentionFile", shortcut: null },
+  "composer.skill": { label: "action.useSkill", shortcut: null },
   "settings.open": { label: "action.settings", shortcut: "Mod+," },
   "settings.accounts": { label: "action.accounts", shortcut: null },
   "account.view": { label: "action.viewAccount", shortcut: null },

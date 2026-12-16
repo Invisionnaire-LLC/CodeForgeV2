@@ -196,6 +196,7 @@ export const es: Record<MessageKey, string> = {
   "composer.queue": "A la cola",
   "composer.label": "Mensaje",
   "composer.mentionFiles": "Archivos para mencionar",
+  "composer.skills": "Habilidades",
 
   "error.path_not_found": "Esa ruta no existe.",
   "error.path_not_directory": "Esa ruta es un archivo, no una carpeta.",
@@ -648,6 +649,7 @@ export const es: Record<MessageKey, string> = {
   "action.jumpThread": "Ir al hilo {n} de la barra lateral",
   "action.focusComposer": "Ir al cuadro de mensaje",
   "action.mentionFile": "Mencionar un archivo en el mensaje",
+  "action.useSkill": "Usar una habilidad en el mensaje",
   "action.copyReply": "Copiar la última respuesta",
   "action.toggleRunUsage": "Mostrar u ocultar tokens y costo bajo las respuestas",
   "action.toggleDebug": "Activar o desactivar los detalles de depuración bajo las respuestas",

@@ -55,6 +55,7 @@ import {
   type ServiceMethod,
   SetScopesParams,
   SettingsSetParams,
+  type SkillsListResult,
   SuggestCommitMessageParams,
   serviceScopes,
   TerminalExecParams,
@@ -156,6 +157,8 @@ export interface ServicesDeps {
    * thread's local servers that run elsewhere. Left out, no logo is fetched.
    */
   mcpIcons?: Pick<McpIcons, "get"> & { hosts(threadId: ThreadId): Record<string, string> };
+  /** This machine's skills, as the message box lists them (decision 361). */
+  skills?: () => SkillsListResult["skills"];
   /** The CLIs' session histories and model prices, for the Usage window (decision 229). */
   usage?: UsageSources;
   logger?: Logger;
@@ -451,6 +454,7 @@ export function createServices(deps: ServicesDeps): Services {
       const { cwd } = placeOf(store, threadId);
       return mode === "name" ? searchNames(cwd, query, limit) : searchContent(cwd, query, limit);
     },
+    "skills.list": (): SkillsListResult => ({ skills: deps.skills?.() ?? [] }),
     // The project's MCP calls, by tool name (decision 276).
     "mcp.usage": (p) => {
       const thread = store.read.thread(parse(ThreadParams, p).threadId);

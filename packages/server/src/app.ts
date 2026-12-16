@@ -68,7 +68,7 @@ import { ensureScratchProject } from "./scratch.ts";
 import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
-import { skillsPlugin } from "./skills.ts";
+import { listSkills, skillsPlugin } from "./skills.ts";
 import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
@@ -468,6 +468,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       openEditor: createEditorOpener(process.env),
       openOnDesktop,
       adapterFor: providers.adapterFor,
+      ...(options.skills ? { skills: () => listSkills(path.join(homedir(), ".claude")) } : {}),
       usage: {
         history: createUsageHistory(path.join(options.dataDir, "usage-cache")),
         prices: createPriceSource({

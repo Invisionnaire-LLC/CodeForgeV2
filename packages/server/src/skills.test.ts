@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { noopLogger } from "@codeforge/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { findSkills, skillsPlugin } from "./skills.ts";
+import { findSkills, listSkills, skillHeader, skillsPlugin } from "./skills.ts";
 
 describe("skills on this machine (decision 343)", () => {
   let root: string;
@@ -68,5 +68,39 @@ describe("skills on this machine (decision 343)", () => {
     const file = path.join(root, "file");
     writeFileSync(file, "");
     expect(skillsPlugin(claude, file, noopLogger)).toBeNull();
+  });
+
+  it("lists them by name for the message box, without those for the agent alone (decision 361)", () => {
+    skill("pdf", "---\nname: other\ndescription: Reads PDFs\n---\nBody");
+    skill("synced/a/docx", "no header");
+    skill("inner", "---\ndescription: x\nuser-invocable: false\n---\n");
+    expect(listSkills(claude)).toEqual([
+      { name: "docx", command: "/skills:docx", description: "" },
+      { name: "pdf", command: "/skills:pdf", description: "Reads PDFs" },
+    ]);
+    expect(listSkills(path.join(root, "none"))).toEqual([]);
+  });
+
+  it("reads a header's plain, quoted and folded values", () => {
+    const text = [
+      "---",
+      'name: "pdf"',
+      "description: >-",
+      "  First line: here",
+      "",
+      "  second line",
+      "short: 'it''s'",
+      'long: "say \\"hi\\""',
+      "---",
+      "description: not this",
+    ];
+    const expected = {
+      name: "pdf",
+      description: "First line: here second line",
+      short: "it's",
+      long: 'say "hi"',
+    };
+    expect(skillHeader(text.join("\n"))).toEqual(expected);
+    expect(skillHeader(text.join("\r\n"))).toEqual(expected);
   });
 });
