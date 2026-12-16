@@ -58,8 +58,9 @@ describe("the thread's subagents (decision 333)", () => {
     const states = subagents([
       item("subagent", "stopped", { leftRunning: true }),
       item("subagent", "stopped", {}),
+      item("subagent", "stopped", { leftRunning: false, endUnseen: true }),
     ]).map((a) => a.state);
-    expect(states).toEqual(["stopped", "left"]);
+    expect(states).toEqual(["ended", "stopped", "left"]);
   });
 
   it("adds up tokens and has none for one that reported none", () => {

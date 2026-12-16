@@ -499,6 +499,12 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
                 suggestions: opts.suggestions as Record<string, unknown>[] | undefined,
               };
               record({ t: "perm", r: request });
+              // A subagent may ask after its turn ended, when nobody can be asked: refused, so it is
+              // not left waiting for good (decision 357).
+              if (!translator.activeTurn) {
+                resolve({ behavior: "deny", message: "No turn is running to ask the user in." });
+                return;
+              }
               const { nativeRef, events } = translator.permission(request);
               pending.set(nativeRef, {
                 request,
@@ -735,8 +741,10 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         async steer(turn, { messageId, text, attachments = [] }) {
           steering.add(turn, messageId, await contentOf(text, attachments));
         },
+        backgroundWork: () => translator.backgroundWork,
         async kill() {
           forget();
+          emit(translator.endLate());
           withdrawPending();
           input.end();
           if (childPid !== null) await host.killTree(childPid);
@@ -744,6 +752,7 @@ export function createClaudeAdapter(host: ClaudeHost): ProviderAdapter {
         },
         async close() {
           forget();
+          emit(translator.endLate());
           withdrawPending();
           input.end();
           abort.abort();

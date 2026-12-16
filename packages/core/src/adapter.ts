@@ -188,6 +188,11 @@ export interface ProviderSession {
    * mode the turn started with (decision 221). Absent where a mode can only change with a turn.
    */
   applyMode?(mode: SessionMode): Promise<void>;
+  /**
+   * Whether subagents work on in this session after their turn ended: it is then not idle
+   * (decision 357).
+   */
+  backgroundWork?(): boolean;
   /** Force stop: end the provider's whole process tree now. */
   kill(): Promise<void>;
   close(): Promise<void>;

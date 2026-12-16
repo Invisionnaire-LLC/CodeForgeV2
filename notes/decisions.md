@@ -3686,3 +3686,22 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - In is the arrow up and out the arrow down, as in the picture. The sub-agent's type moved
        into the row's details. The sweep over running rows is gone.
      - The app's script budget went from 430 to 440 KB.
+
+357. **A sub-agent left running is followed to its end.** Reported by the user on 2026-12-15: three
+     background sub-agents stood at 9, 8 and 4 tool calls after they had finished with 60, 72 and
+     90. Decision 333 closed such a row with its turn and dropped all that came later.
+     - The adapters keep the turn a sub-agent was started in and go on reporting to it, also
+       between turns and during later ones: tools, tokens, context, then how it ended and its
+       result. Claude's and Codex's both.
+     - A settled run takes nothing else (`decideAdapterReport`). The row stays `stopped` with
+       `leftRunning` until it ends, so nothing of a settled run is open; a step of the sub-agent's
+       is added once it is over.
+     - A session with such a sub-agent is not idle (`backgroundWork`), so it is not closed under it.
+       When the session ends, what still worked in it reads as stopped. One whose turn the user
+       stopped is not followed.
+     - After a server restart, rows still marked as left read "Ended": their process is gone and how
+       they ended is not known. This settles rows from before this decision too.
+     - A Claude sub-agent that asks for permission while no turn runs is refused, as Codex's is; it
+       was left waiting for good.
+     - Still set aside: wake runs. What the main agent says by itself when a background sub-agent
+       reports back, with no turn running, is not shown.

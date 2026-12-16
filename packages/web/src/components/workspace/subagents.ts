@@ -1,7 +1,10 @@
 import type { ItemView, ModelCatalog } from "@codeforge/contracts";
 
-/** `left`: a background one its turn ended without, so how it ended is not known. */
-type SubagentState = "running" | "done" | "failed" | "stopped" | "left";
+/**
+ * `left`: a background one its turn ended without, still at work. `ended`: one of those that ended
+ * while CodeForge was not running, so how is not known.
+ */
+type SubagentState = "running" | "done" | "failed" | "stopped" | "left" | "ended";
 
 /** What a subagent does now, or did in one step: a catalog key's end, and what it did it to. */
 export interface SubagentStep {
@@ -98,7 +101,14 @@ export function subagents(items: readonly ItemView[]): Subagent[] {
     .map((item): Subagent => {
       const p = item.payload as Payload;
       const work = (children.get(item.id) ?? []).sort((a, b) => a.sequence - b.sequence);
-      const state = item.status === "stopped" && p.leftRunning === true ? "left" : item.status;
+      const state =
+        item.status !== "stopped"
+          ? item.status
+          : p.leftRunning === true
+            ? "left"
+            : p.endUnseen === true
+              ? "ended"
+              : "stopped";
       const busy = work.filter((child) => child.status === "running").at(-1);
       const input = num(p.inputTokens);
       const output = num(p.outputTokens);

@@ -469,10 +469,72 @@ describe("a subagent's tokens and state (decision 333)", () => {
     const end = t.message(result);
     expect(last(end, "b1")).toMatchObject({ status: "stopped", payload: { leftRunning: true } });
     expect(end.at(-1)).toMatchObject({ phase: "ended" });
-    // Its later work is not the next turn's, nor is that of a subagent it starts.
+  });
+
+  const answered = (id: string, parent: string) => ({
+    type: "user",
+    uuid: `r-${id}`,
+    message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
+    parent_tool_use_id: parent,
+  });
+
+  it("follows one left running to its end, in the turn that started it", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("b1", true));
+    t.message(launched("b1"));
+    t.message(step("b1", 1, 10, 0));
+    t.message(result);
+    expect(t.backgroundWork).toBe(true);
+    // Between turns, and in a later one, whose own events are left alone.
+    for (const n of [2, 3]) {
+      if (n === 3) t.beginTurn({ ...ref, runId: "run_2" as RunId });
+      const work = t.message(step("b1", n, 10, 0)) as Update[];
+      expect(work).toMatchObject([
+        { runId: "run_1", nativeRef: "b1", status: "running", payload: { toolUses: n } },
+      ]);
+      // A step is told once it is over, whole.
+      expect(t.message(answered(`b1-t${n}`, "b1"))).toMatchObject([
+        {
+          runId: "run_1",
+          nativeRef: `b1-t${n}`,
+          kind: "tool-call",
+          status: "done",
+          payload: { name: "Read" },
+          parentNativeRef: "b1",
+        },
+      ]);
+    }
+    t.message(result);
+    expect(t.endedAgent(ended("b1"))).toMatchObject({ id: "b1" });
+    t.agentSpent("b1", { input: 900, cached: 0, output: 77 });
+    expect(t.message(ended("b1"))).toMatchObject([
+      {
+        runId: "run_1",
+        nativeRef: "b1",
+        status: "done",
+        payload: { result: "alpha beta", outputTokens: 77, toolUses: 3 },
+      },
+    ]);
+    expect(t.backgroundWork).toBe(false);
+    expect(t.message(step("b1", 4, 10, 0))).toEqual([]);
+  });
+
+  it("ends one left running with its process, and drops one whose turn was stopped", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(spawn("b1", true));
+    t.message(launched("b1"));
+    t.message(result);
+    expect(t.exit("gone")).toMatchObject([{ nativeRef: "b1", status: "stopped" }]);
+    expect(t.endLate()).toEqual([]);
     t.beginTurn({ ...ref, runId: "run_2" as RunId });
-    expect(t.message(step("b1", 1, 10, 0))).toEqual([]);
-    expect(t.message(step("b1-t1", 1, 10, 0))).toEqual([]);
+    t.message(spawn("b2", true));
+    t.message(launched("b2"));
+    t.markInterrupted();
+    t.message(result);
+    expect(t.backgroundWork).toBe(false);
+    expect(t.message(ended("b2"))).toEqual([]);
   });
 });
 

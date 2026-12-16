@@ -832,11 +832,14 @@ export function createCodexAdapter(host: CodexHost): ProviderAdapter {
             throw error;
           }
         },
+        backgroundWork: () => translator.backgroundWork,
         async kill() {
           interruptWanted = true;
+          emit(translator.endLate());
           if (child.pid !== null) await host.killTree(child.pid);
         },
         async close() {
+          emit(translator.endLate());
           listeners.clear();
           await stop(host, rpc, child);
         },

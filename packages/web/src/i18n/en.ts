@@ -1281,6 +1281,7 @@ export const en = {
   "subagents.state.done": "Done",
   "subagents.state.failed": "Failed",
   "subagents.state.stopped": "Stopped",
+  "subagents.state.ended": "Ended",
   "subagents.task": "Task",
   "subagents.steps": "Latest steps",
   "subagents.earlierSteps": "{count, plural, one {# earlier step} other {# earlier steps}}",

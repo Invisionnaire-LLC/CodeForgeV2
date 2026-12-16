@@ -53,6 +53,7 @@ const DOING = {
   done: "still",
   failed: "still",
   stopped: "still",
+  ended: "still",
 } as const;
 
 /** A frame about eight times a second: his typing, his dots and his scene step no faster. */

@@ -125,6 +125,10 @@ export interface Translator {
   agentSpent(id: string, tokens: AgentTokens | null): void;
   readonly nativeSessionId: string | null;
   readonly activeTurn: TurnRef | null;
+  /** The session is being closed: its subagents still at work after their turn stop with it. */
+  endLate(): AdapterEvent[];
+  /** Whether subagents work on after their turn ended. */
+  readonly backgroundWork: boolean;
 }
 
 interface OpenBlock {
@@ -196,8 +200,21 @@ export function createTranslator(options: TranslatorOptions): Translator {
   const streamedMessages = new Set<string>();
   const tools = new Map<string, ToolItem>();
   const agents = new Map<string, Agent>();
-  /** Background subagents, and theirs, that outlived their turn: their later work is not shown. */
-  const left = new Set<string>();
+  /**
+   * Background subagents that outlived their turn, with that turn: what they do later still
+   * belongs to it (decision 357). Null once they ended, or when the user stopped the turn.
+   */
+  const late = new Map<string, TurnRef | null>();
+  /** Steps of theirs under way: a settled run takes a step only once it is over. */
+  const lateSteps = new Map<string, Extract<AdapterEvent, { type: "item-updated" }>>();
+  /** The settled turn a call belongs to, by the subagent it is or was made under. */
+  const lateTurn = (id: string | undefined): TurnRef | null | undefined => {
+    for (let at = id; at; at = tools.get(at)?.parent) {
+      const ref = late.get(at);
+      if (ref !== undefined) return ref;
+    }
+    return undefined;
+  };
   let fallbackCounter = 0;
   const fallbackRef = (prefix: string) => `${prefix}-${++fallbackCounter}`;
 
@@ -407,6 +424,45 @@ export function createTranslator(options: TranslatorOptions): Translator {
         ...(summary ? (status === "failed" ? { error: summary } : { result: summary }) : {}),
       }),
     ];
+  }
+
+  /** Work of a subagent whose turn has ended, or of one it started (decision 357). */
+  function onLate(raw: Json, id: string, ref: TurnRef): AdapterEvent[] {
+    const out: AdapterEvent[] = [];
+    if (raw.type === "system") {
+      if (str(raw.subtype)?.startsWith("task_")) out.push(...onTask(raw, ref));
+    } else if (raw.type === "assistant") onAssistant(raw, out, ref, id);
+    else if (raw.type === "user") onUser(raw, out, ref);
+    return out.flatMap((event) => {
+      if (event.type !== "item-updated") return [];
+      const { nativeRef } = event;
+      if (late.has(nativeRef)) {
+        if (event.status !== "running") late.set(nativeRef, null);
+        return [event];
+      }
+      const begun = lateSteps.get(nativeRef);
+      const step = begun
+        ? { ...begun, ...event, payload: { ...begun.payload, ...event.payload } }
+        : event;
+      if (event.status === "running") {
+        lateSteps.set(nativeRef, step);
+        return [];
+      }
+      lateSteps.delete(nativeRef);
+      return [step];
+    });
+  }
+
+  /** The process is going: what still worked in it ends with it. */
+  function endLate(): AdapterEvent[] {
+    const out: AdapterEvent[] = [];
+    for (const [id, ref] of late) {
+      if (!ref) continue;
+      late.set(id, null);
+      out.push({ type: "item-updated", ...ref, nativeRef: id, status: "stopped", payload: {} });
+    }
+    lateSteps.clear();
+    return out;
   }
 
   function onStreamEvent(event: Json, out: AdapterEvent[], ref: TurnRef) {
@@ -683,9 +739,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
       });
     }
     for (const [id, agent] of agents) {
-      if (!agent.background) continue;
-      left.add(id);
+      if (!agent.background || lateTurn(id) !== undefined) continue;
       // After a stop the run's end settles it, as it does every open item.
+      late.set(id, interrupted ? null : ref);
       if (interrupted) continue;
       out.push({
         type: "item-updated",
@@ -695,7 +751,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
         payload: { ...agentSpend(agent), leftRunning: true },
       });
     }
-    agents.clear();
+    // Those still at work are followed on; the rest of the turn's are done with.
+    for (const id of agents.keys()) if (!lateTurn(id)) agents.delete(id);
     const failed = message.subtype !== "success" || message.is_error === true;
     if (failed) {
       const errors = Array.isArray(message.errors) ? message.errors.map(String) : [];
@@ -713,7 +770,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     turn = null;
     interrupted = false;
     lastAssistantError = null;
-    tools.clear();
+    for (const id of [...tools.keys()].filter((id) => !lateTurn(id))) tools.delete(id);
     blocks.clear();
   }
 
@@ -826,6 +883,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
         });
         return turn ? [{ type: "limits-updated", ...turn, limits: [...windows.values()] }] : [];
       }
+      const lateId = str(raw.type === "system" ? raw.tool_use_id : raw.parent_tool_use_id);
+      const lateRef = lateTurn(lateId);
+      if (lateId && lateRef !== undefined) return lateRef ? onLate(raw, lateId, lateRef) : [];
       const ref = turn;
       if (!ref) return [];
       if (raw.type === "system") {
@@ -865,13 +925,6 @@ export function createTranslator(options: TranslatorOptions): Translator {
         // A subagent's own work, nested under the call that ran it. It never ends the turn, moves
         // the rollback point or counts toward the context meter (05 rule 14). Its partial
         // streams are skipped: the full messages follow.
-        if (left.has(parent)) {
-          const body = isObject(raw.message) ? raw.message : {};
-          for (const block of Array.isArray(body.content) ? body.content.filter(isObject) : []) {
-            if (block.type === "tool_use" && str(block.id)) left.add(String(block.id));
-          }
-          return [];
-        }
         const nested: AdapterEvent[] = [];
         if (raw.type === "assistant") onAssistant(raw, nested, ref, parent);
         else if (raw.type === "user") onUser(raw, nested, ref);
@@ -998,8 +1051,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
     exit(reason) {
       const ref = turn;
       turn = null;
-      if (!ref) return [];
+      const ended = endLate();
+      if (!ref) return ended;
       return [
+        ...ended,
         {
           type: "turn-updated",
           phase: "failed",
@@ -1016,6 +1071,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
     },
     get activeTurn() {
       return turn;
+    },
+    endLate,
+    get backgroundWork() {
+      return [...late.values()].some((ref) => ref !== null);
     },
   };
 }

@@ -32,5 +32,17 @@ export function recover(store: Store, engine: Engine, ids: IdGenerator) {
       payload: { threadId, reason: "recovery" },
     });
   }
+  // Subagents left running ended with their process, or before it; how is not known.
+  for (const { runId, attempt, nativeRef } of store.leftRunning()) {
+    const payload = { endUnseen: true };
+    engine.submit(ids.next("command"), {
+      type: "adapter.report",
+      payload: {
+        runId,
+        attempt,
+        events: [{ type: "item-updated", runId, attempt, nativeRef, status: "stopped", payload }],
+      },
+    });
+  }
   return { ...jobs, runs: lost.length };
 }

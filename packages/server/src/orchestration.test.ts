@@ -514,6 +514,12 @@ describe("idle sessions (04, session manager)", () => {
     busy.add(threadId);
     expect(await h.sessions.closeIdle(30 * 60_000, (id) => busy.has(id))).toBe(0);
     busy.clear();
+    // Nor one whose subagents work on after their turn (decision 357).
+    const session = h.sessions.get(REPLAY_INSTANCE_ID, threadId);
+    if (!session) throw new Error("no session");
+    session.backgroundWork = () => true;
+    expect(await h.sessions.closeIdle(30 * 60_000, () => false)).toBe(0);
+    session.backgroundWork = () => false;
     expect(await h.sessions.closeIdle(30 * 60_000, (id) => busy.has(id))).toBe(1);
     expect(h.sessions.get(REPLAY_INSTANCE_ID, threadId)).toBeNull();
     // The stored conversation resumes: the agent still remembers.

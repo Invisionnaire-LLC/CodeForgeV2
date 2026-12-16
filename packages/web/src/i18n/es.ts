@@ -1307,6 +1307,7 @@ export const es: Record<MessageKey, string> = {
   "subagents.state.done": "Listo",
   "subagents.state.failed": "Falló",
   "subagents.state.stopped": "Detenido",
+  "subagents.state.ended": "Acabado",
   "subagents.task": "Tarea",
   "subagents.steps": "Últimos pasos",
   "subagents.earlierSteps": "{count, plural, one {# paso anterior} other {# pasos anteriores}}",

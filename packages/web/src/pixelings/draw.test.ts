@@ -4,7 +4,7 @@ import { es } from "../i18n/es.ts";
 import { drawPixeling, lettering, lookFor } from "./draw.ts";
 import { SIZE } from "./scenes.ts";
 
-const STATES = ["running", "left", "done", "failed", "stopped"] as const;
+const STATES = ["running", "left", "done", "failed", "stopped", "ended"] as const;
 const agent = { doing: "typing", word: "Working", contextPct: null } as const;
 
 describe("a subagent's Pixeling (decision 356)", () => {

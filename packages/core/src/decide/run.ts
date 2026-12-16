@@ -427,9 +427,13 @@ export function decideRunSteerQueued(
   );
 }
 
+/** A subagent its turn ended without: it still works, and its row is not final. */
+const isLeft = (item: TrackedItem) => item.payload.leftRunning === true;
+
 /**
  * Turns a batch of normalized adapter events into domain events. Guarded: a report for an
- * attempt that is no longer current, or for a settled run, is dropped.
+ * attempt that is no longer current, or for a settled run, is dropped, save what a subagent left
+ * running still does.
  */
 export function decideAdapterReport(
   payload: Extract<InternalCommand, { type: "adapter.report" }>["payload"],
@@ -439,7 +443,6 @@ export function decideAdapterReport(
   const run = read.run(payload.runId);
   if (!run) return { kind: "drop", reason: "unknown run" };
   if (run.attempt !== payload.attempt) return { kind: "drop", reason: "superseded attempt" };
-  if (TERMINAL_RUN.has(run.status)) return { kind: "drop", reason: `run is ${run.status}` };
   const thread = read.thread(run.threadId);
 
   const scope = { threadId: run.threadId, runId: run.id };
@@ -494,10 +497,16 @@ export function decideAdapterReport(
       });
       return;
     }
-    if (TERMINAL_ITEM.has(existing.status)) return;
-    existing.payload = { ...existing.payload, ...e.payload };
-    existing.status = e.status;
+    const left = isLeft(existing);
+    if (TERMINAL_ITEM.has(existing.status) && !left) return;
     const closing = TERMINAL_ITEM.has(e.status);
+    existing.payload = {
+      ...existing.payload,
+      ...e.payload,
+      ...(left && closing ? { leftRunning: false } : {}),
+    };
+    // One left running keeps its status until it ends: nothing of a settled run is open.
+    if (!left || closing) existing.status = e.status;
     events.push({
       event: closing
         ? {
@@ -515,13 +524,26 @@ export function decideAdapterReport(
             payload: {
               itemId: existing.id,
               threadId: run.threadId,
-              status: e.status,
+              status: existing.status,
               payload: existing.payload,
             },
           },
       ...scope,
     });
   };
+
+  if (TERMINAL_RUN.has(run.status)) {
+    // Only a subagent left running reports after its run: its row goes on, and its steps are
+    // added once they are over (decision 357).
+    for (const e of payload.events) {
+      if (e.type !== "item-updated") continue;
+      const parent = e.parentNativeRef ? trackedItem(e.parentNativeRef) : null;
+      if (trackedItem(e.nativeRef) || (parent && isLeft(parent) && TERMINAL_ITEM.has(e.status))) {
+        onItem(e);
+      }
+    }
+    return events.length > 0 ? accept(events) : { kind: "drop", reason: `run is ${run.status}` };
+  }
 
   const onAskOpened = (e: Extract<AdapterEvent, { type: "ask-opened" }>) => {
     if (asks.has(e.nativeRef) || read.askByNativeRef(run.id, e.nativeRef)) return;

@@ -475,6 +475,8 @@ export interface Store extends EngineDb, JobStore {
   eventsAfter(sequence: number, limit: number): EventEnvelope[] | null;
   /** Non-terminal runs that had begun: what a restart leaves behind. */
   unsettledStartedRuns(): RunView[];
+  /** Subagents still shown at work after their turn ended (decision 357). */
+  leftRunning(): { runId: RunId; attempt: number; nativeRef: string }[];
   /** Runs older than `beforeOrdinal`, newest page first, with their messages, items and asks. */
   historyPage(threadId: ThreadId, beforeOrdinal: number, limit: number): HistoryPage;
   /** The usage each run reported since `since`, oldest first (decision 227). */
@@ -1363,5 +1365,16 @@ export function createStore(
       all(writer, "SELECT * FROM runs WHERE status IN ('starting', 'running', 'waiting')").map(
         toRun,
       ),
+    leftRunning: () =>
+      all(
+        writer,
+        `SELECT i.run_id, i.native_ref, r.attempt FROM items i JOIN runs r ON r.id = i.run_id
+         WHERE i.kind = 'subagent' AND i.status = 'stopped' AND i.native_ref IS NOT NULL
+           AND json_extract(i.payload, '$.leftRunning') = 1`,
+      ).map((r) => ({
+        runId: str(r.run_id) as RunId,
+        attempt: Number(r.attempt),
+        nativeRef: str(r.native_ref),
+      })),
   };
 }

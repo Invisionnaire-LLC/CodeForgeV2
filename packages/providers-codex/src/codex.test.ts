@@ -246,14 +246,31 @@ describe("subagents (decision 333)", () => {
     });
   });
 
-  it("says one was left running when the turn ends first, and shows no work after", () => {
+  it("follows one left running when the turn ends first to its end", () => {
     const t = begin();
     t.notification("item/started", activity("started"));
     const end = t.notification("turn/completed", { turn: { id: "tu1", status: "completed" } });
     expect(last(end)).toMatchObject({ status: "stopped", payload: { leftRunning: true } });
     expect(end.at(-1)).toMatchObject({ phase: "ended" });
+    expect(t.backgroundWork).toBe(true);
+    const own = { runId: ref.runId, nativeRef: `agent:${CHILD}:1` };
+    expect(t.agentNotification(CHILD, "item/started", runs("inProgress"))).toMatchObject([
+      { ...own, status: "running", payload: { toolUses: 1 } },
+    ]);
     t.beginTurn({ ...ref, runId: "run_2" as never });
-    expect(t.agentNotification(CHILD, "item/started", runs("inProgress"))).toEqual([]);
+    expect(t.agentNotification(CHILD, "item/completed", runs("completed"))).toMatchObject([
+      { runId: ref.runId, kind: "command", status: "done", parentNativeRef: own.nativeRef },
+    ]);
+    t.agentNotification(CHILD, "item/completed", says("alpha beta"));
+    expect(
+      t.agentNotification(CHILD, "turn/completed", { turn: { status: "completed" } }),
+    ).toMatchObject([{ ...own, status: "done", payload: { result: "alpha beta" } }]);
+    expect(t.backgroundWork).toBe(false);
+    // Given more work now, it is the new turn's.
+    expect(last(t.agentNotification(CHILD, "turn/started", {}))).toMatchObject({
+      runId: "run_2",
+      nativeRef: `agent:${CHILD}:2`,
+    });
   });
 
   it("knows nothing of other threads", () => {

@@ -148,7 +148,11 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
     async closeIdle(idleMs, busy) {
       const cutoff = now() - idleMs;
       const idle = [...sessions.entries()].filter(
-        ([, entry]) => entry.live && entry.lastUsed < cutoff && !busy(entry.threadId),
+        ([, entry]) =>
+          entry.live &&
+          entry.lastUsed < cutoff &&
+          !busy(entry.threadId) &&
+          !entry.live.backgroundWork?.(),
       );
       for (const [key, entry] of idle) {
         entry.ending = true;

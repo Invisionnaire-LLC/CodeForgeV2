@@ -177,6 +177,8 @@ interface Agent {
   parent: string | null;
   /** Its item while it works, else null. */
   nativeRef: string | null;
+  /** The turn it was started in, once that ended and it works on (decision 357). */
+  late: TurnRef | null;
   runs: number;
   /** Its thread's running totals, and what they were when this run of it began. */
   total: Tokens;
@@ -283,6 +285,10 @@ export interface CodexTranslator {
   fileChangePreview(itemId: string, agentThreadId?: string): string | undefined;
   /** The turn ends without a completion (process exit or a failed turn/start). */
   fail(failure: TurnFailure): AdapterEvent[];
+  /** The session is being closed: its subagents still at work after their turn stop with it. */
+  endLate(): AdapterEvent[];
+  /** Whether subagents work on after their turn ended. */
+  readonly backgroundWork: boolean;
   readonly activeTurn: TurnRef | null;
   readonly codexTurnId: string | null;
   setCodexTurnId(id: string): void;
@@ -332,7 +338,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
     return [
       {
         type: "item-updated",
-        ...ref,
+        ...(agent.late ?? ref),
         nativeRef: agent.nativeRef,
         status,
         payload: {
@@ -381,8 +387,15 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
       said ? (status === "failed" ? { error: said } : { result: said }) : {},
     );
     agent.nativeRef = null;
+    agent.late = null;
     return out;
   };
+
+  /** The process is going: what still worked in it ends with it. */
+  const endLate = (): AdapterEvent[] =>
+    [...agents.values()].flatMap((agent) =>
+      agent.late ? closeAgent(agent.late, agent, "stopped") : [],
+    );
 
   /**
    * The items that speak of subagents, or null for any other. Each agent has one row of its own,
@@ -403,6 +416,7 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         model: str(item.model),
         parent,
         nativeRef: null,
+        late: null,
         runs: 0,
         total: NONE,
         base: null,
@@ -449,8 +463,8 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
   };
 
   const endTurn = (out: AdapterEvent[]) => {
-    // What a subagent does after the turn belongs to no run.
-    for (const agent of agents.values()) agent.nativeRef = null;
+    // One left running goes on in its row; what any other does after the turn belongs to no run.
+    for (const agent of agents.values()) if (!agent.late) agent.nativeRef = null;
     turn = null;
     codexTurnId = null;
     failure = null;
@@ -475,6 +489,71 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
         durationMs,
       },
     };
+  };
+
+  /** One notification of a subagent's own thread, for the turn its row is in. */
+  const onAgent = (
+    ref: TurnRef | null,
+    agent: Agent,
+    threadId: string,
+    method: string,
+    params: Json,
+  ): AdapterEvent[] => {
+    if (method === "thread/tokenUsage/updated") {
+      const usage = isObject(params.tokenUsage) ? params.tokenUsage : {};
+      agent.total = tokensOf(usage.total);
+      // A thread forked from its parent's starts at the parent's totals: the first request tells.
+      agent.base ??= less(agent.total, tokensOf(usage.last));
+      const used = isObject(usage.last) ? Number(usage.last.totalTokens ?? 0) : 0;
+      const window = Number(usage.modelContextWindow ?? 0);
+      agent.context = {
+        ...(used > 0 ? { contextUsed: used } : {}),
+        ...(window > 0 ? { contextWindow: window } : {}),
+      };
+      return ref ? agentItem(ref, agent, "running") : [];
+    }
+    if (!ref) return [];
+    if (method === "turn/started") return openAgent(ref, threadId, agent);
+    if (method === "turn/completed") {
+      const t = isObject(params.turn) ? params.turn : {};
+      if (t.status === "failed") {
+        return closeAgent(ref, agent, "failed", classifyError(t.error, null).message);
+      }
+      return closeAgent(ref, agent, t.status === "interrupted" ? "stopped" : "done");
+    }
+    if (method !== "item/started" && method !== "item/completed") return [];
+    const item = isObject(params.item) ? params.item : null;
+    if (!agent.nativeRef || !item || typeof item.id !== "string") return [];
+    const completed = method === "item/completed";
+    const activity = agentActivity(ref, item, completed, threadId);
+    if (activity) return activity;
+    const described = describe(item);
+    if (!described) return [];
+    const words = described.kind === "assistant-text" || described.kind === "reasoning-summary";
+    // Its words are not streamed: they show once they are whole.
+    if (words && (!completed || !described.payload.text)) return [];
+    if (described.kind === "assistant-text") agent.said = str(described.payload.text);
+    const nativeRef = `${threadId}:${item.id}`;
+    if (described.kind === "file-change") {
+      const changes = described.payload.changes as { preview: string }[];
+      diffs.set(nativeRef, changes.map((c) => c.preview).join("\n"));
+    }
+    const out: AdapterEvent[] = [];
+    if (!words && described.kind !== "compaction" && !agent.tools.has(nativeRef)) {
+      agent.tools.add(nativeRef);
+      out.push(...agentItem(ref, agent, "running"));
+    }
+    const images = completed ? imagesOf(item, keepImage) : [];
+    out.push({
+      type: "item-updated",
+      ...ref,
+      nativeRef,
+      kind: described.kind,
+      status: itemStatus(item, completed),
+      payload: { ...described.payload, ...(images.length > 0 ? { images } : {}) },
+      parentNativeRef: agent.nativeRef,
+    });
+    return out;
   };
 
   return {
@@ -509,68 +588,27 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
       diffs.get(agentThreadId ? `${agentThreadId}:${itemId}` : itemId),
     fail(f) {
       const ref = turn;
-      if (!ref) return [];
-      return endTurn([{ type: "turn-updated", phase: "failed", ...ref, failure: f }]);
+      const ended = endLate();
+      if (!ref) return ended;
+      return endTurn([...ended, { type: "turn-updated", phase: "failed", ...ref, failure: f }]);
+    },
+    endLate,
+    get backgroundWork() {
+      return [...agents.values()].some((agent) => agent.late !== null);
     },
     agentNotification(threadId, method, params) {
-      const ref = turn;
       const agent = agents.get(threadId);
       if (!agent) return [];
-      if (method === "thread/tokenUsage/updated") {
-        const usage = isObject(params.tokenUsage) ? params.tokenUsage : {};
-        agent.total = tokensOf(usage.total);
-        // A thread forked from its parent's starts at the parent's totals: the first request tells.
-        agent.base ??= less(agent.total, tokensOf(usage.last));
-        const used = isObject(usage.last) ? Number(usage.last.totalTokens ?? 0) : 0;
-        const window = Number(usage.modelContextWindow ?? 0);
-        agent.context = {
-          ...(used > 0 ? { contextUsed: used } : {}),
-          ...(window > 0 ? { contextWindow: window } : {}),
-        };
-        return ref ? agentItem(ref, agent, "running") : [];
-      }
-      if (!ref) return [];
-      if (method === "turn/started") return openAgent(ref, threadId, agent);
-      if (method === "turn/completed") {
-        const t = isObject(params.turn) ? params.turn : {};
-        if (t.status === "failed") {
-          return closeAgent(ref, agent, "failed", classifyError(t.error, null).message);
-        }
-        return closeAgent(ref, agent, t.status === "interrupted" ? "stopped" : "done");
-      }
-      if (method !== "item/started" && method !== "item/completed") return [];
-      const item = isObject(params.item) ? params.item : null;
-      if (!agent.nativeRef || !item || typeof item.id !== "string") return [];
-      const completed = method === "item/completed";
-      const activity = agentActivity(ref, item, completed, threadId);
-      if (activity) return activity;
-      const described = describe(item);
-      if (!described) return [];
-      const words = described.kind === "assistant-text" || described.kind === "reasoning-summary";
-      // Its words are not streamed: they show once they are whole.
-      if (words && (!completed || !described.payload.text)) return [];
-      if (described.kind === "assistant-text") agent.said = str(described.payload.text);
-      const nativeRef = `${threadId}:${item.id}`;
-      if (described.kind === "file-change") {
-        const changes = described.payload.changes as { preview: string }[];
-        diffs.set(nativeRef, changes.map((c) => c.preview).join("\n"));
-      }
-      const out: AdapterEvent[] = [];
-      if (!words && described.kind !== "compaction" && !agent.tools.has(nativeRef)) {
-        agent.tools.add(nativeRef);
-        out.push(...agentItem(ref, agent, "running"));
-      }
-      const images = completed ? imagesOf(item, keepImage) : [];
-      out.push({
-        type: "item-updated",
-        ...ref,
-        nativeRef,
-        kind: described.kind,
-        status: itemStatus(item, completed),
-        payload: { ...described.payload, ...(images.length > 0 ? { images } : {}) },
-        parentNativeRef: agent.nativeRef,
-      });
-      return out;
+      const row = agent.nativeRef;
+      const events = onAgent(agent.late ?? turn, agent, threadId, method, params);
+      // A settled run takes a step only once it is over.
+      return agent.late && row
+        ? events.filter(
+            (e) =>
+              e.type === "item-updated" &&
+              (e.nativeRef === row || (e.kind !== undefined && e.status !== "running")),
+          )
+        : events;
     },
     notification(method, params) {
       if (method === "account/rateLimits/updated") {
@@ -700,7 +738,9 @@ export function createCodexTranslator(keepImage: KeepImage = () => null): CodexT
           const out: AdapterEvent[] = usage ? [usage] : [];
           if (status === "completed") {
             for (const agent of agents.values()) {
+              if (agent.late || !agent.nativeRef) continue;
               out.push(...agentItem(ref, agent, "stopped", { leftRunning: true }));
+              agent.late = ref;
             }
             out.push({ type: "turn-updated", phase: "ended", ...ref, ...turnRef });
           } else if (status === "interrupted") {
