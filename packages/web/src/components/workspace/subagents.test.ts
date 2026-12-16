@@ -1,6 +1,6 @@
 import type { ItemStatus, ItemView, ModelCatalog } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { modelName, subagents, subagentTotals } from "./subagents.ts";
+import { isOver, modelName, subagents, subagentTotals } from "./subagents.ts";
 
 let sequence = 0;
 function item(
@@ -61,6 +61,20 @@ describe("the thread's subagents (decision 333)", () => {
       item("subagent", "stopped", { leftRunning: false, endUnseen: true }),
     ]).map((a) => a.state);
     expect(states).toEqual(["ended", "stopped", "left"]);
+  });
+
+  it("leaves out those cleared, and offers to clear only those that ended", () => {
+    const list = subagents([
+      item("subagent", "done", { label: "gone", cleared: true }),
+      item("subagent", "failed", { label: "failed" }),
+      item("subagent", "stopped", { label: "left", leftRunning: true }),
+      item("subagent", "running", { label: "busy" }),
+    ]);
+    expect(list.map((a) => [a.label, isOver(a)])).toEqual([
+      ["busy", false],
+      ["left", false],
+      ["failed", true],
+    ]);
   });
 
   it("adds up tokens and has none for one that reported none", () => {

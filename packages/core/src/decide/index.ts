@@ -77,6 +77,7 @@ import {
 } from "./schedule.ts";
 import { decideThemeInstall, decideThemeUninstall } from "./theme.ts";
 import {
+  decideThreadClearSubagents,
   decideThreadCreate,
   decideThreadDelete,
   decideThreadMarkRead,
@@ -139,6 +140,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideProjectRemove(command.payload, read, ctx);
     case "thread.create":
       return decideThreadCreate(command.payload, read, ctx);
+    case "thread.clearSubagents":
+      return decideThreadClearSubagents(command.payload, read);
     case "thread.rename":
       return decideThreadRename(command.payload, read);
     case "thread.markRead":

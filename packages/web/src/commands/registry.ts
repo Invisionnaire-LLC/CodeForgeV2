@@ -77,6 +77,7 @@ export const ACTIONS = {
   "board.layoutColumns": { label: "action.boardColumns", shortcut: null },
   "board.reset": { label: "action.resetBoard", shortcut: null },
   "board.yourModules": { label: "action.yourModules", shortcut: null },
+  "subagents.clear": { label: "action.clearSubagents", shortcut: null },
   "todo.add": { label: "action.addTodo", shortcut: null },
   "todo.search": { label: "action.searchTodo", shortcut: null },
   ...Object.fromEntries(

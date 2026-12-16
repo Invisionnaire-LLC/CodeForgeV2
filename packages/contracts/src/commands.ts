@@ -21,6 +21,7 @@ import {
   CheckpointId,
   CustomModuleId,
   InstanceId,
+  ItemId,
   ProjectActionId,
   ProjectId,
   RunId,
@@ -335,6 +336,14 @@ export const ThreadDelete = command(
     force: z._default(z.boolean(), false),
   }),
 );
+/**
+ * Takes finished subagents off the Sub-agents module (decision 358): one, or all of them. Their
+ * cards in the conversation stay.
+ */
+export const ThreadClearSubagents = command(
+  "thread.clearSubagents",
+  z.object({ threadId: ThreadId, itemId: z.optional(ItemId) }),
+);
 export const ThreadRename = command(
   "thread.rename",
   z.object({ threadId: ThreadId, title: Title }),
@@ -428,6 +437,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ProjectRelocate,
   ThreadCreate,
   ThreadRename,
+  ThreadClearSubagents,
   ThreadMarkRead,
   ThreadSetPinned,
   ThreadSetSettled,
@@ -494,6 +504,7 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "project.relocate": "admin",
   "thread.create": "run",
   "thread.rename": "run",
+  "thread.clearSubagents": "run",
   "thread.markRead": "read",
   "thread.setPinned": "run",
   "thread.setSettled": "run",

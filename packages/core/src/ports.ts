@@ -83,6 +83,8 @@ export interface ReadModel {
   nativeSession(threadId: ThreadId, instanceId: InstanceId): string | null;
   itemByNativeRef(runId: RunId, nativeRef: string): ItemRecord | null;
   openItems(runId: RunId): ItemRecord[];
+  /** The thread's subagents, in the order they started. */
+  subagentItems(threadId: ThreadId): ItemRecord[];
   /** Runs of the thread holding at least one item of this kind. */
   runsWithItemKind(threadId: ThreadId, kind: ItemView["kind"]): RunId[];
   maxItemSequence(threadId: ThreadId): number;

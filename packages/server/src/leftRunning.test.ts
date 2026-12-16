@@ -53,6 +53,20 @@ describe("a subagent left running when its turn ended (decision 357)", () => {
     expect(row("x2")).toBeNull();
   });
 
+  it("is cleared from the list only once it ended, and its card stays (decision 358)", async () => {
+    const { h, item, row } = await withOneLeft();
+    const threadId = row()?.threadId as ThreadId;
+    const clear = () => h.client({ type: "thread.clearSubagents", payload: { threadId } });
+    clear();
+    expect(row()?.payload).not.toHaveProperty("cleared");
+    item({ nativeRef: "a1", status: "failed", payload: { error: "No room" } });
+    clear();
+    expect(row()).toMatchObject({ status: "failed", payload: { cleared: true, error: "No room" } });
+    const events = h.count("events");
+    clear();
+    expect(h.count("events")).toBe(events);
+  });
+
   it("reads as ended once the server has restarted", async () => {
     const { h, row } = await withOneLeft();
     await h.crashAndRestart();

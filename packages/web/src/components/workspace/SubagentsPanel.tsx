@@ -1,16 +1,20 @@
 import type { InstanceView, ItemView } from "@codeforge/contracts";
-import { Wrench } from "lucide-react";
+import { Wrench, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
+import { Button } from "~/components/ui/button.tsx";
 import { cn } from "~/lib/utils.ts";
 import { reducedMotion } from "../../board/motion.ts";
+import { useCan, useClient } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
 import { compactCount, t } from "../../i18n/t.ts";
 import { logoOf, ProviderIcon } from "../../icons/ProviderIcon.tsx";
 import { drawPixeling, lookFor } from "../../pixelings/draw.ts";
 import { SIZE } from "../../pixelings/scenes.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import {
+  isOver,
   modelName,
   type Subagent,
   type SubagentStep,
@@ -222,6 +226,8 @@ function Row(props: {
   now: number;
   open: boolean;
   onToggle(): void;
+  /** Takes it off the list; absent while it works, and for a viewer. */
+  onRemove: (() => void) | undefined;
 }) {
   const { agent, instance, now } = props;
   const details = useId();
@@ -230,7 +236,7 @@ function Row(props: {
   const model = modelName(agent.model, instance?.catalog);
   const took = duration((agent.endedAt ?? now) - agent.startedAt);
   return (
-    <li className="border-border not-first:border-t">
+    <li className="group/agent relative border-border not-first:border-t">
       <button
         type="button"
         className="flex w-full cursor-pointer items-stretch gap-3 border-0 bg-transparent px-3 py-2 text-left text-[12px] leading-[1.5] text-foreground hover:bg-accent"
@@ -291,6 +297,20 @@ function Row(props: {
           </span>
         </span>
       </button>
+      {props.onRemove && (
+        <Button
+          type="button"
+          variant="filled"
+          size="icon-sm"
+          // On the picture's corner, where it covers no words.
+          className="invisible absolute top-1 left-1 group-focus-within/agent:visible group-hover/agent:visible"
+          aria-label={t("subagents.remove", { name: agent.label || t("item.subagent") })}
+          title={t("subagents.remove", { name: agent.label || t("item.subagent") })}
+          onClick={props.onRemove}
+        >
+          <X size={13} aria-hidden="true" />
+        </Button>
+      )}
       {props.open && <Details agent={agent} id={details} />}
     </li>
   );
@@ -326,12 +346,19 @@ export function SubagentsRunning(props: { ui: WorkspaceUi }) {
 /**
  * The Sub-agents module (decisions 333, 356): every subagent of the thread as a row with its
  * Pixeling, what it is doing, how long it took, its tokens in and out, its tool calls and its
- * model. A row opens on its task, its latest steps and its result.
+ * model. A row opens on its task, its latest steps and its result. Those that ended can be taken
+ * off the list, one by one or all at once (decision 358).
  */
 export function SubagentsPanel(props: { ui: WorkspaceUi; instance: InstanceView | undefined }) {
   const agents = useSubagents(props.ui);
   const clock = useNow(agents.some((agent) => agent.state === "running"));
   const [open, setOpen] = useState<string | null>(null);
+  const client = useClient();
+  const canClear = useCan("run");
+  const { threadId } = props.ui;
+  const clearable = canClear && agents.some(isOver);
+  const clear = () => void client.command("thread.clearSubagents", { threadId });
+  useAction("subagents.clear", clear, { enabled: clearable });
   if (agents.length === 0) {
     return (
       <p className="m-0 px-3 py-2.5 text-[12px] text-muted-foreground">{t("subagents.none")}</p>
@@ -340,17 +367,24 @@ export function SubagentsPanel(props: { ui: WorkspaceUi; instance: InstanceView 
   const total = subagentTotals(agents);
   return (
     <div className="@container">
-      <p className="m-0 border-b border-border px-3 py-2 text-[12px] text-muted-foreground tabular-nums">
-        {[
-          t("subagents.count", { count: agents.length }),
-          ...(total.input > 0 || total.output > 0
-            ? [
-                t("subagents.input", { count: compactCount(total.input) }),
-                t("subagents.output", { count: compactCount(total.output) }),
-              ]
-            : []),
-        ].join(" · ")}
-      </p>
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[12px] text-muted-foreground tabular-nums">
+        <span className="min-w-0 flex-1">
+          {[
+            t("subagents.count", { count: agents.length }),
+            ...(total.input > 0 || total.output > 0
+              ? [
+                  t("subagents.input", { count: compactCount(total.input) }),
+                  t("subagents.output", { count: compactCount(total.output) }),
+                ]
+              : []),
+          ].join(" · ")}
+        </span>
+        {clearable && (
+          <Button type="button" variant="link" onClick={clear}>
+            {t("subagents.clear")}
+          </Button>
+        )}
+      </div>
       <ul className="m-0 list-none p-0">
         {agents.map((agent) => (
           <Row
@@ -360,6 +394,11 @@ export function SubagentsPanel(props: { ui: WorkspaceUi; instance: InstanceView 
             now={clock}
             open={open === agent.id}
             onToggle={() => setOpen(open === agent.id ? null : agent.id)}
+            onRemove={
+              canClear && isOver(agent)
+                ? () => void client.command("thread.clearSubagents", { threadId, itemId: agent.id })
+                : undefined
+            }
           />
         ))}
       </ul>

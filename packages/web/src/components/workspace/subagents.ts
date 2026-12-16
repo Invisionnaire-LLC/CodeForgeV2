@@ -97,7 +97,7 @@ export function subagents(items: readonly ItemView[]): Subagent[] {
     children.set(item.parentItemId, list);
   }
   const all = items
-    .filter((item) => item.kind === "subagent")
+    .filter((item) => item.kind === "subagent" && (item.payload as Payload).cleared !== true)
     .map((item): Subagent => {
       const p = item.payload as Payload;
       const work = (children.get(item.id) ?? []).sort((a, b) => a.sequence - b.sequence);
@@ -154,6 +154,9 @@ export function subagents(items: readonly ItemView[]): Subagent[] {
     .sort((a, b) => (b.endedAt ?? b.startedAt) - (a.endedAt ?? a.startedAt));
   return [...running, ...rest];
 }
+
+/** One that ended can be taken off the list (decision 358). */
+export const isOver = (agent: Subagent) => agent.state !== "running" && agent.state !== "left";
 
 /** What all of them spent together. */
 export function subagentTotals(agents: readonly Subagent[]) {

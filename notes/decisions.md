@@ -3705,3 +3705,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        was left waiting for good.
      - Still set aside: wake runs. What the main agent says by itself when a background sub-agent
        reports back, with no turn running, is not shown.
+
+358. **Finished sub-agents can be taken off the module.** Asked by the user on 2026-12-16. "Clear
+     finished" in the module's top line (and the palette) clears every one that ended; the × on a
+     row's picture, shown on hover or focus, clears that one. Those at work stay, left running too.
+     - `thread.clearSubagents` marks the items (`cleared` on the payload, through `item.updated`),
+       so it holds after a reload and on every client. The totals count those listed. The cards in
+       the conversation and the usage figures are untouched. There is no undo.

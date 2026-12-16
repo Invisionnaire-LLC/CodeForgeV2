@@ -355,6 +355,38 @@ export function decideThreadSetSettled(
   ]);
 }
 
+/** Marks finished subagents as cleared; one still at work, left running too, stays. */
+export function decideThreadClearSubagents(
+  payload: CommandPayload<"thread.clearSubagents">,
+  read: ReadModel,
+): Decision {
+  if (!read.thread(payload.threadId)) return reject("not_found", "No such thread.");
+  return accept(
+    read
+      .subagentItems(payload.threadId)
+      .filter(
+        (item) =>
+          (payload.itemId === undefined || item.id === payload.itemId) &&
+          item.status !== "running" &&
+          item.payload.leftRunning !== true &&
+          item.payload.cleared !== true,
+      )
+      .map((item) => ({
+        event: {
+          type: "item.updated",
+          payload: {
+            itemId: item.id,
+            threadId: item.threadId,
+            status: item.status,
+            payload: { ...item.payload, cleared: true },
+          },
+        },
+        threadId: item.threadId,
+        runId: item.runId,
+      })),
+  );
+}
+
 export function decideThreadRename(
   payload: CommandPayload<"thread.rename">,
   read: ReadModel,

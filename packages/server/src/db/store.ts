@@ -661,6 +661,12 @@ export function createStore(
         threadId,
         kind,
       ).map((r) => str(r.run_id) as RunId),
+    subagentItems: (threadId) =>
+      all(
+        writer,
+        "SELECT * FROM items WHERE thread_id = ? AND kind = 'subagent' ORDER BY sequence",
+        threadId,
+      ).map(toItem),
     openItems: (runId) =>
       all(
         writer,
