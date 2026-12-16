@@ -572,10 +572,9 @@ function Timeline(props: { store: Store; threadId: ThreadId }) {
         .then((r) => (r as FilesImageResult).url),
     [client, props.threadId],
   );
-  // A file a reply points at opens in the editor, relative to this thread's folder (decision 303).
+  // A file a reply points at opens on the server's computer, wherever it is (decision 359).
   const openFile = useCallback(
-    (target: FileTarget) =>
-      client.call("files.openInEditor", { threadId: props.threadId, ...target }),
+    (target: FileTarget) => client.call("files.openLink", { threadId: props.threadId, ...target }),
     [client, props.threadId],
   );
   // A one-line shell block runs in a new terminal of this thread, brought forward; the server

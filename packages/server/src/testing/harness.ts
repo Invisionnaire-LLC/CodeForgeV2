@@ -417,6 +417,7 @@ export async function createHarness(options: HarnessOptions = {}) {
       hostClis?: Partial<Record<GitHostKind, { file: string; prefix: string[] }>>;
       noHooksDir?: string;
       openEditor?: (file: string, line: number | undefined) => Promise<void>;
+      openOnDesktop?: ServicesDeps["openOnDesktop"];
       accountEnv?: AccountEnv;
       providers?: ServicesDeps["providers"];
     } = {},
@@ -451,6 +452,7 @@ export async function createHarness(options: HarnessOptions = {}) {
       adapterFor: (id) => (id === REPLAY_INSTANCE_ID ? current.adapter : null),
       ...(overrides.hostClis ? { hostClis: overrides.hostClis } : {}),
       ...(overrides.openEditor ? { openEditor: overrides.openEditor } : {}),
+      ...(overrides.openOnDesktop ? { openOnDesktop: overrides.openOnDesktop } : {}),
       ...(overrides.accountEnv ? { accountEnv: overrides.accountEnv } : {}),
       ...(overrides.providers ? { providers: overrides.providers } : {}),
     });

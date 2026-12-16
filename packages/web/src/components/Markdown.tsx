@@ -3,6 +3,7 @@ import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markd
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./CodeBlock.tsx";
+import { citationsAsLinks } from "./codexCitations.ts";
 import { Diagram } from "./Diagram.tsx";
 import { FileChip } from "./FileChip.tsx";
 import { codeFileTarget, fileTarget } from "./fileLinks.ts";
@@ -26,7 +27,7 @@ function fenced(node: Pre["node"]): { language: string; text: string } | null {
 }
 
 // Agent output is untrusted: links leave the app in a new tab without opener access. A link to
-// a file opens it in the editor instead (decision 303).
+// a file opens that file instead (decision 303).
 const link: Components["a"] = ({ href, children: content }) => {
   const children = <InLink value={true}>{content}</InLink>;
   const file = href ? fileTarget(href) : null;
@@ -102,7 +103,8 @@ const Block = memo(function Block(props: { text: string; settled: boolean }) {
  * (decision 230); once it is done it is parsed whole.
  */
 export const Markdown = memo(function Markdown(props: { text: string; streaming?: boolean }) {
-  const blocks = props.streaming ? splitBlocks(props.text) : [props.text];
+  const text = citationsAsLinks(props.text, props.streaming);
+  const blocks = props.streaming ? splitBlocks(text) : [text];
   // Blocks only ever change at the end, so a block's place is its identity.
   return blocks.map((block, index) => (
     <Block

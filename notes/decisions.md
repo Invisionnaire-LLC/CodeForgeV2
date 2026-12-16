@@ -3712,3 +3712,19 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - `thread.clearSubagents` marks the items (`cleared` on the payload, through `item.updated`),
        so it holds after a reload and on every client. The totals count those listed. The cards in
        the conversation and the usage figures are untouched. There is no undo.
+
+359. **A file link opens wherever the file is, and Codex's file markers are links.** Reported by the
+     user on 2026-12-16: a PDF, a zip and a folder Codex had made in Downloads each answered "That
+     path is outside the project", and the PDF's marker stood in the reply as raw text. Decision 303
+     sent every link to the editor, which takes only the thread's own files.
+     - Links in replies and in the terminal call `files.openLink` (`server/src/fileLinks.ts`). The
+       thread's files still go to the editor. Documents (PDF, images, office files without macros,
+       sound, video) open in their usual app, wherever they are. A folder, and any other file
+       outside the thread's folder, is shown in the file manager and not opened, so a click never
+       runs something an agent names. Symlinks are followed before this is decided.
+     - A folder is shown by selecting its first entry: opening it could start a program, since a
+       macOS app is a folder. On Linux the folder opens.
+     - It happens on the server's computer, as the editor does. `files.openInEditor`, reading and
+       writing stay inside the thread's folder; on Windows no network path is opened.
+     - `:codex-file-citation{path="…"}` is drawn as a chip with the file's name
+       (`web/src/components/codexCitations.ts`), except in code.

@@ -64,6 +64,7 @@ export const errorCodes = [
   "setting_unknown",
   "setting_invalid",
   "editor_not_found",
+  "open_failed",
   "internal",
   "account_name_taken",
   "account_home_taken",

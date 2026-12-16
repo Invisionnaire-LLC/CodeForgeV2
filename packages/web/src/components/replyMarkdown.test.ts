@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vitest";
+import { citationsAsLinks } from "./codexCitations.ts";
 import { FileLinks } from "./FileChip.tsx";
 import { codeFileTarget, fileTarget } from "./fileLinks.ts";
 import { Markdown } from "./Markdown.tsx";
@@ -91,15 +92,16 @@ describe("a file a reply points at opens in the editor (decision 303)", () => {
     expect(fileTarget("/Users/me/a%20b.ts")).toEqual({ path: "/Users/me/a b.ts" });
     expect(fileTarget("file:///Users/me/a.ts")).toEqual({ path: "/Users/me/a.ts" });
     expect(fileTarget("file:///C:/code/a.ts")).toEqual({ path: "C:/code/a.ts" });
+    expect(fileTarget("/Users/me/out/")).toEqual({ path: "/Users/me/out" });
     expect(fileTarget("C:\\code\\a.ts:3")).toEqual({ path: "C:\\code\\a.ts", line: 3 });
   });
 
-  it("leaves web addresses, other schemes, headings and folders alone", () => {
+  it("leaves web addresses, other schemes, and headings alone", () => {
     for (const href of ["https://x.dev/a.ts", "mailto:a@b.c", "javascript:alert(1)", "#notes"]) {
       expect(fileTarget(href), href).toBeNull();
     }
     expect(fileTarget("//x.dev/a.ts")).toBeNull();
-    expect(fileTarget("src/")).toBeNull();
+    expect(fileTarget("/")).toBeNull();
     expect(fileTarget("")).toBeNull();
   });
 
@@ -123,12 +125,49 @@ describe("a file a reply points at opens in the editor (decision 303)", () => {
     const page = renderToStaticMarkup(
       createElement(FileLinks, { value: async () => {} }, createElement(Markdown, { text })),
     );
-    expect(page).toContain('title="Open src/app.ts at line 42 in the editor"');
-    expect(page).toContain('title="Open src/b.ts in the editor"');
+    expect(page).toContain('title="Open src/app.ts at line 42"');
+    expect(page).toContain('title="Open src/b.ts"');
     expect(page).toContain('<a href="https://x.dev" target="_blank" rel="noopener noreferrer">');
     const elsewhere = renderToStaticMarkup(createElement(Markdown, { text }));
     expect(elsewhere).not.toContain("file-chip");
     expect(elsewhere).toContain("<span>app.ts</span>");
     expect(elsewhere).toContain("<code>src/b.ts</code>");
+  });
+});
+
+describe("a file Codex cites is a file chip (decision 359)", () => {
+  const file = "/Users/me/Concepts (new)/City__03__100%.pdf";
+  const marker = `:codex-file-citation{path="${file}" purpose="output"}`;
+  const draw = (text: string, streaming = false) =>
+    renderToStaticMarkup(
+      createElement(
+        FileLinks,
+        { value: async () => {} },
+        createElement(Markdown, { text, streaming }),
+      ),
+    );
+
+  it("shows the file's name and opens its path, whatever the name holds", () => {
+    const html = draw(`Done.\n\n${marker}\n\nBye.`);
+    expect(html).toContain(`title="Open ${file}"`);
+    expect(html).toContain("City__03__100%.pdf</button>");
+    expect(html).not.toContain("codex-file-citation");
+  });
+
+  it("leaves a marker in code, or one without a path, as written", () => {
+    for (const text of [
+      `\`${marker}\``,
+      `\`\`\`text\n${marker}\n\`\`\``,
+      `~~~\n${marker}`,
+      ':codex-file-citation{purpose="output"}',
+    ]) {
+      expect(citationsAsLinks(text), text).toBe(text);
+    }
+    expect(citationsAsLinks(`\`\`\`\na\n\`\`\`\n${marker}`)).toContain("](<");
+  });
+
+  it("holds back a marker still being written", () => {
+    expect(citationsAsLinks(`Done.\n${marker.slice(0, 40)}`, true)).toBe("Done.\n");
+    expect(draw(marker, true)).toContain("file-chip");
   });
 });

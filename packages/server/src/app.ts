@@ -47,6 +47,7 @@ import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
 import { createStore, type Store } from "./db/store.ts";
 import { createEditorOpener } from "./editor.ts";
+import { openOnDesktop } from "./fileLinks.ts";
 import { createMcpIcons } from "./mcp/icons.ts";
 import { localMcpFiles, pluginFiles, readLocalMcp } from "./mcp/localServers.ts";
 import { type Connection, createConnection } from "./net/connection.ts";
@@ -464,6 +465,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       settings,
       actions,
       openEditor: createEditorOpener(process.env),
+      openOnDesktop,
       adapterFor: providers.adapterFor,
       usage: {
         history: createUsageHistory(path.join(options.dataDir, "usage-cache")),

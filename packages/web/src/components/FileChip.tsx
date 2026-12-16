@@ -5,14 +5,14 @@ import { errorText, t } from "../i18n/t.ts";
 import type { FileTarget } from "./fileLinks.ts";
 
 /**
- * Opens a file a reply points at in the editor. The thread page provides it; markdown drawn
+ * Opens a file a reply points at. The thread page provides it; markdown drawn
  * anywhere else shows the path as plain text.
  */
 export const FileLinks = createContext<((target: FileTarget) => Promise<unknown>) | null>(null);
 
 /**
- * A file a reply points at, drawn as a chip that opens it in the editor at its line (decision
- * 303). A file that cannot be opened says why beside the chip for a few seconds.
+ * A file a reply points at, drawn as a chip that opens it: in the editor at its line, in its
+ * usual app, or shown in the file manager, as the server decides (decisions 303, 359). A file that cannot be opened says why beside the chip for a few seconds.
  */
 export function FileChip(props: { target: FileTarget; code?: boolean; children: ReactNode }) {
   const open = useContext(FileLinks);

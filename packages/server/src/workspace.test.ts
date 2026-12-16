@@ -358,4 +358,22 @@ describe("open in editor (10)", () => {
       services.call("files.openInEditor", { threadId, path: "../outside.txt" }),
     ).rejects.toMatchObject({ code: "path_outside_project" });
   });
+
+  it("opens a link's file in the editor, or on the desktop when it is elsewhere", async () => {
+    const h = await gitHarness();
+    const threadId = await h.thread(await h.project(root));
+    const opened: unknown[] = [];
+    const services = h.services({
+      openEditor: async (file, line) => void opened.push(["edit", file, line]),
+      openOnDesktop: async (how, file) => void opened.push([how, file]),
+    });
+    const zip = path.join(base, "all.zip");
+    await writeFile(zip, "x");
+    await services.call("files.openLink", { threadId, path: "readme.md", line: 3 });
+    await services.call("files.openLink", { threadId, path: zip });
+    expect(opened).toEqual([
+      ["edit", path.join(root, "readme.md"), 3],
+      ["show", zip],
+    ]);
+  });
 });

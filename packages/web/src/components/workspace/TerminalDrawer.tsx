@@ -213,7 +213,7 @@ export function TerminalDrawer(props: { ui: WorkspaceUi }) {
   // A printed file:line opens in the editor, relative to the thread's folder.
   const openFile = (path: string, line: number | undefined) => {
     void client
-      .call("files.openInEditor", { threadId, path, ...(line ? { line } : {}) })
+      .call("files.openLink", { threadId, path, ...(line ? { line } : {}) })
       .catch(() => {});
   };
 

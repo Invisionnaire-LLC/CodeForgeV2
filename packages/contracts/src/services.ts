@@ -637,6 +637,7 @@ export const ProjectActionImportParams = z.object({
 });
 
 /** Opens a file of the thread's folder in the editor on the server's machine (10). */
+/** Also `files.openLink`, whose path may lie outside the thread's folder (decision 359). */
 export const OpenInEditorParams = z.object({
   threadId: ThreadId,
   path: RelPath.check(z.minLength(1)),
@@ -769,6 +770,7 @@ export const serviceScopes = {
   "thread.regenerateTitle": "run",
   "git.suggestCommitMessage": "run",
   "files.openInEditor": "files-write",
+  "files.openLink": "files-write",
   "projectAction.run": "terminal",
   "projectAction.stop": "terminal",
   "projectAction.status": "read",

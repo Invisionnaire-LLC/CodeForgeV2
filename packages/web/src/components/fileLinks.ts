@@ -9,8 +9,9 @@ const LINE = /(?:#L(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?|:(\d+)(?::\d+)?(?:-\d+)?)$
 
 function withLine(path: string): FileTarget | null {
   const match = LINE.exec(path);
-  const bare = match ? path.slice(0, match.index) : path;
-  if (bare === "" || bare.endsWith("/") || bare.endsWith("\\")) return null;
+  // A folder is often written with a slash at its end.
+  const bare = (match ? path.slice(0, match.index) : path).replace(/[\\/]+$/, "");
+  if (bare === "") return null;
   const line = match ? Number(match[1] ?? match[2]) : 0;
   return line > 0 ? { path: bare, line } : { path: bare };
 }

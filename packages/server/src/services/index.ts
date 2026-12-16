@@ -82,6 +82,7 @@ import type { AgentImages } from "../agentImages.ts";
 import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext, withinCeiling } from "../auth/auth.ts";
 import type { Store } from "../db/store.ts";
+import { linkAction } from "../fileLinks.ts";
 import { GatewayModelsError } from "../gatewayModels.ts";
 import { iconSource, type McpIcons } from "../mcp/icons.ts";
 import type { Pages } from "../pages.ts";
@@ -141,6 +142,8 @@ export interface ServicesDeps {
   actions?: ActionRunner;
   /** Opens a file in the editor on this machine; rejects `editor_not_found` when there is none. */
   openEditor?: (file: string, line: number | undefined) => Promise<void>;
+  /** Opens a document in its usual app, or shows a file in the file manager, on this machine. */
+  openOnDesktop?: (how: "open" | "show", file: string) => Promise<void>;
   /** The account's adapter, for one-shot calls (05 rule 20). */
   adapterFor?: (instanceId: InstanceId) => ProviderAdapter | null;
   /**
@@ -409,6 +412,20 @@ export function createServices(deps: ServicesDeps): Services {
       if (!deps.openEditor) throw new ServiceError("editor_not_found", "No editor is set up here.");
       const file = await resolveInside(placeOf(store, threadId).cwd, path);
       await deps.openEditor(file, line);
+      return { opened: true };
+    },
+    // A file a reply or a terminal names, wherever it is (decision 359).
+    "files.openLink": async (p) => {
+      const { threadId, path, line } = parse(OpenInEditorParams, p);
+      const { how, file } = await linkAction(placeOf(store, threadId).cwd, path);
+      if (how === "edit") {
+        if (!deps.openEditor)
+          throw new ServiceError("editor_not_found", "No editor is set up here.");
+        await deps.openEditor(file, line);
+      } else {
+        if (!deps.openOnDesktop) throw new ServiceError("open_failed", "Nothing opens files here.");
+        await deps.openOnDesktop(how, file);
+      }
       return { opened: true };
     },
     "files.search": (p) => {
