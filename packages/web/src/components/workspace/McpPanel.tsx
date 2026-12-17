@@ -3,11 +3,8 @@ import { type CSSProperties, useEffect, useId, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { Badge } from "~/components/ui/badge.tsx";
-import { FieldError } from "~/components/ui/field.tsx";
-import { Switch } from "~/components/ui/switch.tsx";
 import { cn } from "~/lib/utils.ts";
-import { useCan, useClient } from "../../client.tsx";
-import { errorText, t } from "../../i18n/t.ts";
+import { t } from "../../i18n/t.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import {
   AFTERGLOW_MS,
@@ -241,10 +238,8 @@ function Row(props: {
   now: number;
   open: boolean;
   onToggle(): void;
-  /** The server's switch, for a connector or a local server; `locked` while it cannot be set. */
-  toggle: { locked: boolean; set(on: boolean): void } | null;
 }) {
-  const { server, use, now, toggle } = props;
+  const { server, use, now } = props;
   const label = server.label;
   const canOpen = server.calls.length > 0;
   const off = server.state === "off";
@@ -325,19 +320,6 @@ function Row(props: {
           </span>
           {used && <Sparkline use={use} />}
         </button>
-        {toggle && (
-          <Switch
-            className="mr-3 ml-1"
-            checked={!off}
-            disabled={toggle.locked}
-            aria-label={
-              server.source === "local"
-                ? t("localMcp.switch", { server: label })
-                : t("connectors.switch", { connector: label })
-            }
-            onChange={(e) => toggle.set(e.target.checked)}
-          />
-        )}
       </div>
       {props.open && canOpen && <Calls calls={server.calls} now={now} />}
     </li>
@@ -368,8 +350,8 @@ export function McpInUse(props: { ui: WorkspaceUi; instance: InstanceView | unde
  * The MCP module (decision 275): the servers the thread's agent can reach, each with its state,
  * the project's calls to it by tool (decision 276) and the call running now, which lights its
  * row. A row with calls in this thread opens on the latest few. The servers are in sections by
- * where they come from, and a connector or a local server has its account switch on its row
- * (decision 310).
+ * where they come from (decision 310). It has no switches: servers are turned on and off in the
+ * account's settings (decision 365).
  */
 export function McpPanel(props: {
   ui: WorkspaceUi;
@@ -388,35 +370,7 @@ export function McpPanel(props: {
   // A call newer than the last tick still reads as just now, never as later.
   const now = Math.max(clock, lastEnded, ...items.map((item) => item.startedAt));
   const [open, setOpen] = useState<string | null>(null);
-  const client = useClient();
-  const admin = useCan("admin");
-  const [error, setError] = useState<string | null>(null);
-  const instance = props.instance;
-  const allOff = instance?.connectorsOff.all ?? false;
-  const toggleOf = (server: McpServer) => {
-    if (!instance || (server.source !== "claudeai" && server.source !== "local")) return null;
-    const set = async (on: boolean) => {
-      setError(null);
-      const result =
-        server.source === "local"
-          ? await client.command("instance.setLocalMcp", {
-              instanceId: instance.id,
-              name: server.name,
-              ...(server.origin?.projectId ? { projectId: server.origin.projectId } : {}),
-              ...(server.origin?.approval ? { approval: server.origin.approval } : {}),
-              on,
-            })
-          : await client.command("instance.setConnectors", {
-              instanceId: instance.id,
-              connector: { name: server.name, off: !on },
-            });
-      if (result.status === "rejected") setError(errorText(result.error.code));
-    };
-    return {
-      locked: !admin || (server.source === "claudeai" && allOff),
-      set: (on: boolean) => void set(on),
-    };
-  };
+  const allOff = props.instance?.connectorsOff.all ?? false;
   // The project's calls are read again whenever a call here starts or ends.
   const settled = items.filter((item) => item.status !== "running").length;
   const usage = useCall<McpUsage>(
@@ -446,7 +400,6 @@ export function McpPanel(props: {
           </span>
         ))}
       </p>
-      {error && <FieldError className="px-3">{error}</FieldError>}
       {mcpGroups(servers, (server) => mcpRowUse(server, project, now)).map((group) => (
         <section key={group.source} className="pb-1">
           <h3 className="m-0 flex items-baseline gap-2 px-3 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">
@@ -472,7 +425,6 @@ export function McpPanel(props: {
                 now={now}
                 open={open === server.key}
                 onToggle={() => setOpen(open === server.key ? null : server.key)}
-                toggle={toggleOf(server)}
               />
             ))}
           </ul>

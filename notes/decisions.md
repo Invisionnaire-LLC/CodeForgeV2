@@ -3813,3 +3813,9 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        be cleared are counted in one alert.
      - There is no way back in the app yet: the Archive settings page is still listed as coming.
        The data is there for it.
+
+365. **The MCP module has no switches.** Asked by the user on 2026-12-17: the module does not
+     need a toggle, MCP should always be on. The switch on each connector's and local server's
+     row (decision 310) is gone; the module only shows the servers, their state and their calls.
+     Turning a connector or local server off stays in the account's settings (Connectors and
+     local MCP lists, decisions 272 and 280), so one turned off there still shows dimmed here.
