@@ -3787,3 +3787,15 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - The text injected into agents asks them to write only when a major part starts, the plan
        changes or something slow begins. Text between tool calls splits their fold (decision 347),
        so this makes fewer, longer groups. It is a request: the user's CLAUDE.md can ask otherwise.
+
+363. **The Settled shelf can be emptied at once.** Asked by the user on 2026-12-16, with 80
+     settled threads on the shelf and only a one-at-a-time delete.
+     - A bin at the right of the shelf's header (shown on hover or focus, admin devices only) and
+       the palette action "Delete all settled threads" (`threads.deleteSettled`) delete every
+       settled thread. One confirmation covers them all, and a second asks whether to remove
+       their worktrees and folders too.
+     - The client sends one `thread.delete` per thread; no new command. A worktree with
+       uncommitted changes is kept rather than asking per thread: its thread is deleted without
+       removing it. Failures are counted in one alert at the end.
+     - Search narrows what the sidebar lists, not what this deletes: it always takes the whole
+       shelf, and the confirmation gives the count.

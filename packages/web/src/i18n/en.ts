@@ -392,6 +392,13 @@ export const en = {
   "sidebar.unsettle": "Bring back from Settled",
   "sidebar.settled": "Settled",
   "sidebar.settledMore": "Show {count} more",
+  "sidebar.deleteSettled": "Delete all settled threads",
+  "sidebar.deleteSettledConfirm":
+    "Delete {count, plural, one {the # settled thread} other {all # settled threads}}? Their history is removed from CodeForge.",
+  "sidebar.deleteSettledFolders":
+    "Also remove their worktrees and folders, with the files in them? Worktrees with uncommitted changes are kept.",
+  "sidebar.deleteSettledFailed":
+    "{count, plural, one {# thread could not be deleted} other {# threads could not be deleted}}: {error}",
   "sidebar.resize": "Resize the sidebar",
   "sidebar.collapse": "Collapse to icons",
   "sidebar.expand": "Expand the sidebar",

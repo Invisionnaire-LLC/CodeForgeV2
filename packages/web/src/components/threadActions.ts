@@ -143,6 +143,45 @@ export function moveThreadItems(
  * Deletes a thread after asking (decision 203): worktree cleanup refuses uncommitted changes
  * unless forced. True when the thread is gone.
  */
+/**
+ * Deletes every settled thread at once (decision 363). One question for all of them, and one
+ * for their worktrees and folders; a worktree with uncommitted changes is kept, its thread
+ * still goes. Resolves to the ids deleted.
+ */
+export async function deleteSettled(
+  client: CodeForgeClient,
+  threads: readonly ThreadView[],
+): Promise<Set<string>> {
+  const gone = new Set<string>();
+  if (threads.length === 0) return gone;
+  if (!window.confirm(t("sidebar.deleteSettledConfirm", { count: threads.length }))) return gone;
+  const withFolder = threads.some((thread) => thread.worktree?.path);
+  const removeWorktree = withFolder && window.confirm(t("sidebar.deleteSettledFolders"));
+  let failed = 0;
+  let lastError = "";
+  for (const thread of threads) {
+    const remove = removeWorktree && Boolean(thread.worktree?.path);
+    let result = await client.command("thread.delete", {
+      threadId: thread.id,
+      removeWorktree: remove,
+    });
+    if (result.status === "rejected" && result.error.code === "dirty_worktree") {
+      result = await client.command("thread.delete", {
+        threadId: thread.id,
+        removeWorktree: false,
+      });
+    }
+    if (result.status === "accepted") gone.add(thread.id);
+    else {
+      failed += 1;
+      lastError = errorText(result.error.code);
+    }
+  }
+  if (failed > 0)
+    window.alert(t("sidebar.deleteSettledFailed", { count: failed, error: lastError }));
+  return gone;
+}
+
 export async function deleteThread(client: CodeForgeClient, thread: ThreadView): Promise<boolean> {
   if (!window.confirm(t("thread.deleteConfirm", { title: thread.title }))) return false;
   const path = thread.worktree?.path;

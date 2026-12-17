@@ -57,6 +57,7 @@ import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
 import {
+  deleteSettled,
   deleteThread,
   moveThreadItems,
   promoteThread,
@@ -489,6 +490,14 @@ function SettledShelf(props: {
   const open = useDisplayPrefs((s) => s.settledOpen);
   const setOpen = useDisplayPrefs((s) => s.setSettledOpen);
   const [limit, setLimit] = useState(SETTLED_FIRST);
+  const client = useClient();
+  const admin = useCan("admin");
+  const navigate = useNavigate();
+  const clearAll = () =>
+    void deleteSettled(client, props.threads).then((gone) => {
+      if (props.activeThreadId && gone.has(props.activeThreadId)) void navigate({ to: "/" });
+    });
+  useAction("threads.deleteSettled", clearAll, { enabled: admin && props.threads.length > 0 });
   const expanded = !props.rail && (props.searching || open);
   const rows = shelfRows(props.threads, {
     expanded,
@@ -509,21 +518,36 @@ function SettledShelf(props: {
       aria-label={t("sidebar.settled")}
     >
       {!props.rail && (
-        <button
-          type="button"
-          className="sticky -top-1 z-1 flex h-[26px] w-full cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-card pr-1.5 pl-[9px] text-left text-[12px] text-muted-foreground hover:text-foreground"
-          aria-expanded={expanded}
-          onClick={() => setOpen(!open)}
-        >
-          {expanded ? (
-            <ChevronDown size={13} className="flex-none" aria-hidden="true" />
-          ) : (
-            <ChevronRight size={13} className="flex-none" aria-hidden="true" />
+        <div className="group/shelf sticky -top-1 z-1 flex items-center rounded-sm bg-card">
+          <button
+            type="button"
+            className="flex h-[26px] min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-transparent pr-1.5 pl-[9px] text-left text-[12px] text-muted-foreground hover:text-foreground"
+            aria-expanded={expanded}
+            onClick={() => setOpen(!open)}
+          >
+            {expanded ? (
+              <ChevronDown size={13} className="flex-none" aria-hidden="true" />
+            ) : (
+              <ChevronRight size={13} className="flex-none" aria-hidden="true" />
+            )}
+            <span>{t("sidebar.settled")}</span>
+            <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
+            {unread && <UnreadDot />}
+          </button>
+          {admin && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="mr-0.5 size-6 flex-none text-muted-foreground opacity-0 group-hover/shelf:opacity-100 focus-visible:opacity-100 hover:text-destructive"
+              title={t("sidebar.deleteSettled")}
+              aria-label={t("sidebar.deleteSettled")}
+              onClick={clearAll}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </Button>
           )}
-          <span>{t("sidebar.settled")}</span>
-          <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
-          {unread && <UnreadDot />}
-        </button>
+        </div>
       )}
       {rows.length > 0 && (
         <ul className={threadListClass(props.rail)}>

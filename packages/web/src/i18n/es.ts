@@ -401,6 +401,13 @@ export const es: Record<MessageKey, string> = {
   "sidebar.unsettle": "Recuperar de Terminados",
   "sidebar.settled": "Terminados",
   "sidebar.settledMore": "Mostrar {count} más",
+  "sidebar.deleteSettled": "Eliminar todos los hilos terminados",
+  "sidebar.deleteSettledConfirm":
+    "¿Eliminar {count, plural, one {el # hilo terminado} other {los # hilos terminados}}? Su historial se quita de CodeForge.",
+  "sidebar.deleteSettledFolders":
+    "¿Quitar también sus worktrees y carpetas, con los archivos que contienen? Los worktrees con cambios sin confirmar se quedan.",
+  "sidebar.deleteSettledFailed":
+    "{count, plural, one {No se pudo eliminar # hilo} other {No se pudieron eliminar # hilos}}: {error}",
   "sidebar.resize": "Cambiar el ancho de la barra lateral",
   "sidebar.collapse": "Contraer a iconos",
   "sidebar.expand": "Expandir la barra lateral",
