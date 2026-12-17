@@ -327,6 +327,11 @@ export const InstanceSetLocalMcp = command(
 );
 export const InstanceRemove = command("instance.remove", z.object({ instanceId: InstanceId }));
 
+/**
+ * Clears a thread away (decision 364): it leaves every list, and its history stays in the
+ * database. A thread at work cannot be cleared.
+ */
+export const ThreadArchive = command("thread.archive", z.object({ threadId: ThreadId }));
 export const ThreadDelete = command(
   "thread.delete",
   z.object({
@@ -442,6 +447,7 @@ export const ClientCommand = z.discriminatedUnion("type", [
   ThreadSetPinned,
   ThreadSetSettled,
   ThreadSetPreview,
+  ThreadArchive,
   ThreadDelete,
   ThreadPromote,
   ThreadMove,
@@ -509,6 +515,8 @@ export const commandScopes: Readonly<Record<ClientCommandType, Scope>> = {
   "thread.setPinned": "run",
   "thread.setSettled": "run",
   "thread.setPreview": "run",
+  // History stays; nothing on disk is touched.
+  "thread.archive": "run",
   "thread.delete": "admin",
   // It makes a project, as project.create does.
   "thread.promote": "admin",

@@ -252,6 +252,26 @@ describe("runs with the replay provider", () => {
     expect(h.store.shellSnapshot().projects).toEqual([]);
     expect(h.store.shellSnapshot().threads).toEqual([]);
   });
+
+  it("clears a thread: it leaves the list, its history stays, and a busy one is refused", async () => {
+    const h = await createHarness();
+    const projectId = await h.project();
+    const threadId = await h.thread(projectId);
+    h.send(threadId, "hello");
+    expect(h.client({ type: "thread.archive", payload: { threadId } })).toMatchObject({
+      status: "rejected",
+      error: { code: "thread_busy" },
+    });
+    await h.settle();
+    expect(h.client({ type: "thread.archive", payload: { threadId } }).status).toBe("accepted");
+    expect(h.store.read.thread(threadId)?.archivedAt).not.toBeNull();
+    expect(h.store.shellSnapshot().threads).toEqual([]);
+    expect(h.count("messages")).toBeGreaterThan(0);
+    // Again: accepted, nothing added.
+    const before = h.count("events");
+    h.client({ type: "thread.archive", payload: { threadId } });
+    expect(h.count("events")).toBe(before);
+  });
 });
 
 describe("asks", () => {

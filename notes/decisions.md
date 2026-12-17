@@ -3799,3 +3799,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        removing it. Failures are counted in one alert at the end.
      - Search narrows what the sidebar lists, not what this deletes: it always takes the whole
        shelf, and the confirmation gives the count.
+
+364. **Settled threads can also be cleared, which keeps them.** Asked by the user on 2026-12-16,
+     beside decision 363: they may never need a settled thread again, but want to clean the
+     shelf without losing them.
+     - A new command, `thread.archive` (scope `run`), archives one thread with the
+       `thread.archived` event that removing a project already used. The thread leaves every
+       list; its messages, items and checkpoints stay in the database, and nothing on disk is
+       touched. Its terminals end, as a deleted thread's do. A thread with a running or queued
+       turn is refused (`thread_busy`); archiving an archived thread adds nothing.
+     - The Settled shelf's header has an eraser, "Clear all settled threads"
+       (`threads.clearSettled`), beside decision 363's bin. One confirmation; threads that cannot
+       be cleared are counted in one alert.
+     - There is no way back in the app yet: the Archive settings page is still listed as coming.
+       The data is there for it.

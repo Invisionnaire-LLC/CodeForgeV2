@@ -503,8 +503,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     };
     engine.onEvents((events) => {
       for (const e of events) {
-        // A deleted thread's terminals end with it.
-        if (e.type === "thread.deleted" && e.threadId) terminals.killThread(e.threadId);
+        // A deleted or cleared thread's terminals end with it.
+        if ((e.type === "thread.deleted" || e.type === "thread.archived") && e.threadId) {
+          terminals.killThread(e.threadId);
+        }
         // A connector switched off or on reaches the account's open sessions (decision 272).
         if (e.type === "instance.connectorsOffChanged") {
           const { instanceId } = e.payload as { instanceId: InstanceId };

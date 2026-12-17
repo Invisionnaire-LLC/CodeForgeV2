@@ -78,6 +78,7 @@ import {
 } from "./schedule.ts";
 import { decideThemeInstall, decideThemeUninstall } from "./theme.ts";
 import {
+  decideThreadArchive,
   decideThreadClearSubagents,
   decideThreadCreate,
   decideThreadDelete,
@@ -185,6 +186,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideThreadMove(command.payload, read, ctx);
     case "thread.promote":
       return decideThreadPromote(command.payload, read, ctx);
+    case "thread.archive":
+      return decideThreadArchive(command.payload, read, ctx);
     case "thread.delete":
       return decideThreadDelete(command.payload, read, ctx);
     case "checkpoint.rollback":

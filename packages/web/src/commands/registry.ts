@@ -60,6 +60,7 @@ export const ACTIONS = {
   "thread.rename": { label: "action.rename", shortcut: null },
   "thread.regenerateTitle": { label: "action.regenerateTitle", shortcut: null },
   "thread.delete": { label: "thread.delete", shortcut: null },
+  "threads.clearSettled": { label: "sidebar.clearSettled", shortcut: null },
   "threads.deleteSettled": { label: "sidebar.deleteSettled", shortcut: null },
   "thread.promote": { label: "thread.promote", shortcut: null },
   "thread.move": { label: "action.moveThread", shortcut: null },

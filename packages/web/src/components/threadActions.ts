@@ -144,6 +144,33 @@ export function moveThreadItems(
  * unless forced. True when the thread is gone.
  */
 /**
+ * Clears every settled thread off the shelf (decision 364): archived, their history kept and no
+ * file touched. One at work is left where it is. Resolves to the ids cleared.
+ */
+export async function clearSettled(
+  client: CodeForgeClient,
+  threads: readonly ThreadView[],
+): Promise<Set<string>> {
+  const gone = new Set<string>();
+  if (threads.length === 0) return gone;
+  if (!window.confirm(t("sidebar.clearSettledConfirm", { count: threads.length }))) return gone;
+  let failed = 0;
+  let lastError = "";
+  for (const thread of threads) {
+    const result = await client.command("thread.archive", { threadId: thread.id });
+    if (result.status === "accepted") gone.add(thread.id);
+    else {
+      failed += 1;
+      lastError = errorText(result.error.code);
+    }
+  }
+  if (failed > 0) {
+    window.alert(t("sidebar.clearSettledFailed", { count: failed, error: lastError }));
+  }
+  return gone;
+}
+
+/**
  * Deletes every settled thread at once (decision 363). One question for all of them, and one
  * for their worktrees and folders; a worktree with uncommitted changes is kept, its thread
  * still goes. Resolves to the ids deleted.

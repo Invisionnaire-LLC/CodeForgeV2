@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Ellipsis,
+  Eraser,
   Eye,
   Folder,
   FolderOpen,
@@ -57,6 +58,7 @@ import { StatusDot } from "./StatusDot.tsx";
 import { useServerSettings } from "./settings/serverSettings.ts";
 import { SETTLED_FIRST, SETTLED_STEP, shelfRows, sidebarLists } from "./sidebarThreads.ts";
 import {
+  clearSettled,
   deleteSettled,
   deleteThread,
   moveThreadItems,
@@ -492,12 +494,16 @@ function SettledShelf(props: {
   const [limit, setLimit] = useState(SETTLED_FIRST);
   const client = useClient();
   const admin = useCan("admin");
+  const canRun = useCan("run");
   const navigate = useNavigate();
-  const clearAll = () =>
-    void deleteSettled(client, props.threads).then((gone) => {
-      if (props.activeThreadId && gone.has(props.activeThreadId)) void navigate({ to: "/" });
-    });
-  useAction("threads.deleteSettled", clearAll, { enabled: admin && props.threads.length > 0 });
+  const leave = (gone: Set<string>) => {
+    if (props.activeThreadId && gone.has(props.activeThreadId)) void navigate({ to: "/" });
+  };
+  const clearAll = () => void clearSettled(client, props.threads).then(leave);
+  const deleteAll = () => void deleteSettled(client, props.threads).then(leave);
+  const any = props.threads.length > 0;
+  useAction("threads.clearSettled", clearAll, { enabled: canRun && any });
+  useAction("threads.deleteSettled", deleteAll, { enabled: admin && any });
   const expanded = !props.rail && (props.searching || open);
   const rows = shelfRows(props.threads, {
     expanded,
@@ -534,6 +540,19 @@ function SettledShelf(props: {
             <span className="font-normal tabular-nums opacity-70">{props.threads.length}</span>
             {unread && <UnreadDot />}
           </button>
+          {canRun && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-6 flex-none text-muted-foreground opacity-0 group-hover/shelf:opacity-100 focus-visible:opacity-100 hover:text-foreground"
+              title={t("sidebar.clearSettled")}
+              aria-label={t("sidebar.clearSettled")}
+              onClick={clearAll}
+            >
+              <Eraser size={13} aria-hidden="true" />
+            </Button>
+          )}
           {admin && (
             <Button
               type="button"
@@ -542,7 +561,7 @@ function SettledShelf(props: {
               className="mr-0.5 size-6 flex-none text-muted-foreground opacity-0 group-hover/shelf:opacity-100 focus-visible:opacity-100 hover:text-destructive"
               title={t("sidebar.deleteSettled")}
               aria-label={t("sidebar.deleteSettled")}
-              onClick={clearAll}
+              onClick={deleteAll}
             >
               <Trash2 size={13} aria-hidden="true" />
             </Button>

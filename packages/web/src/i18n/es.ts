@@ -401,6 +401,11 @@ export const es: Record<MessageKey, string> = {
   "sidebar.unsettle": "Recuperar de Terminados",
   "sidebar.settled": "Terminados",
   "sidebar.settledMore": "Mostrar {count} más",
+  "sidebar.clearSettled": "Quitar todos los hilos terminados",
+  "sidebar.clearSettledConfirm":
+    "¿Quitar {count, plural, one {el # hilo terminado} other {los # hilos terminados}} de la lista? Su historial se guarda y no se toca ningún archivo.",
+  "sidebar.clearSettledFailed":
+    "{count, plural, one {No se pudo quitar # hilo} other {No se pudieron quitar # hilos}}: {error}",
   "sidebar.deleteSettled": "Eliminar todos los hilos terminados",
   "sidebar.deleteSettledConfirm":
     "¿Eliminar {count, plural, one {el # hilo terminado} other {los # hilos terminados}}? Su historial se quita de CodeForge.",

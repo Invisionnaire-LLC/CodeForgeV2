@@ -114,6 +114,31 @@ export function decideThreadCreate(
 }
 
 /**
+ * Clears a thread away (decision 364): archived, as a removed project's threads are. Its history
+ * stays in the database and nothing on disk is touched. A thread at work, or with a turn waiting,
+ * is left alone.
+ */
+export function decideThreadArchive(
+  payload: CommandPayload<"thread.archive">,
+  read: ReadModel,
+  ctx: DecideContext,
+): Decision {
+  const thread = read.thread(payload.threadId);
+  if (!thread) return reject("not_found", "No such thread.");
+  if (thread.archivedAt !== null) return accept([]);
+  if (read.activeRun(thread.id) || read.nextQueuedRun(thread.id)) {
+    return reject("thread_busy", "Stop the running turn first.");
+  }
+  return accept([
+    {
+      event: { type: "thread.archived", payload: { threadId: thread.id, archivedAt: ctx.now } },
+      projectId: thread.projectId,
+      threadId: thread.id,
+    },
+  ]);
+}
+
+/**
  * Delete a thread. Its queued runs go with it; an active run must be stopped first. The worktree
  * is removed only when asked and when no other thread (archived ones included) still uses it; the
  * server checked for uncommitted changes before this command (`dirty_worktree`).
