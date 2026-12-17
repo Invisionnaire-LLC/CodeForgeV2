@@ -189,7 +189,8 @@ After P1.
 
 ### Projects
 
-- [ ] **Name and icon.** Rename the project and give it an icon, emoji or image.
+- [ ] **Name and icon.** ~~Rename the project~~ and give it an icon, emoji or image. (Renaming:
+      decision 349.)
 - [ ] **Pin.** Pinned projects come first in pickers.
 - [ ] **Archive.** Hides a project from pickers and keeps its threads and files.
 - [ ] **Actions.** Commands that run in the checkout or its worktree, with shortcuts, and import
@@ -259,10 +260,10 @@ Some day: whole new areas, and preferences few people change.
 
 ### Threads and terminals
 
-- [ ] **Focus what was just opened.** Opening a new thread or a new terminal leaves focus where it
+- [x] **Focus what was just opened.** Opening a new thread or a new terminal leaves focus where it
       was, so the user has to click into it before typing. A new thread should put the cursor in
       its message box, and a new terminal should take the keyboard, from every way of opening them
-      (button, shortcut, command palette).
+      (button, shortcut, command palette). (Decision 340.)
 
 ### Start screen
 
