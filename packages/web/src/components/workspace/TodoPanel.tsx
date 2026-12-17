@@ -1,5 +1,6 @@
 import { ServiceCallError } from "@codeforge/client-runtime";
-import type { TodoItem, TodoList } from "@codeforge/contracts";
+import type { ProjectId, TodoFiles, TodoItem, TodoList } from "@codeforge/contracts";
+import { ListChecks } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "~/components/ui/button.tsx";
@@ -12,7 +13,8 @@ import { useAction } from "../../commands/registry.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { Markdown } from "../Markdown.tsx";
 import type { WorkspaceUi } from "./context.tsx";
-import { filterTodo } from "./todoFilter.ts";
+import { filterTodo, withoutDone } from "./todoFilter.ts";
+import { useTodoPrefs } from "./todoPrefs.ts";
 import { useCall } from "./useCall.ts";
 
 function Item(props: {
@@ -54,13 +56,61 @@ function Item(props: {
   );
 }
 
+/** The picker's value for "Open another file…". */
+const OTHER = "\u0000other";
+
+/** A field that opens any Markdown file in the folder by its path, offering those there. */
+function OpenFile(props: { ui: WorkspaceUi; onOpen(file: string): void; onCancel(): void }) {
+  const id = useId();
+  const [path, setPath] = useState("");
+  const all = useCall<TodoFiles>("todo.files", { threadId: props.ui.threadId }, "open");
+  return (
+    <form
+      className="flex flex-1 gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (path.trim()) props.onOpen(path.trim());
+      }}
+    >
+      <Input
+        size="sm"
+        tone="raised"
+        autoFocus
+        list={id}
+        placeholder={t("todo.openPath")}
+        aria-label={t("todo.openPath")}
+        value={path}
+        onChange={(e) => setPath(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            props.onCancel();
+          }
+        }}
+      />
+      <datalist id={id}>
+        {all.data?.files.map((file) => (
+          <option key={file} value={file} />
+        ))}
+      </datalist>
+      <Button type="submit" variant="filled" size="sm" disabled={!path.trim()}>
+        {t("todo.open")}
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={props.onCancel}>
+        {t("todo.cancel")}
+      </Button>
+    </form>
+  );
+}
+
 /**
- * The `TODO.md` at the top of the thread's folder as a list (decision 240): its headings and
- * items, a box to tick on the items that have one, and a field that adds an item. The agent
- * edits the same file, so the list is read again whenever the folder changes.
+ * A Markdown list of the thread's folder (decisions 240, 366): its `TODO.md`, or another
+ * checklist picked at the top. It shows the headings and items, a box to tick on the items that
+ * have one, and a field that adds an item. The agent edits the same file, so the list is read
+ * again whenever the folder changes.
  */
-export function TodoPanel(props: { ui: WorkspaceUi }) {
-  const { ui } = props;
+export function TodoPanel(props: { ui: WorkspaceUi; projectId: ProjectId }) {
+  const { ui, projectId } = props;
   const client = useClient();
   const canEdit = useCan("files-write");
   const id = useId();
@@ -69,7 +119,14 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   const version = useStore(ui.store, (s) => s.workspaceVersion);
   // Bumped after each edit: the file is read again, and a reply from before the edit is dropped.
   const [edits, setEdits] = useState(0);
-  const read = useCall<TodoList>("todo.read", { threadId: ui.threadId }, `${version}:${edits}`);
+  const chosenFile = useTodoPrefs((s) => s.files[projectId] ?? null);
+  const hideDone = useTodoPrefs((s) => s.hideDone);
+  const [opening, setOpening] = useState(false);
+  const read = useCall<TodoList>(
+    "todo.read",
+    { threadId: ui.threadId, file: chosenFile },
+    `${version}:${edits}:${chosenFile}`,
+  );
   const [list, setList] = useState<TodoList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -79,12 +136,31 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   useEffect(() => {
     if (read.data) setList(read.data);
   }, [read.data]);
+  // A list that has gone from this folder (deleted, or another worktree) gives way to TODO.md.
+  useEffect(() => {
+    if (read.error?.code === "not_found" && chosenFile !== null) {
+      useTodoPrefs.getState().choose(projectId, null);
+    }
+  }, [read.error, chosenFile, projectId]);
+  const pick = (file: string | null) => {
+    setOpening(false);
+    setChosen(0);
+    setQuery("");
+    setProblem(null);
+    useTodoPrefs.getState().choose(projectId, file);
+  };
   useAction("todo.add", () => input.current?.focus(), { enabled: canEdit });
 
   const change = async (method: string, params: Record<string, unknown>): Promise<boolean> => {
     setProblem(null);
     try {
-      setList((await client.call(method, { threadId: ui.threadId, ...params })) as TodoList);
+      setList(
+        (await client.call(method, {
+          threadId: ui.threadId,
+          file: chosenFile,
+          ...params,
+        })) as TodoList,
+      );
       ui.bumpGit();
       return true;
     } catch (e) {
@@ -96,9 +172,17 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
   };
   const sections = list?.sections ?? [];
   const hasItems = sections.some((section) => section.items.length > 0);
+  const hasDone = sections.some((section) => section.items.some((item) => item.done === true));
   useAction("todo.search", () => searchInput.current?.focus(), { enabled: hasItems });
+  useAction("todo.hideDone", () => useTodoPrefs.getState().toggleDone(), {
+    enabled: list !== null,
+  });
+  useAction("todo.openFile", () => setOpening(true), { enabled: list !== null });
+  const visible = hideDone ? withoutDone(sections) : sections;
   const searching = hasItems && query.trim() !== "";
-  const shown = searching ? filterTodo(sections, query) : sections;
+  const shown = searching ? filterTodo(visible, query) : visible;
+  // The lists to pick from: the one shown is always there, TODO.md even before it exists.
+  const files = list ? (list.file === null ? ["", ...list.files] : list.files) : [];
   // The section is kept by its place: an added item moves the headings below it down a line.
   const target = sections[Math.min(chosen, sections.length - 1)];
   const add = async (event: FormEvent) => {
@@ -112,24 +196,64 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
 
   return (
     <div className="flex flex-col">
-      {hasItems && (
-        <div className={TILE_BAR}>
-          <Input
-            ref={searchInput}
-            size="sm"
-            tone="raised"
-            type="search"
-            placeholder={t("todo.search")}
-            aria-label={t("todo.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.stopPropagation();
-                setQuery("");
-              }
-            }}
-          />
+      {list && (
+        <div className={cn(TILE_BAR, "flex-wrap")}>
+          {opening ? (
+            <OpenFile ui={ui} onOpen={pick} onCancel={() => setOpening(false)} />
+          ) : (
+            <>
+              <NativeSelect
+                size="sm"
+                tone="raised"
+                className="w-auto max-w-[45%]"
+                aria-label={t("todo.file")}
+                value={list.file ?? ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === OTHER) setOpening(true);
+                  else pick(value === "" ? null : value);
+                }}
+              >
+                {files.map((file) => (
+                  <option key={file} value={file}>
+                    {file || "TODO.md"}
+                  </option>
+                ))}
+                <option value={OTHER}>{t("todo.otherFile")}</option>
+              </NativeSelect>
+              {hasItems && (
+                <Input
+                  ref={searchInput}
+                  size="sm"
+                  tone="raised"
+                  type="search"
+                  className="min-w-32 flex-1"
+                  placeholder={t("todo.search")}
+                  aria-label={t("todo.search")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && query) {
+                      e.stopPropagation();
+                      setQuery("");
+                    }
+                  }}
+                />
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto aria-pressed:bg-secondary aria-pressed:text-foreground"
+                aria-pressed={hideDone}
+                aria-label={t("todo.hideDone")}
+                title={t("todo.hideDone")}
+                onClick={() => useTodoPrefs.getState().toggleDone()}
+              >
+                <ListChecks size={14} aria-hidden="true" />
+              </Button>
+            </>
+          )}
         </div>
       )}
       <div className="flex-1 min-h-0 overflow-auto py-1.5 px-3 text-[13px]">
@@ -144,6 +268,9 @@ export function TodoPanel(props: { ui: WorkspaceUi }) {
           <p className="text-muted-foreground text-[12px]">
             {t("todo.empty", { file: list.file })}
           </p>
+        )}
+        {hideDone && hasDone && !searching && !visible.some((x) => x.items.length > 0) && (
+          <p className="text-muted-foreground text-[12px]">{t("todo.allDone")}</p>
         )}
         {searching && shown.length === 0 && (
           <p className="text-muted-foreground text-[12px]">{t("todo.noMatches")}</p>

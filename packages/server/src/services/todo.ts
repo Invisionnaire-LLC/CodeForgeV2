@@ -1,12 +1,13 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
-import type { TodoItem, TodoList, TodoSection } from "@codeforge/contracts";
+import type { TodoFiles, TodoItem, TodoList, TodoSection } from "@codeforge/contracts";
 import { resolveInside } from "../workspace/paths.ts";
 import { ServiceError } from "./errors.ts";
+import { candidateFiles } from "./files.ts";
 
 /**
- * The to-do list (decision 240): the `TODO.md` at the top of a thread's folder, read as headings
- * and list items. It is the only file a client can write, and only by adding an item or ticking a
- * box, so the rest of the file stays byte for byte as it was.
+ * The to-do list (decision 240): the `TODO.md` at the top of a thread's folder, or another Markdown
+ * file there (decision 366), read as headings and list items. A client changes it only by adding an
+ * item or ticking a box, so the rest of the file stays byte for byte as it was.
  */
 
 const NEW_FILE = "TODO.md";
@@ -217,36 +218,97 @@ export function withTodoDone(text: string, line: number, raw: string, done: bool
   return lines.join("\n");
 }
 
-async function load(root: string): Promise<{ file: string | null; path: string; text: string }> {
+const MARKDOWN = /\.(md|markdown)$/i;
+/** A line with a box: what makes a Markdown file a checklist. */
+const HAS_BOX = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+\S/m;
+/** Where checklists are looked for: the top of the folder and `docs/`. */
+const LOOKED_IN = /^(?:[^/]+|docs\/.+)$/i;
+const MAX_FILES = 1000;
+
+/** The folder's Markdown files, by path, git's ignored files left out. */
+async function markdownIn(root: string): Promise<string[]> {
+  const files = await candidateFiles(root, 50_000).catch(() => []);
+  return files
+    .filter((file) => MARKDOWN.test(file) && !file.split("/").includes(".git"))
+    .sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+}
+
+/** Every Markdown file in the folder, for opening one by hand. */
+export async function todoFiles(root: string): Promise<TodoFiles> {
+  const files = await markdownIn(root);
+  return { files: files.slice(0, MAX_FILES), truncated: files.length > MAX_FILES };
+}
+
+/** The Markdown files at the top of the folder or under `docs/` with at least one box. */
+async function checklists(root: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const file of (await markdownIn(root)).filter((f) => LOOKED_IN.test(f)).slice(0, 200)) {
+    const path = await resolveInside(root, file).catch(() => null);
+    const info = path ? await stat(path).catch(() => null) : null;
+    if (!path || !info?.isFile() || info.size > MAX_BYTES) continue;
+    if (HAS_BOX.test(await readFile(path, "utf8").catch(() => ""))) found.push(file);
+  }
+  return found;
+}
+
+/** The folder's own to-do file: `TODO.md` in any case at the top, or null. */
+async function defaultFile(root: string): Promise<string | null> {
   const names = (await readdir(root, { withFileTypes: true }))
     .filter((entry) => !entry.isDirectory() && /^todo\.md$/i.test(entry.name))
     .map((entry) => entry.name)
     .sort();
-  const file = names.includes(NEW_FILE) ? NEW_FILE : (names[0] ?? null);
+  return names.includes(NEW_FILE) ? NEW_FILE : (names[0] ?? null);
+}
+
+async function load(
+  root: string,
+  chosen: string | null,
+): Promise<{ file: string | null; path: string; text: string }> {
+  if (chosen !== null) {
+    const parts = chosen.split(/[\\/]/);
+    if (!MARKDOWN.test(chosen) || parts.includes(".git") || parts.includes("..")) {
+      throw new ServiceError("validation_failed", "Only a Markdown file in the folder is a list.");
+    }
+  }
+  const file = chosen ?? (await defaultFile(root));
   // A link that leads out of the folder is refused, as for every other file (07, S37).
   const path = await resolveInside(root, file ?? NEW_FILE);
   if (file === null) return { file, path, text: "" };
-  if ((await stat(path)).size > MAX_BYTES) {
+  const info = await stat(path).catch(() => null);
+  if (!info?.isFile()) throw new ServiceError("not_found", `${file} is not in the folder.`);
+  if (info.size > MAX_BYTES) {
     throw new ServiceError("file_too_large", `${file} is too large to show as a list.`);
   }
   return { file, path, text: await readFile(path, "utf8") };
 }
 
-export async function readTodo(root: string): Promise<TodoList> {
-  const { file, text } = await load(root);
-  return { file, sections: parseTodo(text) };
+/** The checklists found, with the file shown among them. */
+async function listed(root: string, file: string | null): Promise<string[]> {
+  const found = await checklists(root);
+  return file === null || found.includes(file) ? found : [file, ...found];
+}
+
+export async function readTodo(root: string, chosen: string | null = null): Promise<TodoList> {
+  const { file, text } = await load(root, chosen);
+  return { file, files: await listed(root, file), sections: parseTodo(text) };
 }
 
 /** Edits of one folder's file run one after another, so two quick clicks cannot cross. */
 const turns = new Map<string, Promise<unknown>>();
 
-function edit(root: string, change: (text: string) => string): Promise<TodoList> {
+function edit(
+  root: string,
+  chosen: string | null,
+  change: (text: string) => string,
+): Promise<TodoList> {
   const work = async (): Promise<TodoList> => {
-    const { file, path, text } = await load(root);
+    const { file, path, text } = await load(root, chosen);
     const next = change(text);
     await writeFile(path, next, "utf8");
-    return { file: file ?? NEW_FILE, sections: parseTodo(next) };
+    const written = file ?? NEW_FILE;
+    return { file: written, files: await listed(root, written), sections: parseTodo(next) };
   };
+  // One queue for the folder: two names can be the same file (a link, or a case-blind disk).
   const turn = (turns.get(root) ?? Promise.resolve()).then(work, work);
   const settled = turn.catch(() => undefined);
   turns.set(root, settled);
@@ -256,8 +318,13 @@ function edit(root: string, change: (text: string) => string): Promise<TodoList>
   return turn;
 }
 
-export function addTodo(root: string, entry: string, section: number | null): Promise<TodoList> {
-  return edit(root, (text) => withTodoItem(text, entry, section));
+export function addTodo(
+  root: string,
+  entry: string,
+  section: number | null,
+  chosen: string | null = null,
+): Promise<TodoList> {
+  return edit(root, chosen, (text) => withTodoItem(text, entry, section));
 }
 
 export function setTodoDone(
@@ -265,6 +332,7 @@ export function setTodoDone(
   line: number,
   raw: string,
   done: boolean,
+  chosen: string | null = null,
 ): Promise<TodoList> {
-  return edit(root, (text) => withTodoDone(text, line, raw, done));
+  return edit(root, chosen, (text) => withTodoDone(text, line, raw, done));
 }

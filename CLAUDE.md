@@ -56,9 +56,9 @@ The package layout and commands are in `README.md`.
   `branch`. `thread.promote` turns such a thread into a project rooted at its folder (decision
   314), and `thread.move` moves one into an existing project, with a handoff because its folder
   changes (decision 315).
-- The To-do module lists the `TODO.md` at the top of the thread's folder and is the only place a
-  client writes a file: `server/src/services/todo.ts` adds an item or ticks a box, nothing else
-  (decision 240).
+- The To-do module lists the `TODO.md` at the top of the thread's folder, or another Markdown
+  checklist picked in its bar (decision 366): `server/src/services/todo.ts` adds an item or ticks
+  a box, nothing else (decision 240).
 - The Usage window reads the CLIs' own session history (`server/src/usage/`, decision 229) and
   prices it from LiteLLM's table (`usage/prices.ts`, kept in `model-prices.json` in the data
   folder). The server's only other request to the internet on its own reads each signed-in

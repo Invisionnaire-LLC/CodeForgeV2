@@ -68,6 +68,7 @@ import {
   type ThreadId,
   ThreadParams,
   TodoAddParams,
+  TodoReadParams,
   TodoSetDoneParams,
   UsageSummaryParams,
   type WhoAmI,
@@ -112,7 +113,7 @@ import { createGitService, placeOf } from "./gitService.ts";
 import { cleanTerminalOutput } from "./terminalOutput.ts";
 import type { TerminalManager } from "./terminals.ts";
 import { regenerateTitle } from "./titles.ts";
-import { addTodo, readTodo, setTodoDone } from "./todo.ts";
+import { addTodo, readTodo, setTodoDone, todoFiles } from "./todo.ts";
 import { readUsage, type UsageSources } from "./usage.ts";
 
 export interface ServicesDeps {
@@ -480,14 +481,18 @@ export function createServices(deps: ServicesDeps): Services {
       }
       return { icons };
     },
-    "todo.read": (p) => readTodo(placeOf(store, parse(ThreadParams, p).threadId).cwd),
+    "todo.read": (p) => {
+      const { threadId, file } = parse(TodoReadParams, p);
+      return readTodo(placeOf(store, threadId).cwd, file);
+    },
+    "todo.files": (p) => todoFiles(placeOf(store, parse(ThreadParams, p).threadId).cwd),
     "todo.add": (p) => {
-      const { threadId, text, section } = parse(TodoAddParams, p);
-      return addTodo(placeOf(store, threadId).cwd, text, section);
+      const { threadId, file, text, section } = parse(TodoAddParams, p);
+      return addTodo(placeOf(store, threadId).cwd, text, section, file);
     },
     "todo.setDone": (p) => {
-      const { threadId, line, raw, done } = parse(TodoSetDoneParams, p);
-      return setTodoDone(placeOf(store, threadId).cwd, line, raw, done);
+      const { threadId, file, line, raw, done } = parse(TodoSetDoneParams, p);
+      return setTodoDone(placeOf(store, threadId).cwd, line, raw, done, file);
     },
     "git.status": (p) => gitService.status(parse(ThreadParams, p).threadId),
     "git.diff": (p) => {

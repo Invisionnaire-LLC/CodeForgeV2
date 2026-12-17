@@ -88,6 +88,8 @@ export const ACTIONS = {
   "subagents.clear": { label: "action.clearSubagents", shortcut: null },
   "todo.add": { label: "action.addTodo", shortcut: null },
   "todo.search": { label: "action.searchTodo", shortcut: null },
+  "todo.hideDone": { label: "action.hideDoneTodo", shortcut: null },
+  "todo.openFile": { label: "action.openTodoFile", shortcut: null },
   ...Object.fromEntries(
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
       `thread.jump${n}`,

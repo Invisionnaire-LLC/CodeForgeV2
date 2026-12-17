@@ -37,3 +37,21 @@ export function filterTodo(sections: TodoSection[], query: string): TodoSection[
   }
   return kept;
 }
+
+/**
+ * The list without its ticked items (decision 366): an item nested under a ticked one goes with
+ * it. A section that had items and is left with none drops out; an empty heading stays.
+ */
+export function withoutDone(sections: TodoSection[]): TodoSection[] {
+  const kept: TodoSection[] = [];
+  for (const section of sections) {
+    let hiddenAt: number | null = null;
+    const items = section.items.filter((item) => {
+      if (hiddenAt !== null && item.depth > hiddenAt) return false;
+      hiddenAt = item.done === true ? item.depth : null;
+      return hiddenAt === null;
+    });
+    if (items.length > 0 || section.items.length === 0) kept.push({ ...section, items });
+  }
+  return kept;
+}

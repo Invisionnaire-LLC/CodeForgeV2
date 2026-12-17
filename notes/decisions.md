@@ -3819,3 +3819,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      row (decision 310) is gone; the module only shows the servers, their state and their calls.
      Turning a connector or local server off stays in the account's settings (Connectors and
      local MCP lists, decisions 272 and 280), so one turned off there still shows dimmed here.
+
+366. **The To-do module shows any Markdown checklist, and can hide what is done.** Asked by the
+     user on 2026-12-17: a project now has a roadmap and a plan beside its `TODO.md`, and they
+     want to switch between them and see a short list to focus on. One file for everything was
+     weighed and left: it puts far-off work beside today's and every agent reads all of it.
+     - **A checklist is a Markdown file with a box.** `todo.read` lists the `.md` files at the
+       top of the folder or under `docs/` (git's view, so ignored files are left out) that have
+       at least one `- [ ]` or `- [x]` line. Every `.md` was weighed and left: a project has
+       hundreds, most with no boxes. `todo.files` lists every Markdown file for "Open another
+       file…", a field with those paths offered; a file opened that way is listed while shown,
+       and for good once it has a box.
+     - `todo.read`, `todo.add` and `todo.setDone` take an optional `file`, a path in the
+       folder. It must end in `.md` or `.markdown`, have no `..` or `.git` part and resolve
+       inside the folder; a missing one is `not_found`. Without it, `TODO.md` as before. The
+       edits are still only adding an item and ticking a box, with `files-write`, which
+       `files.write` already grants for any file, so no new power.
+     - The picker sits at the left of the module's bar. The choice is kept per project on the
+       device (`todoPrefs.ts`, localStorage), not on the board: the board is shared by every
+       project, and each has its own files. A choice whose file is gone (another worktree, or
+       deleted) falls back to `TODO.md`.
+     - **Hide done** (the checklist button, `todo.hideDone`) hides ticked items and anything
+       nested under them; a section left empty goes. It is one setting for the device.
+

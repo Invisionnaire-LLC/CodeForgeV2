@@ -192,19 +192,32 @@ export const TodoSection = z.object({
 });
 export type TodoSection = z.infer<typeof TodoSection>;
 export const TodoList = z.object({
-  /** The file's name in the folder; null when there is none yet. */
+  /** The file's path in the folder; null when there is none yet. */
   file: z.nullable(z.string()),
+  /**
+   * The checklists found (decision 366): the Markdown files at the top of the folder or under
+   * `docs/` with at least one box, the file shown among them.
+   */
+  files: z.array(z.string()),
   sections: z.array(TodoSection),
 });
 export type TodoList = z.infer<typeof TodoList>;
+/** A Markdown file in the folder, by its path there; null for the folder's `TODO.md`. */
+const TodoFile = z._default(z.nullable(z.string().check(z.minLength(1), z.maxLength(1000))), null);
+export const TodoReadParams = z.object({ threadId: ThreadId, file: TodoFile });
+/** Every Markdown file in the folder, for opening one that has no boxes yet (decision 366). */
+export const TodoFiles = z.object({ files: z.array(z.string()), truncated: z.boolean() });
+export type TodoFiles = z.infer<typeof TodoFiles>;
 export const TodoAddParams = z.object({
   threadId: ThreadId,
+  file: TodoFile,
   text: z.string().check(z.trim(), z.minLength(1), z.maxLength(500)),
   /** The heading to add under, by its line; the first section when absent. */
   section: z._default(z.nullable(z.int().check(z.nonnegative())), null),
 });
 export const TodoSetDoneParams = z.object({
   threadId: ThreadId,
+  file: TodoFile,
   line: z.int().check(z.nonnegative()),
   raw: z.string().check(z.maxLength(10_000)),
   done: z.boolean(),
@@ -738,6 +751,7 @@ export const serviceScopes = {
   "files.search": "read",
   "skills.list": "read",
   "todo.read": "read",
+  "todo.files": "read",
   "mcp.usage": "read",
   "mcp.icons": "read",
   "todo.add": "files-write",

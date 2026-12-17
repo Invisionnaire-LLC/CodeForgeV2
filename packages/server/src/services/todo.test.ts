@@ -2,7 +2,15 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addTodo, parseTodo, readTodo, setTodoDone, withTodoDone, withTodoItem } from "./todo.ts";
+import {
+  addTodo,
+  parseTodo,
+  readTodo,
+  setTodoDone,
+  todoFiles,
+  withTodoDone,
+  withTodoItem,
+} from "./todo.ts";
 
 const PROSE = [
   "# To do",
@@ -147,7 +155,7 @@ describe("the to-do file on disk (decision 240)", () => {
   });
 
   it("starts TODO.md with the first item, then edits it, each edit after the last", async () => {
-    expect(await readTodo(root)).toEqual({ file: null, sections: [] });
+    expect(await readTodo(root)).toEqual({ file: null, files: [], sections: [] });
     const lists = await Promise.all([
       addTodo(root, "one", null),
       addTodo(root, "two", null),
@@ -183,5 +191,58 @@ describe("the to-do file on disk (decision 240)", () => {
     await rm(path.join(root, "TODO.md"));
     await writeFile(path.join(root, "TODO.md"), "x".repeat(1_000_001));
     await expect(readTodo(root)).rejects.toMatchObject({ code: "file_too_large" });
+  });
+
+  it("lists the Markdown files with boxes at the top and under docs/, and opens any (decision 366)", async () => {
+    await mkdir(path.join(root, "docs", "plans"), { recursive: true });
+    await mkdir(path.join(root, "src"));
+    await writeFile(path.join(root, "TODO.md"), "- [ ] now\n");
+    await writeFile(path.join(root, "ROADMAP.md"), "## MVP\n\n1. [x] done\n");
+    await writeFile(path.join(root, "README.md"), "# App\n\n- a bullet\n");
+    await writeFile(path.join(root, "docs", "plans", "PLAN.md"), "* [ ] step\n");
+    await writeFile(path.join(root, "src", "notes.md"), "- [ ] deep\n");
+    await writeFile(path.join(root, "notes.txt"), "- [ ] not markdown\n");
+    const list = await readTodo(root);
+    expect(list.file).toBe("TODO.md");
+    expect(list.files).toEqual(["ROADMAP.md", "TODO.md", "docs/plans/PLAN.md"]);
+
+    // A file with no boxes opens all the same, and is listed while it is the one shown.
+    const readme = await readTodo(root, "README.md");
+    expect(readme.files[0]).toBe("README.md");
+    expect(readme.sections[0]?.items[0]?.done).toBeNull();
+    const added = await addTodo(root, "first box", null, "README.md");
+    expect(added.files).toEqual(["README.md", "ROADMAP.md", "TODO.md", "docs/plans/PLAN.md"]);
+    expect(await readFile(path.join(root, "README.md"), "utf8")).toBe(
+      "# App\n\n- a bullet\n- [ ] first box\n",
+    );
+    await setTodoDone(root, 0, "* [ ] step", true, "docs/plans/PLAN.md");
+    expect(await readFile(path.join(root, "docs", "plans", "PLAN.md"), "utf8")).toBe(
+      "* [x] step\n",
+    );
+    expect(await readFile(path.join(root, "TODO.md"), "utf8")).toBe("- [ ] now\n");
+
+    expect((await todoFiles(root)).files).toEqual([
+      "README.md",
+      "ROADMAP.md",
+      "TODO.md",
+      "src/notes.md",
+      "docs/plans/PLAN.md",
+    ]);
+  });
+
+  it("refuses a chosen file that is not Markdown, not there, or outside the folder", async () => {
+    await writeFile(path.join(base, "outside.md"), "- [ ] theirs\n");
+    await writeFile(path.join(root, "notes.txt"), "- [ ] x\n");
+    await expect(readTodo(root, "notes.txt")).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(readTodo(root, "../outside.md")).rejects.toMatchObject({
+      code: "validation_failed",
+    });
+    await expect(readTodo(root, "missing.md")).rejects.toMatchObject({ code: "not_found" });
+    await expect(addTodo(root, "x", null, "missing.md")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(readTodo(root, path.join(base, "outside.md"))).rejects.toMatchObject({
+      code: "path_outside_project",
+    });
   });
 });

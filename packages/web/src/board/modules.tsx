@@ -191,7 +191,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDef>> = {
     needsWorktree: true,
     render: (ctx) => (
       <Suspense fallback={null}>
-        <TodoPanel ui={ctx.ui} />
+        <TodoPanel ui={ctx.ui} projectId={ctx.thread.projectId} />
       </Suspense>
     ),
   },

@@ -172,7 +172,7 @@ export async function writeFileInside(
 }
 
 /** Every searchable file: git's view (respects .gitignore) when in a repo, else a bounded walk. */
-async function candidateFiles(root: string, limit: number): Promise<string[]> {
+export async function candidateFiles(root: string, limit: number): Promise<string[]> {
   const repo = await openRepo(root).catch(() => null);
   if (repo) {
     const listed = await git(

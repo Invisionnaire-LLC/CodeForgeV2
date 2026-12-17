@@ -223,7 +223,11 @@ describe("files", () => {
 
   it("reads the thread folder's TODO.md as a list, adds to it and ticks an item (decision 240)", async () => {
     const { threadId, call } = await setup();
-    expect(await call.call("todo.read", { threadId })).toEqual({ file: null, sections: [] });
+    expect(await call.call("todo.read", { threadId })).toEqual({
+      file: null,
+      files: [],
+      sections: [],
+    });
     await writeFile(path.join(root, "TODO.md"), "## Now\n\n- [ ] one\n");
     const added = (await call.call("todo.add", { threadId, text: " two " })) as TodoList;
     expect(added.sections[0]?.items.map((i) => [i.line, i.text, i.done])).toEqual([
