@@ -715,6 +715,31 @@ describe("a turn's cost", () => {
   });
 });
 
+describe("output that shows nothing yet", () => {
+  const ref = { runId: "run_1" as RunId, attempt: 1 };
+  const stream = (event: Record<string, unknown>) => ({ type: "stream_event", event });
+
+  it("a tool call being written, or thinking kept from view, counts as activity", () => {
+    const t = createTranslator({ cwd: "/workspace" });
+    t.beginTurn(ref);
+    t.message(stream({ type: "message_start", message: { id: "m1" } }));
+    const tool = { type: "tool_use", id: "toolu_1", name: "Write", input: {} };
+    expect(
+      t.message(stream({ type: "content_block_start", index: 0, content_block: tool })),
+    ).toEqual([]);
+    const delta = (d: Record<string, unknown>) =>
+      t.message(stream({ type: "content_block_delta", index: 0, delta: d }));
+    expect(delta({ type: "input_json_delta", partial_json: '{"file_path":' })).toEqual([
+      { type: "activity", ...ref },
+    ]);
+    expect(delta({ type: "signature_delta", signature: "abc" })).toEqual([
+      { type: "activity", ...ref },
+    ]);
+    // A ping says the connection is up, not that the model is at work.
+    expect(t.message(stream({ type: "ping" }))).toEqual([]);
+  });
+});
+
 describe("compacting the conversation", () => {
   const ref = { runId: "run_1" as RunId, attempt: 1 };
   const requesting = { type: "system", subtype: "status", status: "requesting" };

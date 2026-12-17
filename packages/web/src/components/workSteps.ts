@@ -96,6 +96,9 @@ function stepsOf(work: ItemView[]): Step[] {
   return steps;
 }
 
+/** A no-response notice taken back because the agent went on (decision 362). */
+const isCleared = (item: ItemView) => item.kind === "notice" && item.payload.cleared === true;
+
 /**
  * The agent's work between its text, asks and steers becomes one rail of steps; everything
  * else stays as it was.
@@ -109,6 +112,7 @@ export function foldWork(entries: readonly Entry[]): Shown[] {
     work = [];
   };
   for (const entry of entries) {
+    if (entry.type === "item" && isCleared(entry.item)) continue;
     if (entry.type === "item" && WORK_KINDS.has(entry.item.kind)) {
       work.push(entry.item);
     } else {

@@ -5,6 +5,7 @@ import type {
   CommandPayload,
   InstanceId,
   MessageView,
+  RunId,
   RunView,
 } from "@codeforge/contracts";
 import { isSlashCommand } from "@codeforge/contracts";
@@ -678,6 +679,9 @@ export function decideAdapterReport(
           });
         }
         break;
+      case "activity":
+        // The batch committer hands it to the watchdog; there is nothing to store.
+        break;
       case "output-delta":
         // Live text is fanned out unpersisted; the batch committer folds it into item-updated.
         break;
@@ -863,7 +867,20 @@ export function decideRunAbandon(
   return accept(events, settled.jobs);
 }
 
-/** The watchdog saw no progress: a notice offers Force stop. One notice per kind per attempt. */
+/**
+ * The attempt's no-response notice that still stands, or the ref the next one takes: a run that
+ * resumed and went silent again gets a new notice where it stopped (decision 362).
+ */
+function silentNotice(runId: RunId, attempt: number, read: ReadModel) {
+  const first = `notice:silent:${attempt}`;
+  for (let n = 1; ; n += 1) {
+    const ref = n === 1 ? first : `${first}:${n}`;
+    const item = read.itemByNativeRef(runId, ref);
+    if (item?.payload.cleared !== true) return { ref, standing: item };
+  }
+}
+
+/** The watchdog saw no progress: a notice offers Force stop. One of each kind stands at a time. */
 export function decideRunNoResponse(
   payload: Extract<InternalCommand, { type: "run.noResponse" }>["payload"],
   read: ReadModel,
@@ -871,7 +888,8 @@ export function decideRunNoResponse(
 ): Decision {
   const run = read.run(payload.runId);
   if (!run || !ACTIVE_RUN.has(run.status)) return { kind: "drop", reason: "run not active" };
-  const ref = `notice:${payload.kind}:${run.attempt}`;
+  const silent = payload.kind === "silent" ? silentNotice(run.id, run.attempt, read) : null;
+  const ref = silent?.ref ?? `notice:${payload.kind}:${run.attempt}`;
   if (read.itemByNativeRef(run.id, ref)) return { kind: "drop", reason: "already noticed" };
   return accept([
     noticeEvent(
@@ -887,6 +905,35 @@ export function decideRunNoResponse(
       ref,
     ),
   ]);
+}
+
+/** The silent run went on, or ended: its notice, and the Force stop on it, no longer apply. */
+export function decideRunResponding(
+  payload: Extract<InternalCommand, { type: "run.responding" }>["payload"],
+  read: ReadModel,
+): Decision {
+  const run = read.run(payload.runId);
+  if (!run) return { kind: "drop", reason: "unknown run" };
+  const events: NewEvent[] = [];
+  // A run continued after its process was lost answers in a later attempt than the notice's.
+  for (let attempt = 1; attempt <= run.attempt; attempt += 1) {
+    const { standing } = silentNotice(run.id, attempt, read);
+    if (!standing) continue;
+    events.push({
+      event: {
+        type: "item.updated",
+        payload: {
+          itemId: standing.id,
+          threadId: run.threadId,
+          status: standing.status,
+          payload: { ...standing.payload, cleared: true },
+        },
+      },
+      threadId: run.threadId,
+      runId: run.id,
+    });
+  }
+  return accept(events);
 }
 
 function failRun(

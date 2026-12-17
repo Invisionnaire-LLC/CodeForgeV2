@@ -474,6 +474,29 @@ describe("S13b — unresponsive provider", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.payload).toMatchObject({ code: "no_response", action: "force-stop" });
   });
+
+  it("clears the no-response notice when the agent resumes, and adds one if it stops again", async () => {
+    const h = await createHarness({
+      watchdog: { silenceMs: 2000, stopAckMs: 1000, checkEveryMs: 200 },
+    });
+    const threadId = await h.thread(await h.project());
+    h.send(threadId, "/hang");
+    await streaming(h, threadId);
+    await h.advance(3000);
+    const runId = h.store.read.lastRun(threadId)?.id as RunId;
+    const cleared = () =>
+      itemsOf(h, runId)
+        .filter((i) => i.kind === "notice")
+        .map((i) => i.payload.cleared === true);
+    expect(cleared()).toEqual([false]);
+
+    h.engine.publishActivity(runId);
+    expect(cleared()).toEqual([true]);
+    await h.advance(1500);
+    expect(cleared()).toEqual([true]);
+    await h.advance(1500);
+    expect(cleared()).toEqual([true, false]);
+  });
 });
 
 describe("retry and shutdown", () => {

@@ -44,7 +44,7 @@ const BUILTIN_THEMES = ["system", "light", "dark"];
  * (decisions 305, 308, `web/src/components/shellRun.ts`).
  */
 export const INSTRUCTIONS =
-  "Tools for the CodeForge thread this session works in. Put a command for the user to run alone on one line in a ```bash block: the app gives it a Run button, and its output comes back to you.";
+  "Tools for the CodeForge thread this session works in. Put a command for the user to run alone on one line in a ```bash block: the app gives it a Run button, and its output comes back to you. While you work, write to the user only when a major part starts, the plan changes or something slow begins, not before each step.";
 
 const object = (properties: Record<string, unknown>, required: string[]) => ({
   type: "object",

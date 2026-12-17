@@ -90,6 +90,10 @@ export function createBatchCommitter(deps: BatchCommitterDeps): BatchCommitter {
 
   return {
     accept(threadId, event) {
+      if (event.type === "activity") {
+        engine.publishActivity(event.runId);
+        return;
+      }
       const buffer = bufferFor(threadId, event.runId, event.attempt);
       if (event.type === "output-delta") {
         const before = buffer.texts.get(event.nativeRef) ?? "";

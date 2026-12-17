@@ -497,7 +497,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
             : delta.type === "thinking_delta"
               ? str(delta.thinking)
               : undefined;
-        if (!open || !text) return;
+        if (!open || !text) {
+          // A tool call being written, or thinking kept from view: nothing to show, but at work.
+          out.push({ type: "activity", ...ref });
+          return;
+        }
         if (!open.opened) {
           open.opened = true;
           out.push({
@@ -960,7 +964,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       }
       // Any traffic for the turn proves it started: output, or the model's first answer.
       const answered = !started && raw.type === "stream_event";
-      if ((out.length > 0 || answered) && !out.some((e) => e.type === "turn-updated")) {
+      const shown = out.some((e) => e.type !== "activity");
+      if ((shown || answered) && !out.some((e) => e.type === "turn-updated")) {
         out.unshift({ type: "turn-updated", phase: "started", ...ref });
       }
       started = true;

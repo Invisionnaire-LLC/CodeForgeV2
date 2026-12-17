@@ -57,6 +57,17 @@ describe("the agent's work as a rail of steps (decision 326)", () => {
     expect(currentCall([two, thought])).toBe(two);
   });
 
+  it("leaves out a notice that was cleared, which parts nothing (decision 362)", () => {
+    const [one, two] = [item("command"), item("command")];
+    const cleared = item("notice", { payload: { code: "no_response", cleared: true } });
+    const standing = item("notice", { payload: { code: "no_response" } });
+    const shown = foldWork([one, cleared, two, standing].map(entry));
+    expect(shown).toEqual([
+      { type: "work", at: one.sequence, steps: [{ type: "tools", items: [one, two] }] },
+      entry(standing),
+    ]);
+  });
+
   it("leaves a lone command a step of its own", () => {
     const thought = item("reasoning-summary");
     const one = item("command");

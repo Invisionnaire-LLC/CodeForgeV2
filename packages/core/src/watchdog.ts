@@ -33,7 +33,7 @@ const ACTIVE = new Set(["starting", "running", "waiting"]);
 /**
  * "Running forever" is the most common failure in this kind of app (04). Every active run is
  * watched; real silence past a bound, or a Stop nobody acknowledged, adds a notice that offers
- * Force stop. Waiting on the user is not silence.
+ * Force stop, and takes it back once the run goes on. Waiting on the user is not silence.
  */
 export function createWatchdog(options: WatchdogOptions): Watchdog {
   const { engine, scheduler, clock, ids } = options;
@@ -43,10 +43,19 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
   const checkEveryMs = options.checkEveryMs ?? 5_000;
   const lastProgress = new Map<RunId, number>();
   const runOfThread = new Map<ThreadId, RunId>();
+  /** Runs reported as silent that have shown nothing since. */
+  const reported = new Set<RunId>();
   let cancel: Cancel | null = null;
 
-  const touch = (runId: RunId, threadId: ThreadId) => {
+  const progress = (runId: RunId) => {
     lastProgress.set(runId, clock.now());
+    if (reported.delete(runId)) {
+      engine.submit(ids.next("command"), { type: "run.responding", payload: { runId } });
+    }
+  };
+
+  const touch = (runId: RunId, threadId: ThreadId) => {
+    progress(runId);
     runOfThread.set(threadId, runId);
     cancel ??= scheduler.setTimeout(check, checkEveryMs);
   };
@@ -82,6 +91,7 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
           type: "run.noResponse",
           payload: { runId, kind: "silent" },
         });
+        reported.add(runId);
       }
     }
     if (lastProgress.size > 0) cancel = scheduler.setTimeout(check, checkEveryMs);
@@ -89,20 +99,23 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
 
   const offEvents = engine.onEvents((events) => {
     for (const e of events) {
-      if (e.runId && e.threadId && e.type !== "item.opened" && e.type !== "run.stopRequested") {
-        touch(e.runId, e.threadId);
-      } else if (e.runId && e.threadId && e.type === "item.opened") {
-        // A notice is not progress; any other new item is.
-        const payload = e.payload as { item?: { kind?: string } };
-        if (payload.item?.kind !== "notice") touch(e.runId, e.threadId);
-      } else if (e.runId && e.threadId && e.type === "run.stopRequested") {
-        if (!lastProgress.has(e.runId)) touch(e.runId, e.threadId);
-      }
+      if (!e.runId || !e.threadId) continue;
+      const payload = e.payload as { item?: { kind?: string }; state?: string };
+      // A notice is not progress; any other new item is.
+      if (e.type === "item.opened" && payload.item?.kind === "notice") continue;
+      // Nor is what the user does: a Stop, or a message the agent has not read yet.
+      const byUser =
+        e.type === "run.stopRequested" ||
+        (e.type === "message.steered" && payload.state === "pending");
+      if (!byUser || !lastProgress.has(e.runId)) touch(e.runId, e.threadId);
     }
   });
   const offLive = engine.onLive((delta) => {
     const runId = runOfThread.get(delta.threadId);
-    if (runId && lastProgress.has(runId)) lastProgress.set(runId, clock.now());
+    if (runId && lastProgress.has(runId)) progress(runId);
+  });
+  const offActivity = engine.onActivity((runId) => {
+    if (lastProgress.has(runId)) progress(runId);
   });
 
   return {
@@ -111,6 +124,7 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
       cancel = null;
       offEvents();
       offLive();
+      offActivity();
     },
   };
 }

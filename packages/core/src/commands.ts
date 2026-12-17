@@ -93,6 +93,8 @@ export type InternalCommand =
       type: "run.noResponse";
       payload: { runId: RunId; kind: "silent" | "stop-unacknowledged" };
     }
+  /** A run reported as silent showed progress again, or ended. */
+  | { type: "run.responding"; payload: { runId: RunId } }
   | { type: "thread.pauseQueue"; payload: { threadId: ThreadId; reason: "stop" | "recovery" } }
   /** The capture job's outcome. */
   | {

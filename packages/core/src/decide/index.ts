@@ -63,6 +63,7 @@ import {
   decideRunInterrupt,
   decideRunLost,
   decideRunNoResponse,
+  decideRunResponding,
   decideRunSend,
   decideRunSteer,
   decideRunSteerQueued,
@@ -228,6 +229,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideRunAbandon(command.payload, read, ctx);
     case "run.noResponse":
       return decideRunNoResponse(command.payload, read, ctx);
+    case "run.responding":
+      return decideRunResponding(command.payload, read);
     case "thread.pauseQueue":
       return decidePauseQueue(command.payload, read);
     case "ask.respond":

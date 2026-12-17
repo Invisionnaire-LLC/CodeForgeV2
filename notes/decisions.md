@@ -3769,3 +3769,21 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - Only in threads on a Claude account: the others do not get these skills.
      - Left out: Claude Code's own commands (`/compact`, `/code-review`), which can still be typed,
        and the menu's model and permission rows, which the message box already has as buttons.
+
+362. **A tool call being written is activity, a no-response notice is taken back, and agents
+     narrate less.** Asked by the user on 2026-12-16, after a thread showed "No response from the
+     agent for a while" between steps of a run that was working.
+     - Claude streams a tool call's input as it writes it, and the adapter dropped that stream, so
+       a long file or command passed the watchdog's 90 s of silence (decision 53). Stream deltas
+       with nothing to show (tool input, thinking kept from view) are now an `activity` adapter
+       event: the batch committer hands it to the watchdog and nothing is stored or sent to
+       clients. A `ping` does not count: it says the connection is up, not that the model works.
+       That this caused the notice in that thread is likely, not proven.
+     - When a reported run shows progress or ends, `run.responding` marks the notice `cleared` (its
+       payload, through `item.updated`) and the timeline leaves it out, with its Force stop. If
+       the run goes silent again in the same attempt it gets a new notice; before, one per attempt
+       was all it could have. The user's own steer is not progress until the agent reads it.
+     - The "Stop was not acknowledged" notice is unchanged. Notices from before this stay.
+     - The text injected into agents asks them to write only when a major part starts, the plan
+       changes or something slow begins. Text between tool calls splits their fold (decision 347),
+       so this makes fewer, longer groups. It is a request: the user's CLAUDE.md can ask otherwise.

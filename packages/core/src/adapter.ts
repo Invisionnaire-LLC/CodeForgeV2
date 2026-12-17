@@ -58,6 +58,8 @@ export type AdapterEvent =
       parentNativeRef?: string;
     } & TurnRef)
   | ({ type: "output-delta"; nativeRef: string; text: string } & TurnRef)
+  /** The agent is at work on something it cannot show yet, such as a tool call it is writing. */
+  | ({ type: "activity" } & TurnRef)
   | ({
       type: "ask-opened";
       nativeRef: string;

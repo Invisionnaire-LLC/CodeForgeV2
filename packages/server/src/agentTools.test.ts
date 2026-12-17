@@ -265,6 +265,10 @@ describe("CodeForge tools for agents (M8)", () => {
     expect((await call("x".repeat(700 * 1024))).status).toBe(413);
   });
 
+  it("asks agents to write at major steps, not before each one (decision 362)", () => {
+    expect(INSTRUCTIONS).toMatch(/only when a major part starts/);
+  });
+
   it("the text injected into every agent session stays within its budget (12)", () => {
     // Instructions, tool names, descriptions and schemas, as agents receive them. Growth needs a
     // reviewed bump here and in notes/budgets.md: agents pay for it on every turn.

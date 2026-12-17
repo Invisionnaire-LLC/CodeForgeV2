@@ -3,6 +3,7 @@ import type {
   CommandResult,
   EventEnvelope,
   ItemId,
+  RunId,
   ThreadId,
 } from "@codeforge/contracts";
 import type { Clock, IdGenerator, Logger } from "@codeforge/shared";
@@ -39,6 +40,9 @@ export interface Engine {
   onEvents(listener: (events: readonly EventEnvelope[]) => void): () => void;
   onLive(listener: (delta: LiveDelta) => void): () => void;
   publishLive(delta: LiveDelta): void;
+  /** A run showed it is at work with nothing to store or draw; only the watchdog listens. */
+  onActivity(listener: (runId: RunId) => void): () => void;
+  publishActivity(runId: RunId): void;
   /** Fires after a commit that inserted jobs. */
   onJobsQueued(listener: () => void): () => void;
   readonly read: ReadModel;
@@ -97,6 +101,7 @@ export function createEngine(deps: EngineDeps): Engine {
   const { db, clock, ids, logger, instances } = deps;
   const events = createEmitter<readonly EventEnvelope[]>(logger, "events");
   const live = createEmitter<LiveDelta>(logger, "live");
+  const activity = createEmitter<RunId>(logger, "activity");
   const jobsQueued = createEmitter<void>(logger, "jobs");
 
   function apply(tx: Tx, commandId: CommandId, ne: NewEvent, now: number): EventEnvelope {
@@ -217,6 +222,8 @@ export function createEngine(deps: EngineDeps): Engine {
     onEvents: events.on,
     onLive: live.on,
     publishLive: live.emit,
+    onActivity: activity.on,
+    publishActivity: activity.emit,
     onJobsQueued: jobsQueued.on,
   };
 }
