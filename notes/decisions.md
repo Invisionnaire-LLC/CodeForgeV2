@@ -3842,3 +3842,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **Hide done** (the checklist button, `todo.hideDone`) hides ticked items and anything
        nested under them; a section left empty goes. It is one setting for the device.
 
+367. **The desktop app keeps its server's port.** Without remote access the shell started the
+     server on port 0, so every launch got a new `http://127.0.0.1:<port>` origin, and with it
+     empty browser storage: folded projects, the rail, hidden sides and every other choice kept
+     per device came back reset after a restart. The shell now remembers the port in
+     `shell.json` (`port`) and asks for it again (`desktop/src/port.ts`); only when it is taken
+     does it take a new one, and remembers that. Remote access still uses 4319, and the smoke run
+     still takes any port. Choices stored under the older random origins are not carried over.

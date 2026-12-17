@@ -14,6 +14,7 @@ import {
   shell,
   Tray,
 } from "electron";
+import { loopbackPort } from "./port.ts";
 import { resolveShellPath, runWithTimeout } from "./shellPath.ts";
 import { runSmoke } from "./smoke.ts";
 import { createSupervisor, type ServerReady } from "./supervisor.ts";
@@ -42,6 +43,8 @@ interface ShellSettings {
   remoteAccess: boolean;
   bounds?: Rectangle;
   maximized?: boolean;
+  /** The local server's last port, asked for again so the page keeps its origin (decision 367). */
+  port?: number;
 }
 
 const settingsFile = () => path.join(app.getPath("userData"), "shell.json");
@@ -111,8 +114,20 @@ function shellPath(): Promise<string | undefined> {
 }
 let childPath: string | undefined;
 
+/** The port the server listens on; a local one is remembered across launches (decision 367). */
+async function serverPort(): Promise<number> {
+  if (smoke) return 0;
+  if (settings.remoteAccess) return 4319;
+  const port = await loopbackPort(settings.port);
+  if (port !== settings.port) {
+    settings = { ...settings, port };
+    writeSettings(settings);
+  }
+  return port;
+}
+
 /** Created once settings are read: remote access decides the bind address. */
-function makeSupervisor() {
+function makeSupervisor(port: number) {
   return createSupervisor({
     execPath: process.execPath,
     entry,
@@ -120,9 +135,10 @@ function makeSupervisor() {
       "serve",
       "--ready-json",
       "--exit-with-parent",
-      // A fixed port only when other devices need a stable address (remote access).
+      // 4319 when other devices need a known address (remote access); otherwise the port from
+      // the last launch, so the page's origin and its stored choices stay put (decision 367).
       "--port",
-      settings.remoteAccess ? "4319" : "0",
+      String(port),
       "--web-dir",
       webDir,
       ...(smokeData ? ["--data-dir", smokeData] : []),
@@ -422,7 +438,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     settings = readSettings();
     if (!smoke) childPath = await shellPath();
-    supervisor = makeSupervisor();
+    supervisor = makeSupervisor(await serverPort());
     ipcMain.handle("cf:getToken", () => supervisor.current?.token ?? null);
     if (smoke) {
       supervisor.start();
