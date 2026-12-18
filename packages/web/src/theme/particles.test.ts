@@ -10,6 +10,17 @@ describe("themes' particles (decision 379)", () => {
     expect(e).toMatchObject({ from: "area", direction: 90, spread: 20, speed: [30, 30] });
     expect(e.size).toEqual([1, 3]);
     expect(e.colors).toBeNull();
+    // Over the page, everywhere in the element, unfeathered and unblended unless asked.
+    expect(e).toMatchObject({ zIndex: null, region: null, feather: 0, blend: "normal" });
+    const inside = emitterOf({
+      target: "nav",
+      count: 5,
+      zIndex: 1,
+      region: [0, 0, 300, 90],
+      feather: 20,
+      blend: "add",
+    });
+    expect(inside).toMatchObject({ zIndex: 1, region: [0, 0, 300, 90], feather: 20, blend: "add" });
   });
 
   it("is born just outside the side it comes from and travels its way", () => {

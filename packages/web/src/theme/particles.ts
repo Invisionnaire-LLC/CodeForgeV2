@@ -24,6 +24,10 @@ export interface Emitter {
   twinkle: number;
   sway: number;
   image: string | null;
+  zIndex: number | null;
+  region: readonly [number, number, number, number] | null;
+  blend: "normal" | "add";
+  feather: number;
 }
 
 export interface Particle {
@@ -61,6 +65,10 @@ export function emitterOf(e: ThemeEmitter): Emitter {
     twinkle: e.twinkle ?? 0,
     sway: e.sway ?? 0,
     image: e.image ?? null,
+    zIndex: e.zIndex ?? null,
+    region: e.region ?? null,
+    blend: e.blend ?? "normal",
+    feather: e.feather ?? 0,
   };
 }
 
@@ -116,7 +124,48 @@ export function alphaOf(e: Emitter, p: Particle): number {
 /** At most this many elements per emitter, so a broad selector cannot flood the screen. */
 const TARGETS_MAX = 8;
 
-/** Draws the emitters on `canvas`, which covers the window; returns how to stop. */
+/** Where one element's particles are drawn and where in it they live, in the canvas's pixels. */
+interface Place {
+  ctx: CanvasRenderingContext2D;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A canvas of its own inside an element, for an emitter drawn under the theme's layers. */
+function innerCanvas(element: Element, zIndex: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.dataset.cf = "particles";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.cssText = `position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:${zIndex}`;
+  element.append(canvas);
+  return canvas;
+}
+
+/** Fades what is drawn in `place` out toward its edges, `by` pixels in from each. */
+function feather(c: CanvasRenderingContext2D, place: Place, by: number) {
+  const { x, y, w, h } = place;
+  const d = Math.min(by, w / 2, h / 2);
+  c.globalCompositeOperation = "destination-out";
+  c.globalAlpha = 1;
+  c.shadowBlur = 0;
+  const edges: [number, number, number, number][] = [
+    [x, y, x, y + d],
+    [x, y + h, x, y + h - d],
+    [x, y, x + d, y],
+    [x + w, y, x + w - d, y],
+  ];
+  for (const [x0, y0, x1, y1] of edges) {
+    const fade = c.createLinearGradient(x0, y0, x1, y1);
+    fade.addColorStop(0, "rgba(0,0,0,1)");
+    fade.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = fade;
+    c.fillRect(x, y, w, h);
+  }
+}
+
+/** Draws the emitters on `canvas`, which covers the window, or inside their elements. */
 export function runParticles(
   canvas: HTMLCanvasElement,
   list: readonly ThemeEmitter[],
@@ -136,6 +185,7 @@ export function runParticles(
     }
   }
   const swarms = emitters.map(() => new Map<Element, Particle[]>());
+  const inner = new Map<Element, HTMLCanvasElement>();
   let targets: Element[][] = emitters.map(() => []);
   let accent = "#ffffff";
   let found = -Infinity;
@@ -152,6 +202,21 @@ export function runParticles(
     });
     accent =
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || accent;
+    // An element gone, or no longer drawn inside, takes its canvas with it.
+    for (const [element, own] of inner) {
+      const wanted = emitters.some((e, i) => e.zIndex !== null && targets[i]?.includes(element));
+      if (!wanted || !element.isConnected) {
+        own.remove();
+        inner.delete(element);
+      }
+    }
+  };
+
+  const size = (target: HTMLCanvasElement, w: number, h: number, ratio: number) => {
+    if (target.width !== Math.round(w * ratio) || target.height !== Math.round(h * ratio)) {
+      target.width = Math.round(w * ratio);
+      target.height = Math.round(h * ratio);
+    }
   };
 
   const draw = (now: number) => {
@@ -164,14 +229,12 @@ export function runParticles(
       find();
     }
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-      canvas.width = Math.round(w * ratio);
-      canvas.height = Math.round(h * ratio);
-    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    size(canvas, vw, vh, ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, vw, vh);
+    const cleared = new Set<HTMLCanvasElement>();
     emitters.forEach((e, i) => {
       const swarm = swarms[i];
       const here = targets[i] ?? [];
@@ -180,53 +243,143 @@ export function runParticles(
       const sprite = e.image ? sprites.get(e.image) : undefined;
       for (const element of here) {
         const box = element.getBoundingClientRect();
-        if (box.width < 4 || box.height < 4 || box.bottom < 0 || box.top > h) continue;
-        let particles = swarm.get(element);
-        if (!particles) {
-          // A new element starts full, its particles at every age, not all born at once.
-          particles = [];
-          for (let k = 0; k < e.count; k++) {
-            const p = spawn(e, box.width, box.height, accent);
-            step(p, Math.random() * p.life, box.width, box.height);
-            particles.push(p);
+        if (box.width < 4 || box.height < 4 || box.bottom < 0 || box.top > vh) continue;
+        let place: Place;
+        if (e.zIndex === null) {
+          place = { ctx, x: box.left, y: box.top, w: box.width, h: box.height };
+        } else {
+          let own = inner.get(element);
+          if (!own) {
+            own = innerCanvas(element, e.zIndex);
+            inner.set(element, own);
           }
-          swarm.set(element, particles);
+          const ownCtx = own.getContext("2d");
+          if (!ownCtx) continue;
+          const w = element.clientWidth;
+          const h = element.clientHeight;
+          size(own, w, h, ratio);
+          ownCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          if (!cleared.has(own)) {
+            ownCtx.clearRect(0, 0, w, h);
+            cleared.add(own);
+          }
+          place = { ctx: ownCtx, x: 0, y: 0, w, h };
         }
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(box.left, box.top, box.width, box.height);
-        ctx.clip();
-        ctx.shadowBlur = e.glow * ratio;
-        for (let k = 0; k < particles.length; k++) {
-          let p = particles[k] as Particle;
-          if (!step(p, dt, box.width, box.height)) {
-            p = spawn(e, box.width, box.height, accent);
-            particles[k] = p;
-          }
-          let x = box.left + p.x;
-          let y = box.top + p.y;
-          if (e.sway > 0) {
-            // Across its path: the velocity turned a quarter.
-            const speed = Math.hypot(p.vx, p.vy) || 1;
-            const off = e.sway * Math.sin(p.age * 1.7 + p.phase);
-            x += (-p.vy / speed) * off;
-            y += (p.vx / speed) * off;
-          }
-          ctx.globalAlpha = alphaOf(e, p);
-          if (sprite?.complete && sprite.naturalWidth > 0) {
-            ctx.drawImage(sprite, x - p.size / 2, y - p.size / 2, p.size, p.size);
-          } else {
-            ctx.shadowColor = p.color;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(x, y, p.size / 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
+        if (e.region) {
+          const [left, top, width, height] = e.region;
+          place = {
+            ...place,
+            x: place.x + Math.min(left, place.w),
+            y: place.y + Math.min(top, place.h),
+            w: Math.max(0, Math.min(width, place.w - left)),
+            h: Math.max(0, Math.min(height, place.h - top)),
+          };
         }
-        ctx.restore();
+        if (place.w < 4 || place.h < 4) continue;
+        drawSwarm(e, swarm, element, place, sprite, dt, ratio);
       }
     });
   };
+
+  const drawSwarm = (
+    e: Emitter,
+    swarm: Map<Element, Particle[]>,
+    element: Element,
+    place: Place,
+    sprite: HTMLImageElement | undefined,
+    dt: number,
+    ratio: number,
+  ) => {
+    const { w, h } = place;
+    // A feathered emitter draws on a scratch layer first, so its fade leaves the others alone.
+    const layered = e.feather > 0 ? scratchFor(w, h, ratio) : null;
+    const c = layered ?? place.ctx;
+    const ox = layered ? 0 : place.x;
+    const oy = layered ? 0 : place.y;
+    let particles = swarm.get(element);
+    if (!particles) {
+      // A new element starts full, its particles at every age, not all born at once.
+      particles = [];
+      for (let k = 0; k < e.count; k++) {
+        const p = spawn(e, w, h, accent);
+        step(p, Math.random() * p.life, w, h);
+        particles.push(p);
+      }
+      swarm.set(element, particles);
+    }
+    const blend = e.blend === "add" ? "lighter" : "source-over";
+    c.save();
+    c.beginPath();
+    c.rect(ox, oy, w, h);
+    c.clip();
+    c.globalCompositeOperation = layered ? "source-over" : blend;
+    c.shadowBlur = e.glow * ratio;
+    const drawn = sprite?.complete && sprite.naturalWidth > 0 ? sprite : null;
+    for (let k = 0; k < particles.length; k++) {
+      let p = particles[k] as Particle;
+      if (!step(p, dt, w, h)) {
+        p = spawn(e, w, h, accent);
+        particles[k] = p;
+      }
+      let x = ox + p.x;
+      let y = oy + p.y;
+      if (e.sway > 0) {
+        // Across its path: the velocity turned a quarter.
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        const off = e.sway * Math.sin(p.age * 1.7 + p.phase);
+        x += (-p.vy / speed) * off;
+        y += (p.vx / speed) * off;
+      }
+      c.globalAlpha = alphaOf(e, p);
+      if (drawn) {
+        // An image keeps its own shape; its width is the particle's size.
+        const tall = (p.size * drawn.naturalHeight) / drawn.naturalWidth;
+        c.drawImage(drawn, x - p.size / 2, y - tall / 2, p.size, tall);
+      } else {
+        c.shadowColor = p.color;
+        c.fillStyle = p.color;
+        c.beginPath();
+        c.arc(x, y, p.size / 2, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+    if (layered) {
+      feather(layered, { ctx: layered, x: 0, y: 0, w, h }, e.feather);
+      const out = place.ctx;
+      out.save();
+      out.globalCompositeOperation = blend;
+      out.drawImage(
+        layered.canvas,
+        0,
+        0,
+        Math.round(w * ratio),
+        Math.round(h * ratio),
+        place.x,
+        place.y,
+        w,
+        h,
+      );
+      out.restore();
+    }
+  };
+
+  // One scratch layer, cleared and sized for each feathered emitter in turn.
+  let scratch: CanvasRenderingContext2D | null = null;
+  const scratchFor = (w: number, h: number, ratio: number) => {
+    if (!scratch) scratch = document.createElement("canvas").getContext("2d");
+    if (!scratch) return null;
+    size(scratch.canvas, w, h, ratio);
+    scratch.setTransform(ratio, 0, 0, ratio, 0, 0);
+    scratch.globalCompositeOperation = "source-over";
+    scratch.clearRect(0, 0, w, h);
+    return scratch;
+  };
+
   frame = requestAnimationFrame(draw);
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    cancelAnimationFrame(frame);
+    for (const own of inner.values()) own.remove();
+    inner.clear();
+  };
 }

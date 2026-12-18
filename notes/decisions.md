@@ -4041,3 +4041,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      first emitter was a test, teal and gold motes drifting down the chat; it worked and
      was taken out again. The app scripts'
      ceiling goes from 460 to 465 KB (`notes/budgets.md`).
+
+380. **Particles can live behind a theme's layers, in part of an element.** Asked by the user:
+     energy behind Voidwarden's guardian, who is the sidebar's `::before`. Particles drawn over
+     the page would cover him, so an emitter with `zIndex` draws on a canvas of its own inside
+     each element it matches, at that z-index, under the theme's layers with a higher one (one
+     canvas per element, removed with the element or when the theme stops). `region` keeps
+     them to `[left, top, width, height]` pixels of the element, `feather` fades them out
+     toward its edges (each feathered emitter drawn on a scratch layer first, so its fade
+     leaves the others alone), and `blend: "add"` adds their light. An image particle keeps its
+     own shape, `size` its width, now up to 400 px. Voidwarden: three wisps cut from the pack's
+     teal energy, see-through where it was dark, drift up and out behind the guardian with
+     motes rising among them, under his crest and above the sidebar's ground; and its send
+     crystal rises and brightens when hovered and sinks and dims when pressed.

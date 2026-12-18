@@ -143,6 +143,10 @@ describe("a theme file's particles (decision 379)", () => {
     expect(await read([{ ...rain, count: 0 }])).toContain("particles.0.count");
     expect(await read([{ ...rain, colors: ["teal"] }])).toContain("particles.0.colors");
     expect(await read(Array.from({ length: 9 }, () => rain))).toContain("particles");
+    expect(await read([{ ...rain, zIndex: 11 }])).toContain("particles.0.zIndex");
+    expect(await read([{ ...rain, region: [0, 0, 0, 90] }])).toContain("particles.0.region");
+    const behind = { ...rain, zIndex: 1, region: [0, 0, 300, 90], feather: 24, blend: "add" };
+    expect(await read([behind])).toEqual([behind]);
     // An image particle names an image the theme carries.
     expect(await read([{ ...rain, image: "mote" }])).toContain('no image named "mote"');
     const data = png.toString("base64");

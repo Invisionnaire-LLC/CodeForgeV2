@@ -229,8 +229,8 @@ export const ThemeEmitter = z.object({
   spread: z.optional(z.number().check(z.minimum(0), z.maximum(360))),
   /** Pixels a second. */
   speed: z.optional(ParticleRange(0, 800)),
-  /** Diameter in pixels. */
-  size: z.optional(ParticleRange(0.5, 32)),
+  /** Diameter in pixels, or an image's width. */
+  size: z.optional(ParticleRange(0.5, 400)),
   life: z.optional(ParticleRange(0.2, 60)),
   /** Each particle takes one; left out, the theme's accent. */
   colors: z.optional(
@@ -243,8 +243,26 @@ export const ThemeEmitter = z.object({
   twinkle: z.optional(z.number().check(z.minimum(0), z.maximum(1))),
   /** How far each wavers across its path, in pixels. */
   sway: z.optional(z.number().check(z.minimum(0), z.maximum(80))),
-  /** One of the theme's images drawn as each particle, in place of a dot. */
+  /** One of the theme's images drawn as each particle, in place of a dot; `size` is its width. */
   image: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
+  /**
+   * Draw inside the element at this z-index, under the theme's own layers with a higher one
+   * (its pseudo-elements, say), in place of over the whole page.
+   */
+  zIndex: z.optional(z.int().check(z.minimum(-1), z.maximum(10))),
+  /** The part of the element they live in: `[left, top, width, height]` in pixels. */
+  region: z.optional(
+    z.tuple([
+      z.number().check(z.minimum(0), z.maximum(4000)),
+      z.number().check(z.minimum(0), z.maximum(4000)),
+      z.number().check(z.minimum(1), z.maximum(4000)),
+      z.number().check(z.minimum(1), z.maximum(4000)),
+    ]),
+  ),
+  /** How far in from the edges of where they live they fade out, in pixels. */
+  feather: z.optional(z.number().check(z.minimum(0), z.maximum(200))),
+  /** `add` adds their light to what is under them, as glows and energy do. */
+  blend: z.optional(z.enum(["normal", "add"])),
 });
 export type ThemeEmitter = z.infer<typeof ThemeEmitter>;
 /** A theme's emitters, at most eight. */
