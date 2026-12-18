@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { afterSettle, shelfRows, sidebarLists, splitSettled } from "./sidebarThreads.ts";
+import {
+  afterSettle,
+  shelfRows,
+  sidebarLists,
+  splitSettled,
+  underParents,
+} from "./sidebarThreads.ts";
 
 const thread = (id: string, lastActivityAt: number, settledAt: number | null = null) => ({
   id,
@@ -87,5 +93,31 @@ describe("sidebarLists (decision 224)", () => {
     ]);
     expect(inPlay.get("one")?.map((t) => t.id)).toEqual(["b", "a"]);
     expect(inPlay.has("two")).toBe(false);
+  });
+});
+
+describe("underParents (decision 381)", () => {
+  const child = (id: string, at: number, parentThreadId: string) => ({
+    ...thread(id, at),
+    parentThreadId,
+    projectId: "one",
+  });
+
+  it("puts the threads an agent started right under the thread that started them", () => {
+    const { inPlay } = sidebarLists([
+      { ...thread("p", 5), projectId: "one" },
+      child("c1", 9, "p"),
+      { ...thread("q", 7), projectId: "one" },
+      child("c2", 6, "p"),
+    ]);
+    expect(ids(inPlay.get("one") ?? [])).toEqual(["q", "p", "c1", "c2"]);
+  });
+
+  it("leaves one whose parent is not listed in its own place", () => {
+    expect(ids(underParents([thread("a", 3), child("c", 2, "gone"), thread("b", 1)]))).toEqual([
+      "a",
+      "c",
+      "b",
+    ]);
   });
 });

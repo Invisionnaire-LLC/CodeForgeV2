@@ -19,6 +19,7 @@ import {
   type ThreadId,
   ThreadRename,
   ThreadSetPreview,
+  type ThreadView,
 } from "@codeforge/contracts";
 import type { Engine, ToolServer } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
@@ -124,7 +125,20 @@ export const TOOLS = [
     description: "How to write a board module, and the list; with id, its HTML.",
     inputSchema: object({ id: { type: "string" } }, []),
   },
+  {
+    name: "start_thread",
+    description:
+      "Start a new thread for a separate piece of work: its own worktree, this account and model, the prompt as its first message. Ask the user first whether to work here or in new threads. The prompt must stand alone.",
+    inputSchema: object({ title: { type: "string" }, prompt: { type: "string" } }, [
+      "title",
+      "prompt",
+    ]),
+  },
 ] as const;
+
+/** At most this many threads an agent starts from one thread in `SPAWN_WINDOW` (decision 381). */
+export const SPAWN_LIMIT = 5;
+const SPAWN_WINDOW = 10 * 60_000;
 
 type ToolName = (typeof TOOLS)[number]["name"];
 
@@ -144,6 +158,8 @@ export interface AgentToolsDeps {
   pages: Pick<Pages, "save" | "read">;
   /** The versions of the thread's artifacts (decision 360). */
   artifactItems(threadId: ThreadId): ArtifactItem[];
+  /** A thread, to tell one an agent started (which cannot start more) from the user's own. */
+  thread(threadId: ThreadId): ThreadView | null;
   now?(): number;
 }
 
@@ -181,6 +197,31 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
 
   const now = () => deps.now?.() ?? Date.now();
   const refuse = (text: string): Outcome => ({ text, error: true });
+
+  /** The tools a thread gets: one an agent started cannot start threads (decision 381). */
+  const toolsOf = (threadId: ThreadId) =>
+    deps.thread(threadId)?.parentThreadId ? TOOLS.filter((t) => t.name !== "start_thread") : TOOLS;
+
+  const spawned = new Map<ThreadId, number[]>();
+  const startThread = (threadId: ThreadId, args: Record<string, unknown>): Outcome => {
+    const at = now();
+    const recent = (spawned.get(threadId) ?? []).filter((t) => at - t < SPAWN_WINDOW);
+    if (recent.length >= SPAWN_LIMIT) {
+      return refuse(`At most ${SPAWN_LIMIT} new threads in ten minutes. Do the rest here.`);
+    }
+    const title = typeof args.title === "string" ? args.title : "";
+    const prompt = typeof args.prompt === "string" ? args.prompt : "";
+    const result = deps.engine.submit(deps.ids.next("command"), {
+      type: "thread.spawn",
+      payload: { parentThreadId: threadId, title, prompt },
+    });
+    if (result.status === "rejected") return refuse(result.error.message);
+    spawned.set(threadId, [...recent, at]);
+    const id = result.createdIds?.[0];
+    return {
+      text: `Started thread ${id ?? ""} "${title.trim()}"; it works on its own and the user sees it under this one.`,
+    };
+  };
 
   /** A saved module named by the agent, or null for no id; a string is the agent's mistake. */
   const savedModule = (id: unknown): CustomModuleView | null | string => {
@@ -424,6 +465,8 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         return saveModule(threadId, args);
       case "get_module":
         return getModule(args);
+      case "start_thread":
+        return startThread(threadId, args);
     }
   };
 
@@ -453,9 +496,9 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
       case "ping":
         return reply({});
       case "tools/list":
-        return reply({ tools: TOOLS });
+        return reply({ tools: toolsOf(threadId) });
       case "tools/call": {
-        const tool = TOOLS.find((t) => t.name === params.name);
+        const tool = toolsOf(threadId).find((t) => t.name === params.name);
         if (!tool) return fail(-32602, `Unknown tool: ${String(params.name)}`);
         const args = (
           typeof params.arguments === "object" && params.arguments ? params.arguments : {}
@@ -566,7 +609,7 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         name: SERVER_NAME,
         url: `http://127.0.0.1:${port}/mcp`,
         headers: { Authorization: `Bearer ${token}` },
-        tools: TOOLS.map((t) => t.name),
+        tools: toolsOf(threadId).map((t) => t.name),
       };
     },
     async close() {

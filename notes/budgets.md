@@ -10,7 +10,7 @@ above the ceilings. Measured on Windows 11 x64, Node 26.14, in-memory SQLite, 20
 | Thread snapshot, 5,000-item thread                        | 1.05 MB                    | 2.5 MB     | Bounded to 2,000 items; `hasOlder` set   |
 | Commit latency, heavy stream (1,000 growing text updates) | p50 0.09 ms, p95 0.20 ms   | p95 20 ms  | In-memory; file-backed WAL is slower     |
 | Real Claude turn (write a file)                           | 61.3k in / 223 out, 14.3 s | —          | Mostly the CLI's system prompt and cache |
-| Text injected into agents (tool list, instructions, M8)   | 2,995 B                    | 3 KB       | Paid on every turn; bumps are reviewed   |
+| Text injected into agents (tool list, instructions, M8)   | 3,406 B                    | 3.5 KB     | Paid on every turn; bumps are reviewed   |
 
 The text injected into agents was 1,417 B against 1.5 KB until `save_module` and `get_module`
 (decision 319, 2026-12-12) raised the ceiling to 2 KB. How to write a module is not in it: `get_module`
@@ -18,7 +18,9 @@ returns that guide only when an agent asks. With
 `save_artifact` and `get_artifact` (decision 360, 2026-12-16) it was 2,794 B and the ceiling 3 KB.
 Asking agents to write only at major steps (decision 362, 2026-12-16) makes it 2,924 B.
 `set_theme` taking a whole theme as JSON, with its format sent only for `help` (decision 368,
-2026-12-17), makes it 2,995 B.
+2026-12-17), makes it 2,995 B. `start_thread` (decision 381, 2026-12-18) makes it 3,406 B and
+raises the ceiling to 3.5 KB; its description carries the one rule that matters, to ask the user
+before starting threads.
 
 Web client (M7, `scripts/check-web-budget.ts`, gzipped): entry script 251.6 KB (ceiling 280 KB),
 all scripts 346.8 KB (400 KB), all CSS 7.9 KB (12 KB), measured 2026-12-06 with the module board and icons (decision 183). Measured 2026-12-08 with

@@ -4054,3 +4054,16 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      teal energy, see-through where it was dark, drift up and out behind the guardian with
      motes rising among them, under his crest and above the sidebar's ground; and its send
      crystal rises and brightens when hovered and sinks and dims when pressed.
+
+381. **An agent can start threads beside its own.** Asked by the user, after Claude's desktop app
+     asked "here or in a new thread?" and made a thread for each task. `start_thread` (title,
+     prompt) on CodeForge's agent tools sends an internal `thread.spawn`: a thread in the same
+     project, on the same account, model and effort, in a worktree of its own (the project's
+     folder when it is not a git repository) so threads started together do not edit one
+     folder, never in a higher mode than the thread that started it, with the prompt sent as its
+     first message; all or nothing, as a scheduled task's new thread is. The new thread keeps
+     `parentThreadId` (migration 32), and the sidebar draws it indented under that thread while
+     both are in play. A thread an agent started does not get the tool and cannot start more,
+     and one thread may start at most five in ten minutes (`SPAWN_LIMIT`). The tool's
+     description tells the agent to ask the user first. The text injected into agents goes to
+     3,406 B against a ceiling raised to 3.5 KB (`notes/budgets.md`).

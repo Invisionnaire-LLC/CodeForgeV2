@@ -44,6 +44,7 @@ const thread: ThreadView = {
   titleSource: "default",
   attentionAt: null,
   lastReadAt: null,
+  parentThreadId: null,
   lastActivityAt: 0,
   createdAt: 0,
   updatedAt: 0,

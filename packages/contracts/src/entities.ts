@@ -216,7 +216,7 @@ const ParticleRange = (least: number, most: number) => {
 };
 
 /**
- * One of a theme's particle emitters (decision 379): the app keeps `count` particles alive in
+ * One of a theme's particle emitters (decision 381): the app keeps `count` particles alive in
  * every element `target` (a CSS selector) matches, drawn over it and clipped to it. Each is
  * born at the side `from` names (or anywhere in it), travels toward `direction` in degrees
  * (0 right, 90 down) give or take `spread`, and fades in and out over its `life` in seconds.
@@ -440,6 +440,8 @@ export const ThreadView = z.object({
   attentionAt: z._default(z.nullable(EpochMs), null),
   /** When a client last showed the thread to the user; unread while before `attentionAt`. */
   lastReadAt: z._default(z.nullable(EpochMs), null),
+  /** The thread whose agent started this one with `start_thread` (decision 381); null otherwise. */
+  parentThreadId: z._default(z.nullable(ThreadId), null),
   lastActivityAt: EpochMs,
   createdAt: EpochMs,
   updatedAt: EpochMs,

@@ -194,6 +194,15 @@ export type InternalCommand =
         format?: ArtifactFormat;
       };
     }
+  /**
+   * An agent starts a thread beside its own with a first message (`start_thread`, decision 381):
+   * in the same project, on the same account and model, in a worktree of its own, and in no
+   * higher a mode than the thread that started it.
+   */
+  | {
+      type: "thread.spawn";
+      payload: { parentThreadId: ThreadId; title: string; prompt: string };
+    }
   /** A board module an agent saved (`save_module`, decision 319); the server built the record. */
   | { type: "module.save"; payload: { module: CustomModuleView } };
 

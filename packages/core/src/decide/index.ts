@@ -76,6 +76,7 @@ import {
   decideScheduleSetEnabled,
   decideScheduleUpdate,
 } from "./schedule.ts";
+import { decideThreadSpawn } from "./spawn.ts";
 import { decideThemeInstall, decideThemeUninstall } from "./theme.ts";
 import {
   decideThreadArchive,
@@ -204,6 +205,8 @@ export function decide(command: DecidableCommand, read: ReadModel, ctx: DecideCo
       return decideThreadNotice(command.payload, read, ctx);
     case "thread.page":
       return decideThreadPage(command.payload, read, ctx);
+    case "thread.spawn":
+      return decideThreadSpawn(command.payload, read, ctx);
     case "run.send":
       return decideRunSend(command.payload, read, ctx);
     case "run.interrupt":

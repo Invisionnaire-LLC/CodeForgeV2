@@ -531,6 +531,14 @@ CREATE TABLE module_data (
 ALTER TABLE provider_instances ADD COLUMN speed TEXT;
 `,
   },
+  {
+    version: 32,
+    name: "thread parent",
+    sql: `
+-- The thread whose agent started this one (start_thread, decision 381); NULL for the user's own.
+ALTER TABLE threads ADD COLUMN parent_thread_id TEXT;
+`,
+  },
 ];
 
 export const SCHEMA_HEAD = migrations.at(-1)?.version ?? 0;

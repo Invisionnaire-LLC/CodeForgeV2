@@ -3,6 +3,8 @@ interface Listed {
   id: string;
   lastActivityAt: number;
   settledAt: number | null;
+  /** The thread whose agent started this one (decision 381). */
+  parentThreadId?: string | null;
 }
 
 /** How many settled threads the shelf lists at first, and how many more each step adds. */
@@ -37,7 +39,26 @@ export function sidebarLists<T extends Listed & { projectId: string }>(
     list.push(thread);
     inPlay.set(thread.projectId, list);
   }
+  for (const [id, list] of inPlay) inPlay.set(id, underParents(list));
   return { inPlay, settled };
+}
+
+/**
+ * A list with the threads an agent started right under the thread that started them, in the
+ * list's order (decision 381). One whose parent is not in the list keeps its own place.
+ */
+export function underParents<T extends Listed>(list: readonly T[]): T[] {
+  const ids = new Set(list.map((thread) => thread.id));
+  const nested = (thread: T) => Boolean(thread.parentThreadId && ids.has(thread.parentThreadId));
+  const children = new Map<string, T[]>();
+  for (const thread of list) {
+    if (!nested(thread)) continue;
+    const key = thread.parentThreadId as string;
+    children.set(key, [...(children.get(key) ?? []), thread]);
+  }
+  return list
+    .filter((thread) => !nested(thread))
+    .flatMap((thread) => [thread, ...(children.get(thread.id) ?? [])]);
 }
 
 /**

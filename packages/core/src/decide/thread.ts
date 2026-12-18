@@ -1,4 +1,4 @@
-import type { CommandPayload, ThreadBinding } from "@codeforge/contracts";
+import type { CommandPayload, ThreadBinding, ThreadId } from "@codeforge/contracts";
 import {
   accept,
   type DecideContext,
@@ -13,6 +13,8 @@ export function decideThreadCreate(
   payload: CommandPayload<"thread.create">,
   read: ReadModel,
   ctx: DecideContext,
+  /** For a thread an agent starts (decision 381): a worktree of its own, and who started it. */
+  spawn: { parentThreadId: ThreadId } | null = null,
 ): Decision {
   const project = read.project(payload.projectId);
   if (!project || project.removedAt !== null) return reject("not_found", "No such project.");
@@ -33,7 +35,7 @@ export function decideThreadCreate(
   // Asked for, or the default's: a default gets a branch of its own, named after the thread.
   const binding: ThreadBinding =
     payload.binding ??
-    (resolved.startIn === "worktree"
+    (resolved.startIn === "worktree" || spawn
       ? { kind: "new-worktree", branchName: `codeforge/${id.slice(-8)}` }
       : { kind: "project-root" });
   // A thread without a project gets a folder of its own, whatever binding was asked for: the
@@ -97,6 +99,7 @@ export function decideThreadCreate(
               attentionAt: null,
               lastReadAt: null,
               titleSource: payload.title ? "user" : "default",
+              parentThreadId: spawn?.parentThreadId ?? null,
               lastActivityAt: ctx.now,
               createdAt: ctx.now,
               updatedAt: ctx.now,

@@ -247,6 +247,8 @@ function ThreadRow(props: {
   showProject?: boolean;
   /** Makes a thread in this row's project; absent where the row is outside its project's list. */
   onNewThread?: (() => void) | undefined;
+  /** Drawn under the thread whose agent started it, which is the row above (decision 381). */
+  child?: boolean;
 }) {
   const { thread } = props;
   const client = useClient();
@@ -404,13 +406,14 @@ function ThreadRow(props: {
       <Link
         data-cf="thread"
         data-state={thread.status}
+        data-child={props.child ? "" : undefined}
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
         className={cn(
           "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 text-[13px] text-inherit no-underline group-focus-within/thread:pr-14 group-hover/thread:pr-14",
           running && "thread-running",
           // Under a project the logo lines up with its folder.
-          props.showProject ? "pl-[9px]" : "pl-[26px]",
+          props.showProject ? "pl-[9px]" : props.child ? "pl-[44px]" : "pl-[26px]",
           props.active ? "bg-secondary" : "hover:bg-accent",
         )}
         aria-current={props.active ? "page" : undefined}
@@ -867,6 +870,7 @@ function ProjectGroup(props: {
               active={thread.id === props.activeThreadId}
               now={props.now}
               onNewThread={() => void newThread(null)}
+              child={shown.some((t) => t.id === thread.parentThreadId)}
             />
           ))}
         </ul>

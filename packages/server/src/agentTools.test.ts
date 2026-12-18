@@ -6,11 +6,18 @@ import path from "node:path";
 import type { ThreadId } from "@codeforge/contracts";
 import { noopLogger } from "@codeforge/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { type AgentTools, createAgentTools, INSTRUCTIONS, TOOLS } from "./agentTools.ts";
+import {
+  type AgentTools,
+  createAgentTools,
+  INSTRUCTIONS,
+  SPAWN_LIMIT,
+  TOOLS,
+} from "./agentTools.ts";
 import { createHarness } from "./testing/harness.ts";
 import { createThemeFonts } from "./themeFonts.ts";
 
 let tools: AgentTools | null = null;
+let clock = 1_000_000;
 afterEach(async () => {
   await tools?.close();
   tools = null;
@@ -48,6 +55,8 @@ async function setup() {
     module: (id) => h.store.read.customModule(id),
     pages,
     artifactItems: (id) => h.store.artifactItems(id),
+    thread: (id) => h.store.read.thread(id),
+    now: () => clock,
   });
   await tools.listen();
   const threadId = await h.thread(await h.project());
@@ -108,6 +117,7 @@ describe("CodeForge tools for agents (M8)", () => {
       "get_artifact",
       "save_module",
       "get_module",
+      "start_thread",
     ]);
     // The same thread keeps its token; another thread gets its own.
     expect(tools.forThread(threadId)?.headers).toEqual(server.headers);
@@ -330,6 +340,63 @@ describe("CodeForge tools for agents (M8)", () => {
     expect((await call("x".repeat(700 * 1024))).status).toBe(413);
   });
 
+  it("an agent starts threads beside its own, which cannot start more (decision 381)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    const start = (url: string, headers: Record<string, string>, args: Record<string, unknown>) =>
+      post(url, rpc(1, "tools/call", { name: "start_thread", arguments: args }), headers);
+
+    const started = await start(server.url, server.headers, {
+      title: "  Write the README  ",
+      prompt: "Write a README for this project.",
+    });
+    expect(started.body).toMatchObject({ result: { content: [{ type: "text" }] } });
+    const text = (started.body as { result: { content: { text: string }[] } }).result.content[0]
+      ?.text;
+    const childId = text?.match(/thr_[0-9a-f-]+/)?.[0] as ThreadId;
+    const parent = h.store.read.thread(threadId);
+    const child = h.store.read.thread(childId);
+    expect(child).toMatchObject({
+      projectId: parent?.projectId,
+      instanceId: parent?.instanceId,
+      parentThreadId: threadId,
+      title: "Write the README",
+      // A worktree of its own, so threads started together do not edit one folder.
+      worktree: { branch: expect.stringMatching(/^codeforge\//) },
+    });
+    // The prompt went in as its first message.
+    const runs = h.store.read.runsOf(childId);
+    expect(runs).toHaveLength(1);
+    const message = h.sqlite
+      .prepare("SELECT text FROM messages WHERE run_id = ?")
+      .get(runs[0]?.id as string);
+    expect(message?.text).toBe("Write a README for this project.");
+
+    // The child thread has no start_thread, and calling it anyway is refused.
+    const childServer = tools.forThread(childId);
+    if (!childServer) throw new Error("no tool server");
+    expect(childServer.tools).not.toContain("start_thread");
+    const nested = await start(childServer.url, childServer.headers, {
+      title: "More",
+      prompt: "Go on.",
+    });
+    expect(nested.body).toMatchObject({ error: { code: -32602 } });
+
+    // No prompt is an error the agent can read; past the limit, the rest are refused.
+    const empty = await start(server.url, server.headers, { title: "Nothing", prompt: " " });
+    expect(empty.body).toMatchObject({ result: { isError: true } });
+    for (let i = 1; i < SPAWN_LIMIT; i++) {
+      const more = await start(server.url, server.headers, { title: `T${i}`, prompt: "Do it." });
+      expect(more.body).not.toMatchObject({ result: { isError: true } });
+    }
+    const over = await start(server.url, server.headers, { title: "One more", prompt: "Do it." });
+    expect(over.body).toMatchObject({ result: { isError: true } });
+    clock += 11 * 60_000;
+    const later = await start(server.url, server.headers, { title: "Later", prompt: "Do it." });
+    expect(later.body).not.toMatchObject({ result: { isError: true } });
+  });
+
   it("asks agents to write at major steps, not before each one (decision 362)", () => {
     expect(INSTRUCTIONS).toMatch(/only when a major part starts/);
   });
@@ -343,8 +410,9 @@ describe("CodeForge tools for agents (M8)", () => {
     // 1 KB until `show_page` (decision 238), which has to say what a page may do; 1.5 KB once
     // the instructions asked for bash-tagged commands (decisions 307, 308); 2 KB for
     // `save_module` and `get_module` (decision 319), whose guide is sent only when asked for;
-    // 3 KB for `save_artifact` and `get_artifact` (decision 360).
-    expect(injected).toBeLessThanOrEqual(3072);
+    // 3 KB for `save_artifact` and `get_artifact` (decision 360); 3.5 KB for `start_thread`
+    // (decision 381).
+    expect(injected).toBeLessThanOrEqual(3584);
   });
 
   it("an agent makes an artifact, reads it back and saves versions of it (decision 360)", async () => {
