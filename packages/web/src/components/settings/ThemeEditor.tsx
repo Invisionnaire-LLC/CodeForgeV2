@@ -1,8 +1,10 @@
 import {
   THEME_EXTRA_TOKENS,
   THEME_FONTS_MAX,
+  THEME_IMAGES_MAX,
   THEME_TOKENS,
   type ThemeFont,
+  type ThemeImage,
   type ThemeShader,
   type ThemeStyle,
   type ThemeToken,
@@ -21,7 +23,7 @@ import type { MessageKey } from "../../i18n/en.ts";
 import { t } from "../../i18n/t.ts";
 import { useThemeEffects, useThemeState } from "../../theme/apply.ts";
 import { DARK, LIGHT } from "../../theme/builtin.ts";
-import { keepFont } from "../../theme/fontFiles.ts";
+import { keepFont, keepImage } from "../../theme/fontFiles.ts";
 import { themeIdFor } from "../../theme/ids.ts";
 import { SHADER_EXAMPLE } from "../../theme/shaderExample.ts";
 
@@ -202,6 +204,115 @@ function FontsField(props: { fonts: ThemeFont[]; onChange(fonts: ThemeFont[]): v
   );
 }
 
+/** A name for an image from its file name: lowercase letters, digits and hyphens, not taken. */
+function imageNameOf(fileName: string, taken: readonly string[]): string {
+  const base =
+    fileName
+      .replace(/\.[^.]+$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^[^a-z]+|-+$/g, "")
+      .slice(0, 32) || "image";
+  let name = base;
+  for (let n = 2; taken.includes(name); n += 1) name = `${base}-${n}`;
+  return name;
+}
+
+/**
+ * The images a theme carries (decision 375): add a file and name it; the CSS uses it as
+ * `var(--image-<name>)`.
+ */
+function ImagesField(props: { images: ThemeImage[]; onChange(images: ThemeImage[]): void }) {
+  const { images } = props;
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(false);
+  const add = async (files: FileList | null) => {
+    if (!files) return;
+    setBusy(true);
+    setProblem(false);
+    const next = [...images];
+    for (const file of [...files].slice(0, THEME_IMAGES_MAX - images.length)) {
+      const kept = await keepImage(file).catch(() => null);
+      if (kept) {
+        next.push({
+          name: imageNameOf(
+            file.name,
+            next.map((i) => i.name),
+          ),
+          file: kept,
+        });
+      } else setProblem(true);
+    }
+    setBusy(false);
+    if (next.length > images.length) props.onChange(next);
+  };
+  return (
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <h3 className="m-0 flex-1 text-[12px] font-semibold text-muted-foreground">
+          {t("theme.images")}
+        </h3>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || images.length >= THEME_IMAGES_MAX}
+          onClick={() => picker.current?.click()}
+        >
+          {t("theme.addImage")}
+        </Button>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          multiple
+          hidden
+          onChange={(e) => {
+            void add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <span className="text-[12px] text-muted-foreground">{t("theme.imagesHint")}</span>
+      {images.map((image, index) => (
+        <div key={image.file + String(index)} className="flex items-center gap-2">
+          <img
+            src={`/api/theme-images/${image.file}`}
+            alt=""
+            className="size-8 flex-none rounded-sm object-contain bg-secondary"
+          />
+          <Input
+            size="sm"
+            className="min-w-0 flex-1 font-mono"
+            aria-label={t("theme.imageName")}
+            value={image.name}
+            maxLength={40}
+            onChange={(e) =>
+              props.onChange(
+                images.map((item, i) =>
+                  i === index
+                    ? { ...item, name: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }
+                    : item,
+                ),
+              )
+            }
+          />
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground"
+            title={t("theme.removeImage")}
+            aria-label={t("theme.removeImage")}
+            onClick={() => props.onChange(images.filter((_, i) => i !== index))}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      {problem && <FieldError>{t("theme.imageFailed")}</FieldError>}
+    </section>
+  );
+}
+
 /** A theme's shader (decision 373): its code, how strongly it shows and how fast it runs. */
 function ShaderField(props: {
   shader: ThemeShader | null;
@@ -315,6 +426,7 @@ export function ThemeEditor(props: {
   const [style, setStyle] = useState<ThemeStyle>(from.style ?? {});
   const [css, setCss] = useState(from.customCss);
   const [fonts, setFonts] = useState<ThemeFont[]>(from.fonts ?? []);
+  const [images, setImages] = useState<ThemeImage[]>(from.images ?? []);
   const [shader, setShader] = useState<ThemeShader | null>(from.shader ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -333,6 +445,7 @@ export function ThemeEditor(props: {
     ...(Object.keys(style).length > 0 ? { style } : {}),
     ...(fonts.length > 0 ? { fonts } : {}),
     ...(shader ? { shader } : {}),
+    ...(images.length > 0 ? { images } : {}),
     customCss: css,
     source: "codeforge",
   };
@@ -542,6 +655,7 @@ export function ThemeEditor(props: {
           </Field>
         </div>
         <FontsField fonts={fonts} onChange={setFonts} />
+        <ImagesField images={images} onChange={setImages} />
         <ShaderField shader={shader} onChange={setShader} />
         <div className="flex flex-col gap-1">
           <label htmlFor={cssId} className="text-[12px] font-semibold text-muted-foreground">

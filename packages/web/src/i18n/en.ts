@@ -834,7 +834,7 @@ export const en = {
   "theme.canvas.grid": "Grid",
   "theme.css": "Custom CSS",
   "theme.cssHint":
-    "Added after the app's styles. Aim at the data-cf hooks (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message), and use the color variables, such as var(--accent).",
+    "Added after the app's styles. Aim at the data-cf hooks (topbar, brand, sidebar, search, project, thread, thread-icon, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message, meter, meter-fill), use the color variables, such as var(--accent), and the theme's images as var(--image-name).",
   "theme.save": "Save theme",
   "theme.fonts": "Fonts",
   "theme.fontsHint":
@@ -848,6 +848,14 @@ export const en = {
   "theme.removeFont": "Remove font",
   "theme.fontFailed":
     "That font file could not be kept. Use a WOFF2, WOFF, TTF or OTF file of up to 2 MB.",
+  "theme.images": "Images",
+  "theme.imagesHint":
+    "Artwork the theme carries: PNG, JPEG, WebP, GIF or AVIF, up to 4 MB each. The CSS uses an image by its name, as var(--image-name), in background or border-image.",
+  "theme.addImage": "Add image",
+  "theme.imageName": "Image name",
+  "theme.removeImage": "Remove image",
+  "theme.imageFailed":
+    "That image could not be kept. Use a PNG, JPEG, WebP, GIF or AVIF file of up to 4 MB.",
   "theme.shader": "Shader",
   "theme.shaderHint":
     "A GLSL fragment shader drawn live behind the app, in Shadertoy's form: mainImage(out vec4 color, in vec2 coord). It gets iTime, iResolution, iMouse and the theme's colors as cfBg, cfCard, cfText and cfAccent.",

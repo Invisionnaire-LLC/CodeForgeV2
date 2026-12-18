@@ -1,4 +1,4 @@
-import type { ThemeFont } from "@codeforge/contracts";
+import type { ThemeFont, ThemeImage } from "@codeforge/contracts";
 
 const FORMATS: Readonly<Record<string, string>> = {
   woff2: "woff2",
@@ -27,4 +27,18 @@ export function fontFaces(fonts: readonly ThemeFont[]): string {
       ].join("\n");
     })
     .join("\n");
+}
+
+/**
+ * A theme's images as CSS variables (decision 375): `--image-<name>` holds a `url(...)` its CSS
+ * uses in `background` or `border-image`. Each file is served by the app's own server, under the
+ * page's `img-src 'self'`; the contracts keep names and file names to characters that cannot end
+ * a CSS string.
+ */
+export function imageVars(images: readonly ThemeImage[]): string {
+  if (images.length === 0) return "";
+  const lines = images.map(
+    (image) => `  --image-${image.name}: url("/api/theme-images/${image.file}");`,
+  );
+  return [":root {", ...lines, "}"].join("\n");
 }

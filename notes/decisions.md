@@ -3965,3 +3965,25 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      only when they agree. `parseRateTable`/`RateTable` become `readPriceBook`/`PriceBook`. Checked
      against the old code on the real LiteLLM table: 10,000 random requests (every speed, bare
      names, `[1m]` variants, reported costs) priced exactly alike.
+
+375. **Themes carry images, and more hooks; Voidwarden made from its mockup.** Asked by the user,
+     who gave a mockup and the art for it and found the first Voidwarden "not really close": the
+     custom CSS's 100 KB had forced the art down to small WebP copies and the frames into
+     plainer shapes. A theme now lists up to 48 `images`, each a name (`[a-z][a-z0-9-]*`) and its
+     bytes as a font's are given (`data`, `path`, or `file` beside it in the themes folder). They
+     are kept in `<data folder>/theme-images`, named by their SHA-256, served from
+     `/api/theme-images/<file>`, and the theme's CSS reaches each as `var(--image-<name>)`, which
+     the app sets on the root (`web/src/theme/fonts.ts`, `imageVars`). Only PNG, JPEG, GIF, WebP
+     and AVIF, by their signature, up to 4 MB each and 16 MB a theme; no SVG, which can hold
+     script. The font store became one store for both (`server/src/themeFonts.ts`). Theme files
+     may now be 40 MB. The editor adds, names and removes images; Export carries them as base64
+     and Import keeps them again; uploads (`POST /api/theme-images`) need admin, as fonts do.
+     New hooks: `data-cf=search` (the sidebar's search), `project` (a project's row),
+     `thread-icon`, `meter` and `meter-fill` (usage and context bars), and `data-module` on each
+     tile, the kind of module it shows, so a theme can dress the chat differently from the rest.
+     The theme format, which agents read through `set_theme help`, lists them and now asks an
+     agent given a mockup to match it part by part, use the art given rather than a weaker copy
+     in CSS, and compare the result. Voidwarden (`docs/themes/voidwarden.json`) uses all of it:
+     the full-size crest over the top bar, the guardian over the projects list, the pack's
+     frames, tabs, selected bar and icons, and an ivory and gold message-box frame drawn for it,
+     with gems cut from the crest.

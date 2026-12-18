@@ -850,7 +850,7 @@ export const es: Record<MessageKey, string> = {
   "theme.canvas.grid": "Cuadrícula",
   "theme.css": "CSS propio",
   "theme.cssHint":
-    "Se añade después de los estilos de la app. Apunta a los ganchos data-cf (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message), y usa las variables de color, como var(--accent).",
+    "Se añade después de los estilos de la app. Apunta a los ganchos data-cf (topbar, brand, sidebar, search, project, thread, thread-icon, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message, meter, meter-fill), usa las variables de color, como var(--accent), y las imágenes del tema como var(--image-nombre).",
   "theme.save": "Guardar tema",
   "theme.fonts": "Fuentes",
   "theme.fontsHint":
@@ -864,6 +864,14 @@ export const es: Record<MessageKey, string> = {
   "theme.removeFont": "Quitar fuente",
   "theme.fontFailed":
     "No se pudo guardar ese archivo de fuente. Usa un archivo WOFF2, WOFF, TTF u OTF de hasta 2 MB.",
+  "theme.images": "Imágenes",
+  "theme.imagesHint":
+    "Ilustraciones que lleva el tema: PNG, JPEG, WebP, GIF o AVIF, de hasta 4 MB cada una. El CSS usa una imagen por su nombre, como var(--image-nombre), en background o border-image.",
+  "theme.addImage": "Añadir imagen",
+  "theme.imageName": "Nombre de la imagen",
+  "theme.removeImage": "Quitar imagen",
+  "theme.imageFailed":
+    "No se pudo guardar esa imagen. Usa un archivo PNG, JPEG, WebP, GIF o AVIF de hasta 4 MB.",
   "theme.shader": "Shader",
   "theme.shaderHint":
     "Un shader de fragmentos GLSL dibujado en vivo detrás de la app, en la forma de Shadertoy: mainImage(out vec4 color, in vec2 coord). Recibe iTime, iResolution, iMouse y los colores del tema como cfBg, cfCard, cfText y cfAccent.",

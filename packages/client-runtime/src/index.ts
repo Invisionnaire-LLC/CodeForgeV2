@@ -18,5 +18,6 @@ export {
   uploadAccountIcon,
   uploadAttachment,
   uploadThemeFont,
+  uploadThemeImage,
   webSocketTransport,
 } from "./transport.ts";

@@ -6,28 +6,38 @@ import path from "node:path";
 
 /** One font file may be this large; a whole family of them fits in a few. */
 export const THEME_FONT_LARGEST = 2 * 1024 * 1024;
-const NAME = /^[0-9a-f]{64}\.(woff2|woff|ttf|otf)$/;
-const TYPES: Readonly<Record<string, string>> = {
-  woff2: "font/woff2",
-  woff: "font/woff",
-  ttf: "font/ttf",
-  otf: "font/otf",
+/** One image a theme carries may be this large (decision 375). */
+export const THEME_IMAGE_LARGEST = 4 * 1024 * 1024;
+
+/** The kinds of file a store keeps: extension, content type and the signature that proves it. */
+type Kinds = Readonly<Record<string, { type: string; is(head: Uint8Array): boolean }>>;
+
+const ascii = (head: Uint8Array, from: number, to: number) =>
+  String.fromCharCode(...head.subarray(from, to));
+
+const FONT_KINDS: Kinds = {
+  woff2: { type: "font/woff2", is: (h) => ascii(h, 0, 4) === "wOF2" },
+  woff: { type: "font/woff", is: (h) => ascii(h, 0, 4) === "wOFF" },
+  otf: { type: "font/otf", is: (h) => ascii(h, 0, 4) === "OTTO" },
+  ttf: {
+    type: "font/ttf",
+    is: (h) => ascii(h, 0, 4) === "true" || (h[0] === 0 && h[1] === 1 && h[2] === 0 && h[3] === 0),
+  },
 };
 
-/** The kind of font file these bytes start, from its signature; null when it is not one. */
-function fontKindOf(head: Uint8Array): "woff2" | "woff" | "ttf" | "otf" | null {
-  const tag = String.fromCharCode(...head.subarray(0, 4));
-  if (tag === "wOF2") return "woff2";
-  if (tag === "wOFF") return "woff";
-  if (tag === "OTTO") return "otf";
-  if (tag === "true" || (head[0] === 0 && head[1] === 1 && head[2] === 0 && head[3] === 0)) {
-    return "ttf";
-  }
-  return null;
-}
+const IMAGE_KINDS: Kinds = {
+  png: { type: "image/png", is: (h) => h[0] === 0x89 && ascii(h, 1, 4) === "PNG" },
+  jpg: { type: "image/jpeg", is: (h) => h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff },
+  gif: { type: "image/gif", is: (h) => ascii(h, 0, 4) === "GIF8" },
+  webp: { type: "image/webp", is: (h) => ascii(h, 0, 4) === "RIFF" && ascii(h, 8, 12) === "WEBP" },
+  avif: {
+    type: "image/avif",
+    is: (h) => ascii(h, 4, 8) === "ftyp" && /^avi[fs]$/.test(ascii(h, 8, 12)),
+  },
+};
 
 export interface ThemeFonts {
-  /** Keeps a font file, or says why not; its name is the SHA-256 of its bytes. */
+  /** Keeps a file, or says why not; its name is the SHA-256 of its bytes. */
   save(bytes: Buffer): Promise<{ file: string } | { problem: string }>;
   has(file: string): Promise<boolean>;
   read(file: string): Promise<Buffer | null>;
@@ -35,6 +45,8 @@ export interface ThemeFonts {
   /** Deletes the files no installed theme uses. */
   prune(used: ReadonlySet<string>): Promise<void>;
 }
+/** The images themes carry (decision 375): kept and served as fonts are. */
+export type ThemeImages = ThemeFonts;
 
 /**
  * The fonts themes carry (decision 371), in the data folder's `theme-fonts`. Only real WOFF2,
@@ -42,20 +54,45 @@ export interface ThemeFonts {
  * same origin, so its content policy stays `font-src 'self'`.
  */
 export function createThemeFonts(deps: { dataDir: string }): ThemeFonts {
-  const dir = path.join(deps.dataDir, "theme-fonts");
+  return createStore(path.join(deps.dataDir, "theme-fonts"), FONT_KINDS, THEME_FONT_LARGEST, {
+    large: "a font file is over 2 MB",
+    kind: "a font is not a WOFF2, WOFF, TTF or OTF file",
+  });
+}
+
+/**
+ * The images themes carry (decision 375), in the data folder's `theme-images`. Only real PNG,
+ * JPEG, GIF, WebP and AVIF files are kept, by their signature (no SVG: it can hold script); the
+ * app loads them from the same origin, under its `img-src 'self'`.
+ */
+export function createThemeImages(deps: { dataDir: string }): ThemeImages {
+  return createStore(path.join(deps.dataDir, "theme-images"), IMAGE_KINDS, THEME_IMAGE_LARGEST, {
+    large: "an image is over 4 MB",
+    kind: "an image is not a PNG, JPEG, GIF, WebP or AVIF file",
+  });
+}
+
+function createStore(
+  dir: string,
+  kinds: Kinds,
+  largest: number,
+  problems: { large: string; kind: string },
+): ThemeFonts {
+  const NAME = new RegExp(`^[0-9a-f]{64}\\.(${Object.keys(kinds).join("|")})$`);
   const open = async (file: string) => {
     const ext = NAME.exec(file)?.[1];
     if (!ext) return null;
     const full = path.join(dir, file);
     const info = await stat(full).catch(() => null);
-    if (!info?.isFile() || info.size > THEME_FONT_LARGEST) return null;
-    return { path: full, type: TYPES[ext] ?? "application/octet-stream" };
+    if (!info?.isFile() || info.size > largest) return null;
+    return { path: full, type: kinds[ext]?.type ?? "application/octet-stream" };
   };
   return {
     async save(bytes) {
-      if (bytes.length > THEME_FONT_LARGEST) return { problem: "a font file is over 2 MB" };
-      const kind = fontKindOf(bytes.subarray(0, 4));
-      if (!kind) return { problem: "a font is not a WOFF2, WOFF, TTF or OTF file" };
+      if (bytes.length > largest) return { problem: problems.large };
+      const head = bytes.subarray(0, 12);
+      const kind = Object.keys(kinds).find((ext) => kinds[ext]?.is(head));
+      if (!kind) return { problem: problems.kind };
       const file = `${createHash("sha256").update(bytes).digest("hex")}.${kind}`;
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, file), bytes);

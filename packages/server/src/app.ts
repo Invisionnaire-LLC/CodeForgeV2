@@ -71,7 +71,7 @@ import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
 import { listSkills, skillsPlugin } from "./skills.ts";
 import { createThemeFolder } from "./themeFolder.ts";
-import { createThemeFonts } from "./themeFonts.ts";
+import { createThemeFonts, createThemeImages } from "./themeFonts.ts";
 import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
@@ -317,12 +317,18 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     await themeFonts
       .prune(new Set(store.read.themes().flatMap((t) => (t.fonts ?? []).map((f) => f.file))))
       .catch(() => {});
+    // Images too (decision 375).
+    const themeImages = createThemeImages({ dataDir: options.dataDir });
+    await themeImages
+      .prune(new Set(store.read.themes().flatMap((t) => (t.images ?? []).map((i) => i.file))))
+      .catch(() => {});
     const agentTools = createAgentTools({
       engine,
       ids,
       logger: logger.child({ part: "tools" }),
       themes: () => store.read.themes(),
       themeFonts,
+      themeImages,
       modules: () => store.read.customModules(),
       module: (id) => store.read.customModule(id),
       pages,
@@ -339,6 +345,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ids,
       themes: () => store.read.themes(),
       fonts: themeFonts,
+      images: themeImages,
       logger: logger.child({ part: "themes" }),
     });
     if (options.themeFolder) {
@@ -629,6 +636,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       attachments,
       accountIcons,
       themeFonts,
+      themeImages,
       agentImages,
       replyImages,
       pages,

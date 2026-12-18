@@ -71,8 +71,16 @@ function LimitMeter(props: { limit: UsageLimit; compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5" title={title}>
       <span className="text-[12px] text-muted-foreground">{name}</span>
-      <span className="w-16 h-1.5 rounded-[3px] bg-accent overflow-hidden" aria-hidden="true">
-        <span className={cn("block h-full", fill)} style={{ width: `${used}%` }} />
+      <span
+        data-cf="meter"
+        className="w-16 h-1.5 rounded-[3px] bg-accent overflow-hidden"
+        aria-hidden="true"
+      >
+        <span
+          data-cf="meter-fill"
+          className={cn("block h-full", fill)}
+          style={{ width: `${used}%` }}
+        />
       </span>
       <span className="text-[12px]">{props.compact ? `${used}%` : title}</span>
     </span>

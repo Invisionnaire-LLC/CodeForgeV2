@@ -43,8 +43,9 @@ function Bar(props: {
         <span className="text-[12px]" style={NAME}>
           {props.name}
         </span>
-        <span style={TRACK} aria-hidden="true">
+        <span data-cf="meter" style={TRACK} aria-hidden="true">
           <span
+            data-cf="meter-fill"
             style={{
               position: "absolute",
               inset: "0 auto 0 0",

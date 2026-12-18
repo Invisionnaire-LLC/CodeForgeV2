@@ -3,6 +3,7 @@ import {
   THEME_EXTRA_TOKENS,
   THEME_TOKENS,
   type ThemeFont,
+  type ThemeImage,
   type ThemeShader,
   type ThemeStyle,
   type ThemeTokens,
@@ -11,7 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { BUILTIN_VIEWS } from "./builtin.ts";
-import { fontFaces } from "./fonts.ts";
+import { fontFaces, imageVars } from "./fonts.ts";
 
 const KEY = "codeforge.theme";
 export const BUILTIN_THEMES = BUILTIN_THEME_IDS;
@@ -91,6 +92,7 @@ export function resolveTheme(
   style: ThemeStyle;
   css: string;
   fonts: readonly ThemeFont[];
+  images: readonly ThemeImage[];
   shader: ThemeShader | null;
   known: boolean;
 } {
@@ -103,6 +105,7 @@ export function resolveTheme(
       style: {},
       css: "",
       fonts: [],
+      images: [],
       shader: null,
       known: id === "system",
     };
@@ -116,6 +119,7 @@ export function resolveTheme(
     style: theme.style ?? {},
     css: theme.customCss,
     fonts: theme.fonts ?? [],
+    images: theme.images ?? [],
     shader: theme.shader ?? null,
     known: true,
   };
@@ -156,7 +160,7 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
   const prefersDark = usePrefersDark();
   const id = preview ?? selected;
   useEffect(() => {
-    const { tokens, mode, style, css, fonts, shader, known } = resolveTheme(
+    const { tokens, mode, style, css, fonts, images, shader, known } = resolveTheme(
       id,
       [...themes, ...drafts],
       prefersDark,
@@ -179,8 +183,9 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
     else delete root.dataset.cfCanvas;
     root.style.colorScheme = mode ?? "";
     root.classList.toggle("dark", showsDark(mode, prefersDark));
-    // The theme's own fonts come first, so its CSS and font stacks can name them (371).
-    const faces = fontFaces(fonts);
+    // The theme's own fonts and images come first, so its CSS and font stacks can name them
+    // (decisions 371, 375).
+    const faces = [fontFaces(fonts), imageVars(images)].filter(Boolean).join("\n");
     let fontSheet = document.getElementById("codeforge-theme-fonts");
     if (faces) {
       if (!fontSheet) {

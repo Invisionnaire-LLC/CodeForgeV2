@@ -750,6 +750,8 @@ function Tile(props: {
       )}
       style={place}
       data-tile={tile.id}
+      // The kind of module it shows, for themes (decision 375): chat, todo, custom:<id>...
+      data-module={active?.kind}
       aria-label={name}
       {...(arranging
         ? {

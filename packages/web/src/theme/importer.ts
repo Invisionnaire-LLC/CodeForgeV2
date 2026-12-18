@@ -1,8 +1,10 @@
 import {
   THEME_EXTRA_TOKENS,
   THEME_FONTS_MAX,
+  THEME_IMAGES_MAX,
   THEME_TOKENS,
   ThemeFont,
+  ThemeImage,
   ThemeShader,
   type ThemeStyle,
   ThemeStyle as ThemeStyleSchema,
@@ -27,13 +29,20 @@ import { slug } from "./ids.ts";
  * Theme files larger than this are refused (10, themes: VS Code import). It leaves room for the
  * fonts a CodeForge theme file can carry as base64 (decision 371).
  */
-export const MAX_THEME_FILE = 12 * 1024 * 1024;
+export const MAX_THEME_FILE = 40 * 1024 * 1024;
 /** VS Code theme files larger than this are refused (10, themes: VS Code import). */
 const MAX_VSCODE_FILE = 256 * 1024;
 
 /** A font a theme file carries as base64, kept by the server when the theme is installed. */
 export interface CarriedFont {
   font: Omit<ThemeFont, "file">;
+  /** The file's bytes, base64. */
+  data: string;
+}
+
+/** An image a theme file carries as base64, kept by the server when the theme is installed. */
+export interface CarriedImage {
+  name: string;
   /** The file's bytes, base64. */
   data: string;
 }
@@ -48,6 +57,8 @@ export interface ImportedTheme {
   fallbacks: string[];
   /** Fonts to keep on the server before installing (decision 371). */
   carried?: CarriedFont[];
+  /** Images to keep on the server before installing (decision 375). */
+  carriedImages?: CarriedImage[];
 }
 
 export type ImportResult = { ok: true; imported: ImportedTheme } | { ok: false; reason: string };
@@ -364,6 +375,30 @@ function readFonts(value: unknown): { kept: ThemeFont[]; carried: CarriedFont[] 
   return { kept, carried };
 }
 
+/** A theme file's images (decision 375), read as its fonts are. */
+function readImages(value: unknown): { kept: ThemeImage[]; carried: CarriedImage[] } {
+  const kept: ThemeImage[] = [];
+  const carried: CarriedImage[] = [];
+  if (!Array.isArray(value)) return { kept, carried };
+  const names = new Set<string>();
+  for (const item of value.slice(0, THEME_IMAGES_MAX)) {
+    if (!item || typeof item !== "object") continue;
+    const { data, file, name } = item as Record<string, unknown>;
+    if (typeof name !== "string" || names.has(name)) continue;
+    if (typeof data === "string") {
+      const image = ThemeImage.safeParse({ name, file: `${"0".repeat(64)}.png` });
+      if (!image.success) continue;
+      carried.push({ name, data: data.replace(/^data:[^,]*;base64,/, "") });
+    } else {
+      const image = ThemeImage.safeParse({ name, file });
+      if (!image.success) continue;
+      kept.push(image.data);
+    }
+    names.add(name);
+  }
+  return { kept, carried };
+}
+
 /** CodeForge's own theme file: `{ name, light?, dark?, customCss? }` with token colors. */
 function importNativeTheme(text: string, fileName: string): ImportResult {
   if (text.length > MAX_THEME_FILE) return { ok: false, reason: "too-large" };
@@ -373,6 +408,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
     dark?: unknown;
     style?: unknown;
     fonts?: unknown;
+    images?: unknown;
     shader?: unknown;
     customCss?: unknown;
   };
@@ -396,6 +432,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
   };
   const style = readStyle(data.style);
   const fonts = readFonts(data.fonts);
+  const images = readImages(data.images);
   const shader = ThemeShader.safeParse(data.shader);
   const light = read(data.light, LIGHT);
   const dark = read(data.dark, DARK);
@@ -415,12 +452,14 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
         ...(style ? { style } : {}),
         ...(fonts.kept.length > 0 ? { fonts: fonts.kept } : {}),
         ...(shader.success ? { shader: shader.data } : {}),
+        ...(images.kept.length > 0 ? { images: images.kept } : {}),
         customCss: typeof data.customCss === "string" ? data.customCss.slice(0, 100_000) : "",
         source: "codeforge",
       },
       lowContrast: [],
       fallbacks: [],
       ...(fonts.carried.length > 0 ? { carried: fonts.carried } : {}),
+      ...(images.carried.length > 0 ? { carriedImages: images.carried } : {}),
     },
   };
 }
@@ -479,15 +518,19 @@ export function pairThemes(themes: ImportedTheme[]): ImportedTheme[] {
 /**
  * A theme as a CodeForge theme file, which `importThemeFile` reads back (decision 368). Its
  * fonts go in it as base64 when `fontData` has their bytes (by file name), so the file works on
- * another computer (decision 371).
+ * another computer (decision 371); so do its images, from `imageData` (decision 375).
  */
 export function exportTheme(
   theme: ThemeView,
   fontData: Readonly<Record<string, string>> = {},
+  imageData: Readonly<Record<string, string>> = {},
 ): string {
   const { name, light, dark, style, shader, customCss } = theme;
   const fonts = (theme.fonts ?? []).map(({ file, ...font }) =>
     fontData[file] ? { ...font, data: fontData[file] } : { ...font, file },
+  );
+  const images = (theme.images ?? []).map(({ file, name: imageName }) =>
+    imageData[file] ? { name: imageName, data: imageData[file] } : { name: imageName, file },
   );
   return `${JSON.stringify(
     {
@@ -497,6 +540,7 @@ export function exportTheme(
       ...(style ? { style } : {}),
       ...(fonts.length > 0 ? { fonts } : {}),
       ...(shader ? { shader } : {}),
+      ...(images.length > 0 ? { images } : {}),
       customCss,
     },
     null,

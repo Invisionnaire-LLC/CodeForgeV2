@@ -218,6 +218,33 @@ describe("theme import (S70, 10)", () => {
     expect(carried.imported.theme.shader).toEqual(theme.shader);
   });
 
+  it("carries images through export and import (decision 375)", () => {
+    const file = `${"b".repeat(64)}.png`;
+    const theme = { ...CYBER, id: "art", name: "Art", images: [{ name: "frame", file }] };
+    const kept = importThemeFile(exportTheme(theme), "art.json");
+    if (!kept.ok) throw new Error(kept.reason);
+    expect(kept.imported.theme).toEqual(theme);
+    const carried = importThemeFile(exportTheme(theme, {}, { [file]: "iVBORw0KGgo=" }), "art.json");
+    if (!carried.ok) throw new Error(carried.reason);
+    expect(carried.imported.theme.images).toBeUndefined();
+    expect(carried.imported.carriedImages).toEqual([{ name: "frame", data: "iVBORw0KGgo=" }]);
+    // A name that could end a CSS variable, or one used twice, is left out.
+    const odd = importThemeFile(
+      JSON.stringify({
+        name: "Odd",
+        dark: DARK,
+        images: [
+          { name: "a; } body {", file },
+          { name: "frame", file },
+          { name: "frame", file },
+        ],
+      }),
+      "odd.json",
+    );
+    if (!odd.ok) throw new Error(odd.reason);
+    expect(odd.imported.theme.images).toEqual([{ name: "frame", file }]);
+  });
+
   it("keeps only the valid parts of a theme file's style", () => {
     const file = JSON.stringify({
       name: "Odd",

@@ -26,7 +26,7 @@ import { type ArtifactItem, artifactsOf, nextVersion } from "./artifacts.ts";
 import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
 import { readThemeFile } from "./themeFile.ts";
-import type { ThemeFonts } from "./themeFonts.ts";
+import type { ThemeFonts, ThemeImages } from "./themeFonts.ts";
 import { THEME_GUIDE } from "./themeGuide.ts";
 
 /**
@@ -135,6 +135,8 @@ export interface AgentToolsDeps {
   themes(): ThemeView[];
   /** Where fonts carried by themes agents write are kept (decision 371). */
   themeFonts: ThemeFonts;
+  /** Where images carried by themes agents write are kept (decision 375). */
+  themeImages?: ThemeImages;
   /** Board modules agents made (decision 319). */
   modules(): CustomModuleView[];
   module(id: CustomModuleId): CustomModuleView | null;
@@ -276,7 +278,10 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
    * The id comes from the name, so saving the same name again replaces it.
    */
   const installTheme = async (json: string): Promise<Outcome | string> => {
-    const parsed = await readThemeFile(json, { store: deps.themeFonts });
+    const parsed = await readThemeFile(json, {
+      store: deps.themeFonts,
+      ...(deps.themeImages ? { images: deps.themeImages } : {}),
+    });
     if (!parsed.ok)
       return refuse(`${parsed.problem.replace(/\.$/, "")}. Pass help for the format.`);
     const result = deps.engine.submit(deps.ids.next("command"), {

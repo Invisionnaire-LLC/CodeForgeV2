@@ -143,7 +143,7 @@ function ThreadIcon(props: { thread: ThreadView; settled: boolean }) {
   const instance = useShell((s) => s.instances.find((i) => i.id === props.thread.instanceId));
   const { status } = props.thread;
   return (
-    <span className="relative inline-flex flex-none">
+    <span data-cf="thread-icon" className="relative inline-flex flex-none">
       <span className={cn("inline-flex", props.settled && "opacity-55")}>
         {instance ? (
           <AccountIcon account={instance} size={16} />
@@ -769,6 +769,7 @@ function ProjectGroup(props: {
       >
         <button
           type="button"
+          data-cf="project"
           className="py-0 px-1.5 font-medium text-[13px] text-foreground overflow-hidden text-ellipsis whitespace-nowrap flex items-center gap-1.5 min-w-0 flex-1 h-7 border-0 rounded-sm bg-transparent [font-family:inherit] text-left cursor-pointer hover:text-foreground"
           title={project.rootPath}
           aria-expanded={!props.collapsed}
@@ -1037,7 +1038,10 @@ export function Sidebar(props: { docked?: boolean }) {
         )}
       >
         {!rail && (
-          <label className="flex h-[30px] min-w-0 flex-1 cursor-text items-center gap-2 rounded-sm px-2 text-muted-foreground focus-within:bg-accent hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring">
+          <label
+            data-cf="search"
+            className="flex h-[30px] min-w-0 flex-1 cursor-text items-center gap-2 rounded-sm px-2 text-muted-foreground focus-within:bg-accent hover:bg-accent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
+          >
             <Search size={15} className="flex-none" aria-hidden="true" />
             <input
               id="thread-search"

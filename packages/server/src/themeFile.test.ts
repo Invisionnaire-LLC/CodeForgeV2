@@ -4,7 +4,7 @@ import path from "node:path";
 import { THEME_TOKENS } from "@codeforge/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { readThemeFile } from "./themeFile.ts";
-import { createThemeFonts } from "./themeFonts.ts";
+import { createThemeFonts, createThemeImages } from "./themeFonts.ts";
 
 const dark = Object.fromEntries(THEME_TOKENS.map((token) => [token, "#101010"]));
 const woff2 = Buffer.concat([Buffer.from("wOF2"), Buffer.alloc(40, 1)]);
@@ -15,8 +15,71 @@ afterEach(async () => {
 async function store() {
   const dir = await mkdtemp(path.join(tmpdir(), "cf-theme-file-"));
   dirs.push(dir);
-  return { dir, store: createThemeFonts({ dataDir: dir }) };
+  return {
+    dir,
+    store: createThemeFonts({ dataDir: dir }),
+    images: createThemeImages({ dataDir: dir }),
+  };
 }
+
+const png = Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG\r\n\x1a\n"), Buffer.alloc(40, 2)]);
+const webp = Buffer.concat([
+  Buffer.from("RIFF"),
+  Buffer.alloc(4),
+  Buffer.from("WEBP"),
+  Buffer.alloc(30, 3),
+]);
+
+describe("a theme file's images (decision 375)", () => {
+  it("keeps images given as base64, by path or beside the theme", async () => {
+    const { dir, store: fonts, images } = await store();
+    await writeFile(path.join(dir, "frame.webp"), webp);
+    await writeFile(path.join(dir, "crest.png"), png);
+    const read = await readThemeFile(
+      {
+        name: "Art",
+        dark,
+        images: [
+          { name: "gem", data: `data:image/png;base64,${png.toString("base64")}` },
+          { name: "crest", path: path.join(dir, "crest.png") },
+          { name: "frame", file: "frame.webp" },
+        ],
+      },
+      { store: fonts, images, folder: dir },
+    );
+    if (!read.ok) throw new Error(read.problem);
+    const [gem, crest, frame] = read.theme.images ?? [];
+    expect(gem?.file).toMatch(/^[0-9a-f]{64}\.png$/);
+    expect(crest).toEqual({ name: "crest", file: gem?.file });
+    expect(frame?.file).toMatch(/^[0-9a-f]{64}\.webp$/);
+    expect(await images.has(frame?.file ?? "")).toBe(true);
+  });
+
+  it("says what is wrong with an image in words an agent can act on", async () => {
+    const { store: fonts, images } = await store();
+    const check = async (list: object[]) => {
+      const read = await readThemeFile({ name: "X", dark, images: list }, { store: fonts, images });
+      return read.ok ? "ok" : read.problem;
+    };
+    const data = png.toString("base64");
+    expect(await check([{ name: "a" }])).toContain("exactly one of file, path or data");
+    expect(await check([{ name: "a", path: "art/a.png" }])).toContain("must be absolute");
+    // SVG can hold script: only raster images are kept.
+    const svg = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>").toString("base64");
+    expect(await check([{ name: "a", data: svg }])).toContain("not a PNG");
+    expect(await check([{ name: "A b", data }])).toContain("images.0.name");
+    expect(
+      await check([
+        { name: "a", data },
+        { name: "a", data },
+      ]),
+    ).toContain('two are named "a"');
+    expect(
+      (await readThemeFile({ name: "X", dark, images: [{ name: "a", data }] }, { store: fonts }))
+        .ok,
+    ).toBe(false);
+  });
+});
 
 describe("a theme file's fonts and shader (decisions 371, 373)", () => {
   it("keeps fonts given as base64 or by path, once each", async () => {

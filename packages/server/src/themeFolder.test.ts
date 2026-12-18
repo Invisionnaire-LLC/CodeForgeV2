@@ -5,7 +5,7 @@ import { THEME_TOKENS, type ThemeView } from "@codeforge/contracts";
 import { createIdGenerator, noopLogger, systemClock } from "@codeforge/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { createThemeFolder } from "./themeFolder.ts";
-import { createThemeFonts } from "./themeFonts.ts";
+import { createThemeFonts, createThemeImages } from "./themeFonts.ts";
 
 const dark = Object.fromEntries(THEME_TOKENS.map((token) => [token, "#101010"]));
 const dirs: string[] = [];
@@ -24,6 +24,7 @@ async function setup() {
     logger: noopLogger,
     themes: () => installed,
     fonts: createThemeFonts({ dataDir: dir }),
+    images: createThemeImages({ dataDir: dir }),
     engine: {
       submit: (_id, command) => {
         submitted.push(command);
@@ -66,6 +67,21 @@ describe("the themes folder (decision 369)", () => {
     await folder.rescan();
     await expect(readFile(note, "utf8")).rejects.toThrow();
     expect(installed.map((t) => t.id)).toEqual(["half"]);
+    await folder.close();
+  });
+
+  it("keeps an image beside a theme and lists it in the theme (decision 375)", async () => {
+    const { dir, folder, installed } = await setup();
+    const image = Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG"), Buffer.alloc(60, 5)]);
+    await writeFile(path.join(dir, "crest.png"), image);
+    await writeFile(
+      path.join(dir, "crest.json"),
+      JSON.stringify({ name: "Crest", dark, images: [{ name: "crest", file: "crest.png" }] }),
+    );
+    await folder.start();
+    const kept = installed[0]?.images?.[0];
+    expect(kept?.name).toBe("crest");
+    expect(await readFile(path.join(dir, "theme-images", kept?.file ?? ""))).toEqual(image);
     await folder.close();
   });
 

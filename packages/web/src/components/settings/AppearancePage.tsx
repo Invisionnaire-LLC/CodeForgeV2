@@ -20,7 +20,7 @@ import {
 import { errorText, t } from "../../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeEffects, useThemeState } from "../../theme/apply.ts";
 import { BUILTIN_VIEWS, DARK } from "../../theme/builtin.ts";
-import { fontBase64, keepCarried } from "../../theme/fontFiles.ts";
+import { fileBase64, keepCarried, keepCarriedImages } from "../../theme/fontFiles.ts";
 import {
   exportTheme,
   type ImportedTheme,
@@ -101,6 +101,15 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
           return;
         }
         theme = { ...theme, fonts };
+      }
+      if (item.carriedImages) {
+        const images = await keepCarriedImages(item.carriedImages, theme.images ?? []);
+        if (!images) {
+          setError(t("theme.imageFailed"));
+          setBusy(false);
+          return;
+        }
+        theme = { ...theme, images };
       }
       const result = await client.command("theme.install", { theme });
       if (result.status === "rejected") {
@@ -184,10 +193,16 @@ async function downloadTheme(theme: ThemeView) {
   // Its fonts go in the file, so it works on another computer (decision 371).
   const fontData: Record<string, string> = {};
   for (const font of theme.fonts ?? []) {
-    const data = await fontBase64(font.file);
+    const data = await fileBase64("fonts", font.file);
     if (data) fontData[font.file] = data;
   }
-  const file = exportTheme(theme, fontData);
+  // And its images (decision 375).
+  const imageData: Record<string, string> = {};
+  for (const image of theme.images ?? []) {
+    const data = await fileBase64("images", image.file);
+    if (data) imageData[image.file] = data;
+  }
+  const file = exportTheme(theme, fontData, imageData);
   const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

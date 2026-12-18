@@ -180,6 +180,20 @@ export type ThemeFont = z.infer<typeof ThemeFont>;
 export const THEME_FONTS_MAX = 12;
 
 /**
+ * An image a theme carries (decision 375): artwork for frames, crests, textures and icons, too
+ * large for its CSS. Its file is kept in the data folder's `theme-images`, named by the SHA-256
+ * of its bytes and served from the same origin; the theme's CSS reaches it as
+ * `var(--image-<name>)`, a `url(...)` ready for `background` or `border-image`.
+ */
+export const ThemeImage = z.object({
+  name: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/)),
+  file: z.string().check(z.regex(/^[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/)),
+});
+export type ThemeImage = z.infer<typeof ThemeImage>;
+/** At most this many images in one theme. */
+export const THEME_IMAGES_MAX = 48;
+
+/**
  * A theme's shader (decision 373): a GLSL fragment shader in Shadertoy's form, a
  * `mainImage(out vec4 color, in vec2 coord)`, drawn live behind the app. It gets `iTime`,
  * `iResolution`, `iMouse` and the theme's colors as `cfBg`, `cfCard`, `cfText`, `cfAccent`.
@@ -208,6 +222,14 @@ export const ThemeView = z.object({
   style: z.optional(ThemeStyle),
   fonts: z.optional(z.array(ThemeFont).check(z.maxLength(THEME_FONTS_MAX))),
   shader: z.optional(ThemeShader),
+  images: z.optional(
+    z.array(ThemeImage).check(
+      z.maxLength(THEME_IMAGES_MAX),
+      z.refine((list) => new Set(list.map((i) => i.name)).size === list.length, {
+        message: "two images have the same name",
+      }),
+    ),
+  ),
   customCss: z.string().check(z.maxLength(100_000)),
   source: z.enum(["codeforge", "vscode"]),
 });

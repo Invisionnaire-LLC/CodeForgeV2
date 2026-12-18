@@ -17,7 +17,12 @@ import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Pages } from "../pages.ts";
 import type { ReplyImages } from "../replyImages.ts";
-import { THEME_FONT_LARGEST, type ThemeFonts } from "../themeFonts.ts";
+import {
+  THEME_FONT_LARGEST,
+  THEME_IMAGE_LARGEST,
+  type ThemeFonts,
+  type ThemeImages,
+} from "../themeFonts.ts";
 import type { Socket } from "./connection.ts";
 
 export interface HttpDeps {
@@ -34,6 +39,8 @@ export interface HttpDeps {
   accountIcons?: AccountIcons;
   /** The fonts themes carry (decision 371). */
   themeFonts?: Pick<ThemeFonts, "save" | "serve">;
+  /** The images themes carry (decision 375). */
+  themeImages?: Pick<ThemeImages, "save" | "serve">;
   /** Copies of the images agents reported (decision 329). */
   agentImages?: Pick<AgentImages, "serve">;
   replyImages?: Pick<ReplyImages, "serve">;
@@ -220,6 +227,19 @@ export function createHttpServer(deps: HttpDeps): Server {
         } else json(res, 200, saved);
         return;
       }
+      if (pathname === "/api/theme-images" && deps.themeImages) {
+        // An image for a theme being made in the editor: admins only, as fonts are (375).
+        const device = deps.auth.authenticate(bearer(req));
+        if (!device) throw new AuthError("unauthenticated", "This device is not signed in.");
+        if (!device.scopes.includes("admin")) {
+          throw new AuthError("permission_denied", "This device can't install themes.");
+        }
+        const saved = await deps.themeImages.save(await readBytes(req, THEME_IMAGE_LARGEST));
+        if ("problem" in saved) {
+          json(res, 400, { code: "validation_failed", message: "That image can't be used." });
+        } else json(res, 200, saved);
+        return;
+      }
       if (pathname === "/api/pair") {
         const body = RedeemPairing.safeParse(await readJson(req));
         if (!body.success) throw new AuthError("validation_failed", "That request was not valid.");
@@ -315,6 +335,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && font?.[1] && deps.themeFonts) {
         // Named by its content, like an account's image: the address is the only key (371).
         if (!(await deps.themeFonts.serve(font[1], res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const art = url.pathname.match(/^\/api\/theme-images\/([0-9a-f]{64}\.\w+)$/);
+      if (req.method === "GET" && art?.[1] && deps.themeImages) {
+        // Named by its content, as a theme's fonts are: the address is the only key (375).
+        if (!(await deps.themeImages.serve(art[1], res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

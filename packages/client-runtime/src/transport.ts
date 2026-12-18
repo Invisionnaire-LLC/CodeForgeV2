@@ -131,6 +131,14 @@ export function uploadThemeFont(baseUrl: string, token: string | null, font: Blo
   return postNamed(`${baseUrl}/api/theme-fonts`, token, font);
 }
 
+/**
+ * Stores an image for a theme (`POST /api/theme-images`, admin scope). The server names it by
+ * its content; the theme then lists it in `images` (decision 375).
+ */
+export function uploadThemeImage(baseUrl: string, token: string | null, image: Blob) {
+  return postNamed(`${baseUrl}/api/theme-images`, token, image);
+}
+
 /** An older page of a thread's history over HTTP (08), as `history.page` returns it. */
 export function httpHistorySource(baseUrl: string, getToken: () => Promise<string | null>) {
   return async (threadId: string, beforeOrdinal: number, limit: number): Promise<unknown> => {
