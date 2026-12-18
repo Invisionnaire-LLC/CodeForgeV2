@@ -834,7 +834,7 @@ export const en = {
   "theme.canvas.grid": "Grid",
   "theme.css": "Custom CSS",
   "theme.cssHint":
-    "Added after the app's styles. Aim at the data-cf hooks (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-bar, send, user-message), and use the color variables, such as var(--accent).",
+    "Added after the app's styles. Aim at the data-cf hooks (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message), and use the color variables, such as var(--accent).",
   "theme.save": "Save theme",
   "themeShare.section": "Themes from other apps",
   "themeShare.folder": "Themes folder",

@@ -120,7 +120,10 @@ export function useThreadSettings(thread: ThreadView, busy: boolean) {
   const fast = speed ? speed !== STANDARD_SPEED : !!ownSpeed;
   const header = (
     <>
-      <div className="flex items-center rounded-t-[15px] border-b border-border bg-secondary px-2 py-1.5">
+      <div
+        data-cf="composer-head"
+        className="flex items-center rounded-t-[15px] border-b border-border bg-secondary px-2 py-1.5"
+      >
         <Picker
           className={`${compact} opacity-90`}
           hideChevron

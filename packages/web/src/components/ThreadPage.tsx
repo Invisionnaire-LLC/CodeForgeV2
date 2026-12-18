@@ -1044,6 +1044,7 @@ function Composer(props: {
                 type="button"
                 variant="filled"
                 size="icon"
+                data-cf="attach"
                 className="composer-attach size-7.5"
                 aria-label={t("attach.add")}
                 title={t("attach.add")}
