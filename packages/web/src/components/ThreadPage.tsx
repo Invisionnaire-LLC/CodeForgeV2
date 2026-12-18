@@ -41,6 +41,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
@@ -1549,12 +1550,42 @@ function useThreadAdminActions(thread: Thread | null | undefined) {
 
 export function ThreadPage() {
   const { threadId } = useParams({ from: "/thread/$threadId" });
-  const store = useThreadStore(threadId as ThreadId);
-  if (!store)
+  const id = threadId as ThreadId;
+  const store = useThreadStore(id);
+  const loaded = useOpened(store);
+  // The thread on screen stays until the next one has loaded, so a change of thread swaps the
+  // page in one step instead of passing through a bare loading page (decision 372).
+  const [shown, setShown] = useState<{ id: ThreadId; store: Store } | null>(null);
+  if (store && loaded && shown?.store !== store) setShown({ id, store });
+  const waiting = shown !== null && shown.id !== id;
+  // A thread that is slow to come (the connection is down) gets the loading page after a moment.
+  const [slowFor, setSlowFor] = useState<ThreadId | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setSlowFor(id), 800);
+    return () => clearTimeout(timer);
+  }, [waiting, id]);
+  if (!shown || (waiting && slowFor === id))
     return (
       <div className="m-auto max-w-110 p-6 text-center text-muted-foreground">
         {t("thread.loading")}
       </div>
     );
-  return <ThreadView key={threadId} store={store} threadId={threadId as ThreadId} />;
+  return (
+    <div className="contents" inert={waiting} aria-busy={waiting}>
+      <ThreadView key={shown.id} store={shown.store} threadId={shown.id} />
+    </div>
+  );
+}
+
+/** Whether a thread's store has its thread, or knows there is none. */
+function useOpened(store: Store | null): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) => (store ? store.subscribe(listener) : () => {}),
+    [store],
+  );
+  return useSyncExternalStore(subscribe, () => {
+    const state = store?.getState();
+    return state !== undefined && (state.thread !== null || state.status === "missing");
+  });
 }

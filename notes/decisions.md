@@ -3920,3 +3920,11 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      to show what an installed theme can do. Its CSS also names the class names of builds before
      these hooks (`[data-tile-head]`, `.board-tile-title`, `.board-tab`), so it works there too.
      The message box's frame is drawn behind it, not cut out of it, so its menus still show.
+
+372. **A change of thread swaps the page in one step.** Reported by the user as a flash of the
+     theme on every change of thread. The theme was not applied again: the thread page was
+     replaced by "Loading…" until the next thread's snapshot came, and the main area, which draws
+     itself differently when it holds a board, lost the board and the theme's frames for that
+     moment. `ThreadPage` now keeps the open thread on screen (inert, `aria-busy`) until the next
+     one has its thread or is known missing, then swaps. A thread slower than 800 ms (the
+     connection is down) gets the loading page as before.
