@@ -767,6 +767,7 @@ function Tile(props: {
         : {})}
     >
       <div
+        data-cf="tile-head"
         className={cn(
           TILE_HEAD,
           // Folded to its title bar (decision 244), which fills the tile.
@@ -798,7 +799,7 @@ function Tile(props: {
           </button>
         )}
         {only ? (
-          <span className={TILE_TITLE}>
+          <span data-cf="tile-title" className={TILE_TITLE}>
             <ModuleIcon kind={only.kind} />
             {moduleTitle(only.kind)}
           </span>
@@ -809,6 +810,7 @@ function Tile(props: {
                 <button
                   type="button"
                   role="tab"
+                  data-cf="tab"
                   aria-selected={module === active}
                   className={cn("board-tab", tabTriggerVariants({ active: module === active }))}
                   // While arranging a tab is part of the tile being moved, not a button.

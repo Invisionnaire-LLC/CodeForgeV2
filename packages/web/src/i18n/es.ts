@@ -850,7 +850,7 @@ export const es: Record<MessageKey, string> = {
   "theme.canvas.grid": "Cuadrícula",
   "theme.css": "CSS propio",
   "theme.cssHint":
-    "Se añade después de los estilos de la app. Apunta a [data-cf=topbar], [data-cf=brand], [data-cf=sidebar], [data-cf=main], [data-cf=tile] y [data-cf=composer], y usa las variables de color, como var(--accent).",
+    "Se añade después de los estilos de la app. Apunta a los ganchos data-cf (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-bar, send, user-message), y usa las variables de color, como var(--accent).",
   "theme.save": "Guardar tema",
   "themeShare.section": "Temas desde otras apps",
   "themeShare.folder": "Carpeta de temas",

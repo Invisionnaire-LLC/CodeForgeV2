@@ -17,7 +17,7 @@ Optional colors (left out, they are mixed from the ones above): ${THEME_EXTRA_TO
 
 style (all optional): fontUi and fontCode are font stacks; radius 0–24 px; density compact, normal or roomy; canvas plain, dots or grid (the board behind its tiles).
 
-customCss is added after the app's own styles. Aim it at these attributes, which stay stable: [data-cf=topbar], [data-cf=brand], [data-cf=sidebar], [data-cf=main], [data-cf=tile], [data-cf=composer]. Use the color variables (var(--accent) and so on) so the theme's light and dark modes both work.`;
+customCss is added after the app's own styles. Aim it at these attributes, which stay stable: [data-cf=topbar], [data-cf=brand], [data-cf=sidebar], [data-cf=thread] (the open one has aria-current=page), [data-cf=main], [data-cf=tile], [data-cf=tile-head], [data-cf=tile-title], [data-cf=tab] (the open one has aria-selected=true), [data-cf=composer], [data-cf=composer-bar], [data-cf=send], [data-cf=user-message]. Use the color variables (var(--accent) and so on) so the theme's light and dark modes both work.`;
 
 export const THEME_GUIDE = `Pass set_theme a theme as one JSON object to install it; the user then applies it with one click. The same name replaces the theme saved before.
 

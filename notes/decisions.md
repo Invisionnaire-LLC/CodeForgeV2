@@ -3909,3 +3909,14 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
        `themes.connectClaudeDesktop`, admin scope.
      - All three paths go through one parser (`server/src/themeFile.ts`), shared with
        `set_theme`. They install only; choosing a theme stays each browser's own.
+
+370. **More CSS hooks, and Cyberpunk as a theme made with them.** Asked by the user, from a
+     mockup: red neon frames with cut corners, slanted red title tabs with hatch marks, a yellow
+     italic brand and send button, a cyan message box. New `data-cf` hooks: `tile-head`,
+     `tile-title`, `tab` (open one `aria-selected=true`), `thread` (open one
+     `aria-current=page`), `composer-bar`, `send` and `user-message`, listed in the theme format
+     (`server/src/themeGuide.ts`) and the editor's hint. Cyberpunk is not built in: it is an
+     installed theme, kept as `docs/themes/cyberpunk.json` and installed through `set_theme`,
+     to show what an installed theme can do. Its CSS also names the class names of builds before
+     these hooks (`[data-tile-head]`, `.board-tile-title`, `.board-tab`), so it works there too.
+     The message box's frame is drawn behind it, not cut out of it, so its menus still show.

@@ -396,6 +396,7 @@ function ThreadRow(props: {
   return (
     <li className="group/thread relative flex items-center" onContextMenu={openMenu}>
       <Link
+        data-cf="thread"
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
         className={cn(
@@ -1004,10 +1005,11 @@ export function Sidebar(props: { docked?: boolean }) {
       {!props.docked && (
         // The fixed sidebar names itself as a board tile does; in a tile, the tile's head does.
         <div
+          data-cf="tile-head"
           className={cn(TILE_HEAD, rail && "justify-center p-0 narrow:border-b-0 narrow:px-1.5")}
         >
           {!rail && (
-            <span className={cn(TILE_TITLE, "flex-1")}>
+            <span data-cf="tile-title" className={cn(TILE_TITLE, "flex-1")}>
               <PanelLeft size={14} className="flex-none" aria-hidden="true" />
               {t("module.projects")}
             </span>

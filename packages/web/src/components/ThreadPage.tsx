@@ -489,7 +489,10 @@ function UserText(props: { text: string }) {
   const commandRun = useMemo(() => parseCommandRun(props.text), [props.text]);
   if (commandRun) return <CommandRunCard run={commandRun} />;
   return (
-    <div className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5">
+    <div
+      data-cf="user-message"
+      className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5"
+    >
       {props.text}
     </div>
   );
@@ -1024,7 +1027,7 @@ function Composer(props: {
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
         />
-        <div className="flex items-center gap-1 px-2.5 pt-0.5 pb-2">
+        <div data-cf="composer-bar" className="flex items-center gap-1 px-2.5 pt-0.5 pb-2">
           {(props.accepts.images || props.accepts.files) && (
             <>
               <input
@@ -1085,6 +1088,7 @@ function Composer(props: {
             )}
             <button
               type="submit"
+              data-cf="send"
               className="inline-flex items-center justify-center flex-none size-7.5 border-0 rounded-[50%] cursor-pointer [transition:opacity_120ms] disabled:cursor-default bg-foreground text-card disabled:bg-secondary disabled:text-muted-foreground"
               disabled={!canSend}
               aria-label={props.busy ? t("composer.queue") : t("composer.send")}
