@@ -2,6 +2,7 @@
   "name": "@codeforge/desktop",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "CodeForge desktop app: an Electron shell that supervises the bundled server.",
   "author": "CodeForge",
   "main": "build/main.cjs",

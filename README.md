@@ -42,3 +42,20 @@ only devices you trust). Desktop: CodeForge menu → Allow remote access.
 
 Set `CODEFORGE_RECORD_FIXTURES=<folder>` before `serve` to record sanitized Claude sessions as
 replayable test fixtures.
+
+## License
+
+Copyright © 2026 Invisionnaire LLC.
+
+CodeForge is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License, version 3 only, as published by the Free Software Foundation
+([`LICENSE`](LICENSE)). It comes with no warranty. If you run a modified version on a server
+that others use over a network, you must offer them its source code.
+
+**Additional permission under section 7 of the AGPL:** if you modify CodeForge, or any covered
+work, by linking or combining it with the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`),
+or a modified version of it, containing parts covered by the terms of Anthropic's license, the
+licensors of CodeForge grant you additional permission to convey the resulting work. The
+Claude Agent SDK stays under Anthropic's own terms.
+
+Third-party packages keep their own licenses.
