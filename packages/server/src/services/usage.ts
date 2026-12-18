@@ -2,7 +2,7 @@ import type { UsageSummary } from "@codeforge/contracts";
 import type { UsageRow, UsageRun } from "../db/store.ts";
 import type { HistoryKind, HistorySource, UsageHistory } from "../usage/history.ts";
 import type { PriceSource } from "../usage/prices.ts";
-import { priceUsage, type RateTable } from "../usage/pricing.ts";
+import { type PriceBook, priceUsage } from "../usage/pricing.ts";
 import type { UsageRecord } from "../usage/records.ts";
 
 const HOUR = 3_600_000;
@@ -87,7 +87,7 @@ type Bucket = UsageSummary["buckets"][number];
  */
 export function summarizeUsage(
   records: readonly UsageRecord[],
-  table: RateTable,
+  table: PriceBook,
   options: { now: number; days: number; tzOffsetMinutes: number },
 ): UsageSummary {
   const { since, bucketMs } = usageSince(options.now, options.days, options.tzOffsetMinutes);

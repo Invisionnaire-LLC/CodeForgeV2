@@ -31,21 +31,21 @@ describe("model prices (decision 229)", () => {
   it("fetches the table once a day and keeps a copy on disk", async () => {
     let price = 1;
     const { file, state, source } = setup(async () => answer(document(price)));
-    expect((await source.table()).get("m")?.input).toBe(1);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(1);
     expect(state.calls).toEqual([PRICES_URL]);
     expect(readFileSync(file, "utf8")).toBe(document(1));
     price = 2;
     state.now += DAY - 1000;
-    expect((await source.table()).get("m")?.input).toBe(1);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(1);
     state.now += 2000;
-    expect((await source.table()).get("m")?.input).toBe(2);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(2);
     expect(state.calls.length).toBe(2);
   });
 
   it("starts from the copy on disk without asking again", async () => {
     const { file, state, source } = setup(async () => answer(document(9)));
     writeFileSync(file, document(3));
-    expect((await source.table()).get("m")?.input).toBe(3);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(3);
     expect(state.calls).toEqual([]);
   });
 
@@ -57,10 +57,12 @@ describe("model prices (decision 229)", () => {
     const { file, state, source } = setup(() => response);
     writeFileSync(file, document(3));
     state.now += 2 * DAY;
-    expect((await source.table()).get("m")?.input).toBe(3);
-    expect((await source.table()).get("m")?.input).toBe(3);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(3);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(3);
     finish(answer(document(9)));
-    await vi.waitFor(async () => expect((await source.table()).get("m")?.input).toBe(9));
+    await vi.waitFor(async () =>
+      expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(9),
+    );
     expect(state.calls).toEqual([PRICES_URL]);
   });
 
@@ -69,8 +71,8 @@ describe("model prices (decision 229)", () => {
     writeFileSync(file, document(3));
     const old = new Date(Date.now() - 3 * DAY);
     utimesSync(file, old, old);
-    expect((await source.table()).get("m")?.input).toBe(3);
-    expect((await source.table()).get("m")?.input).toBe(3);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(3);
+    expect((await source.table()).get("m")?.sheets.get("standard@0")?.input).toBe(3);
     expect([state.calls.length, state.errors]).toEqual([1, 1]);
     state.now += 11 * 60_000;
     await source.table();

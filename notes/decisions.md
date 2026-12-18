@@ -3956,3 +3956,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      shaders"). Shader code runs on the GPU only and reaches nothing in the page. Animations were
      already possible in a theme's CSS; the format now says so and asks for them to sit inside
      `prefers-reduced-motion: no-preference`. A node graph that writes the shader is left for later.
+374. **Usage pricing is written anew, as price sheets.** Asked by the user. Decision 229 had
+     built `server/src/usage/pricing.ts` after the earlier app's pricer, and it still followed that
+     code closely under other names. It is now its own design: a model's prices are sheets keyed
+     by speed and prompt size (`standard@0`, `fast@200000`…), and a request takes its speed's sheet
+     at the largest size its prompt passes, then its speed's basic sheet, then the standard ones.
+     A bare model name takes the makers' listings when there are any, otherwise the others, and
+     only when they agree. `parseRateTable`/`RateTable` become `readPriceBook`/`PriceBook`. Checked
+     against the old code on the real LiteLLM table: 10,000 random requests (every speed, bare
+     names, `[1m]` variants, reported costs) priced exactly alike.

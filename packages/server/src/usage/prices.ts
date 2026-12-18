@@ -1,6 +1,6 @@
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseRateTable, type RateTable } from "./pricing.ts";
+import { type PriceBook, readPriceBook } from "./pricing.ts";
 
 /** LiteLLM's public table of model prices (decision 229). */
 export const PRICES_URL =
@@ -17,7 +17,7 @@ const MAX_BYTES = 16 * 1024 * 1024;
 
 export interface PriceSource {
   /** The newest table at hand; an empty one when none could ever be fetched. */
-  table(): Promise<RateTable>;
+  table(): Promise<PriceBook>;
 }
 
 /**
@@ -32,26 +32,26 @@ export function createPriceSource(options: {
   onError?: (error: unknown) => void;
 }): PriceSource {
   const get = options.fetch ?? fetch;
-  let held: { table: RateTable; at: number } | null = null;
+  let held: { table: PriceBook; at: number } | null = null;
   let triedAt = Number.NEGATIVE_INFINITY;
-  let pending: Promise<RateTable> | null = null;
+  let pending: Promise<PriceBook> | null = null;
 
-  const fromDisk = async (): Promise<{ table: RateTable; at: number } | null> => {
+  const fromDisk = async (): Promise<{ table: PriceBook; at: number } | null> => {
     try {
       const [text, info] = await Promise.all([readFile(options.file, "utf8"), stat(options.file)]);
-      const table = parseRateTable(JSON.parse(text));
+      const table = readPriceBook(JSON.parse(text));
       return table.size ? { table, at: info.mtimeMs } : null;
     } catch {
       return null;
     }
   };
 
-  const fromNetwork = async (): Promise<RateTable> => {
+  const fromNetwork = async (): Promise<PriceBook> => {
     const response = await get(PRICES_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) throw new Error(`Model prices: HTTP ${response.status}`);
     const text = await response.text();
     if (text.length > MAX_BYTES) throw new Error("Model prices: the answer is too large");
-    const table = parseRateTable(JSON.parse(text));
+    const table = readPriceBook(JSON.parse(text));
     if (table.size === 0) throw new Error("Model prices: the answer lists no prices");
     const partial = `${options.file}.part`;
     await writeFile(partial, text);
@@ -68,7 +68,7 @@ export function createPriceSource(options: {
     }
   };
 
-  const load = async (): Promise<RateTable> => {
+  const load = async (): Promise<PriceBook> => {
     const now = options.now();
     held ??= await fromDisk();
     if (held && now - held.at < DAY) return held.table;

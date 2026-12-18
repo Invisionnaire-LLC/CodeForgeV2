@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRateTable } from "../usage/pricing.ts";
+import { readPriceBook } from "../usage/pricing.ts";
 import type { UsageRecord } from "../usage/records.ts";
 import { byRun, ownRecords, readUsage, summarizeUsage, usageSince } from "./usage.ts";
 
@@ -36,7 +36,7 @@ const record = (patch: Partial<UsageRecord>): UsageRecord => ({
   ...patch,
 });
 // One dollar a million tokens in, ten out, ten cents read from the cache.
-const table = parseRateTable({
+const table = readPriceBook({
   "opus-5": {
     input_cost_per_token: 1e-6,
     output_cost_per_token: 1e-5,

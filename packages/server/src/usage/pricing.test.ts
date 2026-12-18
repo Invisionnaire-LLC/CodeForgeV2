@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRateTable, priceUsage } from "./pricing.ts";
+import { priceUsage, readPriceBook } from "./pricing.ts";
 import type { UsageRecord } from "./records.ts";
 
 const record = (patch: Partial<UsageRecord>): UsageRecord => ({
@@ -28,7 +28,7 @@ const opus = {
 
 describe("pricing at published rates (decision 229)", () => {
   it("prices each kind of token at its own rate", () => {
-    const table = parseRateTable({ "claude-opus-5-5": opus });
+    const table = readPriceBook({ "claude-opus-5-5": opus });
     const priced = priceUsage(
       table,
       record({ input: M, cacheRead: 2 * M, cacheWrite: 3 * M, cacheWrite1h: M, output: M }),
@@ -46,7 +46,7 @@ describe("pricing at published rates (decision 229)", () => {
   });
 
   it("uses the input rate for cache rates a model does not publish", () => {
-    const table = parseRateTable({
+    const table = readPriceBook({
       m: { input_cost_per_token: 2 / M, output_cost_per_token: 4 / M },
     });
     const priced = priceUsage(table, record({ model: "m", cacheRead: M, cacheWrite: M }));
@@ -55,7 +55,7 @@ describe("pricing at published rates (decision 229)", () => {
   });
 
   it("leaves out a model missing a rate, and does not price placeholders or family names", () => {
-    const table = parseRateTable({
+    const table = readPriceBook({
       half: { input_cost_per_token: 1 / M },
       opus,
       text: "not an entry",
@@ -63,11 +63,11 @@ describe("pricing at published rates (decision 229)", () => {
     expect(priceUsage(table, record({ model: "half", input: M }))).toBeNull();
     expect(priceUsage(table, record({ model: "opus", input: M }))).toBeNull();
     expect(priceUsage(table, record({ model: "<synthetic>", input: M }))).toBeNull();
-    expect(priceUsage(parseRateTable(null), record({ input: M }))).toBeNull();
+    expect(priceUsage(readPriceBook(null), record({ input: M }))).toBeNull();
   });
 
   it("finds a model whatever its case or bracketed variant, and by a provider's entry", () => {
-    const table = parseRateTable({
+    const table = readPriceBook({
       "anthropic/claude-opus-5-5": opus,
       "reseller/claude-opus-5-5": { ...opus, input_cost_per_token: 9 / M },
       "openai/gpt-6": { input_cost_per_token: 1 / M, output_cost_per_token: 2 / M },
@@ -82,7 +82,7 @@ describe("pricing at published rates (decision 229)", () => {
   });
 
   it("prices fast requests and long prompts at their own rates", () => {
-    const table = parseRateTable({
+    const table = readPriceBook({
       "claude-opus-5-5": { ...opus, provider_specific_entry: { fast: 6 } },
       "gpt-6": {
         input_cost_per_token: 1 / M,
@@ -101,7 +101,7 @@ describe("pricing at published rates (decision 229)", () => {
   });
 
   it("keeps a cost the agent reported, divided the way the rates divide it", () => {
-    const table = parseRateTable({ "claude-opus-5-5": opus });
+    const table = readPriceBook({ "claude-opus-5-5": opus });
     const priced = priceUsage(table, record({ input: M, output: M, reportedCostUsd: 3 }));
     expect(priced?.costUsd).toBe(3);
     expect(priced?.parts).toMatchObject({
