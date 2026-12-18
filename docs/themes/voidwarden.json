@@ -56,23 +56,6 @@
     "fontCode": "Menlo, \"JetBrains Mono\", ui-monospace, monospace",
     "radius": 6
   },
-  "particles": [
-    {
-      "target": "[data-cf=\"tile\"][data-module=\"chat\"]",
-      "count": 45,
-      "from": "top",
-      "direction": 90,
-      "spread": 12,
-      "speed": [18, 42],
-      "size": [1.5, 3.5],
-      "life": [10, 20],
-      "colors": ["#43eddc", "#9ff7ee", "#f1c980"],
-      "opacity": 0.85,
-      "glow": 8,
-      "twinkle": 0.45,
-      "sway": 14
-    }
-  ],
   "images": [
     {
       "name": "wings",

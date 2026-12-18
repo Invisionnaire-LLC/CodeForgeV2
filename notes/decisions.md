@@ -4038,5 +4038,6 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      when the system asks for less motion or the device turns theme effects off (the shaders'
      switch, now "shaders and particles"). The server refuses a particle image the theme does
      not carry; the editor has no fields for them yet and keeps a theme's own. Voidwarden's
-     first emitter, a test: teal and gold motes drifting down the chat. The app scripts'
+     first emitter was a test, teal and gold motes drifting down the chat; it worked and
+     was taken out again. The app scripts'
      ceiling goes from 460 to 465 KB (`notes/budgets.md`).
