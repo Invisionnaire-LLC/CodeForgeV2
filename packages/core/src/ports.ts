@@ -205,7 +205,8 @@ export interface JobPayloads {
    */
   rollback: {
     threadId: ThreadId;
-    checkpointId: CheckpointId;
+    /** Null: the conversation only, the files stay as they are (decision 378). */
+    checkpointId: CheckpointId | null;
     runIds: RunId[];
     conversation: { toTurnRef: string | null } | null;
     discardLocalChanges: boolean;

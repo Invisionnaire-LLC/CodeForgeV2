@@ -26,10 +26,16 @@ export interface WorkspaceUi {
   terminalFocus: { id: TerminalId | null; version: number } | null;
   /** Brings the preview forward, on this page when one is given (it becomes the thread's). */
   showPreview(url?: string): void;
-  openRollback(run: RunView): void;
+  /**
+   * The rollback dialog for a run. With `edit` (the run's message), it rewinds to before the run
+   * and puts the message back in the message box (decision 378).
+   */
+  openRollback(run: RunView, edit?: string): void;
   openHooks(): void;
   /** Adds text to the message box, below what is already there (review comments, 10). */
   appendToDraft(text: string): void;
+  /** Replaces what is in the message box. */
+  replaceDraft(text: string): void;
   /** Bumped after git actions so status views refetch. */
   gitVersion: number;
   bumpGit(): void;

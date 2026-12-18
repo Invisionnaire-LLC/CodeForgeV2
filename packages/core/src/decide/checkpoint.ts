@@ -22,11 +22,13 @@ export const threadDirectory = (thread: ThreadView, projectRoot: string): string
  * Commands that rewrite the workspace see the thread as busy while anything could still change it:
  * an active or queued run, or a checkpoint not yet captured (03, 07).
  */
-function workspaceGate(read: ReadModel, thread: ThreadView): Decision | null {
+function workspaceGate(read: ReadModel, thread: ThreadView, files = true): Decision | null {
   if (read.activeRun(thread.id)) return reject("thread_busy", "Wait for the current run to end.");
   if (read.nextQueuedRun(thread.id)) {
     return reject("thread_busy", "Cancel or run the queued messages first.");
   }
+  // The rest only matters when files are written.
+  if (!files) return null;
   if (read.pendingCheckpointCount(thread.id) > 0) {
     return reject(
       "checkpoint_pending",
@@ -122,11 +124,13 @@ export function decideCheckpointRollback(
       "This provider cannot roll back its conversation. You can restore the files only.",
     );
   }
-  const gate = workspaceGate(read, thread);
+  const gate = workspaceGate(read, thread, payload.restoreFiles);
   if (gate) return gate;
   const target = rollbackTarget(read, thread, run, payload.position);
-  const bad = usable(target.checkpoint);
-  if (bad || !target.checkpoint) return bad ?? reject("checkpoint_missing", "No checkpoint.");
+  if (payload.restoreFiles) {
+    const bad = usable(target.checkpoint);
+    if (bad || !target.checkpoint) return bad ?? reject("checkpoint_missing", "No checkpoint.");
+  }
   // Undoing a compaction needs a provider that can rewind past one (04, compaction).
   const compacted = new Set(read.runsWithItemKind(thread.id, "compaction"));
   if (
@@ -143,7 +147,7 @@ export function decideCheckpointRollback(
     [
       rollbackJob(ctx, {
         threadId: thread.id,
-        checkpointId: target.checkpoint.id,
+        checkpointId: payload.restoreFiles ? (target.checkpoint?.id ?? null) : null,
         runIds: target.runIds,
         conversation: { toTurnRef: target.toTurnRef },
         discardLocalChanges: payload.discardLocalChanges,
@@ -252,7 +256,7 @@ export function decideRollbackComplete(
   if (!thread) return { kind: "drop", reason: "thread gone" };
   const scope = { threadId: thread.id };
   const events: NewEvent[] = [];
-  if (payload.filesError === undefined) {
+  if (payload.checkpointId !== null && payload.filesError === undefined) {
     events.push({
       event: {
         type: "checkpoint.restored",
@@ -301,9 +305,11 @@ export function decideRollbackComplete(
         textKey:
           payload.filesError !== undefined
             ? "notice.rollbackFilesFailed"
-            : conversation
-              ? "notice.rolledBack"
-              : "notice.filesRestored",
+            : payload.checkpointId === null
+              ? "notice.conversationRewound"
+              : conversation
+                ? "notice.rolledBack"
+                : "notice.filesRestored",
         params: {
           runs: runIds.length,
           written: payload.written,

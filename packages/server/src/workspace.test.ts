@@ -157,6 +157,74 @@ describe("S31 — rollback with conversation", () => {
   });
 });
 
+describe("editing a message — conversation-only rewind (decision 378)", () => {
+  it("hides the runs from that message on and leaves the files as they are", async () => {
+    const h = await gitHarness();
+    const threadId = await h.thread(await h.project(root));
+    for (const n of [1, 2, 3]) h.send(threadId, `/edit f${n}.txt`);
+    await h.settle();
+    const runs = runIdsOf(h, threadId);
+    expect(
+      h.client({
+        type: "checkpoint.rollback",
+        payload: {
+          threadId,
+          targetRunId: runs[1] as RunId,
+          position: "before",
+          restoreFiles: false,
+        },
+      }).status,
+    ).toBe("accepted");
+    await h.settle();
+    expect([has("f1.txt"), has("f2.txt"), has("f3.txt")]).toEqual([true, true, true]);
+    expect(h.store.read.runsOf(threadId).map((r) => r.rolledBackAt !== null)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(h.events.some((e) => e.type === "checkpoint.restored")).toBe(false);
+    const notice = h.sqlite
+      .prepare(
+        "SELECT payload FROM items WHERE thread_id = ? AND kind = 'notice' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(threadId);
+    expect(JSON.parse(String(notice?.payload))).toMatchObject({
+      textKey: "notice.conversationRewound",
+    });
+
+    h.send(threadId, "/recall");
+    await h.settle();
+    const reply = lastReply(h, threadId);
+    expect(reply).toContain("/edit f1.txt");
+    expect(reply).not.toContain("f2.txt");
+  });
+
+  it("works in a folder without git, where there are no checkpoints", async () => {
+    const plain = path.join(base, "plain");
+    await mkdir(plain);
+    const h = await gitHarness();
+    const threadId = await h.thread(await h.project(plain));
+    h.send(threadId, "wrong thread");
+    await h.settle();
+    const [first] = runIdsOf(h, threadId);
+    const payload = { threadId, targetRunId: first as RunId, position: "before" as const };
+    // Restoring files needs a checkpoint; the conversation alone does not.
+    expect(h.client({ type: "checkpoint.rollback", payload })).toMatchObject({
+      status: "rejected",
+      error: { code: "checkpoint_missing" },
+    });
+    expect(
+      h.client({ type: "checkpoint.rollback", payload: { ...payload, restoreFiles: false } })
+        .status,
+    ).toBe("accepted");
+    await h.settle();
+    expect(h.store.read.run(first as RunId)?.rolledBackAt).not.toBeNull();
+    h.send(threadId, "/recall");
+    await h.settle();
+    expect(lastReply(h, threadId)).toBe("This conversation has no earlier messages.");
+  });
+});
+
 describe("S32 — rollback refused without conversation rollback", () => {
   it("rejects before touching files, and restore-files-only works with a notice", async () => {
     const h = await gitHarness({ capabilities: { rollback: "none" } });

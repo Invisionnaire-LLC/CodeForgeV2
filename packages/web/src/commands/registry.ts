@@ -17,6 +17,7 @@ export const ACTIONS = {
   "run.retry": { label: "action.retry", shortcut: null },
   "run.retryOnAccount": { label: "action.retryOnAccount", shortcut: null },
   "run.copyReply": { label: "action.copyReply", shortcut: null },
+  "run.editLastMessage": { label: "action.editLastMessage", shortcut: null },
   "view.runUsage": { label: "action.toggleRunUsage", shortcut: null },
   "view.debug": { label: "action.toggleDebug", shortcut: null },
   "view.toolCalls": { label: "action.toggleToolCalls", shortcut: null },

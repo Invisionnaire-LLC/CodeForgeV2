@@ -313,6 +313,14 @@ export const en = {
   "rollback.loading": "Checking what would change…",
   "rollback.blocked": "Not possible right now: {reason}",
   "rollback.started": "Rolling back…",
+  "edit.button": "Edit this message",
+  "edit.title": "Edit this message",
+  "edit.runs":
+    "{count, plural, one {This message and its reply leave the conversation; you can still view them.} other {This message and the # runs from it on leave the conversation; you can still view them.}}",
+  "edit.draft": "Its text goes back into the message box, to change and send again.",
+  "edit.files": "Also put back the files these runs changed",
+  "edit.filesStay": "Files stay as they are.",
+  "edit.confirm": "Rewind and edit",
 
   "git.branch": "Branch {branch}",
   "git.detached": "Detached HEAD",
@@ -432,6 +440,8 @@ export const en = {
   "sidebar.defaultModel": "Default · {model}",
   "sidebar.newThreadsUse": "New threads use",
 
+  "notice.conversationRewound":
+    "{runs, plural, one {Rewound: # run left the conversation.} other {Rewound: # runs left the conversation.}} Files were left as they are.",
   "notice.rolledBack":
     "Rolled back: {runs} runs left the conversation, {written} files restored, {deleted} deleted.",
   "notice.filesRestored":
@@ -649,6 +659,7 @@ export const en = {
   "action.mentionFile": "Mention a file in the message",
   "action.useSkill": "Use a skill in the message",
   "action.copyReply": "Copy the last reply",
+  "action.editLastMessage": "Edit my last message",
   "action.toggleRunUsage": "Show or hide tokens and cost under replies",
   "action.toggleDebug": "Turn debug details under replies on or off",
   "action.toggleToolCalls": "Keep tool calls expanded, or fold them into one line",

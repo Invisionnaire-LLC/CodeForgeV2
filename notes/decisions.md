@@ -4009,3 +4009,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      account's kind (`claude`, `codex`, `acp:<agent id>`; empty when the account is gone), so a
      theme draws each provider its own way. Voidwarden: the crystal is Claude, the shield Codex,
      the sword any ACP agent, the book the rest. The theme guide lists the attribute.
+
+378. **Editing a sent message rewinds to before it.** Asked by the user, for a message sent to
+     the wrong thread; it works as in Claude Code (Esc Esc, rewind) and the T3 Code fork (revert
+     to a message, its text back in the composer). A pencil beside each of the user's messages
+     (and "Edit my last message" in the palette) opens the rollback dialog in an edit mode: it
+     rolls back to before that run, says how many runs leave the conversation, and on success
+     puts the message's text in the message box to change and send again; attachments are not
+     put back. Shown only while nothing runs or waits in the thread, on an account that can
+     roll back its conversation. `checkpoint.rollback` gained `restoreFiles` (default true):
+     false rewinds the conversation only, needs no checkpoint (so it works in "No project"
+     threads and folders without git), skips the pending-capture and other-thread checks, and
+     ends with `notice.conversationRewound`; the rollback job's checkpoint is then null. The
+     dialog offers "Also put back the files these runs changed" (on) when a checkpoint has
+     something to restore, and leaves the files otherwise.

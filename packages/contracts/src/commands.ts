@@ -423,6 +423,11 @@ export const CheckpointRollback = command(
     position: z.enum(["before", "after"]),
     /** The user confirmed discarding edits made after the latest checkpoint. */
     discardLocalChanges: z._default(z.boolean(), false),
+    /**
+     * False rewinds the conversation only and leaves the files as they are, so it needs no
+     * checkpoint (editing a message, decision 378).
+     */
+    restoreFiles: z._default(z.boolean(), true),
   }),
 );
 export const CheckpointRestoreFiles = command(

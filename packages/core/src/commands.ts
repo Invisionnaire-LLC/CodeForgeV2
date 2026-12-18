@@ -117,7 +117,8 @@ export type InternalCommand =
       type: "rollback.complete";
       payload: {
         threadId: ThreadId;
-        checkpointId: CheckpointId;
+        /** Null: the files were left as they are. */
+        checkpointId: CheckpointId | null;
         runIds: RunId[];
         /** Undefined: the conversation is unchanged (restore files only). */
         nativeSessionId?: string | null;

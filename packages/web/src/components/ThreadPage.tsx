@@ -23,6 +23,7 @@ import {
   CornerDownRight,
   FileDiff,
   Paperclip,
+  Pencil,
   Square,
   Undo2,
   X,
@@ -33,6 +34,7 @@ import {
   type KeyboardEvent,
   lazy,
   memo,
+  type ReactNode,
   type RefObject,
   Suspense,
   useCallback,
@@ -487,16 +489,53 @@ const sameEntry = (a: Entry, b: Entry) =>
 
 const NO_ATTACHMENTS: readonly AttachmentRef[] = [];
 
+/**
+ * Rewinds the conversation to before this message and puts it back in the message box, to
+ * change and send again (decision 378). Offered while nothing runs or waits in the thread.
+ */
+function EditMessage(props: { store: Store; run: RunView; text: string; latest: boolean }) {
+  const ui = useWorkspaceUi();
+  const canWrite = useCan("files-write");
+  const { run } = props;
+  const instanceId = useStore(props.store, (s) => s.thread?.instanceId);
+  const canRewind = useShell(
+    (s) => s.instances.find((i) => i.id === instanceId)?.capabilities.rollback === "conversation",
+  );
+  const busy = useStore(props.store, (s) =>
+    Object.values(s.runs).some((r) => ACTIVE.has(r.status) || r.status === "queued"),
+  );
+  const offered = ui !== null && canWrite && canRewind && !busy && run.rolledBackAt === null;
+  const open = () => ui?.openRollback(run, props.text);
+  useAction("run.editLastMessage", open, { enabled: offered && props.latest });
+  if (!offered) return null;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="shrink-0 text-muted-foreground opacity-0 group-hover/user:opacity-100 focus-visible:opacity-100"
+      aria-label={t("edit.button")}
+      title={t("edit.button")}
+      onClick={open}
+    >
+      <Pencil size={14} aria-hidden="true" />
+    </Button>
+  );
+}
+
 /** The user's message: a bubble, or the card of a command a Run button ran (decision 308). */
-function UserText(props: { text: string }) {
+function UserText(props: { text: string; edit?: ReactNode }) {
   const commandRun = useMemo(() => parseCommandRun(props.text), [props.text]);
   if (commandRun) return <CommandRunCard run={commandRun} />;
   return (
-    <div
-      data-cf="user-message"
-      className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message ml-auto max-w-[80%] w-[fit-content] mb-3.5"
-    >
-      {props.text}
+    <div className="group/user mb-3.5 flex items-center justify-end gap-1">
+      {props.edit}
+      <div
+        data-cf="user-message"
+        className="whitespace-pre-wrap [word-wrap:break-word] py-2 px-4 rounded-[16px] bg-message min-w-0 max-w-[80%] w-[fit-content]"
+      >
+        {props.text}
+      </div>
     </div>
   );
 }
@@ -514,7 +553,19 @@ const RunBlock = memo(function RunBlock(props: {
       {props.userText !== null && props.run.author === "scheduled" && (
         <Badge className="table mt-0 mr-0 mb-1 ml-auto">{t("run.scheduled")}</Badge>
       )}
-      {props.userText !== null && <UserText text={props.userText} />}
+      {props.userText !== null && (
+        <UserText
+          text={props.userText}
+          edit={
+            <EditMessage
+              store={props.store}
+              run={props.run}
+              text={props.userText}
+              latest={props.latest}
+            />
+          }
+        />
+      )}
       <MessageAttachments attachments={props.userAttachments} />
       {foldWork(props.entries).map((entry, index, all) =>
         entry.type === "work" ? (
@@ -1206,7 +1257,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     [changeBoard],
   );
   const [diffTarget, setDiffTarget] = useState<DiffTarget>({ kind: "uncommitted" });
-  const [rollbackRun, setRollbackRun] = useState<RunView | null>(null);
+  const [rollback, setRollback] = useState<{ run: RunView; edit: string | null } | null>(null);
   const [terminalFocus, setTerminalFocus] = useState<WorkspaceUi["terminalFocus"]>(null);
   const [hooksOpen, setHooksOpen] = useState(false);
   const [gitVersion, setGitVersion] = useState(0);
@@ -1230,12 +1281,13 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
         reveal("preview");
         if (url) void client.command("thread.setPreview", { threadId: props.threadId, url });
       },
-      openRollback: setRollbackRun,
+      openRollback: (run, edit) => setRollback({ run, edit: edit ?? null }),
       openHooks: () => setHooksOpen(true),
       gitVersion,
       bumpGit: () => setGitVersion((v) => v + 1),
       appendToDraft: (text) =>
         setDraft((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text)),
+      replaceDraft: setDraft,
     }),
     [client, props.threadId, props.store, reveal, diffTarget, terminalFocus, gitVersion],
   );
@@ -1538,8 +1590,13 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
             )}
           </div>
         </div>
-        {rollbackRun && (
-          <RollbackDialog ui={ui} run={rollbackRun} onClose={() => setRollbackRun(null)} />
+        {rollback && (
+          <RollbackDialog
+            ui={ui}
+            run={rollback.run}
+            edit={rollback.edit}
+            onClose={() => setRollback(null)}
+          />
         )}
         {hooksOpen && <HooksDialog ui={ui} onClose={() => setHooksOpen(false)} />}
         {moveMenu}

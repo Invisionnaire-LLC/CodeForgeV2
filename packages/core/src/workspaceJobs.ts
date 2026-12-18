@@ -189,27 +189,33 @@ export function createRollbackHandler(deps: WorkspaceJobDeps): JobHandler<"rollb
   return async ({ threadId, checkpointId, runIds, conversation, discardLocalChanges }) => {
     const { engine, workspace } = deps;
     const thread = engine.read.thread(threadId);
-    const target = engine.read.checkpoint(checkpointId);
-    if (!thread || !target?.commit) throw new JobError("checkpoint_missing", "Nothing to restore.");
+    if (!thread) throw new JobError("not_found", "No such thread.");
+    // Null: the conversation only (decision 378).
+    const target = checkpointId === null ? null : engine.read.checkpoint(checkpointId);
+    if (checkpointId !== null && !target?.commit) {
+      throw new JobError("checkpoint_missing", "Nothing to restore.");
+    }
     if (engine.read.activeRun(threadId)) {
       throw new JobError("thread_busy", "A run started before the rollback could begin.");
     }
     const cwd = directoryOf(deps, threadId);
-    try {
-      const head = engine.read.headCheckpoint(threadId);
-      if (head?.commit && !discardLocalChanges) {
-        const dirty = await workspace.changedSince(cwd, head.commit);
-        if (dirty.length > 0) {
-          throw new WorkspaceError(
-            "dirty_worktree",
-            "Files changed after the last checkpoint; confirm discarding them to roll back.",
-            dirty,
-          );
+    if (target?.commit) {
+      try {
+        const head = engine.read.headCheckpoint(threadId);
+        if (head?.commit && !discardLocalChanges) {
+          const dirty = await workspace.changedSince(cwd, head.commit);
+          if (dirty.length > 0) {
+            throw new WorkspaceError(
+              "dirty_worktree",
+              "Files changed after the last checkpoint; confirm discarding them to roll back.",
+              dirty,
+            );
+          }
         }
+        await workspace.planRestore(cwd, target.commit);
+      } catch (error) {
+        throw asJobError(error, "git_failed");
       }
-      await workspace.planRestore(cwd, target.commit);
-    } catch (error) {
-      throw asJobError(error, "git_failed");
     }
 
     let nativeSessionId: string | null | undefined;
@@ -242,15 +248,17 @@ export function createRollbackHandler(deps: WorkspaceJobDeps): JobHandler<"rollb
     let written = 0;
     let deleted = 0;
     let filesError: string | undefined;
-    try {
-      const result = await workspace.restore(cwd, target.commit);
-      written = result.written.length;
-      deleted = result.deleted.length;
-    } catch (error) {
-      // The conversation already moved: record it, and say the files did not.
-      if (!conversation) throw asJobError(error, "git_failed");
-      filesError = error instanceof Error ? error.message : String(error);
-      deps.logger.error("rollback restore failed after the provider rolled back", { threadId });
+    if (target?.commit) {
+      try {
+        const result = await workspace.restore(cwd, target.commit);
+        written = result.written.length;
+        deleted = result.deleted.length;
+      } catch (error) {
+        // The conversation already moved: record it, and say the files did not.
+        if (!conversation) throw asJobError(error, "git_failed");
+        filesError = error instanceof Error ? error.message : String(error);
+        deps.logger.error("rollback restore failed after the provider rolled back", { threadId });
+      }
     }
     engine.submit(deps.ids.next("command"), {
       type: "rollback.complete",

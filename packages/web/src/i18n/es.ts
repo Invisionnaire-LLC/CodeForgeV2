@@ -321,6 +321,14 @@ export const es: Record<MessageKey, string> = {
   "rollback.loading": "Comprobando qué cambiaría…",
   "rollback.blocked": "No es posible ahora: {reason}",
   "rollback.started": "Revirtiendo…",
+  "edit.button": "Editar este mensaje",
+  "edit.title": "Editar este mensaje",
+  "edit.runs":
+    "{count, plural, one {Este mensaje y su respuesta salen de la conversación; aún puedes verlos.} other {Este mensaje y las # ejecuciones desde él salen de la conversación; aún puedes verlas.}}",
+  "edit.draft": "Su texto vuelve al cuadro de mensaje, para cambiarlo y enviarlo de nuevo.",
+  "edit.files": "Restaurar también los archivos que cambiaron estas ejecuciones",
+  "edit.filesStay": "Los archivos quedan como están.",
+  "edit.confirm": "Retroceder y editar",
 
   "git.branch": "Rama {branch}",
   "git.detached": "HEAD desacoplado",
@@ -442,6 +450,8 @@ export const es: Record<MessageKey, string> = {
   "sidebar.defaultModel": "Predeterminada · {model}",
   "sidebar.newThreadsUse": "Los hilos nuevos usan",
 
+  "notice.conversationRewound":
+    "{runs, plural, one {Retrocedido: # ejecución salió de la conversación.} other {Retrocedido: # ejecuciones salieron de la conversación.}} Los archivos quedaron como estaban.",
   "notice.rolledBack":
     "Revertido: {runs} ejecuciones salieron de la conversación, {written} archivos restaurados, {deleted} eliminados.",
   "notice.filesRestored":
@@ -663,6 +673,7 @@ export const es: Record<MessageKey, string> = {
   "action.mentionFile": "Mencionar un archivo en el mensaje",
   "action.useSkill": "Usar una habilidad en el mensaje",
   "action.copyReply": "Copiar la última respuesta",
+  "action.editLastMessage": "Editar mi último mensaje",
   "action.toggleRunUsage": "Mostrar u ocultar tokens y costo bajo las respuestas",
   "action.toggleDebug": "Activar o desactivar los detalles de depuración bajo las respuestas",
   "action.toggleToolCalls":
