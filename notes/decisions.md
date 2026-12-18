@@ -3987,3 +3987,18 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      the full-size crest over the top bar, the guardian over the projects list, the pack's
      frames, tabs, selected bar and icons, and an ivory and gold message-box frame drawn for it,
      with gems cut from the crest.
+
+376. **Themes can animate what happens.** Asked by the user: a theme could only style where
+     things are, not what they do, so it could not, say, play something when a message is sent,
+     nor could its shader. `web/src/theme/events.ts` names seven events (`sent`, `replied`,
+     `failed`, `asked`, `opened`, `fold`, `unfold`) and the open thread's state. An event puts
+     its word in `data-cf-event` on the root and on the element it happened at (the message box,
+     the chat tile, the tile folded), again from the start if it is there, so a CSS animation
+     plays each time; the word comes off once the animations it started have run, at most ten
+     seconds on, and an older word ending leaves a newer one alone. The state is
+     `data-cf-state` on the root (`idle`, `running`, `needs-input`, `error`), each sidebar
+     thread has `data-state`, and a folded tile `data-folded`. The shader gets the same:
+     `cfEventAge[CF_SENT]` (seconds since; a million if never), `cfEventAt[…]` (where, in its
+     pixels), `cfState` and `cfStateAge`. Only changes seen while the thread is open are events,
+     not what was already so when it opened. Themes stay without script: this is the whole
+     interface, and a held-still shader (less motion, speed 0) does not play them.

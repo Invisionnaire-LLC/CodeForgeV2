@@ -1,4 +1,5 @@
 import type { ThemeShader } from "@codeforge/contracts";
+import { eventInputs, SHADER_NAMES, THEME_EVENTS } from "./events.ts";
 
 /** The colors a shader gets from the theme, as `#rrggbb`. */
 export interface ShaderColors {
@@ -15,8 +16,10 @@ void main() { gl_Position = vec4(cfPosition, 0.0, 1.0); }`;
 /**
  * The fragment shader around a theme's code (decision 373): Shadertoy's `mainImage`, with
  * `iTime`, `iTimeDelta`, `iFrame`, `iResolution`, `iMouse`, and the theme's colors as
- * `cfBg`, `cfCard`, `cfText` and `cfAccent` (linear 0–1 RGB). A `#version` line in the code is
- * dropped; this one is the only one allowed.
+ * `cfBg`, `cfCard`, `cfText` and `cfAccent` (linear 0–1 RGB), and what the app is doing
+ * (decision 376): `cfEventAge[CF_SENT]` and the rest, seconds since each event, `cfEventAt[…]`
+ * where it happened, `cfState` (`CF_RUNNING`…) and `cfStateAge`. A `#version` line in the code
+ * is dropped; this one is the only one allowed.
  */
 export function shaderSource(code: string): string {
   const body = code.replace(/^\s*#version[^\n]*\n?/m, "");
@@ -32,6 +35,11 @@ uniform vec3 cfBg;
 uniform vec3 cfCard;
 uniform vec3 cfText;
 uniform vec3 cfAccent;
+uniform float cfEventAge[${THEME_EVENTS.length}];
+uniform vec2 cfEventAt[${THEME_EVENTS.length}];
+uniform int cfState;
+uniform float cfStateAge;
+${SHADER_NAMES}
 out vec4 cfColor;
 #line 1
 ${body}
@@ -157,6 +165,10 @@ export function runShader(
     card: at("cfCard"),
     text: at("cfText"),
     accent: at("cfAccent"),
+    eventAge: at("cfEventAge"),
+    eventAt: at("cfEventAt"),
+    state: at("cfState"),
+    stateAge: at("cfStateAge"),
   };
   canvas.addEventListener("webglcontextlost", () => fail("The GPU stopped drawing the shader."), {
     once: true,
@@ -199,6 +211,15 @@ export function runShader(
     gl.uniform3f(u.card, ...rgb(colors.card));
     gl.uniform3f(u.text, ...rgb(colors.text));
     gl.uniform3f(u.accent, ...rgb(colors.accent));
+    const events = eventInputs(now, {
+      box: canvas.getBoundingClientRect(),
+      width: canvas.width,
+      height: canvas.height,
+    });
+    gl.uniform1fv(u.eventAge, events.ages);
+    gl.uniform2fv(u.eventAt, events.places);
+    gl.uniform1i(u.state, events.state);
+    gl.uniform1f(u.stateAge, events.stateAge);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const loop = (now: number) => {

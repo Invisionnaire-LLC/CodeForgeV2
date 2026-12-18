@@ -397,6 +397,7 @@ function ThreadRow(props: {
     <li className="group/thread relative flex items-center" onContextMenu={openMenu}>
       <Link
         data-cf="thread"
+        data-state={thread.status}
         to="/thread/$threadId"
         params={{ threadId: thread.id }}
         className={cn(

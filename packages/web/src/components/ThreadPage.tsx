@@ -12,6 +12,7 @@ import {
   type TerminalView,
   type ThreadView as Thread,
   type ThreadId,
+  type ThreadStatus,
 } from "@codeforge/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -69,6 +70,7 @@ import { useCan, useClient, useShell, useThreadStore } from "../client.tsx";
 import { formatShortcut } from "../commands/keys.ts";
 import { useAction } from "../commands/registry.ts";
 import { errorText, failureText, t } from "../i18n/t.ts";
+import { themeEvent, themeState } from "../theme/events.ts";
 import { AskCard } from "./AskCard.tsx";
 import { AttachmentChips, MessageAttachments, useAttachmentDraft } from "./Attachments.tsx";
 import { askText } from "./askText.ts";
@@ -829,6 +831,7 @@ function Composer(props: {
     const ids = files.readyIds;
     files.clear();
     void client.sendMessage(threadId, message, ids);
+    themeEvent("sent", input.current?.closest('[data-cf="composer"]'));
   };
 
   const steer = () => {
@@ -843,6 +846,7 @@ function Composer(props: {
       text: message,
       attachmentIds: [...attachmentIds],
     });
+    themeEvent("sent", input.current?.closest('[data-cf="composer"]'));
   };
 
   const stop = () => {
@@ -1105,6 +1109,41 @@ function Composer(props: {
   );
 }
 
+/**
+ * Tells themes what the open thread is doing (decision 376): its state, and the moments it is
+ * opened, finishes a turn, fails one or asks for something.
+ */
+function useThemeMoments(store: Store, threadId: ThreadId, status: ThreadStatus | null) {
+  const lastRun = useStore(store, (s) =>
+    Object.values(s.runs).reduce<RunView | null>(
+      (a, r) => (a && a.ordinal > r.ordinal ? a : r),
+      null,
+    ),
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once each time another thread opens.
+  useEffect(() => {
+    themeEvent("opened");
+  }, [threadId]);
+  useEffect(() => {
+    themeState(status);
+  }, [status]);
+  useEffect(() => () => themeState(null), []);
+  // Only a change seen on screen is a moment: what was already so when the thread opened is not.
+  const seen = useRef<{ thread: ThreadId; run: string | null; status: string | null } | null>(null);
+  const runKey = lastRun ? `${lastRun.id}:${lastRun.status}` : null;
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { thread: threadId, run: runKey, status };
+    if (!before || before.thread !== threadId) return;
+    const chat = document.querySelector('[data-module="chat"]');
+    if (runKey !== before.run && lastRun) {
+      if (lastRun.status === "completed") themeEvent("replied", chat);
+      if (lastRun.status === "failed") themeEvent("failed", chat);
+    }
+    if (status !== before.status && status === "needs-input") themeEvent("asked", chat);
+  }, [threadId, runKey, status, lastRun]);
+}
+
 function ThreadView(props: { store: Store; threadId: ThreadId }) {
   const status = useStore(props.store, (s) => s.status);
   const thread = useStore(props.store, (s) => s.thread);
@@ -1122,6 +1161,7 @@ function ThreadView(props: { store: Store; threadId: ThreadId }) {
     (s) => Object.values(s.runs).filter((r) => r.status === "queued").length,
   );
   const returned = useStore(props.store, (s) => s.returnedText);
+  useThemeMoments(props.store, props.threadId, thread?.status ?? null);
   const client = useClient();
   const slot = useTopbarSlot((s) => s.el);
   // The draft outlives a visit to another thread or a reload (decision 317).

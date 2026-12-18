@@ -43,6 +43,8 @@ against ceilings raised to 285, 450 and 17 KB; before them they stood at 280.0, 
 With the theme editor, the extra theme tokens and the built-in Cyber theme (decision 368,
 2026-12-17): entry script 285.1 KB, app scripts 450.0 KB, all CSS 16.7 KB, against ceilings
 raised to 290 and 460 KB; before them they stood at 283.3, 445.5 and 16.3 KB.
+With the events themes animate (decision 376, 2026-12-18): entry script 290.6 KB, app scripts
+458.5 KB, against an entry ceiling raised to 295 KB; before them they stood at 289.4 and 457.2 KB.
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

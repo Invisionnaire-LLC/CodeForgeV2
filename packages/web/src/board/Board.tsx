@@ -18,6 +18,7 @@ import { tabTriggerVariants } from "~/components/ui/tabs.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
+import { themeEvent } from "../theme/events.ts";
 import { columnDrop } from "./column.ts";
 import { specOf } from "./customModules.ts";
 import { asDrawn, foldable, foldBoard, useFolds } from "./folds.ts";
@@ -729,7 +730,16 @@ function Tile(props: {
   const active = tile.modules[tile.active] ?? tile.modules[0];
   const only = tile.modules.length === 1 ? tile.modules[0] : undefined;
   const name = nameOf(tile);
-  const { onFold } = props;
+  const section = useRef<HTMLElement>(null);
+  const { folded } = props;
+  const fold = props.onFold;
+  const onFold =
+    fold &&
+    (() => {
+      fold();
+      // Themes may animate it (decision 376).
+      themeEvent(folded ? "unfold" : "fold", section.current);
+    });
   // The palette folds a tile too: a double-click has no keyboard.
   useAction(`board.fold.${tile.id}`, () => onFold?.(), {
     enabled: onFold !== null,
@@ -737,7 +747,9 @@ function Tile(props: {
   });
   return (
     <section
+      ref={section}
       data-cf="tile"
+      data-folded={props.folded ? "" : undefined}
       className={cn(
         // Each tile is a card of its own, with a hairline around it; a glide to a new place and
         // size is drawn from its corner (decision 196).

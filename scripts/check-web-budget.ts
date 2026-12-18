@@ -12,8 +12,9 @@ const BUDGET = {
   // Raised from 280 KB, all of it in use, for artifacts: the card, the open tabs and their text
   // (decision 360). The view itself loads on first use. Raised from 285 KB, all of it in use,
   // for the extra theme tokens, theme styles and the built-in Cyber theme, which must be there
-  // before the first paint (decision 368).
-  entryJs: 290 * 1024,
+  // before the first paint (decision 368). Raised from 290 KB, all of it in use, for the events
+  // themes animate, 1.2 KB, which must be there whenever a message is sent (decision 376).
+  entryJs: 295 * 1024,
   // Raised from 400 KB when the gateway-accounts Settings had used it up and a reply's tables and
   // file links took it past (decision 303), from 420 KB when the preview's controls did
   // (decision 338), from 425 KB when resizing with folded tiles did (decision 351), and from
