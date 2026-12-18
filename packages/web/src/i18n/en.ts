@@ -876,9 +876,9 @@ export const en = {
   "theme.shaderOff":
     "Theme shaders are off on this device. Turn them on under Effects to see this one.",
   "themeEffects.section": "Effects",
-  "themeEffects.label": "Theme shaders",
+  "themeEffects.label": "Theme shaders and particles",
   "themeEffects.hint":
-    "Draw the shader a theme carries behind the app on this device. It holds still when the system asks for less motion.",
+    "Draw the shader a theme carries behind the app, and its particles, on this device. The shader holds still and the particles stop when the system asks for less motion.",
   "themeEffects.problem": "The theme's shader is not drawn: {problem}",
   "themeShare.section": "Themes from other apps",
   "themeShare.folder": "Themes folder",

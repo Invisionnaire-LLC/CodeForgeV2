@@ -892,9 +892,9 @@ export const es: Record<MessageKey, string> = {
   "theme.shaderOff":
     "Los shaders de tema están desactivados en este dispositivo. Actívalos en Efectos para ver este.",
   "themeEffects.section": "Efectos",
-  "themeEffects.label": "Shaders de tema",
+  "themeEffects.label": "Shaders y partículas de tema",
   "themeEffects.hint":
-    "Dibuja detrás de la app el shader que lleva un tema, en este dispositivo. Se queda quieto cuando el sistema pide menos movimiento.",
+    "Dibuja detrás de la app el shader que lleva un tema, y sus partículas, en este dispositivo. El shader se queda quieto y las partículas se detienen cuando el sistema pide menos movimiento.",
   "themeEffects.problem": "El shader del tema no se dibuja: {problem}",
   "themeShare.section": "Temas desde otras apps",
   "themeShare.folder": "Carpeta de temas",

@@ -8,7 +8,7 @@ function readColors(): ShaderColors {
   return { bg: value("bg"), card: value("card"), text: value("text"), accent: value("accent") };
 }
 
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   const query =
     typeof window === "undefined" ? null : window.matchMedia("(prefers-reduced-motion: reduce)");
   const [reduced, setReduced] = useState(query?.matches ?? false);

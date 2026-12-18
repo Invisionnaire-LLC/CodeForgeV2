@@ -28,6 +28,7 @@ import { SidebarEdge } from "./SidebarEdge.tsx";
 import { openSettings, useSettingsDialog } from "./settings/settingsDialog.ts";
 import { SIDEBAR_RAIL } from "./sidebarWidth.ts";
 import { ThemeBackdrop } from "./ThemeBackdrop.tsx";
+import { ThemeParticles } from "./ThemeParticles.tsx";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
@@ -305,6 +306,7 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
             <Outlet />
           </main>
         </div>
+        <ThemeParticles />
         <Palette />
         <ThemePicker />
         {usageOpen && (

@@ -4023,3 +4023,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      ends with `notice.conversationRewound`; the rollback job's checkpoint is then null. The
      dialog offers "Also put back the files these runs changed" (on) when a checkpoint has
      something to restore, and leaves the files otherwise.
+
+379. **Themes carry particles.** Asked by the user, after Voidwarden's meters: CSS can only slide
+     textures, not let particles be born, drift and die on their own, and a theme runs no script.
+     A theme now lists up to eight emitters (`particles`, `ThemeEmitter` in the contracts): a CSS
+     selector, how many particles to keep alive in each element it matches (at most 150, and at
+     most 8 elements), where they are born (anywhere, or just outside a side), their direction,
+     spread, speed, size, life, colors (the accent when left out), opacity, glow, twinkle and
+     sway, or one of the theme's images drawn as each. `web/src/theme/particles.ts` draws them
+     on one canvas over the app (`[data-cf=particles]`, under menus and dialogs, the pointer
+     going through), clipped to each element so they follow it, looking for the elements again
+     twice a second. A new element starts full, its particles at every age. The engine is a
+     file of its own, 1.5 KB, loaded only when the shown theme has emitters; nothing is drawn
+     when the system asks for less motion or the device turns theme effects off (the shaders'
+     switch, now "shaders and particles"). The server refuses a particle image the theme does
+     not carry; the editor has no fields for them yet and keeps a theme's own. Voidwarden's
+     first emitter, a test: teal and gold motes drifting down the chat. The app scripts'
+     ceiling goes from 460 to 465 KB (`notes/budgets.md`).

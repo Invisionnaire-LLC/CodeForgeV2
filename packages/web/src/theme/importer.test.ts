@@ -245,6 +245,21 @@ describe("theme import (S70, 10)", () => {
     expect(odd.imported.theme.images).toEqual([{ name: "frame", file }]);
   });
 
+  it("carries particles through export and import (decision 379)", () => {
+    const particles = [{ target: "[data-module=chat]", count: 30, from: "top" as const }];
+    const theme = { ...CYBER, id: "rain", name: "Rain", particles };
+    const kept = importThemeFile(exportTheme(theme), "rain.json");
+    if (!kept.ok) throw new Error(kept.reason);
+    expect(kept.imported.theme).toEqual(theme);
+    // Emitters that are not valid are left out, the rest of the theme kept.
+    const odd = importThemeFile(
+      JSON.stringify({ name: "Odd", dark: DARK, particles: [{ target: "", count: 3 }] }),
+      "odd.json",
+    );
+    if (!odd.ok) throw new Error(odd.reason);
+    expect(odd.imported.theme.particles).toBeUndefined();
+  });
+
   it("keeps only the valid parts of a theme file's style", () => {
     const file = JSON.stringify({
       name: "Odd",

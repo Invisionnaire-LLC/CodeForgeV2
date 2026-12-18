@@ -2,6 +2,7 @@ import {
   BUILTIN_THEME_IDS,
   THEME_EXTRA_TOKENS,
   THEME_TOKENS,
+  type ThemeEmitter,
   type ThemeFont,
   type ThemeImage,
   type ThemeShader,
@@ -46,21 +47,26 @@ const EFFECTS_KEY = "codeforge.themeEffects";
 interface ThemeEffects {
   /** The shown theme's shader, or null (decision 373). */
   shader: ThemeShader | null;
+  /** The shown theme's particle emitters, with the images they draw (decision 379). */
+  particles: { emitters: readonly ThemeEmitter[]; images: Readonly<Record<string, string>> } | null;
   /** Why the shader is not drawn: it did not compile, or the GPU gave up. */
   problem: string | null;
   /** This device draws themes' shaders; off draws none (decision 373). */
   enabled: boolean;
   setShader(shader: ThemeShader | null): void;
+  setParticles(particles: ThemeEffects["particles"]): void;
   setProblem(problem: string | null): void;
   setEnabled(enabled: boolean): void;
 }
 
 export const useThemeEffects = create<ThemeEffects>((set) => ({
   shader: null,
+  particles: null,
   problem: null,
   enabled:
     (typeof localStorage === "undefined" ? null : localStorage.getItem(EFFECTS_KEY)) !== "off",
   setShader: (shader) => set({ shader, problem: null }),
+  setParticles: (particles) => set({ particles }),
   setProblem: (problem) => set({ problem }),
   setEnabled(enabled) {
     localStorage.setItem(EFFECTS_KEY, enabled ? "on" : "off");
@@ -94,6 +100,7 @@ export function resolveTheme(
   fonts: readonly ThemeFont[];
   images: readonly ThemeImage[];
   shader: ThemeShader | null;
+  particles: readonly ThemeEmitter[];
   known: boolean;
 } {
   // A built-in theme's id cannot be installed, so the built-in one always wins (decision 368).
@@ -107,6 +114,7 @@ export function resolveTheme(
       fonts: [],
       images: [],
       shader: null,
+      particles: [],
       known: id === "system",
     };
   }
@@ -121,6 +129,7 @@ export function resolveTheme(
     fonts: theme.fonts ?? [],
     images: theme.images ?? [],
     shader: theme.shader ?? null,
+    particles: theme.particles ?? [],
     known: true,
   };
 }
@@ -160,7 +169,7 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
   const prefersDark = usePrefersDark();
   const id = preview ?? selected;
   useEffect(() => {
-    const { tokens, mode, style, css, fonts, images, shader, known } = resolveTheme(
+    const { tokens, mode, style, css, fonts, images, shader, particles, known } = resolveTheme(
       id,
       [...themes, ...drafts],
       prefersDark,
@@ -199,6 +208,18 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
     }
     const effects = useThemeEffects.getState();
     if (JSON.stringify(effects.shader) !== JSON.stringify(shader)) effects.setShader(shader);
+    const emitted =
+      particles.length > 0
+        ? {
+            emitters: particles,
+            images: Object.fromEntries(
+              images.map((image) => [image.name, `/api/theme-images/${image.file}`]),
+            ),
+          }
+        : null;
+    if (JSON.stringify(effects.particles) !== JSON.stringify(emitted)) {
+      effects.setParticles(emitted);
+    }
     let sheet = document.getElementById("codeforge-theme-css");
     if (css) {
       if (!sheet) {

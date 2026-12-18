@@ -445,6 +445,8 @@ export function ThemeEditor(props: {
     ...(Object.keys(style).length > 0 ? { style } : {}),
     ...(fonts.length > 0 ? { fonts } : {}),
     ...(shader ? { shader } : {}),
+    // Particles have no fields here yet; an edit keeps the theme's own (decision 379).
+    ...(from.particles ? { particles: from.particles } : {}),
     ...(images.length > 0 ? { images } : {}),
     customCss: css,
     source: "codeforge",

@@ -45,6 +45,9 @@ With the theme editor, the extra theme tokens and the built-in Cyber theme (deci
 raised to 290 and 460 KB; before them they stood at 283.3, 445.5 and 16.3 KB.
 With the events themes animate (decision 376, 2026-12-18): entry script 290.6 KB, app scripts
 458.5 KB, against an entry ceiling raised to 295 KB; before them they stood at 289.4 and 457.2 KB.
+With themes' particles (decision 379, 2026-12-18): entry script 292.1 KB, app scripts 461.6 KB
+(the particle engine 1.5 KB of it, a file loaded only when a theme has emitters), against an app
+ceiling raised to 465 KB; editing a sent message (decision 378) had taken them to about 460 KB.
 Desktop payloads per platform are in
 `packages/desktop/scripts/budget.ts`. Measured 2026-12-05 (unsigned, Electron 45.6.1):
 

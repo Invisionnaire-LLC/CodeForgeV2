@@ -209,6 +209,47 @@ export const ThemeShader = z.object({
 });
 export type ThemeShader = z.infer<typeof ThemeShader>;
 
+/** A number, or a range `[least, most]` each particle picks from. */
+const ParticleRange = (least: number, most: number) => {
+  const n = z.number().check(z.minimum(least), z.maximum(most));
+  return z.union([n, z.tuple([n, n])]);
+};
+
+/**
+ * One of a theme's particle emitters (decision 379): the app keeps `count` particles alive in
+ * every element `target` (a CSS selector) matches, drawn over it and clipped to it. Each is
+ * born at the side `from` names (or anywhere in it), travels toward `direction` in degrees
+ * (0 right, 90 down) give or take `spread`, and fades in and out over its `life` in seconds.
+ */
+export const ThemeEmitter = z.object({
+  target: z.string().check(z.minLength(1), z.maxLength(200)),
+  count: z.int().check(z.minimum(1), z.maximum(150)),
+  from: z.optional(z.enum(["area", "top", "bottom", "left", "right"])),
+  direction: z.optional(z.number().check(z.minimum(0), z.maximum(360))),
+  spread: z.optional(z.number().check(z.minimum(0), z.maximum(360))),
+  /** Pixels a second. */
+  speed: z.optional(ParticleRange(0, 800)),
+  /** Diameter in pixels. */
+  size: z.optional(ParticleRange(0.5, 32)),
+  life: z.optional(ParticleRange(0.2, 60)),
+  /** Each particle takes one; left out, the theme's accent. */
+  colors: z.optional(
+    z.array(z.string().check(z.regex(/^#[0-9a-f]{6}$/i))).check(z.minLength(1), z.maxLength(6)),
+  ),
+  opacity: z.optional(z.number().check(z.minimum(0), z.maximum(1))),
+  /** A soft light around each, in pixels. */
+  glow: z.optional(z.number().check(z.minimum(0), z.maximum(32))),
+  /** How much each flickers, 0 to 1. */
+  twinkle: z.optional(z.number().check(z.minimum(0), z.maximum(1))),
+  /** How far each wavers across its path, in pixels. */
+  sway: z.optional(z.number().check(z.minimum(0), z.maximum(80))),
+  /** One of the theme's images drawn as each particle, in place of a dot. */
+  image: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
+});
+export type ThemeEmitter = z.infer<typeof ThemeEmitter>;
+/** A theme's emitters, at most eight. */
+export const ThemeParticles = z.array(ThemeEmitter).check(z.maxLength(8));
+
 /** Theme ids the app has built in; an installed theme cannot take one (decision 368). */
 export const BUILTIN_THEME_IDS = ["system", "light", "dark", "cyber"] as const;
 
@@ -222,6 +263,7 @@ export const ThemeView = z.object({
   style: z.optional(ThemeStyle),
   fonts: z.optional(z.array(ThemeFont).check(z.maxLength(THEME_FONTS_MAX))),
   shader: z.optional(ThemeShader),
+  particles: z.optional(ThemeParticles),
   images: z.optional(
     z.array(ThemeImage).check(
       z.maxLength(THEME_IMAGES_MAX),

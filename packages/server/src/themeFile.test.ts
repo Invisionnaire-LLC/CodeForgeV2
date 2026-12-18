@@ -127,3 +127,27 @@ describe("a theme file's fonts and shader (decisions 371, 373)", () => {
     expect(read.ok ? "" : read.problem).toContain("shader.code");
   });
 });
+
+describe("a theme file's particles (decision 379)", () => {
+  it("keeps emitters and says what is wrong with one", async () => {
+    const { store: fonts, images } = await store();
+    const read = async (particles: object[], list: object[] = []) => {
+      const result = await readThemeFile(
+        { name: "X", dark, particles, images: list },
+        { store: fonts, images },
+      );
+      return result.ok ? result.theme.particles : result.problem;
+    };
+    const rain = { target: "[data-module=chat]", count: 40, from: "top", speed: [20, 45] };
+    expect(await read([rain])).toEqual([rain]);
+    expect(await read([{ ...rain, count: 0 }])).toContain("particles.0.count");
+    expect(await read([{ ...rain, colors: ["teal"] }])).toContain("particles.0.colors");
+    expect(await read(Array.from({ length: 9 }, () => rain))).toContain("particles");
+    // An image particle names an image the theme carries.
+    expect(await read([{ ...rain, image: "mote" }])).toContain('no image named "mote"');
+    const data = png.toString("base64");
+    expect(await read([{ ...rain, image: "mote" }], [{ name: "mote", data }])).toEqual([
+      { ...rain, image: "mote" },
+    ]);
+  });
+});

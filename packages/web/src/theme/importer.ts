@@ -5,6 +5,7 @@ import {
   THEME_TOKENS,
   ThemeFont,
   ThemeImage,
+  ThemeParticles,
   ThemeShader,
   type ThemeStyle,
   ThemeStyle as ThemeStyleSchema,
@@ -410,6 +411,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
     fonts?: unknown;
     images?: unknown;
     shader?: unknown;
+    particles?: unknown;
     customCss?: unknown;
   };
   try {
@@ -434,6 +436,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
   const fonts = readFonts(data.fonts);
   const images = readImages(data.images);
   const shader = ThemeShader.safeParse(data.shader);
+  const particles = ThemeParticles.safeParse(data.particles);
   const light = read(data.light, LIGHT);
   const dark = read(data.dark, DARK);
   if (!light && !dark) return { ok: false, reason: "not-a-theme" };
@@ -452,6 +455,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
         ...(style ? { style } : {}),
         ...(fonts.kept.length > 0 ? { fonts: fonts.kept } : {}),
         ...(shader.success ? { shader: shader.data } : {}),
+        ...(particles.success ? { particles: particles.data } : {}),
         ...(images.kept.length > 0 ? { images: images.kept } : {}),
         customCss: typeof data.customCss === "string" ? data.customCss.slice(0, 100_000) : "",
         source: "codeforge",
@@ -525,7 +529,7 @@ export function exportTheme(
   fontData: Readonly<Record<string, string>> = {},
   imageData: Readonly<Record<string, string>> = {},
 ): string {
-  const { name, light, dark, style, shader, customCss } = theme;
+  const { name, light, dark, style, shader, particles, customCss } = theme;
   const fonts = (theme.fonts ?? []).map(({ file, ...font }) =>
     fontData[file] ? { ...font, data: fontData[file] } : { ...font, file },
   );
@@ -540,6 +544,7 @@ export function exportTheme(
       ...(style ? { style } : {}),
       ...(fonts.length > 0 ? { fonts } : {}),
       ...(shader ? { shader } : {}),
+      ...(particles ? { particles } : {}),
       ...(images.length > 0 ? { images } : {}),
       customCss,
     },

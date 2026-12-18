@@ -130,6 +130,7 @@ export function parseThemeFile(
     dark: data.dark ?? null,
     ...(data.style === undefined ? {} : { style: data.style }),
     ...(data.shader === undefined ? {} : { shader: data.shader }),
+    ...(data.particles === undefined ? {} : { particles: data.particles }),
     customCss: typeof data.customCss === "string" ? data.customCss : "",
     source: "codeforge",
   });
@@ -142,6 +143,17 @@ export function parseThemeFile(
   }
   if (!parsed.data.light && !parsed.data.dark) {
     return { ok: false, problem: "A theme needs colors for light or dark mode." };
+  }
+  // A particle drawn as an image names one the theme carries (decision 379).
+  const carried = new Set(images.map((i) => i.name));
+  const unknown = (parsed.data.particles ?? []).findIndex(
+    (p) => p.image !== undefined && !carried.has(p.image),
+  );
+  if (unknown >= 0) {
+    return {
+      ok: false,
+      problem: `particles.${unknown}.image: the theme carries no image named "${parsed.data.particles?.[unknown]?.image}".`,
+    };
   }
   return { ok: true, theme: parsed.data, fonts, images };
 }

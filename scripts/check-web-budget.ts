@@ -20,8 +20,10 @@ const BUDGET = {
   // (decision 338), from 425 KB when resizing with folded tiles did (decision 351), and from
   // 430 KB for the sub-agents' Pixelings, 7 KB of sprites and scenes (decision 356), and from
   // 440 KB for artifacts and their spreadsheet formulas, 8 KB (decision 360), and from 450 KB for
-  // the theme editor and the extra theme tokens, 4.5 KB (decision 368).
-  totalJs: 460 * 1024,
+  // the theme editor and the extra theme tokens, 4.5 KB (decision 368), and from 460 KB for
+  // themes' particles, their engine a 1.5 KB file loaded only when a theme has some, after
+  // editing a sent message had used the rest (decision 379).
+  totalJs: 465 * 1024,
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,
