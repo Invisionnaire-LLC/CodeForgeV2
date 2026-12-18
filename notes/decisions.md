@@ -4002,3 +4002,10 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      pixels), `cfState` and `cfStateAge`. Only changes seen while the thread is open are events,
      not what was already so when it opened. Themes stay without script: this is the whole
      interface, and a held-still shader (less motion, speed 0) does not play them.
+
+377. **A thread's icon names its agent for themes.** Asked by the user: Voidwarden gave sidebar
+     threads its item sprites by their place in the list, so the same agent showed as a crystal
+     on one row and a shield on the next. The thread icon now carries `data-provider`, the
+     account's kind (`claude`, `codex`, `acp:<agent id>`; empty when the account is gone), so a
+     theme draws each provider its own way. Voidwarden: the crystal is Claude, the shield Codex,
+     the sword any ACP agent, the book the rest. The theme guide lists the attribute.

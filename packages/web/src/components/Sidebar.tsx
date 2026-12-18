@@ -143,7 +143,13 @@ function ThreadIcon(props: { thread: ThreadView; settled: boolean }) {
   const instance = useShell((s) => s.instances.find((i) => i.id === props.thread.instanceId));
   const { status } = props.thread;
   return (
-    <span data-cf="thread-icon" className="relative inline-flex flex-none">
+    // `data-provider` names the agent (claude, codex, acp:<agent>), so a theme can draw each
+    // provider its own way (decision 377).
+    <span
+      data-cf="thread-icon"
+      data-provider={instance?.kind ?? ""}
+      className="relative inline-flex flex-none"
+    >
       <span className={cn("inline-flex", props.settled && "opacity-55")}>
         {instance ? (
           <AccountIcon account={instance} size={16} />
