@@ -38,6 +38,7 @@ import {
   StackedRow,
 } from "./settingRow.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
+import { ThemeSharingSection } from "./ThemeSharing.tsx";
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;
@@ -386,6 +387,7 @@ export function AppearancePage() {
           );
         })}
       </SettingsSection>
+      {admin && <ThemeSharingSection />}
       <TimelineSection />
       <SettingsSection title={t("language.label")}>
         <LanguageRow />

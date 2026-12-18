@@ -733,6 +733,21 @@ export const UsageSummary = z.object({
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 
+/**
+ * How other apps install CodeForge themes (decision 369): the themes folder, the command that
+ * starts the themes MCP server, and whether Claude Desktop has that server set up.
+ */
+export const ThemesConnection = z.object({
+  folder: z.string(),
+  mcp: z.object({
+    command: z.string(),
+    args: z.array(z.string()),
+    env: z.record(z.string(), z.string()),
+  }),
+  claudeDesktop: z.enum(["connected", "outdated", "not-connected", "not-installed"]),
+});
+export type ThemesConnection = z.infer<typeof ThemesConnection>;
+
 /** Methods and their scopes (08). */
 export const serviceScopes = {
   "history.page": "read",
@@ -806,5 +821,7 @@ export const serviceScopes = {
   "projectAction.status": "read",
   "projectAction.fileCommands": "read",
   "projectAction.import": "admin",
+  "themes.connection": "admin",
+  "themes.connectClaudeDesktop": "admin",
 } as const;
 export type ServiceMethod = keyof typeof serviceScopes;

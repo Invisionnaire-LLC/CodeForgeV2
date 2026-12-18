@@ -42,6 +42,7 @@ import { createAgentTools } from "./agentTools.ts";
 import { createAttachments } from "./attachments.ts";
 import { type Auth, createAuth } from "./auth/auth.ts";
 import type { BuildKind } from "./buildInfo.ts";
+import { createClaudeDesktopLink, themeMcpCommand } from "./claudeDesktop.ts";
 import { claudeInstructions } from "./claudeInstructions.ts";
 import { acquireLock } from "./db/lock.ts";
 import { openDatabase } from "./db/open.ts";
@@ -69,6 +70,7 @@ import { createServices } from "./services/index.ts";
 import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
 import { listSkills, skillsPlugin } from "./skills.ts";
+import { createThemeFolder } from "./themeFolder.ts";
 import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
@@ -117,6 +119,11 @@ export interface ServerOptions {
    * it on; tests leave it off.
    */
   skills?: boolean;
+  /**
+   * Install the themes other apps put in `<data folder>/themes` (decision 369). The command line
+   * turns it on; tests leave it off.
+   */
+  themeFolder?: boolean;
   /**
    * Give Claude sessions the user's and the project's CLAUDE.md (decision 345). The command line
    * turns it on; tests leave it off.
@@ -319,6 +326,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       logger.warn("agent tools unavailable", { error });
     });
     undo.push(() => agentTools.close());
+    const themeFolder = createThemeFolder({
+      dir: path.join(options.dataDir, "themes"),
+      engine,
+      ids,
+      themes: () => store.read.themes(),
+      logger: logger.child({ part: "themes" }),
+    });
+    if (options.themeFolder) {
+      await themeFolder.start().catch((error: unknown) => {
+        logger.warn("themes folder unavailable", { error });
+      });
+      undo.push(() => themeFolder.close());
+    }
     const sessions = createSessionManager({
       adapterFor: providers.adapterFor,
       toolServerFor: (threadId) => agentTools.forThread(threadId),
@@ -446,6 +466,19 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ...(options.remote ?? {}),
     });
     const services = createServices({
+      ...(options.themeFolder
+        ? {
+            themes: createClaudeDesktopLink({
+              place: { platform: process.platform, homeDir: homedir(), env: process.env },
+              folder: themeFolder.dir,
+              mcp: themeMcpCommand(options.dataDir, {
+                execPath: process.execPath,
+                entry: path.resolve(process.argv[1] ?? ""),
+                electron: Boolean(process.versions.electron),
+              }),
+            }),
+          }
+        : {}),
       auth,
       attachments,
       agentImages,
@@ -713,6 +746,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         await runner.stop();
         await sessions.closeAll();
         await agentTools.close();
+        await themeFolder.close();
         await terminals.closeAll();
         committer.flushAll();
         providers.close();

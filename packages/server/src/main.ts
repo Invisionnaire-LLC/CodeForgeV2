@@ -15,6 +15,7 @@ import { describeDataDirError, ensureDataDirectory } from "./dataDir.ts";
 import { consoleSink } from "./logging/consoleSink.ts";
 import { createLogger } from "./logging/logger.ts";
 import { createRotatingFileSink } from "./logging/rotatingFile.ts";
+import { runThemeMcp } from "./themeMcp.ts";
 
 // On Electron's Node, .asar files read as folders, which breaks deleting worktrees that hold one
 // (11, process traps). The server never needs that.
@@ -27,6 +28,7 @@ Commands:
   pair      Print a one-time link that signs a browser in (works while the server runs)
   devices   List paired devices; "devices revoke <id>" cuts one off
   version   Print version, protocol and data directory
+  mcp       Serve the themes MCP server on stdin and stdout, for Claude Desktop and other apps
 
 Options:
   --data-dir <path>     Data directory (default: per-user app data; env CODEFORGE_HOME)
@@ -95,6 +97,7 @@ async function serve(config: ServerConfig): Promise<number> {
       // The MCP servers set up here for Claude (decision 280), never in replay-only runs.
       localMcp: process.env.CODEFORGE_PROVIDERS !== "replay",
       skills: process.env.CODEFORGE_PROVIDERS !== "replay",
+      themeFolder: true,
       claudeInstructions: process.env.CODEFORGE_PROVIDERS !== "replay",
       // Tests that must never touch the machine's provider CLIs (not even passive checks).
       ...(process.env.CODEFORGE_PROVIDERS === "replay"
@@ -236,6 +239,8 @@ async function main(argv: readonly string[]): Promise<number> {
         config.value,
         rest.filter((a) => !a.startsWith("--")),
       );
+    case "mcp":
+      return runThemeMcp(config.value.dataDir.path);
     case "version":
       console.log(`codeforge-server ${pkg.version} (${buildKind} build)`);
       console.log(`protocol ${PROTOCOL_VERSION} (accepts peers >= ${MIN_PEER_PROTOCOL_VERSION})`);

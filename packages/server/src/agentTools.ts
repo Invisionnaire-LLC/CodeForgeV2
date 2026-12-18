@@ -15,7 +15,7 @@ import {
   ModuleIconName,
   ModulePower,
   ModuleRead,
-  ThemeView,
+  type ThemeView,
   type ThreadId,
   ThreadRename,
   ThreadSetPreview,
@@ -25,6 +25,7 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import { type ArtifactItem, artifactsOf, nextVersion } from "./artifacts.ts";
 import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
+import { parseThemeFile } from "./themeFile.ts";
 import { THEME_GUIDE } from "./themeGuide.ts";
 
 /**
@@ -272,41 +273,15 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
    * The id comes from the name, so saving the same name again replaces it.
    */
   const installTheme = (json: string): Outcome | string => {
-    let data: Record<string, unknown>;
-    try {
-      data = JSON.parse(json) as Record<string, unknown>;
-    } catch {
-      return refuse("That is not valid JSON. Pass help for the format.");
-    }
-    const name = typeof data.name === "string" ? data.name.trim() : "";
-    let id =
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 48) || "theme";
-    if (BUILTIN_THEMES.includes(id)) id = `${id}-custom`;
-    const parsed = ThemeView.safeParse({
-      id,
-      name,
-      light: data.light ?? null,
-      dark: data.dark ?? null,
-      ...(data.style === undefined ? {} : { style: data.style }),
-      customCss: typeof data.customCss === "string" ? data.customCss : "",
-      source: "codeforge",
-    });
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return refuse(
-        `${issue?.path.join(".") || "theme"}: ${issue?.message ?? "not valid"}. Pass help for the format.`,
-      );
-    }
+    const parsed = parseThemeFile(json);
+    if (!parsed.ok)
+      return refuse(`${parsed.problem.replace(/\.$/, "")}. Pass help for the format.`);
     const result = deps.engine.submit(deps.ids.next("command"), {
       type: "theme.install",
-      payload: { theme: parsed.data },
+      payload: { theme: parsed.theme },
     });
     if (result.status === "rejected") return refuse(result.error.message);
-    return id;
+    return parsed.theme.id;
   };
 
   /** Stores a page and puts it in the thread's current turn; null when that worked. */

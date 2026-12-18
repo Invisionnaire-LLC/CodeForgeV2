@@ -836,6 +836,27 @@ export const en = {
   "theme.cssHint":
     "Added after the app's styles. Aim at [data-cf=topbar], [data-cf=brand], [data-cf=sidebar], [data-cf=main], [data-cf=tile] and [data-cf=composer], and use the color variables, such as var(--accent).",
   "theme.save": "Save theme",
+  "themeShare.section": "Themes from other apps",
+  "themeShare.folder": "Themes folder",
+  "themeShare.folderHint":
+    "Any app or agent that can write a file installs a theme by saving it here as a .json file; CodeForge picks it up within a second. README.md in the folder explains the format, and a file that cannot be read gets a note beside it saying why.",
+  "themeShare.copyPath": "Copy path",
+  "themeShare.copied": "Copied",
+  "themeShare.claudeDesktop": "Claude Desktop",
+  "themeShare.claudeDesktopHint":
+    "Connect adds CodeForge's themes server to Claude Desktop's settings, keeping everything else there. Restart Claude Desktop, then ask Claude to make a CodeForge theme.",
+  "themeShare.state.connected": "Connected. Restart Claude Desktop if it was open.",
+  "themeShare.state.outdated": "Set up for an older copy of CodeForge.",
+  "themeShare.state.not-connected": "Not connected.",
+  "themeShare.state.not-installed": "Not installed on this computer.",
+  "themeShare.connect": "Connect",
+  "themeShare.update": "Update",
+  "themeShare.connectAction": "Connect Claude Desktop to CodeForge themes",
+  "themeShare.otherApps": "Other apps (MCP)",
+  "themeShare.otherAppsLine": "For T3 Code, Cursor and other apps that take MCP servers.",
+  "themeShare.otherAppsHint":
+    "Copies the MCP server configuration as JSON. Add it to the other app's MCP settings; its agents can then install CodeForge themes.",
+  "themeShare.copyConfig": "Copy configuration",
   "theme.uninstallConfirm": "Uninstall {name}? Devices using it go back to the default theme.",
   "theme.fallbacks":
     "{count, plural, one {# color was missing and comes from the built-in theme.} other {# colors were missing and come from the built-in theme.}}",

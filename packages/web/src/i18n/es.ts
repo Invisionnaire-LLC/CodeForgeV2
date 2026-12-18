@@ -852,6 +852,27 @@ export const es: Record<MessageKey, string> = {
   "theme.cssHint":
     "Se añade después de los estilos de la app. Apunta a [data-cf=topbar], [data-cf=brand], [data-cf=sidebar], [data-cf=main], [data-cf=tile] y [data-cf=composer], y usa las variables de color, como var(--accent).",
   "theme.save": "Guardar tema",
+  "themeShare.section": "Temas desde otras apps",
+  "themeShare.folder": "Carpeta de temas",
+  "themeShare.folderHint":
+    "Cualquier app o agente que pueda escribir un archivo instala un tema guardándolo aquí como archivo .json; CodeForge lo toma en un segundo. El README.md de la carpeta explica el formato, y un archivo que no se puede leer recibe al lado una nota que dice por qué.",
+  "themeShare.copyPath": "Copiar ruta",
+  "themeShare.copied": "Copiado",
+  "themeShare.claudeDesktop": "Claude Desktop",
+  "themeShare.claudeDesktopHint":
+    "Conectar añade el servidor de temas de CodeForge a los ajustes de Claude Desktop, sin tocar lo demás. Reinicia Claude Desktop y pide a Claude que haga un tema de CodeForge.",
+  "themeShare.state.connected": "Conectado. Reinicia Claude Desktop si estaba abierto.",
+  "themeShare.state.outdated": "Preparado para una copia anterior de CodeForge.",
+  "themeShare.state.not-connected": "Sin conectar.",
+  "themeShare.state.not-installed": "No está instalado en este equipo.",
+  "themeShare.connect": "Conectar",
+  "themeShare.update": "Actualizar",
+  "themeShare.connectAction": "Conectar Claude Desktop a los temas de CodeForge",
+  "themeShare.otherApps": "Otras apps (MCP)",
+  "themeShare.otherAppsLine": "Para T3 Code, Cursor y otras apps que aceptan servidores MCP.",
+  "themeShare.otherAppsHint":
+    "Copia la configuración del servidor MCP en JSON. Añádela a los ajustes MCP de la otra app; sus agentes podrán instalar temas de CodeForge.",
+  "themeShare.copyConfig": "Copiar configuración",
   "theme.uninstallConfirm":
     "¿Desinstalar {name}? Los dispositivos que lo usan vuelven al tema predeterminado.",
   "theme.fallbacks":

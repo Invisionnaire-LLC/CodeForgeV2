@@ -95,6 +95,12 @@ The package layout and commands are in `README.md`.
 - macOS builds can be signed and notarized: `pnpm --filter @codeforge/desktop dist:mac:signed`
   (Invisionnaire LLC Developer ID; the App Store Connect key from `~/.appstoreconnect/asc-account.env`).
   Plain `dist:mac` and CI stay unsigned. The app icon is in `packages/desktop/resources/`.
+- Themes (decisions 368, 369): 16 base colour tokens and 32 optional ones
+  (`THEME_EXTRA_TOKENS`, mixed in `styles.css` when left out), a `style` (fonts, radius,
+  density, canvas), and CSS aimed at `data-cf` hooks. Cyber is built in (`theme/builtin.ts`).
+  Other apps install themes through `<data folder>/themes` (`server/src/themeFolder.ts`) or the
+  stdio MCP server `codeforge-server mcp` (`server/src/themeMcp.ts`); Appearance connects
+  Claude Desktop to it.
 - Custom modules (decision 319): agents save board modules with `save_module`; a module is
   a record (`contracts/src/modules.ts`, table `custom_modules`) whose page runs in the
   `show_page` frame and reaches the app only through `window.codeforge`

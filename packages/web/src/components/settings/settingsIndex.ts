@@ -164,6 +164,18 @@ export const SETTINGS_INDEX: readonly {
   },
   { id: "theme", to: "/settings/appearance", label: "theme.section", hint: "theme.scope" },
   {
+    id: "themes-claude-desktop",
+    to: "/settings/appearance",
+    label: "themeShare.claudeDesktop",
+    hint: "themeShare.claudeDesktopHint",
+  },
+  {
+    id: "themes-folder",
+    to: "/settings/appearance",
+    label: "themeShare.folder",
+    hint: "themeShare.folderHint",
+  },
+  {
     id: "tool-calls",
     to: "/settings/appearance",
     label: "display.toolCalls",

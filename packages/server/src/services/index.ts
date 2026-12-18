@@ -65,6 +65,7 @@ import {
   TerminalRenameParams,
   TerminalResizeParams,
   TerminalRunParams,
+  type ThemesConnection,
   type ThreadId,
   ThreadParams,
   TodoAddParams,
@@ -117,6 +118,11 @@ import { addTodo, readTodo, setTodoDone, todoFiles } from "./todo.ts";
 import { readUsage, type UsageSources } from "./usage.ts";
 
 export interface ServicesDeps {
+  /** Other apps' way in to themes: the folder and the MCP server (decision 369). */
+  themes?: {
+    describe(): Promise<ThemesConnection>;
+    connect(): Promise<ThemesConnection>;
+  };
   store: Store;
   engine: Engine;
   ids: IdGenerator;
@@ -255,6 +261,21 @@ export function createServices(deps: ServicesDeps): Services {
       return null;
     },
     "server.network": () => network(),
+    "themes.connection": () => {
+      if (!deps.themes) throw new ServiceError("not_found", "Themes are not shared here.");
+      return deps.themes.describe();
+    },
+    "themes.connectClaudeDesktop": async () => {
+      if (!deps.themes) throw new ServiceError("not_found", "Themes are not shared here.");
+      try {
+        return await deps.themes.connect();
+      } catch (error) {
+        throw new ServiceError(
+          "validation_failed",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    },
     "folders.browse": (p) => {
       const { path, showHidden } = parse(FoldersBrowseParams, p);
       return browseFolders(path, showHidden);

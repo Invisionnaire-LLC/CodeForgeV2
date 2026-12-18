@@ -3886,3 +3886,26 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      - **Budgets.** Entry script raised to 290 KB and app scripts to 460 KB (`notes/budgets.md`).
      - **Left out:** per-project themes, background images and per-device type (TODO); install
        from GitHub stays as it was.
+
+369. **Other apps install CodeForge themes: a themes folder, an MCP server, and Claude Desktop in
+     one click.** Asked by the user: Claude Desktop, T3 Code and other apps should be able to make
+     a theme and install it, not only agents in CodeForge's own threads (decision 368).
+     - **The themes folder**, `<data folder>/themes` (`server/src/themeFolder.ts`). The server
+       reads every `.json` in it at start and whenever the folder changes (a quarter-second
+       after the last write), and installs a file whose theme differs from the installed one of
+       its id. A file that cannot be read gets `<file>.problem.txt` beside it saying why, removed
+       once it is right. The server keeps a `README.md` there with the format. Deleting a file
+       leaves its theme installed. Any agent that can write a file can install a theme this way.
+     - **The themes MCP server**, `codeforge-server mcp` (`server/src/themeMcp.ts`), on stdin and
+       stdout: `theme_format`, `install_theme` (written into the themes folder, so it works with
+       or without the server running) and `list_themes` (read-only from the database). It needs
+       no sign-in. In the desktop app the command is Electron's executable run as Node with the
+       bundled server, as the shell runs it.
+     - **Appearance › Themes from other apps** (admins): the folder's path to copy, Connect for
+       Claude Desktop, which adds `codeforge-themes` to its `claude_desktop_config.json` and keeps
+       every other setting (a file that is not valid JSON is left alone; `outdated` when it names
+       another copy of CodeForge), and the MCP configuration as JSON to paste into T3 Code,
+       Cursor or any other MCP client. Services `themes.connection` and
+       `themes.connectClaudeDesktop`, admin scope.
+     - All three paths go through one parser (`server/src/themeFile.ts`), shared with
+       `set_theme`. They install only; choosing a theme stays each browser's own.
