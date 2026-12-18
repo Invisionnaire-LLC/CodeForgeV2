@@ -683,6 +683,14 @@ h2 {
      one (decisions 197, 280). */
   background-color: var(--board-canvas);
 }
+/* A theme's shader is drawn under the sidebar and the board (decision 373): the stage holds it
+   in a layer of its own, and the board leaves its canvas clear so the shader shows. */
+:root[data-cf-shader] [data-cf="stage"] {
+  isolation: isolate;
+}
+:root[data-cf-shader] .board {
+  background-color: transparent;
+}
 /* A theme may draw a pattern on the canvas (decision 368); `theme/apply.ts` sets the attribute.
    While arranging, the snap grid's dots take its place. */
 :root[data-cf-canvas="dots"] .board:not(.board-arranging) {

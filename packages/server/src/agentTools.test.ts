@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
 import { request } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { ThreadId } from "@codeforge/contracts";
 import { noopLogger } from "@codeforge/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { type AgentTools, createAgentTools, INSTRUCTIONS, TOOLS } from "./agentTools.ts";
 import { createHarness } from "./testing/harness.ts";
+import { createThemeFonts } from "./themeFonts.ts";
 
 let tools: AgentTools | null = null;
 afterEach(async () => {
@@ -39,6 +43,7 @@ async function setup() {
     ids: h.ids,
     logger: noopLogger,
     themes: () => h.store.read.themes(),
+    themeFonts: createThemeFonts({ dataDir: await mkdtemp(path.join(tmpdir(), "cf-fonts-")) }),
     modules: () => h.store.read.customModules(),
     module: (id) => h.store.read.customModule(id),
     pages,

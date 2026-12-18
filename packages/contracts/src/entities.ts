@@ -162,6 +162,39 @@ export const ThemeStyle = z.object({
 });
 export type ThemeStyle = z.infer<typeof ThemeStyle>;
 
+/** A font family's name: letters, digits, spaces and hyphens, nothing that could end CSS. */
+const FontFamily = z.string().check(z.regex(/^[A-Za-z0-9][\w -]{0,59}$/));
+/**
+ * A font a theme carries (decision 371): its file is kept in the data folder's `theme-fonts`,
+ * named by the SHA-256 of its bytes, and served to the app from the same origin.
+ */
+export const ThemeFont = z.object({
+  family: FontFamily,
+  /** One weight (`400`) or a variable font's range (`100 900`). */
+  weight: z.optional(z.string().check(z.regex(/^[1-9]00( [1-9]00)?$/))),
+  style: z.optional(z.enum(["normal", "italic"])),
+  file: z.string().check(z.regex(/^[0-9a-f]{64}\.(woff2|woff|ttf|otf)$/)),
+});
+export type ThemeFont = z.infer<typeof ThemeFont>;
+/** At most this many fonts in one theme. */
+export const THEME_FONTS_MAX = 12;
+
+/**
+ * A theme's shader (decision 373): a GLSL fragment shader in Shadertoy's form, a
+ * `mainImage(out vec4 color, in vec2 coord)`, drawn live behind the app. It gets `iTime`,
+ * `iResolution`, `iMouse` and the theme's colors as `cfBg`, `cfCard`, `cfText`, `cfAccent`.
+ */
+export const ThemeShader = z.object({
+  code: z.string().check(z.minLength(1), z.maxLength(20_000)),
+  /** How strongly it shows over the canvas color, 0 to 1. */
+  opacity: z.optional(z.number().check(z.minimum(0), z.maximum(1))),
+  /** How fast its clock runs; 0 holds it still. */
+  speed: z.optional(z.number().check(z.minimum(0), z.maximum(4))),
+  /** The share of the screen's pixels it draws, for speed: 0.25 to 1. */
+  scale: z.optional(z.number().check(z.minimum(0.25), z.maximum(1))),
+});
+export type ThemeShader = z.infer<typeof ThemeShader>;
+
 /** Theme ids the app has built in; an installed theme cannot take one (decision 368). */
 export const BUILTIN_THEME_IDS = ["system", "light", "dark", "cyber"] as const;
 
@@ -173,6 +206,8 @@ export const ThemeView = z.object({
   light: z.nullable(ThemeTokens),
   dark: z.nullable(ThemeTokens),
   style: z.optional(ThemeStyle),
+  fonts: z.optional(z.array(ThemeFont).check(z.maxLength(THEME_FONTS_MAX))),
+  shader: z.optional(ThemeShader),
   customCss: z.string().check(z.maxLength(100_000)),
   source: z.enum(["codeforge", "vscode"]),
 });

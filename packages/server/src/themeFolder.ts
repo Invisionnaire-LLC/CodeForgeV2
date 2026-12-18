@@ -4,7 +4,8 @@ import path from "node:path";
 import type { ThemeView } from "@codeforge/contracts";
 import type { Engine } from "@codeforge/core";
 import type { IdGenerator, Logger } from "@codeforge/shared";
-import { parseThemeFile, THEME_FILE_LIMIT } from "./themeFile.ts";
+import { readThemeFile, THEME_FILE_LIMIT } from "./themeFile.ts";
+import type { ThemeFonts } from "./themeFonts.ts";
 import { THEME_FOLDER_README } from "./themeGuide.ts";
 
 const PROBLEM = ".problem.txt";
@@ -15,6 +16,8 @@ export interface ThemeFolderDeps {
   engine: Pick<Engine, "submit">;
   ids: IdGenerator;
   themes(): readonly ThemeView[];
+  /** Where the fonts themes carry are kept (decision 371). */
+  fonts: ThemeFonts;
   logger: Logger;
   /** How long to wait for writes to settle before reading; tests make it short. */
   settleMs?: number;
@@ -38,8 +41,11 @@ export function createThemeFolder(deps: ThemeFolderDeps) {
     if (!info?.isFile()) return;
     const parsed =
       info.size > THEME_FILE_LIMIT
-        ? ({ ok: false, problem: "The file is over 256 KB." } as const)
-        : parseThemeFile(await readFile(file, "utf8"));
+        ? ({ ok: false, problem: "The file is over 12 MB." } as const)
+        : await readThemeFile(await readFile(file, "utf8"), {
+            store: deps.fonts,
+            folder: deps.dir,
+          });
     if (!parsed.ok) {
       await writeFile(note, `${parsed.problem}\nSee README.md in this folder for the format.\n`);
       return;

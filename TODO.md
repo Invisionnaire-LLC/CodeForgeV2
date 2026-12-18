@@ -318,6 +318,11 @@ Some day: whole new areas, and preferences few people change.
       (Decision 368, with extra colors, theme fonts, corners, density and canvas, and Cyber.)
 - [ ] **Per-project theme or accent.** So windows of different projects tell apart at a glance.
 - [ ] **Theme backgrounds.** An image or gradient behind the board (decision 368 left it out).
+      A theme's shader can draw one now (decision 373); an image is still left out.
+- [x] **Theme fonts.** A theme carries its own font files (decision 371).
+- [x] **Theme shaders.** A GLSL shader drawn behind the app, per-device off switch (decision 373).
+- [ ] **Shader graph.** A node editor in the theme editor that writes a theme's shader (noise,
+      grid, gradient, time and the theme's colors wired together); decision 373 took code first.
 - [ ] **Your own type over the theme's.** Interface and code font and size per device, overriding
       what a theme sets (decision 368 lets themes set fonts, corners and density).
 - [ ] **Contrast.** A slider for how strong colors and borders are.

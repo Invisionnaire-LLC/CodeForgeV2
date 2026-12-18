@@ -17,5 +17,6 @@ export {
   type TransportFactory,
   uploadAccountIcon,
   uploadAttachment,
+  uploadThemeFont,
   webSocketTransport,
 } from "./transport.ts";

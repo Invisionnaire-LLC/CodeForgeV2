@@ -2,6 +2,8 @@ import {
   BUILTIN_THEME_IDS,
   THEME_EXTRA_TOKENS,
   THEME_TOKENS,
+  type ThemeFont,
+  type ThemeShader,
   type ThemeStyle,
   type ThemeTokens,
   type ThemeView,
@@ -9,6 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { BUILTIN_VIEWS } from "./builtin.ts";
+import { fontFaces } from "./fonts.ts";
 
 const KEY = "codeforge.theme";
 export const BUILTIN_THEMES = BUILTIN_THEME_IDS;
@@ -37,6 +40,33 @@ export const useThemeState = create<ThemeState>((set) => ({
   setPreview: (id) => set({ preview: id }),
 }));
 
+const EFFECTS_KEY = "codeforge.themeEffects";
+
+interface ThemeEffects {
+  /** The shown theme's shader, or null (decision 373). */
+  shader: ThemeShader | null;
+  /** Why the shader is not drawn: it did not compile, or the GPU gave up. */
+  problem: string | null;
+  /** This device draws themes' shaders; off draws none (decision 373). */
+  enabled: boolean;
+  setShader(shader: ThemeShader | null): void;
+  setProblem(problem: string | null): void;
+  setEnabled(enabled: boolean): void;
+}
+
+export const useThemeEffects = create<ThemeEffects>((set) => ({
+  shader: null,
+  problem: null,
+  enabled:
+    (typeof localStorage === "undefined" ? null : localStorage.getItem(EFFECTS_KEY)) !== "off",
+  setShader: (shader) => set({ shader, problem: null }),
+  setProblem: (problem) => set({ problem }),
+  setEnabled(enabled) {
+    localStorage.setItem(EFFECTS_KEY, enabled ? "on" : "off");
+    set({ enabled });
+  },
+}));
+
 function usePrefersDark(): boolean {
   const query =
     typeof window === "undefined" ? null : window.matchMedia("(prefers-color-scheme: dark)");
@@ -60,11 +90,23 @@ export function resolveTheme(
   mode: "light" | "dark" | null;
   style: ThemeStyle;
   css: string;
+  fonts: readonly ThemeFont[];
+  shader: ThemeShader | null;
   known: boolean;
 } {
   // A built-in theme's id cannot be installed, so the built-in one always wins (decision 368).
   const theme = [...BUILTIN_VIEWS, ...themes].find((t) => t.id === id);
-  if (!theme) return { tokens: null, mode: null, style: {}, css: "", known: id === "system" };
+  if (!theme) {
+    return {
+      tokens: null,
+      mode: null,
+      style: {},
+      css: "",
+      fonts: [],
+      shader: null,
+      known: id === "system",
+    };
+  }
   // A theme made for one mode switches the app to that mode (10).
   const mode =
     theme.light && theme.dark ? (prefersDark ? "dark" : "light") : theme.dark ? "dark" : "light";
@@ -73,6 +115,8 @@ export function resolveTheme(
     mode,
     style: theme.style ?? {},
     css: theme.customCss,
+    fonts: theme.fonts ?? [],
+    shader: theme.shader ?? null,
     known: true,
   };
 }
@@ -112,7 +156,7 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
   const prefersDark = usePrefersDark();
   const id = preview ?? selected;
   useEffect(() => {
-    const { tokens, mode, style, css, known } = resolveTheme(
+    const { tokens, mode, style, css, fonts, shader, known } = resolveTheme(
       id,
       [...themes, ...drafts],
       prefersDark,
@@ -135,6 +179,21 @@ export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
     else delete root.dataset.cfCanvas;
     root.style.colorScheme = mode ?? "";
     root.classList.toggle("dark", showsDark(mode, prefersDark));
+    // The theme's own fonts come first, so its CSS and font stacks can name them (371).
+    const faces = fontFaces(fonts);
+    let fontSheet = document.getElementById("codeforge-theme-fonts");
+    if (faces) {
+      if (!fontSheet) {
+        fontSheet = document.createElement("style");
+        fontSheet.id = "codeforge-theme-fonts";
+        document.head.append(fontSheet);
+      }
+      if (fontSheet.textContent !== faces) fontSheet.textContent = faces;
+    } else {
+      fontSheet?.remove();
+    }
+    const effects = useThemeEffects.getState();
+    if (JSON.stringify(effects.shader) !== JSON.stringify(shader)) effects.setShader(shader);
     let sheet = document.getElementById("codeforge-theme-css");
     if (css) {
       if (!sheet) {

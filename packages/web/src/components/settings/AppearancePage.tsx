@@ -18,12 +18,14 @@ import {
   resolveLanguage,
 } from "../../i18n/locale.ts";
 import { errorText, t } from "../../i18n/t.ts";
-import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
+import { BUILTIN_THEMES, useThemeEffects, useThemeState } from "../../theme/apply.ts";
 import { BUILTIN_VIEWS, DARK } from "../../theme/builtin.ts";
+import { fontBase64, keepCarried } from "../../theme/fontFiles.ts";
 import {
   exportTheme,
   type ImportedTheme,
   importThemeFile,
+  MAX_THEME_FILE,
   pairThemes,
 } from "../../theme/importer.ts";
 import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
@@ -62,7 +64,7 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
       props.files.map(async (file) => ({
         name: file.name,
         result:
-          file.size > 256 * 1024
+          file.size > MAX_THEME_FILE
             ? ({ ok: false, reason: "too-large" } as const)
             : importThemeFile(await file.text(), file.name),
       })),
@@ -90,7 +92,17 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
     if (!results) return;
     setBusy(true);
     for (const item of results.ok) {
-      const result = await client.command("theme.install", { theme: item.theme });
+      let theme = item.theme;
+      if (item.carried) {
+        const fonts = await keepCarried(item.carried, theme.fonts ?? []);
+        if (!fonts) {
+          setError(t("theme.fontFailed"));
+          setBusy(false);
+          return;
+        }
+        theme = { ...theme, fonts };
+      }
+      const result = await client.command("theme.install", { theme });
       if (result.status === "rejected") {
         setError(result.error.message || errorText(result.error.code));
         setBusy(false);
@@ -168,8 +180,15 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
 }
 
 /** Saves a theme as a CodeForge theme file, which Import reads back (decision 368). */
-function downloadTheme(theme: ThemeView) {
-  const url = URL.createObjectURL(new Blob([exportTheme(theme)], { type: "application/json" }));
+async function downloadTheme(theme: ThemeView) {
+  // Its fonts go in the file, so it works on another computer (decision 371).
+  const fontData: Record<string, string> = {};
+  for (const font of theme.fonts ?? []) {
+    const data = await fontBase64(font.file);
+    if (data) fontData[font.file] = data;
+  }
+  const file = exportTheme(theme, fontData);
+  const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `${theme.id}.json`;
@@ -203,6 +222,34 @@ function LanguageRow() {
 }
 
 /** What the timeline shows on this device (decisions 212, 257). */
+/**
+ * Whether this device draws themes' shaders (decision 373), and why the shown one is not drawn
+ * when it could not be.
+ */
+function EffectsSection() {
+  const enabled = useThemeEffects((s) => s.enabled);
+  const setEnabled = useThemeEffects((s) => s.setEnabled);
+  const shader = useThemeEffects((s) => s.shader);
+  const problem = useThemeEffects((s) => s.problem);
+  useAction("theme.toggleEffects", () => setEnabled(!enabled));
+  return (
+    <SettingsSection title={t("themeEffects.section")}>
+      <SettingRow id="theme-effects" title={t("themeEffects.label")} hint={t("themeEffects.hint")}>
+        <Switch
+          checked={enabled}
+          aria-label={t("themeEffects.label")}
+          onChange={(e) => setEnabled(e.target.checked)}
+        />
+      </SettingRow>
+      {enabled && shader && problem && (
+        <FieldError className="whitespace-pre-wrap font-mono text-[12px]">
+          {t("themeEffects.problem", { problem })}
+        </FieldError>
+      )}
+    </SettingsSection>
+  );
+}
+
 function TimelineSection() {
   const runUsage = useDisplayPrefs((s) => s.runUsage);
   const setRunUsage = useDisplayPrefs((s) => s.setRunUsage);
@@ -368,7 +415,7 @@ export function AppearancePage() {
                   </Button>
                 )}
                 {view && (
-                  <Button type="button" size="sm" onClick={() => downloadTheme(view)}>
+                  <Button type="button" size="sm" onClick={() => void downloadTheme(view)}>
                     {t("theme.export")}
                   </Button>
                 )}
@@ -387,6 +434,7 @@ export function AppearancePage() {
           );
         })}
       </SettingsSection>
+      <EffectsSection />
       {admin && <ThemeSharingSection />}
       <TimelineSection />
       <SettingsSection title={t("language.label")}>

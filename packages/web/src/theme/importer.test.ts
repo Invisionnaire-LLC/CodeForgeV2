@@ -192,6 +192,32 @@ describe("theme import (S70, 10)", () => {
     expect(back.imported.theme).toEqual(theme);
   });
 
+  it("carries fonts and a shader through export and import (decisions 371, 373)", () => {
+    const file = `${"a".repeat(64)}.woff2`;
+    const theme = {
+      ...CYBER,
+      id: "glow",
+      name: "Glow",
+      fonts: [{ family: "Orbit Sans", weight: "100 900", file }],
+      shader: {
+        code: "void mainImage(out vec4 c, in vec2 p) { c = vec4(cfAccent, 1.0); }",
+        speed: 0.5,
+      },
+    };
+    // Without the font's bytes the file names it; the same server still has it.
+    const kept = importThemeFile(exportTheme(theme), "glow.json");
+    if (!kept.ok) throw new Error(kept.reason);
+    expect(kept.imported.theme).toEqual(theme);
+    // With them, the file carries the font as base64, to be kept again where it is imported.
+    const carried = importThemeFile(exportTheme(theme, { [file]: "d09GMgABAAA=" }), "glow.json");
+    if (!carried.ok) throw new Error(carried.reason);
+    expect(carried.imported.theme.fonts).toBeUndefined();
+    expect(carried.imported.carried).toEqual([
+      { font: { family: "Orbit Sans", weight: "100 900" }, data: "d09GMgABAAA=" },
+    ]);
+    expect(carried.imported.theme.shader).toEqual(theme.shader);
+  });
+
   it("keeps only the valid parts of a theme file's style", () => {
     const file = JSON.stringify({
       name: "Odd",

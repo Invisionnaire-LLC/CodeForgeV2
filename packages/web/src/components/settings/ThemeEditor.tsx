@@ -1,13 +1,16 @@
 import {
   THEME_EXTRA_TOKENS,
+  THEME_FONTS_MAX,
   THEME_TOKENS,
+  type ThemeFont,
+  type ThemeShader,
   type ThemeStyle,
   type ThemeToken,
   type ThemeTokens,
   ThemeView,
 } from "@codeforge/contracts";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "~/components/ui/button.tsx";
 import { Dialog, DialogTitle } from "~/components/ui/dialog.tsx";
 import { FieldActions, FieldError } from "~/components/ui/field.tsx";
@@ -16,9 +19,11 @@ import { cn } from "~/lib/utils.ts";
 import { useClient } from "../../client.tsx";
 import type { MessageKey } from "../../i18n/en.ts";
 import { t } from "../../i18n/t.ts";
-import { useThemeState } from "../../theme/apply.ts";
+import { useThemeEffects, useThemeState } from "../../theme/apply.ts";
 import { DARK, LIGHT } from "../../theme/builtin.ts";
+import { keepFont } from "../../theme/fontFiles.ts";
 import { themeIdFor } from "../../theme/ids.ts";
+import { SHADER_EXAMPLE } from "../../theme/shaderExample.ts";
 
 type Mode = "light" | "dark";
 
@@ -89,6 +94,200 @@ function Field(props: { label: string; children(id: string): ReactNode }) {
   );
 }
 
+/** A family name a font file suggests: its name without the extension or odd characters. */
+function familyOf(fileName: string): string {
+  const base = fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_](regular|bold|italic|light|medium|semibold|black|thin|variable|vf)\b.*$/i, "")
+    .replace(/[^\w -]+/g, " ")
+    .trim();
+  return /^[A-Za-z0-9]/.test(base) ? base.slice(0, 60) : `Font ${base}`.slice(0, 60);
+}
+
+/** The fonts a theme carries (decision 371): add a file, name its family, weight and style. */
+function FontsField(props: { fonts: ThemeFont[]; onChange(fonts: ThemeFont[]): void }) {
+  const { fonts } = props;
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(false);
+  const set = (index: number, change: Partial<ThemeFont>) =>
+    props.onChange(fonts.map((f, i) => (i === index ? { ...f, ...change } : f)));
+  const add = async (files: FileList | null) => {
+    if (!files) return;
+    setBusy(true);
+    setProblem(false);
+    const added: ThemeFont[] = [];
+    for (const file of [...files].slice(0, THEME_FONTS_MAX - fonts.length)) {
+      const kept = await keepFont(file).catch(() => null);
+      if (kept) added.push({ family: familyOf(file.name), file: kept });
+      else setProblem(true);
+    }
+    setBusy(false);
+    if (added.length > 0) props.onChange([...fonts, ...added]);
+  };
+  return (
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <h3 className="m-0 flex-1 text-[12px] font-semibold text-muted-foreground">
+          {t("theme.fonts")}
+        </h3>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || fonts.length >= THEME_FONTS_MAX}
+          onClick={() => picker.current?.click()}
+        >
+          {t("theme.addFont")}
+        </Button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf"
+          multiple
+          hidden
+          onChange={(e) => {
+            void add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <span className="text-[12px] text-muted-foreground">{t("theme.fontsHint")}</span>
+      {fonts.map((font, index) => (
+        <div key={font.file + String(index)} className="flex items-center gap-2">
+          <Input
+            size="sm"
+            className="min-w-0 flex-1"
+            aria-label={t("theme.fontFamily")}
+            value={font.family}
+            maxLength={60}
+            onChange={(e) => set(index, { family: e.target.value })}
+          />
+          <Input
+            size="sm"
+            className="w-24 flex-none"
+            aria-label={t("theme.fontWeight")}
+            placeholder="400"
+            value={font.weight ?? ""}
+            onChange={(e) =>
+              set(index, e.target.value ? { weight: e.target.value } : { weight: undefined })
+            }
+          />
+          <NativeSelect
+            size="sm"
+            className="w-28 flex-none"
+            aria-label={t("theme.fontStyle")}
+            value={font.style ?? "normal"}
+            onChange={(e) =>
+              set(index, {
+                style: e.target.value === "italic" ? "italic" : undefined,
+              })
+            }
+          >
+            <option value="normal">{t("theme.fontStyle.normal")}</option>
+            <option value="italic">{t("theme.fontStyle.italic")}</option>
+          </NativeSelect>
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground"
+            title={t("theme.removeFont")}
+            aria-label={t("theme.removeFont")}
+            onClick={() => props.onChange(fonts.filter((_, i) => i !== index))}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      {problem && <FieldError>{t("theme.fontFailed")}</FieldError>}
+    </section>
+  );
+}
+
+/** A theme's shader (decision 373): its code, how strongly it shows and how fast it runs. */
+function ShaderField(props: {
+  shader: ThemeShader | null;
+  onChange(shader: ThemeShader | null): void;
+}) {
+  const codeId = useId();
+  const enabled = useThemeEffects((s) => s.enabled);
+  const problem = useThemeEffects((s) => s.problem);
+  const shader = props.shader;
+  const setCode = (code: string) =>
+    props.onChange(code.trim() ? { ...(shader ?? {}), code } : null);
+  const setNumber = (key: "opacity" | "speed", value: string, max: number) => {
+    if (!shader) return;
+    const next = { ...shader };
+    if (value === "") delete next[key];
+    else next[key] = Math.max(0, Math.min(max, Number(value)));
+    props.onChange(next);
+  };
+  return (
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <label htmlFor={codeId} className="flex-1 text-[12px] font-semibold text-muted-foreground">
+          {t("theme.shader")}
+        </label>
+        {!shader && (
+          <Button type="button" size="sm" onClick={() => setCode(SHADER_EXAMPLE)}>
+            {t("theme.shaderExample")}
+          </Button>
+        )}
+      </div>
+      <span className="text-[12px] text-muted-foreground">{t("theme.shaderHint")}</span>
+      <Textarea
+        id={codeId}
+        size="sm"
+        rows={8}
+        spellCheck={false}
+        className="font-mono text-[12px]"
+        value={shader?.code ?? ""}
+        onChange={(e) => setCode(e.target.value)}
+      />
+      {shader && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Field label={t("theme.shaderOpacity")}>
+            {(id) => (
+              <Input
+                id={id}
+                size="sm"
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                value={shader.opacity ?? ""}
+                placeholder="1"
+                onChange={(e) => setNumber("opacity", e.target.value, 1)}
+              />
+            )}
+          </Field>
+          <Field label={t("theme.shaderSpeed")}>
+            {(id) => (
+              <Input
+                id={id}
+                size="sm"
+                type="number"
+                min={0}
+                max={4}
+                step={0.1}
+                value={shader.speed ?? ""}
+                placeholder="1"
+                onChange={(e) => setNumber("speed", e.target.value, 4)}
+              />
+            )}
+          </Field>
+        </div>
+      )}
+      {shader && !enabled && (
+        <span className="text-[12px] text-muted-foreground">{t("theme.shaderOff")}</span>
+      )}
+      {shader && enabled && problem && (
+        <FieldError className="whitespace-pre-wrap font-mono text-[12px]">
+          {t("themeEffects.problem", { problem })}
+        </FieldError>
+      )}
+    </section>
+  );
+}
+
 /**
  * Makes, duplicates or edits a theme (decision 368): its colors for each mode, its style and its
  * CSS. Every change shows on the page at once; nothing is kept until Save installs it.
@@ -115,6 +314,8 @@ export function ThemeEditor(props: {
   const [mode, setMode] = useState<Mode>(from.dark ? "dark" : "light");
   const [style, setStyle] = useState<ThemeStyle>(from.style ?? {});
   const [css, setCss] = useState(from.customCss);
+  const [fonts, setFonts] = useState<ThemeFont[]>(from.fonts ?? []);
+  const [shader, setShader] = useState<ThemeShader | null>(from.shader ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const cssId = useId();
@@ -130,6 +331,8 @@ export function ThemeEditor(props: {
     light: modes.light,
     dark: modes.dark,
     ...(Object.keys(style).length > 0 ? { style } : {}),
+    ...(fonts.length > 0 ? { fonts } : {}),
+    ...(shader ? { shader } : {}),
     customCss: css,
     source: "codeforge",
   };
@@ -338,6 +541,8 @@ export function ThemeEditor(props: {
             )}
           </Field>
         </div>
+        <FontsField fonts={fonts} onChange={setFonts} />
+        <ShaderField shader={shader} onChange={setShader} />
         <div className="flex flex-col gap-1">
           <label htmlFor={cssId} className="text-[12px] font-semibold text-muted-foreground">
             {t("theme.css")}

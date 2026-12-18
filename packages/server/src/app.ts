@@ -71,6 +71,7 @@ import { createTerminalManager } from "./services/terminals.ts";
 import { createSettings } from "./settings.ts";
 import { listSkills, skillsPlugin } from "./skills.ts";
 import { createThemeFolder } from "./themeFolder.ts";
+import { createThemeFonts } from "./themeFonts.ts";
 import { type ClaudeLimits, createClaudeLimits } from "./usage/claudeLimits.ts";
 import { createUsageHistory } from "./usage/history.ts";
 import { createPriceSource } from "./usage/prices.ts";
@@ -311,11 +312,17 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     // CodeForge's own tools for agents (M8), on loopback; sessions opened before it listens
     // (none: jobs start after) or if it cannot listen go without them.
     const pages = createPages({ db: db.writer, dataDir: options.dataDir, clock });
+    const themeFonts = createThemeFonts({ dataDir: options.dataDir });
+    // Fonts no installed theme uses any more go when the server starts (decision 371).
+    await themeFonts
+      .prune(new Set(store.read.themes().flatMap((t) => (t.fonts ?? []).map((f) => f.file))))
+      .catch(() => {});
     const agentTools = createAgentTools({
       engine,
       ids,
       logger: logger.child({ part: "tools" }),
       themes: () => store.read.themes(),
+      themeFonts,
       modules: () => store.read.customModules(),
       module: (id) => store.read.customModule(id),
       pages,
@@ -331,6 +338,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       engine,
       ids,
       themes: () => store.read.themes(),
+      fonts: themeFonts,
       logger: logger.child({ part: "themes" }),
     });
     if (options.themeFolder) {
@@ -620,6 +628,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       auth,
       attachments,
       accountIcons,
+      themeFonts,
       agentImages,
       replyImages,
       pages,

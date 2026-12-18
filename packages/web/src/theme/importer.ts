@@ -1,6 +1,9 @@
 import {
   THEME_EXTRA_TOKENS,
+  THEME_FONTS_MAX,
   THEME_TOKENS,
+  ThemeFont,
+  ThemeShader,
   type ThemeStyle,
   ThemeStyle as ThemeStyleSchema,
   type ThemeToken,
@@ -20,8 +23,20 @@ import {
 } from "./colors.ts";
 import { slug } from "./ids.ts";
 
-/** Theme files larger than this are refused (10, themes: VS Code import). */
-const MAX_THEME_FILE = 256 * 1024;
+/**
+ * Theme files larger than this are refused (10, themes: VS Code import). It leaves room for the
+ * fonts a CodeForge theme file can carry as base64 (decision 371).
+ */
+export const MAX_THEME_FILE = 12 * 1024 * 1024;
+/** VS Code theme files larger than this are refused (10, themes: VS Code import). */
+const MAX_VSCODE_FILE = 256 * 1024;
+
+/** A font a theme file carries as base64, kept by the server when the theme is installed. */
+export interface CarriedFont {
+  font: Omit<ThemeFont, "file">;
+  /** The file's bytes, base64. */
+  data: string;
+}
 
 type Mode = "light" | "dark";
 
@@ -31,6 +46,8 @@ export interface ImportedTheme {
   lowContrast: string[];
   /** Tokens the file did not give, taken from the built-in theme of its mode. */
   fallbacks: string[];
+  /** Fonts to keep on the server before installing (decision 371). */
+  carried?: CarriedFont[];
 }
 
 export type ImportResult = { ok: true; imported: ImportedTheme } | { ok: false; reason: string };
@@ -77,7 +94,7 @@ const MIN_ACCENT = 3;
  * colors are blended onto their surface; anything missing comes from the built-in theme.
  */
 export function importVsCodeTheme(text: string, fileName: string): ImportResult {
-  if (text.length > MAX_THEME_FILE) return { ok: false, reason: "too-large" };
+  if (text.length > MAX_VSCODE_FILE) return { ok: false, reason: "too-large" };
   let data: { name?: unknown; type?: unknown; colors?: unknown; tokenColors?: unknown };
   try {
     data = parseJsonc(text) as typeof data;
@@ -321,6 +338,32 @@ function readStyle(value: unknown): ThemeStyle | undefined {
   return Object.keys(style).length > 0 ? (style as ThemeStyle) : undefined;
 }
 
+/**
+ * A theme file's fonts (decision 371): one CodeForge already keeps (by its `file` name) goes in
+ * the theme as it is; one carried as `data` is kept when the theme is installed. Others are left
+ * out.
+ */
+function readFonts(value: unknown): { kept: ThemeFont[]; carried: CarriedFont[] } {
+  const kept: ThemeFont[] = [];
+  const carried: CarriedFont[] = [];
+  if (!Array.isArray(value)) return { kept, carried };
+  for (const item of value.slice(0, THEME_FONTS_MAX)) {
+    if (!item || typeof item !== "object") continue;
+    const { data, file, ...rest } = item as Record<string, unknown>;
+    if (typeof data === "string") {
+      const font = ThemeFont.safeParse({ ...rest, file: `${"0".repeat(64)}.woff2` });
+      if (font.success) {
+        const { file: _placeholder, ...described } = font.data;
+        carried.push({ font: described, data: data.replace(/^data:[^,]*;base64,/, "") });
+      }
+    } else {
+      const font = ThemeFont.safeParse({ ...rest, file });
+      if (font.success) kept.push(font.data);
+    }
+  }
+  return { kept, carried };
+}
+
 /** CodeForge's own theme file: `{ name, light?, dark?, customCss? }` with token colors. */
 function importNativeTheme(text: string, fileName: string): ImportResult {
   if (text.length > MAX_THEME_FILE) return { ok: false, reason: "too-large" };
@@ -329,6 +372,8 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
     light?: unknown;
     dark?: unknown;
     style?: unknown;
+    fonts?: unknown;
+    shader?: unknown;
     customCss?: unknown;
   };
   try {
@@ -350,6 +395,8 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
     return out as ThemeTokens;
   };
   const style = readStyle(data.style);
+  const fonts = readFonts(data.fonts);
+  const shader = ThemeShader.safeParse(data.shader);
   const light = read(data.light, LIGHT);
   const dark = read(data.dark, DARK);
   if (!light && !dark) return { ok: false, reason: "not-a-theme" };
@@ -366,11 +413,14 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
         light,
         dark,
         ...(style ? { style } : {}),
+        ...(fonts.kept.length > 0 ? { fonts: fonts.kept } : {}),
+        ...(shader.success ? { shader: shader.data } : {}),
         customCss: typeof data.customCss === "string" ? data.customCss.slice(0, 100_000) : "",
         source: "codeforge",
       },
       lowContrast: [],
       fallbacks: [],
+      ...(fonts.carried.length > 0 ? { carried: fonts.carried } : {}),
     },
   };
 }
@@ -426,8 +476,30 @@ export function pairThemes(themes: ImportedTheme[]): ImportedTheme[] {
   return out;
 }
 
-/** A theme as a CodeForge theme file, which `importThemeFile` reads back (decision 368). */
-export function exportTheme(theme: ThemeView): string {
-  const { name, light, dark, style, customCss } = theme;
-  return `${JSON.stringify({ name, light, dark, ...(style ? { style } : {}), customCss }, null, 2)}\n`;
+/**
+ * A theme as a CodeForge theme file, which `importThemeFile` reads back (decision 368). Its
+ * fonts go in it as base64 when `fontData` has their bytes (by file name), so the file works on
+ * another computer (decision 371).
+ */
+export function exportTheme(
+  theme: ThemeView,
+  fontData: Readonly<Record<string, string>> = {},
+): string {
+  const { name, light, dark, style, shader, customCss } = theme;
+  const fonts = (theme.fonts ?? []).map(({ file, ...font }) =>
+    fontData[file] ? { ...font, data: fontData[file] } : { ...font, file },
+  );
+  return `${JSON.stringify(
+    {
+      name,
+      light,
+      dark,
+      ...(style ? { style } : {}),
+      ...(fonts.length > 0 ? { fonts } : {}),
+      ...(shader ? { shader } : {}),
+      customCss,
+    },
+    null,
+    2,
+  )}\n`;
 }

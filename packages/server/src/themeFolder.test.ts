@@ -5,6 +5,7 @@ import { THEME_TOKENS, type ThemeView } from "@codeforge/contracts";
 import { createIdGenerator, noopLogger, systemClock } from "@codeforge/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { createThemeFolder } from "./themeFolder.ts";
+import { createThemeFonts } from "./themeFonts.ts";
 
 const dark = Object.fromEntries(THEME_TOKENS.map((token) => [token, "#101010"]));
 const dirs: string[] = [];
@@ -22,6 +23,7 @@ async function setup() {
     ids: createIdGenerator(systemClock),
     logger: noopLogger,
     themes: () => installed,
+    fonts: createThemeFonts({ dataDir: dir }),
     engine: {
       submit: (_id, command) => {
         submitted.push(command);
@@ -64,6 +66,34 @@ describe("the themes folder (decision 369)", () => {
     await folder.rescan();
     await expect(readFile(note, "utf8")).rejects.toThrow();
     expect(installed.map((t) => t.id)).toEqual(["half"]);
+    await folder.close();
+  });
+
+  it("keeps a font file beside a theme and lists it in the theme (decision 371)", async () => {
+    const { dir, folder, installed } = await setup();
+    const font = Buffer.concat([Buffer.from("wOF2"), Buffer.alloc(60, 7)]);
+    await writeFile(path.join(dir, "orbit.woff2"), font);
+    await writeFile(
+      path.join(dir, "orbit.json"),
+      JSON.stringify({
+        name: "Orbit",
+        dark,
+        fonts: [{ family: "Orbit Sans", file: "orbit.woff2" }],
+      }),
+    );
+    await folder.start();
+    const kept = installed[0]?.fonts?.[0];
+    expect(kept?.family).toBe("Orbit Sans");
+    expect(kept?.file).toMatch(/^[0-9a-f]{64}\.woff2$/);
+    expect(await readFile(path.join(dir, "theme-fonts", kept?.file ?? ""))).toEqual(font);
+    await writeFile(
+      path.join(dir, "fake.json"),
+      JSON.stringify({ name: "Fake", dark, fonts: [{ family: "Fake", data: "aGVsbG8gd29ybGQ=" }] }),
+    );
+    await folder.rescan();
+    expect(await readFile(path.join(dir, "fake.json.problem.txt"), "utf8")).toContain(
+      "not a WOFF2, WOFF, TTF or OTF file",
+    );
     await folder.close();
   });
 });

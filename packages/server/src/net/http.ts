@@ -17,6 +17,7 @@ import type { Attachments } from "../attachments.ts";
 import { type Auth, AuthError, type DeviceContext } from "../auth/auth.ts";
 import type { Pages } from "../pages.ts";
 import type { ReplyImages } from "../replyImages.ts";
+import { THEME_FONT_LARGEST, type ThemeFonts } from "../themeFonts.ts";
 import type { Socket } from "./connection.ts";
 
 export interface HttpDeps {
@@ -31,6 +32,8 @@ export interface HttpDeps {
   auth: Auth;
   attachments?: Attachments;
   accountIcons?: AccountIcons;
+  /** The fonts themes carry (decision 371). */
+  themeFonts?: Pick<ThemeFonts, "save" | "serve">;
   /** Copies of the images agents reported (decision 329). */
   agentImages?: Pick<AgentImages, "serve">;
   replyImages?: Pick<ReplyImages, "serve">;
@@ -204,6 +207,19 @@ export function createHttpServer(deps: HttpDeps): Server {
         } else json(res, 200, saved);
         return;
       }
+      if (pathname === "/api/theme-fonts" && deps.themeFonts) {
+        // A font for a theme being made in the editor: admins only, as installing one is (371).
+        const device = deps.auth.authenticate(bearer(req));
+        if (!device) throw new AuthError("unauthenticated", "This device is not signed in.");
+        if (!device.scopes.includes("admin")) {
+          throw new AuthError("permission_denied", "This device can't install themes.");
+        }
+        const saved = await deps.themeFonts.save(await readBytes(req, THEME_FONT_LARGEST));
+        if ("problem" in saved) {
+          json(res, 400, { code: "validation_failed", message: "That font can't be used." });
+        } else json(res, 200, saved);
+        return;
+      }
       if (pathname === "/api/pair") {
         const body = RedeemPairing.safeParse(await readJson(req));
         if (!body.success) throw new AuthError("validation_failed", "That request was not valid.");
@@ -291,6 +307,14 @@ export function createHttpServer(deps: HttpDeps): Server {
       if (req.method === "GET" && icon?.[1] && deps.accountIcons) {
         // Named by its content: only someone who has the image knows its address (decision 251).
         if (!(await deps.accountIcons.serve(icon[1], res))) {
+          json(res, 404, { code: "not_found", message: "Not found." });
+        }
+        return;
+      }
+      const font = url.pathname.match(/^\/api\/theme-fonts\/([0-9a-f]{64}\.\w+)$/);
+      if (req.method === "GET" && font?.[1] && deps.themeFonts) {
+        // Named by its content, like an account's image: the address is the only key (371).
+        if (!(await deps.themeFonts.serve(font[1], res))) {
           json(res, 404, { code: "not_found", message: "Not found." });
         }
         return;

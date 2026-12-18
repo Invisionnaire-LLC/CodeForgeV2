@@ -25,7 +25,8 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import { type ArtifactItem, artifactsOf, nextVersion } from "./artifacts.ts";
 import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
-import { parseThemeFile } from "./themeFile.ts";
+import { readThemeFile } from "./themeFile.ts";
+import type { ThemeFonts } from "./themeFonts.ts";
 import { THEME_GUIDE } from "./themeGuide.ts";
 
 /**
@@ -132,6 +133,8 @@ export interface AgentToolsDeps {
   ids: IdGenerator;
   logger: Logger;
   themes(): ThemeView[];
+  /** Where fonts carried by themes agents write are kept (decision 371). */
+  themeFonts: ThemeFonts;
   /** Board modules agents made (decision 319). */
   modules(): CustomModuleView[];
   module(id: CustomModuleId): CustomModuleView | null;
@@ -272,8 +275,8 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
    * Installs a theme an agent wrote as JSON (decision 368): its id, or what was wrong with it.
    * The id comes from the name, so saving the same name again replaces it.
    */
-  const installTheme = (json: string): Outcome | string => {
-    const parsed = parseThemeFile(json);
+  const installTheme = async (json: string): Promise<Outcome | string> => {
+    const parsed = await readThemeFile(json, { store: deps.themeFonts });
     if (!parsed.ok)
       return refuse(`${parsed.problem.replace(/\.$/, "")}. Pass help for the format.`);
     const result = deps.engine.submit(deps.ids.next("command"), {
@@ -379,7 +382,7 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
         let id = text("theme").trim();
         if (id === "help") return { text: THEME_GUIDE };
         if (id.startsWith("{")) {
-          const saved = installTheme(id);
+          const saved = await installTheme(id);
           if (typeof saved !== "string") return saved;
           id = saved;
         }

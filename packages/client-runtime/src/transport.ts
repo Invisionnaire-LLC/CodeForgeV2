@@ -90,32 +90,45 @@ export async function uploadAttachment(
   return { ok: true, ref: body as unknown as AttachmentRef };
 }
 
+/** A file the server keeps by its content and names back (`{ file }`), or why it would not. */
+async function postNamed(
+  url: string,
+  token: string | null,
+  body: Blob,
+): Promise<{ ok: true; file: string } | { ok: false; code: string; message: string }> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      "content-type": body.type || "application/octet-stream",
+    },
+    body,
+  });
+  const answer = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok || typeof answer.file !== "string") {
+    return {
+      ok: false,
+      code: String(answer.code ?? "internal"),
+      message: String(answer.message ?? "Upload failed."),
+    };
+  }
+  return { ok: true, file: answer.file };
+}
+
 /**
  * Stores an image for an account's mark (`POST /api/account-icons`, admin scope). The server
  * names it by its content; the account then wears it through `instance.update` (decision 251).
  */
-export async function uploadAccountIcon(
-  baseUrl: string,
-  token: string | null,
-  image: Blob,
-): Promise<{ ok: true; file: string } | { ok: false; code: string; message: string }> {
-  const response = await fetch(`${baseUrl}/api/account-icons`, {
-    method: "POST",
-    headers: {
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      "content-type": image.type || "application/octet-stream",
-    },
-    body: image,
-  });
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok || typeof body.file !== "string") {
-    return {
-      ok: false,
-      code: String(body.code ?? "internal"),
-      message: String(body.message ?? "Upload failed."),
-    };
-  }
-  return { ok: true, file: body.file };
+export function uploadAccountIcon(baseUrl: string, token: string | null, image: Blob) {
+  return postNamed(`${baseUrl}/api/account-icons`, token, image);
+}
+
+/**
+ * Stores a font for a theme (`POST /api/theme-fonts`, admin scope). The server names it by its
+ * content; the theme then lists it in `fonts` (decision 371).
+ */
+export function uploadThemeFont(baseUrl: string, token: string | null, font: Blob) {
+  return postNamed(`${baseUrl}/api/theme-fonts`, token, font);
 }
 
 /** An older page of a thread's history over HTTP (08), as `history.page` returns it. */

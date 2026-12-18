@@ -170,6 +170,12 @@ export const SETTINGS_INDEX: readonly {
     hint: "themeShare.claudeDesktopHint",
   },
   {
+    id: "theme-effects",
+    to: "/settings/appearance",
+    label: "themeEffects.label",
+    hint: "themeEffects.hint",
+  },
+  {
     id: "themes-folder",
     to: "/settings/appearance",
     label: "themeShare.folder",

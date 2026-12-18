@@ -100,7 +100,10 @@ The package layout and commands are in `README.md`.
   density, canvas), and CSS aimed at `data-cf` hooks. Cyber is built in (`theme/builtin.ts`).
   Other apps install themes through `<data folder>/themes` (`server/src/themeFolder.ts`) or the
   stdio MCP server `codeforge-server mcp` (`server/src/themeMcp.ts`); Appearance connects
-  Claude Desktop to it.
+  Claude Desktop to it. A theme carries its own font files (decision 371: kept by content in
+  `<data folder>/theme-fonts`, `server/src/themeFonts.ts`, read through `themeFile.ts`) and a
+  GLSL shader drawn behind the sidebar and board (decision 373: `web/src/theme/shader.ts`,
+  `components/ThemeBackdrop.tsx`; each device can turn shaders off).
 - Custom modules (decision 319): agents save board modules with `save_module`; a module is
   a record (`contracts/src/modules.ts`, table `custom_modules`) whose page runs in the
   `show_page` frame and reaches the app only through `window.codeforge`

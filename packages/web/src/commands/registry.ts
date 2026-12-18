@@ -74,6 +74,7 @@ export const ACTIONS = {
   "notifications.enable": { label: "action.notifications", shortcut: null },
   "theme.pick": { label: "action.theme", shortcut: null },
   "theme.new": { label: "theme.new", shortcut: null },
+  "theme.toggleEffects": { label: "themeEffects.label", shortcut: null },
   "themes.connectClaudeDesktop": { label: "themeShare.connectAction", shortcut: null },
   "board.arrange": { label: "action.arrangeBoard", shortcut: null },
   "board.addModule": { label: "action.addModule", shortcut: null },

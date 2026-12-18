@@ -836,6 +836,31 @@ export const en = {
   "theme.cssHint":
     "Added after the app's styles. Aim at the data-cf hooks (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message), and use the color variables, such as var(--accent).",
   "theme.save": "Save theme",
+  "theme.fonts": "Fonts",
+  "theme.fontsHint":
+    "Font files the theme carries: WOFF2, WOFF, TTF or OTF, up to 2 MB each. Name a family in the font fields above, or in the CSS, to use it.",
+  "theme.addFont": "Add font file",
+  "theme.fontFamily": "Family",
+  "theme.fontWeight": "Weight",
+  "theme.fontStyle": "Style",
+  "theme.fontStyle.normal": "Normal",
+  "theme.fontStyle.italic": "Italic",
+  "theme.removeFont": "Remove font",
+  "theme.fontFailed":
+    "That font file could not be kept. Use a WOFF2, WOFF, TTF or OTF file of up to 2 MB.",
+  "theme.shader": "Shader",
+  "theme.shaderHint":
+    "A GLSL fragment shader drawn live behind the app, in Shadertoy's form: mainImage(out vec4 color, in vec2 coord). It gets iTime, iResolution, iMouse and the theme's colors as cfBg, cfCard, cfText and cfAccent.",
+  "theme.shaderExample": "Insert example",
+  "theme.shaderOpacity": "Opacity",
+  "theme.shaderSpeed": "Speed",
+  "theme.shaderOff":
+    "Theme shaders are off on this device. Turn them on under Effects to see this one.",
+  "themeEffects.section": "Effects",
+  "themeEffects.label": "Theme shaders",
+  "themeEffects.hint":
+    "Draw the shader a theme carries behind the app on this device. It holds still when the system asks for less motion.",
+  "themeEffects.problem": "The theme's shader is not drawn: {problem}",
   "themeShare.section": "Themes from other apps",
   "themeShare.folder": "Themes folder",
   "themeShare.folderHint":

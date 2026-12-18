@@ -852,6 +852,31 @@ export const es: Record<MessageKey, string> = {
   "theme.cssHint":
     "Se añade después de los estilos de la app. Apunta a los ganchos data-cf (topbar, brand, sidebar, thread, main, tile, tile-head, tile-title, tab, composer, composer-head, composer-bar, attach, send, user-message), y usa las variables de color, como var(--accent).",
   "theme.save": "Guardar tema",
+  "theme.fonts": "Fuentes",
+  "theme.fontsHint":
+    "Archivos de fuente que lleva el tema: WOFF2, WOFF, TTF u OTF, de hasta 2 MB cada uno. Nombra una familia en los campos de fuente de arriba, o en el CSS, para usarla.",
+  "theme.addFont": "Añadir archivo de fuente",
+  "theme.fontFamily": "Familia",
+  "theme.fontWeight": "Grosor",
+  "theme.fontStyle": "Estilo",
+  "theme.fontStyle.normal": "Normal",
+  "theme.fontStyle.italic": "Cursiva",
+  "theme.removeFont": "Quitar fuente",
+  "theme.fontFailed":
+    "No se pudo guardar ese archivo de fuente. Usa un archivo WOFF2, WOFF, TTF u OTF de hasta 2 MB.",
+  "theme.shader": "Shader",
+  "theme.shaderHint":
+    "Un shader de fragmentos GLSL dibujado en vivo detrás de la app, en la forma de Shadertoy: mainImage(out vec4 color, in vec2 coord). Recibe iTime, iResolution, iMouse y los colores del tema como cfBg, cfCard, cfText y cfAccent.",
+  "theme.shaderExample": "Insertar ejemplo",
+  "theme.shaderOpacity": "Opacidad",
+  "theme.shaderSpeed": "Velocidad",
+  "theme.shaderOff":
+    "Los shaders de tema están desactivados en este dispositivo. Actívalos en Efectos para ver este.",
+  "themeEffects.section": "Efectos",
+  "themeEffects.label": "Shaders de tema",
+  "themeEffects.hint":
+    "Dibuja detrás de la app el shader que lleva un tema, en este dispositivo. Se queda quieto cuando el sistema pide menos movimiento.",
+  "themeEffects.problem": "El shader del tema no se dibuja: {problem}",
   "themeShare.section": "Temas desde otras apps",
   "themeShare.folder": "Carpeta de temas",
   "themeShare.folderHint":

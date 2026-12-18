@@ -3921,6 +3921,20 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      these hooks (`[data-tile-head]`, `.board-tile-title`, `.board-tab`), so it works there too.
      The message box's frame is drawn behind it, not cut out of it, so its menus still show.
 
+371. **Themes carry their own fonts.** Asked by the user: a full theme needs its own type. A
+     theme lists up to 12 `fonts`, each a family, a weight (one, or a variable font's range), a
+     style, and a file kept in `<data folder>/theme-fonts`, named by the SHA-256 of its bytes and
+     served from `/api/theme-fonts/<file>` like an account's image (decision 251). Only real WOFF2,
+     WOFF, TTF and OTF files are kept, up to 2 MB each and 8 MB a theme; files no theme uses go
+     when the server starts. The app writes an `@font-face` for each (`web/src/theme/fonts.ts`), so
+     its content policy stays `font-src 'self'`: fonts from the internet still cannot load, which
+     the user chose over Google Fonts by name (every device would contact Google). A theme file
+     gives a font's bytes as `data` (base64), `path` (a file on the server's computer) or `file`
+     (one beside it in the themes folder); `server/src/themeFile.ts` keeps them for the folder,
+     `set_theme` and the MCP server alike. The editor uploads font files (`POST /api/theme-fonts`,
+     admin), and Export puts the fonts in the file as base64 so it works on another computer;
+     Import keeps them again. Theme files may now be 12 MB (VS Code files stay at 256 KB).
+
 372. **A change of thread swaps the page in one step.** Reported by the user as a flash of the
      theme on every change of thread. The theme was not applied again: the thread page was
      replaced by "Loading…" until the next thread's snapshot came, and the main area, which draws
@@ -3928,3 +3942,17 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      moment. `ThreadPage` now keeps the open thread on screen (inert, `aria-busy`) until the next
      one has its thread or is known missing, then swaps. A thread slower than 800 ms (the
      connection is down) gets the loading page as before.
+
+373. **Themes can carry a shader, and animate.** Asked by the user, who chose shader code over a
+     node editor for now. A theme's `shader` is a GLSL ES 3.00 fragment shader in Shadertoy's form,
+     `mainImage(out vec4 color, in vec2 coord)`, with `iTime`, `iTimeDelta`, `iFrame`,
+     `iResolution`, `iMouse` and the theme's colors as `cfBg`, `cfCard`, `cfText`, `cfAccent`
+     (`web/src/theme/shader.ts`), plus `opacity`, `speed` and `scale`. It is drawn in WebGL 2 on a
+     canvas behind the sidebar and the board (`components/ThemeBackdrop.tsx`, `[data-cf=stage]`,
+     `[data-cf=backdrop]`), at half the pixels by default and at most 30 frames a second, nothing
+     while the page is hidden, one still frame when the system asks for less motion. A shader that
+     does not compile, or a lost GPU context, stops it and says why in Appearance and the editor.
+     Each device can turn theme shaders off (Settings › Appearance › Effects, the palette's "Theme
+     shaders"). Shader code runs on the GPU only and reaches nothing in the page. Animations were
+     already possible in a theme's CSS; the format now says so and asks for them to sit inside
+     `prefers-reduced-motion: no-preference`. A node graph that writes the shader is left for later.

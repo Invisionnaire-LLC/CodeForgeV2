@@ -27,6 +27,7 @@ import { Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge } from "./SidebarEdge.tsx";
 import { openSettings, useSettingsDialog } from "./settings/settingsDialog.ts";
 import { SIDEBAR_RAIL } from "./sidebarWidth.ts";
+import { ThemeBackdrop } from "./ThemeBackdrop.tsx";
 import { useDisplayPrefs } from "./useDisplayPrefs.ts";
 import { useNotifications } from "./useNotifications.ts";
 import { useTopbarSlot } from "./useTopbarSlot.ts";
@@ -287,12 +288,14 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
           </span>
         </header>
         <div
+          data-cf="stage"
           className={cn(
-            "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:var(--canvas)] narrow:flex-col",
+            "relative flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:var(--canvas)] narrow:flex-col",
             sidebarHidden && "sidebar-hidden",
             artifacts && "artifacts-open",
           )}
         >
+          <ThemeBackdrop />
           {!docked && !artifactFull && <Sidebar />}
           {!docked && !artifactFull && !rail && <SidebarEdge />}
           <main
