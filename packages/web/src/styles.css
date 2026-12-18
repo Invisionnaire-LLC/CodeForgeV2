@@ -8,6 +8,25 @@
   --topbar-pad: 14px;
   /* A surface a step above the page's own: menus, the composer. Follows the theme's tokens. */
   --raised: color-mix(in srgb, var(--card) 94%, var(--text));
+  /* The extra theme tokens (contracts `THEME_EXTRA_TOKENS`, decision 368). A theme may set any
+     of them; one it leaves out is mixed here from the base tokens. The terminal's colours have
+     no defaults: xterm keeps its own for any the theme leaves out. */
+  --sidebar: var(--card);
+  --topbar: var(--bg);
+  --composer: var(--raised);
+  --canvas: light-dark(var(--bg), #000);
+  --selection: color-mix(in srgb, var(--accent) 30%, transparent);
+  --code-bg: var(--bg);
+  --syntax-comment: var(--text-muted);
+  --syntax-keyword: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --syntax-string: color-mix(in srgb, var(--success) 70%, var(--text));
+  --syntax-number: color-mix(in srgb, var(--warning) 70%, var(--text));
+  --syntax-type: color-mix(in srgb, var(--warning) 70%, var(--text));
+  --syntax-function: color-mix(in srgb, var(--accent) 45%, var(--text));
+  --syntax-variable: color-mix(in srgb, var(--accent) 45%, var(--text));
+  --diff-add: var(--success);
+  --diff-del: var(--danger);
+  --info: var(--accent);
 
   --bg: #f4f4f5;
   --card: #ffffff;
@@ -67,6 +86,10 @@ body {
   color: var(--text);
   font: 14px / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--selection);
 }
 
 :focus-visible {
@@ -210,7 +233,7 @@ h2 {
   -webkit-box-decoration-break: clone;
 }
 .assistant-text pre {
-  background: var(--bg);
+  background: var(--code-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
   padding: 10px 12px;
@@ -224,7 +247,7 @@ h2 {
 .code-block {
   border: 1px solid var(--card-border);
   border-radius: var(--radius-small);
-  background: var(--bg);
+  background: var(--code-bg);
   overflow: hidden;
 }
 .code-block-header {
@@ -340,44 +363,48 @@ h2 {
   --pele-critical: var(--danger);
   --pele-font: var(--font-ui);
 }
-/* Code colours come from the theme's own tokens, mixed toward the text colour so they keep
-   their contrast on any theme (decision 235). */
+/* Code colours are the theme's syntax tokens; by default they are its own colours mixed toward
+   the text colour, so they keep their contrast on any theme (decisions 235, 368). */
 .hljs-comment,
 .hljs-quote,
 .hljs-meta {
-  color: var(--text-muted);
+  color: var(--syntax-comment);
 }
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-name,
 .hljs-section,
 .hljs-doctag {
-  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  color: var(--syntax-keyword);
 }
 .hljs-string,
 .hljs-regexp,
 .hljs-symbol,
 .hljs-bullet,
 .hljs-addition {
-  color: color-mix(in srgb, var(--success) 70%, var(--text));
+  color: var(--syntax-string);
 }
 .hljs-number,
 .hljs-literal,
-.hljs-built_in,
-.hljs-type,
 .hljs-attr,
 .hljs-attribute,
 .hljs-selector-class,
 .hljs-selector-id {
-  color: color-mix(in srgb, var(--warning) 70%, var(--text));
+  color: var(--syntax-number);
 }
-.hljs-title,
+.hljs-built_in,
+.hljs-type {
+  color: var(--syntax-type);
+}
+.hljs-title {
+  color: var(--syntax-function);
+}
 .hljs-variable,
 .hljs-template-variable {
-  color: color-mix(in srgb, var(--accent) 45%, var(--text));
+  color: var(--syntax-variable);
 }
 .hljs-deletion {
-  color: var(--danger);
+  color: var(--diff-del);
 }
 .hljs-emphasis {
   font-style: italic;
@@ -655,6 +682,21 @@ h2 {
   /* The canvas behind the tiles: plain black in a dark theme, the page's own colour in a light
      one (decisions 197, 280). */
   background-color: var(--board-canvas);
+}
+/* A theme may draw a pattern on the canvas (decision 368); `theme/apply.ts` sets the attribute.
+   While arranging, the snap grid's dots take its place. */
+:root[data-cf-canvas="dots"] .board:not(.board-arranging) {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text-muted) 40%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 22px 22px;
+}
+:root[data-cf-canvas="grid"] .board:not(.board-arranging) {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 /* While arranging, dots mark the snap grid's cells on the canvas, and a dashed line marks each
    tile as something to move. */

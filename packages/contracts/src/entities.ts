@@ -95,9 +95,75 @@ export const THEME_TOKENS = [
   "idle",
   "focus",
 ] as const;
+/**
+ * Colors a theme may also set (decision 368). One left out is mixed from the base tokens in the
+ * stylesheet, so a theme of only the sixteen base tokens looks as it always did.
+ */
+export const THEME_EXTRA_TOKENS = [
+  "sidebar",
+  "topbar",
+  "composer",
+  "canvas",
+  "selection",
+  "code-bg",
+  "syntax-comment",
+  "syntax-keyword",
+  "syntax-string",
+  "syntax-number",
+  "syntax-function",
+  "syntax-type",
+  "syntax-variable",
+  "diff-add",
+  "diff-del",
+  "info",
+  "term-black",
+  "term-red",
+  "term-green",
+  "term-yellow",
+  "term-blue",
+  "term-magenta",
+  "term-cyan",
+  "term-white",
+  "term-bright-black",
+  "term-bright-red",
+  "term-bright-green",
+  "term-bright-yellow",
+  "term-bright-blue",
+  "term-bright-magenta",
+  "term-bright-cyan",
+  "term-bright-white",
+] as const;
+export type ThemeToken = (typeof THEME_TOKENS)[number] | (typeof THEME_EXTRA_TOKENS)[number];
 const HexColor = z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/));
-export const ThemeTokens = z.record(z.enum(THEME_TOKENS), HexColor);
+/** One mode's colors: every base token, and any of the extra ones. */
+export const ThemeTokens = z
+  .partialRecord(z.enum([...THEME_TOKENS, ...THEME_EXTRA_TOKENS]), HexColor)
+  .check(
+    z.refine((tokens) => THEME_TOKENS.every((token) => token in tokens), {
+      message: "A theme needs every base color.",
+    }),
+  );
 export type ThemeTokens = z.infer<typeof ThemeTokens>;
+
+/** A font stack: names, quotes, commas and spaces, nothing that could end the CSS value. */
+const FontStack = z.string().check(z.maxLength(300), z.regex(/^[\w\s"',.-]+$/));
+/**
+ * What a theme sets beyond colors (decision 368): fonts, corners, spacing and the board's
+ * canvas. Each left out keeps the app's own.
+ */
+export const ThemeStyle = z.object({
+  fontUi: z.optional(FontStack),
+  fontCode: z.optional(FontStack),
+  /** Corner radius of cards in px; controls take 4 px less. */
+  radius: z.optional(z.int().check(z.minimum(0), z.maximum(24))),
+  density: z.optional(z.enum(["compact", "normal", "roomy"])),
+  /** The board's canvas behind the tiles. */
+  canvas: z.optional(z.enum(["plain", "dots", "grid"])),
+});
+export type ThemeStyle = z.infer<typeof ThemeStyle>;
+
+/** Theme ids the app has built in; an installed theme cannot take one (decision 368). */
+export const BUILTIN_THEME_IDS = ["system", "light", "dark", "cyber"] as const;
 
 /** An installed theme, shared by every client of the environment; each picks its own (10). */
 export const ThemeView = z.object({
@@ -106,6 +172,7 @@ export const ThemeView = z.object({
   /** One mode or both; a one-mode theme switches the app to that mode. */
   light: z.nullable(ThemeTokens),
   dark: z.nullable(ThemeTokens),
+  style: z.optional(ThemeStyle),
   customCss: z.string().check(z.maxLength(100_000)),
   source: z.enum(["codeforge", "vscode"]),
 });

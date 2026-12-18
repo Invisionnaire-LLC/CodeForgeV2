@@ -73,6 +73,7 @@ export const ACTIONS = {
   "actions.open": { label: "action.projectActions", shortcut: null },
   "notifications.enable": { label: "action.notifications", shortcut: null },
   "theme.pick": { label: "action.theme", shortcut: null },
+  "theme.new": { label: "theme.new", shortcut: null },
   "board.arrange": { label: "action.arrangeBoard", shortcut: null },
   "board.addModule": { label: "action.addModule", shortcut: null },
   "board.layoutTiles": { label: "action.boardTiles", shortcut: null },

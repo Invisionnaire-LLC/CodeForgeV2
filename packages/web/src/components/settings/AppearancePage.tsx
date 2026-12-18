@@ -8,6 +8,7 @@ import { Item, ItemGroup } from "~/components/ui/item.tsx";
 import { Switch } from "~/components/ui/switch.tsx";
 import { cn } from "~/lib/utils.ts";
 import { useCan, useClient, useShell } from "../../client.tsx";
+import { useAction } from "../../commands/registry.ts";
 import { en, type MessageKey } from "../../i18n/en.ts";
 import {
   chooseLanguage,
@@ -18,7 +19,13 @@ import {
 } from "../../i18n/locale.ts";
 import { errorText, t } from "../../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "../../theme/apply.ts";
-import { type ImportedTheme, importThemeFile, pairThemes } from "../../theme/importer.ts";
+import { BUILTIN_VIEWS, DARK } from "../../theme/builtin.ts";
+import {
+  exportTheme,
+  type ImportedTheme,
+  importThemeFile,
+  pairThemes,
+} from "../../theme/importer.ts";
 import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
@@ -30,6 +37,7 @@ import {
   SettingsSection,
   StackedRow,
 } from "./settingRow.tsx";
+import { ThemeEditor } from "./ThemeEditor.tsx";
 
 const reasonText = (reason: string) => {
   const key = `theme.reason.${reason}`;
@@ -158,6 +166,16 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
   );
 }
 
+/** Saves a theme as a CodeForge theme file, which Import reads back (decision 368). */
+function downloadTheme(theme: ThemeView) {
+  const url = URL.createObjectURL(new Blob([exportTheme(theme)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${theme.id}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** This browser's language (M8); changing it reloads so every label is read again. */
 function LanguageRow() {
   const choice = languageChoice();
@@ -247,6 +265,22 @@ export function AppearancePage() {
   const { selected, select } = useThemeState();
   const input = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<File[] | null>(null);
+  const [editing, setEditing] = useState<{ from: ThemeView; edit: boolean } | null>(null);
+  const viewOf = (id: string) => [...BUILTIN_VIEWS, ...themes].find((th) => th.id === id) ?? null;
+  // A new theme starts from the one in use; "System" starts from Dark.
+  const newTheme = () =>
+    setEditing({
+      from: viewOf(selected) ?? {
+        id: "dark",
+        name: t("theme.dark"),
+        light: null,
+        dark: DARK,
+        customCss: "",
+        source: "codeforge",
+      },
+      edit: false,
+    });
+  useAction("theme.new", newTheme, { enabled: admin });
   const onFiles = (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
     e.target.value = "";
@@ -265,6 +299,11 @@ export function AppearancePage() {
           <>
             <InfoTip text={t("theme.scope")} />
             {admin && (
+              <Button type="button" size="sm" onClick={newTheme}>
+                {t("theme.new")}
+              </Button>
+            )}
+            {admin && (
               <Button type="button" size="sm" onClick={() => input.current?.click()}>
                 {t("theme.import")}
               </Button>
@@ -282,6 +321,7 @@ export function AppearancePage() {
       >
         {ids.map((id) => {
           const theme = themes.find((th) => th.id === id);
+          const view = viewOf(id);
           return (
             <li
               key={id}
@@ -307,16 +347,41 @@ export function AppearancePage() {
                   )}
                 </span>
               </label>
-              {theme && admin && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => void uninstall(theme)}
-                >
-                  {t("theme.uninstall")}
-                </Button>
-              )}
+              <span className="flex flex-wrap justify-end gap-1.5">
+                {theme && admin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setEditing({ from: theme, edit: true })}
+                  >
+                    {t("theme.edit")}
+                  </Button>
+                )}
+                {view && admin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setEditing({ from: view, edit: false })}
+                  >
+                    {t("theme.duplicate")}
+                  </Button>
+                )}
+                {view && (
+                  <Button type="button" size="sm" onClick={() => downloadTheme(view)}>
+                    {t("theme.export")}
+                  </Button>
+                )}
+                {theme && admin && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => void uninstall(theme)}
+                  >
+                    {t("theme.uninstall")}
+                  </Button>
+                )}
+              </span>
             </li>
           );
         })}
@@ -326,6 +391,14 @@ export function AppearancePage() {
         <LanguageRow />
       </SettingsSection>
       {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
+      {editing && (
+        <ThemeEditor
+          from={editing.from}
+          edit={editing.edit}
+          installed={themes}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </SettingsFrame>
   );
 }

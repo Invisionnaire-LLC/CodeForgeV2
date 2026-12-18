@@ -1,6 +1,6 @@
 import type { ThemeTokens, ThemeView } from "@codeforge/contracts";
 import { t } from "../i18n/t.ts";
-import { DARK, LIGHT } from "./builtin.ts";
+import { BUILTIN_VIEWS, LIGHT } from "./builtin.ts";
 
 // Apart from the Appearance page, which loads on demand, since the shell's theme picker uses
 // these too.
@@ -27,13 +27,14 @@ export function Swatch(props: { tokens: ThemeTokens | null | undefined }) {
 }
 
 export function themeLabel(id: string, themes: readonly ThemeView[]): string {
-  if (id === "system" || id === "light" || id === "dark") return t(`theme.${id}`);
+  if (id === "system" || id === "light" || id === "dark" || id === "cyber") {
+    return t(`theme.${id}`);
+  }
   return themes.find((th) => th.id === id)?.name ?? id;
 }
 
 export function themeTokens(id: string, themes: readonly ThemeView[]): ThemeTokens | null {
-  if (id === "light" || id === "system") return LIGHT;
-  if (id === "dark") return DARK;
-  const theme = themes.find((th) => th.id === id);
+  if (id === "system") return LIGHT;
+  const theme = [...BUILTIN_VIEWS, ...themes].find((th) => th.id === id);
   return theme ? (theme.dark ?? theme.light) : null;
 }

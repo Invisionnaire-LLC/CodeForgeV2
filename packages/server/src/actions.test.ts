@@ -238,6 +238,10 @@ describe("themes (10, S70)", () => {
         payload: { theme: { ...theme, id: "empty", dark: null } },
       }),
     ).toMatchObject({ status: "rejected", error: { code: "validation_failed" } });
+    // A built-in theme's id stays the built-in one's (decision 368).
+    expect(
+      h.client({ type: "theme.install", payload: { theme: { ...theme, id: "cyber" } } }),
+    ).toMatchObject({ status: "rejected", error: { code: "validation_failed" } });
     h.client({ type: "theme.uninstall", payload: { themeId: "night-owl" } });
     expect(h.store.shellSnapshot().themes).toEqual([]);
     expect(h.client({ type: "theme.uninstall", payload: { themeId: "night-owl" } })).toMatchObject({

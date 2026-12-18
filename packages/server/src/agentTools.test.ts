@@ -212,6 +212,66 @@ describe("CodeForge tools for agents (M8)", () => {
     });
   });
 
+  it("an agent installs a theme it wrote as JSON and suggests it; help gives the format (decision 368)", async () => {
+    const { h, tools, threadId } = await setup();
+    const server = tools.forThread(threadId);
+    if (!server) throw new Error("no tool server");
+    h.send(threadId, "hello");
+    const call = (theme: string) =>
+      post(
+        server.url,
+        rpc(1, "tools/call", { name: "set_theme", arguments: { theme } }),
+        server.headers,
+      );
+    expect(JSON.stringify((await call("help")).body)).toContain("data-cf=composer");
+    const base = {
+      bg: "#05060b",
+      card: "#090c14",
+      "card-border": "#1a2b40",
+      text: "#d6f7ff",
+      "text-muted": "#7d9ab3",
+      hover: "#0f1724",
+      active: "#16233a",
+      accent: "#00e5ff",
+      "accent-text": "#00141a",
+      "user-bubble": "#111a2c",
+      danger: "#ff3d6e",
+      "danger-soft": "#2b0c17",
+      warning: "#ffd319",
+      success: "#2bff88",
+      idle: "#5c7189",
+      focus: "#ff2bd6",
+    };
+    const missing = await call(JSON.stringify({ name: "Half", dark: { bg: "#000000" } }));
+    expect(missing.body).toMatchObject({ result: { isError: true } });
+    const saved = await call(
+      JSON.stringify({
+        name: "Neon Night",
+        dark: { ...base, "syntax-keyword": "#ff2bd6" },
+        style: { radius: 2, canvas: "grid" },
+        customCss: "[data-cf=brand] { color: var(--accent) }",
+      }),
+    );
+    expect(saved.body).toMatchObject({ result: { content: [{ type: "text" }] } });
+    expect(h.store.read.themes().find((th) => th.id === "neon-night")).toMatchObject({
+      name: "Neon Night",
+      light: null,
+      dark: { "syntax-keyword": "#ff2bd6" },
+      style: { radius: 2, canvas: "grid" },
+    });
+    const notice = h.sqlite
+      .prepare(
+        "SELECT payload FROM items WHERE thread_id = ? AND kind = 'notice' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(threadId as ThreadId);
+    expect(JSON.parse(String(notice?.payload))).toMatchObject({
+      params: { themeId: "neon-night", theme: "Neon Night" },
+    });
+    // A theme named like a built-in one is saved beside it, not over it.
+    await call(JSON.stringify({ name: "Cyber", dark: base }));
+    expect(h.store.read.themes().some((th) => th.id === "cyber-custom")).toBe(true);
+  });
+
   it("a page an agent shows becomes an item in the thread (decision 238)", async () => {
     const { h, tools, threadId } = await setup();
     const server = tools.forThread(threadId);

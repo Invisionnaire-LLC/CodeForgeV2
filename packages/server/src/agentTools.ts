@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import {
   ArtifactFormat,
   type ArtifactId,
+  BUILTIN_THEME_IDS,
   CustomModuleId,
   CustomModuleView,
   MODULE_DEFAULT_MIN,
@@ -14,7 +15,7 @@ import {
   ModuleIconName,
   ModulePower,
   ModuleRead,
-  type ThemeView,
+  ThemeView,
   type ThreadId,
   ThreadRename,
   ThreadSetPreview,
@@ -24,6 +25,7 @@ import type { IdGenerator, Logger } from "@codeforge/shared";
 import { type ArtifactItem, artifactsOf, nextVersion } from "./artifacts.ts";
 import { MODULE_GUIDE } from "./moduleGuide.ts";
 import type { Pages } from "./pages.ts";
+import { THEME_GUIDE } from "./themeGuide.ts";
 
 /**
  * CodeForge's own tools for agents (M8): a small MCP server over streamable HTTP, stateless and
@@ -36,7 +38,7 @@ const SERVER_NAME = "codeforge";
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 // A page is at most 384 KB of HTML (`PAGE_LIMIT`); JSON escaping adds to that.
 const BODY_LIMIT = 512 * 1024;
-const BUILTIN_THEMES = ["system", "light", "dark"];
+const BUILTIN_THEMES: readonly string[] = BUILTIN_THEME_IDS;
 
 /**
  * Sent once at `initialize`; kept short because agents pay for it on every turn (12). The second
@@ -71,7 +73,7 @@ export const TOOLS = [
   {
     name: "set_theme",
     description:
-      "Suggest an app theme; the user applies it with one click. system, light, dark or an installed theme's id.",
+      "Suggest an app theme; the user applies it with one click. An id (system, light, dark, cyber or an installed one), a new theme as JSON (installed first), or help for its format.",
     inputSchema: object({ theme: { type: "string" } }, ["theme"]),
   },
   {
@@ -265,6 +267,48 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
     };
   };
 
+  /**
+   * Installs a theme an agent wrote as JSON (decision 368): its id, or what was wrong with it.
+   * The id comes from the name, so saving the same name again replaces it.
+   */
+  const installTheme = (json: string): Outcome | string => {
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(json) as Record<string, unknown>;
+    } catch {
+      return refuse("That is not valid JSON. Pass help for the format.");
+    }
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    let id =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || "theme";
+    if (BUILTIN_THEMES.includes(id)) id = `${id}-custom`;
+    const parsed = ThemeView.safeParse({
+      id,
+      name,
+      light: data.light ?? null,
+      dark: data.dark ?? null,
+      ...(data.style === undefined ? {} : { style: data.style }),
+      customCss: typeof data.customCss === "string" ? data.customCss : "",
+      source: "codeforge",
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return refuse(
+        `${issue?.path.join(".") || "theme"}: ${issue?.message ?? "not valid"}. Pass help for the format.`,
+      );
+    }
+    const result = deps.engine.submit(deps.ids.next("command"), {
+      type: "theme.install",
+      payload: { theme: parsed.data },
+    });
+    if (result.status === "rejected") return refuse(result.error.message);
+    return id;
+  };
+
   /** Stores a page and puts it in the thread's current turn; null when that worked. */
   const showPage = async (
     threadId: ThreadId,
@@ -357,7 +401,13 @@ export function createAgentTools(deps: AgentToolsDeps): AgentTools {
           }
         );
       case "set_theme": {
-        const id = text("theme").trim();
+        let id = text("theme").trim();
+        if (id === "help") return { text: THEME_GUIDE };
+        if (id.startsWith("{")) {
+          const saved = installTheme(id);
+          if (typeof saved !== "string") return saved;
+          id = saved;
+        }
         const installed = deps.themes();
         const known = BUILTIN_THEMES.includes(id) || installed.some((t) => t.id === id);
         if (!known) {

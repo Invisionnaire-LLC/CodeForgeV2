@@ -1,7 +1,7 @@
-import type { ThemeView } from "@codeforge/contracts";
+import { ThemeView } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { resolveTheme, showsDark } from "./apply.ts";
-import { DARK, LIGHT } from "./builtin.ts";
+import { resolveTheme, showsDark, styleVars } from "./apply.ts";
+import { BUILTIN_VIEWS, CYBER, DARK, LIGHT } from "./builtin.ts";
 
 const theme = (light: boolean, dark: boolean): ThemeView => ({
   id: "t",
@@ -30,5 +30,29 @@ describe("resolving a theme (10)", () => {
     expect(showsDark("light", true)).toBe(false);
     expect(showsDark(null, true)).toBe(true);
     expect(showsDark(null, false)).toBe(false);
+  });
+
+  it("built-in themes win over an installed one of the same id, and Cyber is dark (decision 368)", () => {
+    const impostor = { ...theme(true, false), id: "cyber" };
+    expect(resolveTheme("cyber", [impostor], false)).toMatchObject({
+      mode: "dark",
+      tokens: CYBER.dark,
+      style: { canvas: "grid", radius: 4 },
+    });
+  });
+
+  it("the built-in themes are valid themes", () => {
+    for (const view of BUILTIN_VIEWS) expect(ThemeView.safeParse(view).success).toBe(true);
+  });
+
+  it("turns a theme's style into variables, empty for what it leaves to the stylesheet", () => {
+    expect(styleVars({ radius: 2, density: "compact", fontCode: "Fira Code" })).toEqual({
+      "--font-ui": "",
+      "--font-code": "Fira Code",
+      "--radius": "2px",
+      "--radius-small": "0px",
+      "--spacing": "0.22rem",
+    });
+    expect(Object.values(styleVars({})).every((v) => v === "")).toBe(true);
   });
 });

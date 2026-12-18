@@ -10,14 +10,17 @@ import { gzipSync } from "node:zlib";
 
 const BUDGET = {
   // Raised from 280 KB, all of it in use, for artifacts: the card, the open tabs and their text
-  // (decision 360). The view itself loads on first use.
-  entryJs: 285 * 1024,
+  // (decision 360). The view itself loads on first use. Raised from 285 KB, all of it in use,
+  // for the extra theme tokens, theme styles and the built-in Cyber theme, which must be there
+  // before the first paint (decision 368).
+  entryJs: 290 * 1024,
   // Raised from 400 KB when the gateway-accounts Settings had used it up and a reply's tables and
   // file links took it past (decision 303), from 420 KB when the preview's controls did
   // (decision 338), from 425 KB when resizing with folded tiles did (decision 351), and from
   // 430 KB for the sub-agents' Pixelings, 7 KB of sprites and scenes (decision 356), and from
-  // 440 KB for artifacts and their spreadsheet formulas, 8 KB (decision 360).
-  totalJs: 450 * 1024,
+  // 440 KB for artifacts and their spreadsheet formulas, 8 KB (decision 360), and from 450 KB for
+  // the theme editor and the extra theme tokens, 4.5 KB (decision 368).
+  totalJs: 460 * 1024,
   // What a reply may need to be drawn, each one file fetched on first use: the code highlighter
   // (decision 235) and the diagram renderer (decision 236). Not part of `totalJs`.
   replyJs: 320 * 1024,

@@ -1,10 +1,17 @@
-import { THEME_TOKENS, type ThemeTokens, type ThemeView } from "@codeforge/contracts";
+import {
+  BUILTIN_THEME_IDS,
+  THEME_EXTRA_TOKENS,
+  THEME_TOKENS,
+  type ThemeStyle,
+  type ThemeTokens,
+  type ThemeView,
+} from "@codeforge/contracts";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { DARK, LIGHT } from "./builtin.ts";
+import { BUILTIN_VIEWS } from "./builtin.ts";
 
 const KEY = "codeforge.theme";
-export const BUILTIN_THEMES = ["system", "light", "dark"] as const;
+export const BUILTIN_THEMES = BUILTIN_THEME_IDS;
 
 interface ThemeState {
   /** This client's theme: a built-in one or an installed theme's id (14, client settings). */
@@ -43,24 +50,47 @@ function usePrefersDark(): boolean {
   return dark;
 }
 
-/** The tokens and mode a theme id shows as now; null tokens leave the stylesheet's defaults. */
+/** What a theme id shows as now; null tokens leave the stylesheet's defaults. */
 export function resolveTheme(
   id: string,
   themes: readonly ThemeView[],
   prefersDark: boolean,
-): { tokens: ThemeTokens | null; mode: "light" | "dark" | null; css: string; known: boolean } {
-  if (id === "light") return { tokens: LIGHT, mode: "light", css: "", known: true };
-  if (id === "dark") return { tokens: DARK, mode: "dark", css: "", known: true };
-  const theme = themes.find((t) => t.id === id);
-  if (!theme) return { tokens: null, mode: null, css: "", known: id === "system" };
+): {
+  tokens: ThemeTokens | null;
+  mode: "light" | "dark" | null;
+  style: ThemeStyle;
+  css: string;
+  known: boolean;
+} {
+  // A built-in theme's id cannot be installed, so the built-in one always wins (decision 368).
+  const theme = [...BUILTIN_VIEWS, ...themes].find((t) => t.id === id);
+  if (!theme) return { tokens: null, mode: null, style: {}, css: "", known: id === "system" };
   // A theme made for one mode switches the app to that mode (10).
   const mode =
     theme.light && theme.dark ? (prefersDark ? "dark" : "light") : theme.dark ? "dark" : "light";
   return {
     tokens: mode === "dark" ? theme.dark : theme.light,
     mode,
+    style: theme.style ?? {},
     css: theme.customCss,
     known: true,
+  };
+}
+
+/** Tailwind's spacing step (`--spacing`) for each density (decision 368). */
+const DENSITY = { compact: "0.22rem", normal: "", roomy: "0.285rem" } as const;
+
+/**
+ * The CSS variables and root attributes a theme's style sets; an empty value takes the
+ * stylesheet's own back.
+ */
+export function styleVars(style: ThemeStyle): Record<string, string> {
+  return {
+    "--font-ui": style.fontUi ?? "",
+    "--font-code": style.fontCode ?? "",
+    "--radius": style.radius === undefined ? "" : `${style.radius}px`,
+    "--radius-small": style.radius === undefined ? "" : `${Math.max(0, style.radius - 4)}px`,
+    "--spacing": DENSITY[style.density ?? "normal"],
   };
 }
 
@@ -73,37 +103,48 @@ export function showsDark(mode: "light" | "dark" | null, prefersDark: boolean): 
 }
 
 /**
- * Applies the selected (or previewed) theme to the page: token variables on the root, the color
- * scheme, and the theme's custom CSS. An uninstalled theme falls back to the default (10).
+ * Applies the selected (or previewed) theme to the page: token and style variables on the root,
+ * the color scheme, the canvas pattern, and the theme's custom CSS. An uninstalled theme falls
+ * back to the default (10).
  */
 export function useApplyTheme(themes: readonly ThemeView[], loaded: boolean) {
   const { selected, preview, drafts, select } = useThemeState();
   const prefersDark = usePrefersDark();
   const id = preview ?? selected;
   useEffect(() => {
-    const { tokens, mode, css, known } = resolveTheme(id, [...themes, ...drafts], prefersDark);
+    const { tokens, mode, style, css, known } = resolveTheme(
+      id,
+      [...themes, ...drafts],
+      prefersDark,
+    );
     if (!known && loaded && id === selected) {
       select("system");
       return;
     }
     const root = document.documentElement;
-    for (const token of THEME_TOKENS) {
+    for (const token of [...THEME_TOKENS, ...THEME_EXTRA_TOKENS]) {
       const value = tokens?.[token];
       if (value) root.style.setProperty(`--${token}`, value);
       else root.style.removeProperty(`--${token}`);
     }
+    for (const [name, value] of Object.entries(styleVars(style))) {
+      if (value) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+    }
+    if (style.canvas && style.canvas !== "plain") root.dataset.cfCanvas = style.canvas;
+    else delete root.dataset.cfCanvas;
     root.style.colorScheme = mode ?? "";
     root.classList.toggle("dark", showsDark(mode, prefersDark));
-    let style = document.getElementById("codeforge-theme-css");
+    let sheet = document.getElementById("codeforge-theme-css");
     if (css) {
-      if (!style) {
-        style = document.createElement("style");
-        style.id = "codeforge-theme-css";
-        document.head.append(style);
+      if (!sheet) {
+        sheet = document.createElement("style");
+        sheet.id = "codeforge-theme-css";
+        document.head.append(sheet);
       }
-      style.textContent = css;
+      sheet.textContent = css;
     } else {
-      style?.remove();
+      sheet?.remove();
     }
     // The terminal draws with its own colors: it re-reads them on this event.
     window.dispatchEvent(new Event("codeforge:theme"));

@@ -1,4 +1,4 @@
-import type { CommandPayload } from "@codeforge/contracts";
+import { BUILTIN_THEME_IDS, type CommandPayload } from "@codeforge/contracts";
 import { accept, type Decision, reject } from "../commands.ts";
 import type { ReadModel } from "../ports.ts";
 
@@ -13,6 +13,9 @@ export function decideThemeInstall(
   const { theme } = payload;
   if (!theme.light && !theme.dark) {
     return reject("validation_failed", "A theme needs colors for light or dark mode.");
+  }
+  if ((BUILTIN_THEME_IDS as readonly string[]).includes(theme.id)) {
+    return reject("validation_failed", "That id belongs to a built-in theme.");
   }
   const installed = read.themes();
   if (!installed.some((t) => t.id === theme.id) && installed.length >= MAX_THEMES) {

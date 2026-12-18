@@ -737,6 +737,7 @@ function Tile(props: {
   });
   return (
     <section
+      data-cf="tile"
       className={cn(
         // Each tile is a card of its own, with a hairline around it; a glide to a new place and
         // size is drawn from its corner (decision 196).

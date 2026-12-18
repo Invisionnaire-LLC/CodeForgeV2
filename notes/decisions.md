@@ -3849,3 +3849,40 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      `shell.json` (`port`) and asks for it again (`desktop/src/port.ts`); only when it is taken
      does it take a new one, and remembers that. Remote access still uses 4319, and the smoke run
      still takes any port. Choices stored under the older random origins are not carried over.
+
+368. **Themes set more than colors, can be edited in the app, and Cyber is built in.** Asked by
+     the user ("a lot of flexibility", then "implement it and make a new cyber theme").
+     - **Extra colors.** Beside the sixteen base tokens a theme may set 32 more
+       (`THEME_EXTRA_TOKENS` in the contracts): sidebar, top bar, composer, board canvas,
+       selection, code background, seven syntax roles, diff added and removed, info, and the
+       terminal's sixteen ANSI colors. One left out is mixed in `styles.css` from the base tokens,
+       exactly as the app drew it before, so every existing theme looks the same. The terminal's
+       colors have no defaults: xterm keeps its own.
+     - **Style.** `ThemeView.style` (optional): interface and code font stacks, a corner radius
+       (0–24 px; controls take 4 px less), density (Tailwind's `--spacing`: compact, normal,
+       roomy) and the board canvas (plain, dots or a grid). A font stack is held to names,
+       quotes, commas and spaces. Per-device type that overrides the theme's is a TODO.
+     - **Hooks for CSS.** `data-cf` attributes name the regions a theme's CSS may aim at:
+       `topbar`, `brand`, `sidebar`, `main`, `tile`, `composer`. They are the stable surface;
+       class names are not.
+     - **Built-in ids.** `BUILTIN_THEME_IDS` (system, light, dark, cyber) cannot be installed over;
+       a built-in theme always wins its id.
+     - **Editor** (`components/settings/ThemeEditor.tsx`, Appearance › New theme, Edit,
+       Duplicate, Export): each mode's colors in four groups, the style fields and the CSS; every
+       change shows on the page through the preview drafts, and Save installs and selects it.
+       Export writes CodeForge's own file, which Import reads back with its style and CSS.
+     - **Import** maps more of a VS Code theme: the sidebar, title bar, input, selection, diff and
+       terminal colors, and the syntax roles from `tokenColors` (a color under 3:1 on the card is
+       left to the stylesheet).
+     - **Agents.** `set_theme` also takes a whole theme as JSON: the server installs it (its id from
+       its name; a built-in name gets `-custom`) and the thread shows the usual Apply button, so
+       applying stays the user's click (decision 159). `set_theme help` returns the format, kept
+       out of the tool list, which grew 71 B to 2,995 B. Pages and modules get the extra tokens.
+     - **Cyber** (`theme/builtin.ts`): dark only; near-black surfaces, cyan accent, magenta focus,
+       neon green and yellow, a grid canvas, 4 px corners, glowing edges on the sidebar, a focused
+       tile and the composer, an uppercase brand and a faint scanline sheen. Its fonts (Rajdhani,
+       JetBrains Mono) are used where installed and fall back to the system's; the app's CSP keeps
+       fonts to its own origin. It meets the same contrast ratios as Light and Dark.
+     - **Budgets.** Entry script raised to 290 KB and app scripts to 460 KB (`notes/budgets.md`).
+     - **Left out:** per-project themes, background images and per-device type (TODO); install
+       from GitHub stays as it was.

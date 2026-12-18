@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DARK } from "./builtin.ts";
+import { CYBER, DARK } from "./builtin.ts";
 import { contrast, parseColor } from "./colors.ts";
-import { importThemeFile, importVsCodeTheme, pairThemes, parseJsonc } from "./importer.ts";
+import {
+  exportTheme,
+  importThemeFile,
+  importVsCodeTheme,
+  pairThemes,
+  parseJsonc,
+} from "./importer.ts";
 
 const vscode = (colors: Record<string, string>, extra: object = {}) =>
   `// A theme file, as VS Code writes them
@@ -139,5 +145,61 @@ describe("theme import (S70, 10)", () => {
     });
     expect(result.imported.theme.dark?.accent).toBe("#ff8800");
     expect(result.imported.theme.dark?.card).toBe(DARK.card);
+  });
+
+  it("takes extra colors from a VS Code theme: surfaces, terminal and code (decision 368)", () => {
+    const imported = ok(
+      importVsCodeTheme(
+        vscode(
+          {
+            "editor.background": "#011627",
+            "editor.foreground": "#d6deeb",
+            "sideBar.background": "#011122",
+            "terminal.ansiRed": "#ef5350",
+            "terminal.ansiBrightCyan": "#7fdbca",
+          },
+          {
+            tokenColors: [
+              { scope: "comment", settings: { foreground: "#637777" } },
+              { scope: ["keyword", "storage.type"], settings: { foreground: "#c792ea" } },
+              // Too dark to read on the card: left to the stylesheet.
+              { scope: "string", settings: { foreground: "#021a2b" } },
+            ],
+          },
+        ),
+        "night-owl.json",
+      ),
+    );
+    expect(imported.theme.dark).toMatchObject({
+      sidebar: "#011122",
+      "term-red": "#ef5350",
+      "term-bright-cyan": "#7fdbca",
+      "syntax-comment": "#637777",
+      "syntax-keyword": "#c792ea",
+      "syntax-type": "#c792ea",
+    });
+    expect(imported.theme.dark?.["syntax-string"]).toBeUndefined();
+  });
+
+  it("exports a theme as a file that imports back the same, style and CSS included", () => {
+    const theme = {
+      ...CYBER,
+      id: "my-cyber",
+      name: "My Cyber",
+    };
+    const back = importThemeFile(exportTheme(theme), "my-cyber.json");
+    if (!back.ok) throw new Error(back.reason);
+    expect(back.imported.theme).toEqual(theme);
+  });
+
+  it("keeps only the valid parts of a theme file's style", () => {
+    const file = JSON.stringify({
+      name: "Odd",
+      dark: DARK,
+      style: { radius: 99, canvas: "grid", fontUi: "Inter; } body { display: none" },
+    });
+    const back = importThemeFile(file, "odd.json");
+    if (!back.ok) throw new Error(back.reason);
+    expect(back.imported.theme.style).toEqual({ canvas: "grid" });
   });
 });

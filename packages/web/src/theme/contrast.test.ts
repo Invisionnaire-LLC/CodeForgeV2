@@ -1,6 +1,6 @@
 import type { ThemeTokens } from "@codeforge/contracts";
 import { describe, expect, it } from "vitest";
-import { DARK, LIGHT } from "./builtin.ts";
+import { CYBER, DARK, LIGHT } from "./builtin.ts";
 import { contrast, parseColor } from "./colors.ts";
 
 /** Pairs the UI draws text or controls with, and the WCAG ratio each needs (10, a11y). */
@@ -33,6 +33,7 @@ describe("built-in theme contrast (10, accessibility)", () => {
   for (const [name, tokens] of [
     ["light", LIGHT],
     ["dark", DARK],
+    ["cyber", CYBER.dark as ThemeTokens],
   ] as const) {
     it(`${name}: text and controls meet their contrast ratios`, () => {
       const misses = PAIRS.filter(([a, b, min]) => ratio(tokens, a, b) < min).map(

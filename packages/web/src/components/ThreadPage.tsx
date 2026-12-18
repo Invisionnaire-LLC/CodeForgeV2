@@ -980,8 +980,9 @@ function Composer(props: {
       }}
     >
       <div
+        data-cf="composer"
         className={cn(
-          "@container relative flex flex-col rounded-[16px] border border-border bg-popover focus-within:border-muted-foreground",
+          "@container relative flex flex-col rounded-[16px] border border-border bg-(--composer) focus-within:border-muted-foreground",
           dragging && "outline-2 outline-offset-2 outline-dashed outline-primary",
         )}
       >

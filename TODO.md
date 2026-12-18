@@ -55,7 +55,8 @@ Next, once P0 is done.
 
 - [ ] **Install themes from GitHub.** Built-in themes and editor-theme import work today. Installing
       a theme from a GitHub repository needs a sandboxed JavaScript engine to run its code safely
-      (decision 119 in `notes/decisions.md`).
+      (decision 119 in `notes/decisions.md`). A theme that is only a JSON file (VS Code's or
+      CodeForge's own) needs no engine: fetching it from a URL and importing it could come first.
 
 - [ ] **Onboarding that sets the app up from a few questions.** Today's first run (`Onboarding.tsx`,
       S01) only walks through adding a project and an account. The new one asks a short series of
@@ -313,7 +314,12 @@ Some day: whole new areas, and preferences few people change.
 
 ### Appearance
 
-- [ ] **Theme editor.** Create, duplicate, edit (colors and raw CSS), export and remove themes.
+- [x] **Theme editor.** Create, duplicate, edit (colors and raw CSS), export and remove themes.
+      (Decision 368, with extra colors, theme fonts, corners, density and canvas, and Cyber.)
+- [ ] **Per-project theme or accent.** So windows of different projects tell apart at a glance.
+- [ ] **Theme backgrounds.** An image or gradient behind the board (decision 368 left it out).
+- [ ] **Your own type over the theme's.** Interface and code font and size per device, overriding
+      what a theme sets (decision 368 lets themes set fonts, corners and density).
 - [ ] **Contrast.** A slider for how strong colors and borders are.
 - [ ] **Glass opacity.** How solid menus, dialogs and the composer are.
 - [ ] **Chat width.** Comfortable, wide or full, for large screens.

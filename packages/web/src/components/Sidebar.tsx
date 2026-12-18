@@ -188,7 +188,7 @@ function RailBadge(props: { instanceId: string; settled: boolean }) {
  * across the top of a narrow window.
  */
 const SIDEBAR_FRAME =
-  "my-1.5 ml-1.5 w-(--sidebar-width) shrink-0 rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] narrow:mx-1.5 narrow:mb-0 narrow:max-h-[40vh] narrow:w-auto [.sidebar-hidden>&]:hidden " +
+  "my-1.5 ml-1.5 w-(--sidebar-width) shrink-0 rounded-sm bg-(--sidebar) [box-shadow:0_0_0_1px_var(--card-border)] narrow:mx-1.5 narrow:mb-0 narrow:max-h-[40vh] narrow:w-auto [.sidebar-hidden>&]:hidden " +
   // Beside an artifact it runs edge to edge, with a line and no card around it (decision 360).
   "[.artifacts-open>&]:m-0 [.artifacts-open>&]:rounded-none [.artifacts-open>&]:border-r [.artifacts-open>&]:border-border [.artifacts-open>&]:[box-shadow:none] narrow:[.artifacts-open>&]:hidden";
 
@@ -993,6 +993,7 @@ export function Sidebar(props: { docked?: boolean }) {
 
   return (
     <nav
+      data-cf="sidebar"
       className={cn(
         "flex min-h-0 flex-col overflow-hidden",
         props.docked ? "flex-1" : SIDEBAR_FRAME,

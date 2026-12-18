@@ -1,5 +1,13 @@
-import { THEME_TOKENS, type ThemeTokens, type ThemeView } from "@codeforge/contracts";
-import { DARK, LIGHT } from "./builtin.ts";
+import {
+  THEME_EXTRA_TOKENS,
+  THEME_TOKENS,
+  type ThemeStyle,
+  ThemeStyle as ThemeStyleSchema,
+  type ThemeToken,
+  type ThemeTokens,
+  type ThemeView,
+} from "@codeforge/contracts";
+import { type BaseTokens, DARK, LIGHT } from "./builtin.ts";
 import {
   blend,
   contrast,
@@ -10,6 +18,7 @@ import {
   readableOn,
   toHex,
 } from "./colors.ts";
+import { slug } from "./ids.ts";
 
 /** Theme files larger than this are refused (10, themes: VS Code import). */
 const MAX_THEME_FILE = 256 * 1024;
@@ -57,13 +66,6 @@ export function parseJsonc(text: string): unknown {
   }
   return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
 }
-
-const slug = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48) || "theme";
 
 const MIN_TEXT = 4.5;
 const MIN_ACCENT = 3;
@@ -182,6 +184,7 @@ export function importVsCodeTheme(text: string, fileName: string): ImportResult 
     const c = tokens[token];
     if (c) out[token] = toHex(c);
   }
+  Object.assign(out, vsCodeExtras(colors, data.tokenColors, card));
   // Derived tokens follow the colors the file did give.
   if (!out["danger-soft"] && tokens.danger)
     out["danger-soft"] = toHex(mix(tokens.danger, card, 0.15));
@@ -215,24 +218,138 @@ export function importVsCodeTheme(text: string, fileName: string): ImportResult 
   };
 }
 
+/** The VS Code colors behind each extra token (decision 368); the first one given wins. */
+const EXTRA_KEYS: Partial<Record<(typeof THEME_EXTRA_TOKENS)[number], string[]>> = {
+  sidebar: ["sideBar.background"],
+  topbar: ["titleBar.activeBackground"],
+  composer: ["input.background"],
+  selection: ["editor.selectionBackground"],
+  "code-bg": ["textCodeBlock.background", "editor.background"],
+  "diff-add": ["gitDecoration.addedResourceForeground", "terminal.ansiGreen"],
+  "diff-del": ["gitDecoration.deletedResourceForeground", "terminal.ansiRed"],
+  info: ["editorInfo.foreground"],
+  "term-black": ["terminal.ansiBlack"],
+  "term-red": ["terminal.ansiRed"],
+  "term-green": ["terminal.ansiGreen"],
+  "term-yellow": ["terminal.ansiYellow"],
+  "term-blue": ["terminal.ansiBlue"],
+  "term-magenta": ["terminal.ansiMagenta"],
+  "term-cyan": ["terminal.ansiCyan"],
+  "term-white": ["terminal.ansiWhite"],
+  "term-bright-black": ["terminal.ansiBrightBlack"],
+  "term-bright-red": ["terminal.ansiBrightRed"],
+  "term-bright-green": ["terminal.ansiBrightGreen"],
+  "term-bright-yellow": ["terminal.ansiBrightYellow"],
+  "term-bright-blue": ["terminal.ansiBrightBlue"],
+  "term-bright-magenta": ["terminal.ansiBrightMagenta"],
+  "term-bright-cyan": ["terminal.ansiBrightCyan"],
+  "term-bright-white": ["terminal.ansiBrightWhite"],
+};
+
+/** The TextMate scopes behind each syntax token; a rule for the scope or a parent of it counts. */
+const SYNTAX_SCOPES: [ThemeToken, string[]][] = [
+  ["syntax-comment", ["comment"]],
+  ["syntax-keyword", ["keyword", "storage.modifier", "keyword.control"]],
+  ["syntax-string", ["string"]],
+  ["syntax-number", ["constant.numeric", "constant"]],
+  ["syntax-function", ["entity.name.function", "support.function"]],
+  ["syntax-type", ["entity.name.type", "storage.type", "support.type", "entity.name.class"]],
+  ["syntax-variable", ["variable", "variable.other"]],
+];
+
+/**
+ * The extra tokens a VS Code theme gives: surfaces, diff and terminal colors from `colors`, and
+ * code colors from `tokenColors`. Code colors that would not read on the card (3:1) are left to
+ * the stylesheet's mixes.
+ */
+function vsCodeExtras(
+  colors: Record<string, unknown>,
+  tokenColors: unknown,
+  card: Rgba,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [token, keys] of Object.entries(EXTRA_KEYS)) {
+    for (const key of keys ?? []) {
+      const c = parseColor(colors[key]);
+      if (c) {
+        out[token] = toHex(blend(c, card));
+        break;
+      }
+    }
+  }
+  const rules = Array.isArray(tokenColors) ? tokenColors : [];
+  const colorFor = (scope: string): Rgba | null => {
+    for (const rule of rules) {
+      if (!rule || typeof rule !== "object") continue;
+      const { scope: ruleScope, settings } = rule as { scope?: unknown; settings?: unknown };
+      const scopes = (
+        typeof ruleScope === "string"
+          ? ruleScope.split(",")
+          : Array.isArray(ruleScope)
+            ? ruleScope
+            : []
+      )
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => x.trim());
+      if (!scopes.includes(scope)) continue;
+      const foreground = (settings as { foreground?: unknown } | undefined)?.foreground;
+      const c = parseColor(foreground);
+      if (c) return blend(c, card);
+    }
+    return null;
+  };
+  for (const [token, scopes] of SYNTAX_SCOPES) {
+    for (const scope of scopes) {
+      const c = colorFor(scope);
+      if (c && contrast(c, card) >= MIN_ACCENT) {
+        out[token] = toHex(c);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** A theme file's `style`, keeping only the fields that are valid (decision 368). */
+function readStyle(value: unknown): ThemeStyle | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const style: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(value)) {
+    const one = ThemeStyleSchema.safeParse({ [key]: field });
+    if (one.success && key in one.data) style[key] = field;
+  }
+  return Object.keys(style).length > 0 ? (style as ThemeStyle) : undefined;
+}
+
 /** CodeForge's own theme file: `{ name, light?, dark?, customCss? }` with token colors. */
 function importNativeTheme(text: string, fileName: string): ImportResult {
   if (text.length > MAX_THEME_FILE) return { ok: false, reason: "too-large" };
-  let data: { name?: unknown; light?: unknown; dark?: unknown; customCss?: unknown };
+  let data: {
+    name?: unknown;
+    light?: unknown;
+    dark?: unknown;
+    style?: unknown;
+    customCss?: unknown;
+  };
   try {
     data = parseJsonc(text) as typeof data;
   } catch {
     return { ok: false, reason: "not-json" };
   }
-  const read = (value: unknown, base: Required<ThemeTokens>): ThemeTokens | null => {
+  const read = (value: unknown, base: BaseTokens): ThemeTokens | null => {
     if (!value || typeof value !== "object") return null;
     const out: Record<string, string> = {};
     for (const token of THEME_TOKENS) {
       const c = parseColor((value as Record<string, unknown>)[token]);
       out[token] = c ? toHex(c) : base[token];
     }
+    for (const token of THEME_EXTRA_TOKENS) {
+      const c = parseColor((value as Record<string, unknown>)[token]);
+      if (c) out[token] = toHex(c);
+    }
     return out as ThemeTokens;
   };
+  const style = readStyle(data.style);
   const light = read(data.light, LIGHT);
   const dark = read(data.dark, DARK);
   if (!light && !dark) return { ok: false, reason: "not-a-theme" };
@@ -248,6 +365,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
         name,
         light,
         dark,
+        ...(style ? { style } : {}),
         customCss: typeof data.customCss === "string" ? data.customCss.slice(0, 100_000) : "",
         source: "codeforge",
       },
@@ -306,4 +424,10 @@ export function pairThemes(themes: ImportedTheme[]): ImportedTheme[] {
     mate.fallbacks = [...new Set([...mate.fallbacks, ...item.fallbacks])];
   }
   return out;
+}
+
+/** A theme as a CodeForge theme file, which `importThemeFile` reads back (decision 368). */
+export function exportTheme(theme: ThemeView): string {
+  const { name, light, dark, style, customCss } = theme;
+  return `${JSON.stringify({ name, light, dark, ...(style ? { style } : {}), customCss }, null, 2)}\n`;
 }

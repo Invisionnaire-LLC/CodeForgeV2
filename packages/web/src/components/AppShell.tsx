@@ -249,8 +249,12 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
   return (
     <WhoAmIProvider value={me}>
       <div className="flex h-full flex-col" style={widths}>
-        <header className="topbar flex h-11 flex-none items-center gap-2.5 pr-2.5 pl-(--topbar-pad)">
+        <header
+          data-cf="topbar"
+          className="topbar flex h-11 flex-none items-center gap-2.5 pr-2.5 pl-(--topbar-pad) bg-(--topbar)"
+        >
           <span
+            data-cf="brand"
             className={cn(
               "flex-none text-[14px] font-semibold tracking-[-0.01em]",
               // With the sidebar under it, the brand takes the sidebar's width, so what the page
@@ -284,14 +288,17 @@ function ShellBody(props: { admin: boolean; me: ReturnType<typeof useFetchWhoAmI
         </header>
         <div
           className={cn(
-            "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:light-dark(var(--bg),#000)] narrow:flex-col",
+            "flex min-h-0 flex-1 border-t border-border bg-(--board-canvas) [--board-canvas:var(--canvas)] narrow:flex-col",
             sidebarHidden && "sidebar-hidden",
             artifacts && "artifacts-open",
           )}
         >
           {!docked && !artifactFull && <Sidebar />}
           {!docked && !artifactFull && !rail && <SidebarEdge />}
-          <main className="m-1.5 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] has-data-[slot=board]:m-0 has-data-[slot=board]:rounded-none has-data-[slot=board]:bg-transparent has-data-[slot=board]:[box-shadow:none]">
+          <main
+            data-cf="main"
+            className="m-1.5 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [box-shadow:0_0_0_1px_var(--card-border)] has-data-[slot=board]:m-0 has-data-[slot=board]:rounded-none has-data-[slot=board]:bg-transparent has-data-[slot=board]:[box-shadow:none]"
+          >
             <Outlet />
           </main>
         </div>

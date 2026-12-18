@@ -1,4 +1,4 @@
-import { THEME_TOKENS } from "@codeforge/contracts";
+import { THEME_EXTRA_TOKENS, THEME_TOKENS } from "@codeforge/contracts";
 
 /**
  * The bridge between the thread and a page an agent shows in it (decision 238). The page runs
@@ -10,12 +10,16 @@ const MARK = "codeforgePage";
 /** How tall a page's frame may be; past the most, the page scrolls inside its frame. */
 export const PAGE_HEIGHT = { least: 40, most: 720 } as const;
 
-/** The variables a page is given: the theme's tokens, and the app's fonts and corner radius. */
+/**
+ * The variables a page is given: the theme's tokens, extra ones included (decision 368), and the
+ * app's fonts and corner radii.
+ */
 const THEME_VARS = [
-  ...THEME_TOKENS.map((token) => `--${token}`),
+  ...[...THEME_TOKENS, ...THEME_EXTRA_TOKENS].map((token) => `--${token}`),
   "--font-ui",
   "--font-code",
   "--radius",
+  "--radius-small",
 ];
 
 /** The stored page and title a page item names, or null when the item does not name one. */

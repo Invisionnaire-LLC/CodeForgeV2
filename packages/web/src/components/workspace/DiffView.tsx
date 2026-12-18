@@ -76,9 +76,9 @@ const rowClass = (row: Row | null) =>
     : row.kind === "hunk"
       ? "text-muted-foreground"
       : row.kind === "add"
-        ? "text-success"
+        ? "text-(--diff-add)"
         : row.kind === "del"
-          ? "text-destructive"
+          ? "text-(--diff-del)"
           : "";
 /** A changed file's mark, coloured by its change. */
 const CHANGE_COLOUR: Record<string, string> = {
@@ -469,8 +469,8 @@ export function DiffView(props: { ui: WorkspaceUi }) {
                   <span className="text-muted-foreground text-[12px]">{t("diff.binShort")}</span>
                 ) : (
                   <span className="diff-counts text-[12px]">
-                    <span className="text-success">+{f.additions}</span>{" "}
-                    <span className="text-destructive">−{f.deletions}</span>
+                    <span className="text-(--diff-add)">+{f.additions}</span>{" "}
+                    <span className="text-(--diff-del)">−{f.deletions}</span>
                   </span>
                 )}
               </button>

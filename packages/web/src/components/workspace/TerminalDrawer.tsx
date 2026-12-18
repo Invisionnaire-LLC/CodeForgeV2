@@ -12,15 +12,41 @@ import { askText } from "../askText.ts";
 import type { WorkspaceUi } from "./context.tsx";
 import { findLinks } from "./terminalLinks.ts";
 
+/** xterm's names for the sixteen ANSI colours, beside the theme's `--term-*` tokens (decision 368). */
+const ANSI = [
+  ["black", "black"],
+  ["red", "red"],
+  ["green", "green"],
+  ["yellow", "yellow"],
+  ["blue", "blue"],
+  ["magenta", "magenta"],
+  ["cyan", "cyan"],
+  ["white", "white"],
+  ["brightBlack", "bright-black"],
+  ["brightRed", "bright-red"],
+  ["brightGreen", "bright-green"],
+  ["brightYellow", "bright-yellow"],
+  ["brightBlue", "bright-blue"],
+  ["brightMagenta", "bright-magenta"],
+  ["brightCyan", "bright-cyan"],
+  ["brightWhite", "bright-white"],
+] as const;
+
 function themeFromCss() {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
-  return {
+  const theme: Record<string, string> = {
     background: v("--card"),
     foreground: v("--text"),
     cursor: v("--accent"),
     selectionBackground: v("--active"),
   };
+  // A colour the theme leaves out keeps xterm's own.
+  for (const [key, token] of ANSI) {
+    const value = v(`--term-${token}`);
+    if (value) theme[key] = value;
+  }
+  return theme;
 }
 
 /** One terminal: an xterm view on the server's PTY, restored from scrollback on (re)subscribe. */
