@@ -196,6 +196,17 @@ After P1.
 - [ ] **Archive.** Hides a project from pickers and keeps its threads and files.
 - [ ] **Actions.** Commands that run in the checkout or its worktree, with shortcuts, and import
       from the project's `t3.json`.
+- [ ] **A dev server that belongs to the project.** Today a project action runs in a terminal of
+      the thread it was started from (decision 115), so `npm run dev` or `composer run dev` is
+      lost when the user moves to another thread. Instead, an action marked as the project's
+      server runs in a process the server owns, not a thread: Start, Stop and Restart and a
+      running dot with its port beside the project in the sidebar, its logs from any thread,
+      every thread's preview pointed at its address, and a tool for agents to read its logs.
+      Starting it again restarts it rather than opening a second copy. One server per project,
+      run in the project folder; a thread in its own worktree could run its own copy on a port
+      of its own (a `PORT` variable), as Conductor does. Conductor (`conductor.json` run
+      scripts, a Run button, a port per workspace) and the Codex app (actions in its top bar,
+      kept in `.codex/environments/environment.toml`) do this already. Asked for on 18 December 2026.
 - [ ] **Worktree layout.** Setup and removal commands from the project's file, each needing
       approval before it runs and again when its text changes.
 
