@@ -4067,3 +4067,12 @@ have (signing certificates, a release feed, a phone, a second Claude sign-in, ma
      and one thread may start at most five in ten minutes (`SPAWN_LIMIT`). The tool's
      description tells the agent to ask the user first. The text injected into agents goes to
      3,406 B against a ceiling raised to 3.5 KB (`notes/budgets.md`).
+
+382. **A theme can show a picture of itself where themes are listed.** Asked by the user, who
+     wanted to see what a theme looks like in place of its colour swatch. A theme file's
+     `preview` names one of its images (the server refuses a name it does not carry, as it does
+     for an image particle); Appearance's list and import dialog draw it at 72 × 45 px, and the
+     theme picker at the swatch's size, falling back to the colours when there is none. An image
+     rather than a field of its own, so it travels, installs and exports as the theme's other
+     art does. A theme may now carry up to 64 images, not 48: Voidwarden's kit used all 48
+     before its preview. Voidwarden and Leafy Meadow carry a 480 × 300 WebP screenshot each.

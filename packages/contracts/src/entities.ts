@@ -191,7 +191,7 @@ export const ThemeImage = z.object({
 });
 export type ThemeImage = z.infer<typeof ThemeImage>;
 /** At most this many images in one theme. */
-export const THEME_IMAGES_MAX = 48;
+export const THEME_IMAGES_MAX = 64;
 
 /**
  * A theme's shader (decision 373): a GLSL fragment shader in Shadertoy's form, a
@@ -282,6 +282,8 @@ export const ThemeView = z.object({
   fonts: z.optional(z.array(ThemeFont).check(z.maxLength(THEME_FONTS_MAX))),
   shader: z.optional(ThemeShader),
   particles: z.optional(ThemeParticles),
+  /** One of its images, a picture of the theme in use, shown where themes are listed. */
+  preview: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
   images: z.optional(
     z.array(ThemeImage).check(
       z.maxLength(THEME_IMAGES_MAX),

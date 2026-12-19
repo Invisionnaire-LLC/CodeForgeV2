@@ -5,7 +5,7 @@ import { useShell } from "../client.tsx";
 import { useAction } from "../commands/registry.ts";
 import { t } from "../i18n/t.ts";
 import { BUILTIN_THEMES, useThemeState } from "./apply.ts";
-import { Swatch, themeLabel, themeTokens } from "./swatch.tsx";
+import { Swatch, themeLabel, themePreview, themeTokens } from "./swatch.tsx";
 
 /**
  * "Change theme" from the palette (10, themes): each theme applies live as the selection moves;
@@ -81,7 +81,7 @@ function PickerDialog(props: { onClose(): void }) {
               onClick={() => keep(n)}
             >
               <span className="inline-flex items-center gap-2.5">
-                <Swatch tokens={themeTokens(id, themes)} />
+                <Swatch tokens={themeTokens(id, themes)} preview={themePreview(id, themes)} />
                 {themeLabel(id, themes)}
               </span>
               {id === selected && (

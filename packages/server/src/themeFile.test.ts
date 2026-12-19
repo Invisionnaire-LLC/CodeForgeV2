@@ -128,6 +128,23 @@ describe("a theme file's fonts and shader (decisions 371, 373)", () => {
   });
 });
 
+describe("a theme file's preview (decision 382)", () => {
+  it("names one of the images the theme carries", async () => {
+    const { store: fonts, images } = await store();
+    const data = png.toString("base64");
+    const read = async (preview: string, list: object[]) => {
+      const result = await readThemeFile(
+        { name: "X", dark, preview, images: list },
+        { store: fonts, images },
+      );
+      return result.ok ? result.theme.preview : result.problem;
+    };
+    expect(await read("shot", [{ name: "shot", data }])).toBe("shot");
+    expect(await read("shot", [])).toContain('no image named "shot"');
+    expect(await read("Shot!", [{ name: "shot", data }])).toContain("preview");
+  });
+});
+
 describe("a theme file's particles (decision 379)", () => {
   it("keeps emitters and says what is wrong with one", async () => {
     const { store: fonts, images } = await store();

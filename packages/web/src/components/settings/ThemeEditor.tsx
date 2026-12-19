@@ -447,6 +447,10 @@ export function ThemeEditor(props: {
     ...(shader ? { shader } : {}),
     // Particles have no fields here yet; an edit keeps the theme's own (decision 379).
     ...(from.particles ? { particles: from.particles } : {}),
+    // Its preview stays while the image it names does (decision 382).
+    ...(from.preview && images.some((image) => image.name === from.preview)
+      ? { preview: from.preview }
+      : {}),
     ...(images.length > 0 ? { images } : {}),
     customCss: css,
     source: "codeforge",

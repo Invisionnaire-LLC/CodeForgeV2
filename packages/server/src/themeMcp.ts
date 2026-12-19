@@ -88,7 +88,16 @@ async function callThemeTool(
           error: true,
         };
       }
-      const { name: themeName, light, dark, style, shader, particles, customCss } = parsed.theme;
+      const {
+        name: themeName,
+        light,
+        dark,
+        style,
+        shader,
+        particles,
+        preview,
+        customCss,
+      } = parsed.theme;
       // Fonts go as given (data, an absolute path, or a file already beside it): the server
       // keeps them when it reads the file (decision 371).
       const fonts = parsed.fonts.length > 0 ? { fonts: parsed.fonts } : {};
@@ -97,7 +106,7 @@ async function callThemeTool(
       await mkdir(dir, { recursive: true });
       await writeFile(
         path.join(dir, `${parsed.theme.id}.json`),
-        `${JSON.stringify({ name: themeName, light, dark, ...(style ? { style } : {}), ...(shader ? { shader } : {}), ...(particles ? { particles } : {}), ...fonts, ...images, customCss }, null, 2)}\n`,
+        `${JSON.stringify({ name: themeName, light, dark, ...(style ? { style } : {}), ...(shader ? { shader } : {}), ...(particles ? { particles } : {}), ...(preview ? { preview } : {}), ...fonts, ...images, customCss }, null, 2)}\n`,
       );
       return {
         text: `Installed "${themeName}" (id ${parsed.theme.id}). CodeForge picks it up within a second while it runs, or when it next starts; tell the user to choose it in Settings > Appearance.`,

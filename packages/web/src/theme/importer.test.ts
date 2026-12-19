@@ -245,6 +245,21 @@ describe("theme import (S70, 10)", () => {
     expect(odd.imported.theme.images).toEqual([{ name: "frame", file }]);
   });
 
+  it("carries its preview through export and import (decision 382)", () => {
+    const file = `${"c".repeat(64)}.webp`;
+    const images = [{ name: "shot", file }];
+    const theme = { ...CYBER, id: "shot", name: "Shot", images, preview: "shot" };
+    const kept = importThemeFile(exportTheme(theme), "shot.json");
+    if (!kept.ok) throw new Error(kept.reason);
+    expect(kept.imported.theme).toEqual(theme);
+    const odd = importThemeFile(
+      JSON.stringify({ name: "Odd", dark: DARK, preview: "} body {" }),
+      "odd.json",
+    );
+    if (!odd.ok) throw new Error(odd.reason);
+    expect(odd.imported.theme.preview).toBeUndefined();
+  });
+
   it("carries particles through export and import (decision 379)", () => {
     const particles = [{ target: "[data-module=chat]", count: 30, from: "top" as const }];
     const theme = { ...CYBER, id: "rain", name: "Rain", particles };

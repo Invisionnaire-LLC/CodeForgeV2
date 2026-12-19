@@ -131,6 +131,7 @@ export function parseThemeFile(
     ...(data.style === undefined ? {} : { style: data.style }),
     ...(data.shader === undefined ? {} : { shader: data.shader }),
     ...(data.particles === undefined ? {} : { particles: data.particles }),
+    ...(data.preview === undefined ? {} : { preview: data.preview }),
     customCss: typeof data.customCss === "string" ? data.customCss : "",
     source: "codeforge",
   });
@@ -153,6 +154,13 @@ export function parseThemeFile(
     return {
       ok: false,
       problem: `particles.${unknown}.image: the theme carries no image named "${parsed.data.particles?.[unknown]?.image}".`,
+    };
+  }
+  // So does its preview (decision 382).
+  if (parsed.data.preview !== undefined && !carried.has(parsed.data.preview)) {
+    return {
+      ok: false,
+      problem: `preview: the theme carries no image named "${parsed.data.preview}".`,
     };
   }
   return { ok: true, theme: parsed.data, fonts, images };

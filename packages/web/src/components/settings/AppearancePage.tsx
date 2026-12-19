@@ -28,7 +28,13 @@ import {
   MAX_THEME_FILE,
   pairThemes,
 } from "../../theme/importer.ts";
-import { Swatch, themeLabel, themeTokens } from "../../theme/swatch.tsx";
+import {
+  importedPreview,
+  Swatch,
+  themeLabel,
+  themePreview,
+  themeTokens,
+} from "../../theme/swatch.tsx";
 import { useDisplayPrefs } from "../useDisplayPrefs.ts";
 import { RowIconsField } from "./RowIconsField.tsx";
 import {
@@ -130,7 +136,11 @@ function ImportDialog(props: { files: File[]; onClose(): void }) {
           {results.ok.map((item) => (
             <Item key={item.theme.id}>
               <span className="inline-flex items-center gap-2.5">
-                <Swatch tokens={item.theme.dark ?? item.theme.light} />
+                <Swatch
+                  tokens={item.theme.dark ?? item.theme.light}
+                  preview={importedPreview(item)}
+                  large
+                />
                 <span>
                   <strong>{item.theme.name}</strong>{" "}
                   <span className="text-[12px] text-muted-foreground">
@@ -398,7 +408,7 @@ export function AppearancePage() {
                   checked={selected === id}
                   onChange={() => select(id)}
                 />
-                <Swatch tokens={themeTokens(id, themes)} />
+                <Swatch tokens={themeTokens(id, themes)} preview={themePreview(id, themes)} large />
                 <span className="min-w-0">
                   <span className="flex items-center font-medium">{themeLabel(id, themes)}</span>
                   {theme && (

@@ -412,6 +412,7 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
     images?: unknown;
     shader?: unknown;
     particles?: unknown;
+    preview?: unknown;
     customCss?: unknown;
   };
   try {
@@ -456,6 +457,9 @@ function importNativeTheme(text: string, fileName: string): ImportResult {
         ...(fonts.kept.length > 0 ? { fonts: fonts.kept } : {}),
         ...(shader.success ? { shader: shader.data } : {}),
         ...(particles.success ? { particles: particles.data } : {}),
+        ...(typeof data.preview === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(data.preview)
+          ? { preview: data.preview }
+          : {}),
         ...(images.kept.length > 0 ? { images: images.kept } : {}),
         customCss: typeof data.customCss === "string" ? data.customCss.slice(0, 100_000) : "",
         source: "codeforge",
@@ -529,7 +533,7 @@ export function exportTheme(
   fontData: Readonly<Record<string, string>> = {},
   imageData: Readonly<Record<string, string>> = {},
 ): string {
-  const { name, light, dark, style, shader, particles, customCss } = theme;
+  const { name, light, dark, style, shader, particles, preview, customCss } = theme;
   const fonts = (theme.fonts ?? []).map(({ file, ...font }) =>
     fontData[file] ? { ...font, data: fontData[file] } : { ...font, file },
   );
@@ -545,6 +549,7 @@ export function exportTheme(
       ...(fonts.length > 0 ? { fonts } : {}),
       ...(shader ? { shader } : {}),
       ...(particles ? { particles } : {}),
+      ...(preview ? { preview } : {}),
       ...(images.length > 0 ? { images } : {}),
       customCss,
     },
